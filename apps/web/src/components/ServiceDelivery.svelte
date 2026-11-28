@@ -1,7 +1,7 @@
 <script lang="ts">
  import {apiRequest} from '../lib/api';
  let {token,quoteId}:{token:string;quoteId:string}=$props();
- let opened=$state(false),data=$state<any>(null),busy=$state(false),error=$state(''),notice=$state(''),reference=$state(''),customer=$state(''),date=$state(''),summary=$state(''),warranty=$state(''),end=$state(''),evidence=$state(''),reviewed=$state(false),fileInput:HTMLInputElement;
+ let opened=$state(false),data=$state<any>(null),busy=$state(false),error=$state(''),notice=$state(''),reference=$state(''),customer=$state(''),date=$state(''),summary=$state(''),warranty=$state(''),end=$state(''),evidence=$state(''),reviewed=$state(false),fileInput=$state<HTMLInputElement>();
  const base=()=>'/api/quotes/contracts/execution/delivery/'+encodeURIComponent(quoteId);
  const call=(suffix='',body?:unknown)=>apiRequest(base()+suffix,{headers:{Authorization:'Bearer '+token},...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})});
  async function load(){busy=true;error='';try{data=await call();if(!data.delivery){reference='ENT-'+quoteId.slice(0,24);customer=data.context.customer_name||'';warranty=data.context.warranty_terms||'';summary=data.context.scope||''}}catch(e){error=(e as Error).message}finally{busy=false}}
