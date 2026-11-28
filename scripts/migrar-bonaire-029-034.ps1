@@ -1,6 +1,7 @@
-# Apply ONLY migrations 029-034 to production after QA and an external USB restore test.
+# Apply ONLY migrations 029-034 after QA and an encrypted backup restore test.
 # Default is read-only. Never deploy Worker/Pages or modify R2.
-param([string]$Unidad='',[switch]$Aplicar)
+param([string]$Unidad='',[switch]$Aplicar,[switch]$SoloRespaldoLocal)
+if($SoloRespaldoLocal -and $Unidad){throw 'Elige respaldo local o USB, no ambos.'}
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $branch='feat/cloudflare-customer-accounts-hardening'
@@ -27,6 +28,21 @@ function Read-State([string]$name,[string]$configFile){
  $raw=& npx.cmd --yes wrangler@4.151.2 d1 execute $name --remote --config $configFile --json --command $sql
  if($LASTEXITCODE -ne 0){throw "No se pudo leer D1 $name"}
  try{$obj=($raw -join [Environment]::NewLine)|ConvertFrom-Json;$r=@($obj)[0].results[0];return @{total=[int]$r.total;last=[int]$r.last_id;tables=[int]$r.required_tables;view=[int]$r.tariffs_view}}catch{throw "Respuesta D1 $name inesperada"}
+}
+function Verify-LocalBackup {
+ $localDir=Join-Path $env:USERPROFILE 'Respaldos-Energia-Vital'
+ $locals=@(Get-ChildItem -LiteralPath $localDir -File -Filter 'bonaire-antes-029-034-*.evbackup' | Sort-Object LastWriteTimeUtc -Descending)
+ if($locals.Count -lt 1){throw 'No existe copia local cifrada 28/28.'}
+ $source=$locals[0]
+ $age=([DateTime]::UtcNow-$source.LastWriteTimeUtc).TotalHours
+ if($age -lt 0 -or $age -gt 24){throw 'El respaldo local debe ser reciente (menos de 24 horas). Crear uno actualizado.'}
+ $before=(Get-FileHash -LiteralPath $source.FullName -Algorithm SHA256).Hash
+ Write-Host '[AVISO] Solo se verificara el respaldo local. Sin copia independiente, una falla del equipo podria perder el respaldo.'
+ Write-Host '[VERIFICANDO] Descifrado y restauracion 28/28 desde el archivo local.'
+ & node (Join-Path $root 'scripts/backup-bonaire-crypto.mjs') --verificar-28 $source.FullName
+ if($LASTEXITCODE -ne 0){throw 'La restauracion local no paso. No migrar.'}
+ if((Get-FileHash -LiteralPath $source.FullName -Algorithm SHA256).Hash -cne $before){throw 'El archivo local cambio durante la verificacion.'}
+ Write-Host '[OK] Respaldo local reciente, cifrado y restaurable 28/28.'
 }
 function Verify-ExternalBackup {
  if($Unidad -notmatch '^[A-Za-z]$'){throw 'Indica la letra de la unidad USB fisica con -Unidad, por ejemplo -Unidad E.'}
@@ -60,12 +76,18 @@ try{
  if($prod.total -ne 28 -or $prod.last -ne 28 -or $prod.tables -ne 0){throw 'Produccion no esta exactamente en 28/28 sin migraciones 029-034. Detener.'}
  if(!$Aplicar){
   Write-Host '[PLAN] QA 34/34; produccion 28/28. Sin cambios.'
-  Write-Host '[PENDIENTE] Copia cifrada externa USB verificada y autorizacion expresa.'
+  Write-Host '[PENDIENTE] Respaldo cifrado verificado y autorizacion expresa. USB recomendado; alternativa explicita -SoloRespaldoLocal.'
   exit 0
  }
- Verify-ExternalBackup
- $confirm=Read-Host 'Escribe MIGRAR_BONAIRE_029_034_CON_RESPALDO_USB para aplicar exclusivamente a D1 produccion'
- if($confirm -cne 'MIGRAR_BONAIRE_029_034_CON_RESPALDO_USB'){throw 'Cancelado sin migrar produccion'}
+ if($SoloRespaldoLocal){
+  Verify-LocalBackup
+  $requiredConfirmation='MIGRAR_BONAIRE_029_034_CON_RESPALDO_LOCAL'
+ }else{
+  Verify-ExternalBackup
+  $requiredConfirmation='MIGRAR_BONAIRE_029_034_CON_RESPALDO_USB'
+ }
+ $confirm=Read-Host "Escribe $requiredConfirmation para aplicar exclusivamente a D1 produccion"
+ if($confirm -cne $requiredConfirmation){throw 'Cancelado sin migrar produccion'}
  if((git rev-parse HEAD).Trim() -cne $head){throw 'Codigo Git cambio durante la preparacion'}
  $qaAgain=Read-State 'energia-vital-qa-db' 'wrangler.qa.toml'
  $prodAgain=Read-State 'energia-vital-db' 'wrangler.toml'
