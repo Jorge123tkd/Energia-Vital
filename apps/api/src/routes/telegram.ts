@@ -25,6 +25,7 @@ import { parseRequestIntake } from '../request-intake';
 import { requestTelegramAppointment,advanceAppointmentDraft,appointmentDraftReply,appointmentAvailability,APPOINTMENT_APPROVAL_NOTICE,ownAppointmentRequest,type AppointmentDraft } from '../telegram-customer-appointments';
 import { setTelegramCustomerNotifications } from '../telegram-customer-notifications';
 import { issuedCustomerQuotes } from '../customer-quotes';
+import {followupIntent,customerFollowup} from '../customer-followup';
 import { extractTelegramPhoto, receiveTelegramPhoto } from '../telegram-customer-photos';
 import { extractTelegramDocument, receiveTelegramDocument, telegramDocuments } from '../telegram-customer-documents';
 
@@ -246,6 +247,8 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
     ).bind(customer.id,chatId).all<{title:string;message:string;created_at:string}>();
     return {reply:results?.length?'Tus últimas notificaciones:\n\n'+results.map(n=>n.title+'\n'+n.message.slice(0,500)+'\n'+n.created_at.slice(0,10)).join('\n\n'):'No tienes notificaciones todavía.',skipHistory:true};
   }
+  const followup=followupIntent(text);
+  if(followup){if(!customer)return {reply:'Para consultar instalaciones, contratos y garantías, crea o vincula tu cuenta Bonaire. No puedo mostrar datos privados sin identificarte.',replyMarkup:accountButton,skipHistory:true};return {reply:await customerFollowup(env,customer.id,followup.reference,chatId),skipHistory:true};}
   const requestLookup=/^(?:ver solicitud|consultar solicitud|ver expediente|estado de solicitud)\s+([a-zA-Z0-9_-]{1,128})$/i.exec(text);
   if(requestLookup){
     if(!customer)return {reply:'Vincula tu cuenta para consultar solicitudes privadas.',replyMarkup:accountButton,skipHistory:true};
