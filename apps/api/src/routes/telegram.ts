@@ -277,7 +277,7 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   const diagnosticCommand=diagnosticStart(text)||/^(?:continuar|retomar|cancelar) diagn[oó]stico$/i.test(text);
   if(/^registrar diagn[oó]stico$/i.test(text)){
     if(!diagnostic||diagnostic.stage!=='review')return {reply:'Completa primero el diagnóstico. Escribe «diagnosticar avería» o «continuar diagnóstico».',skipHistory:true};
-    if(prior&&prior.stage!=='submitted')return {reply:'Ya tienes una solicitud pendiente. Retómala o cancela ese borrador antes de registrar el diagnóstico.',skipHistory:true};
+    if((prior&&prior.stage!=='submitted')||appointment||state)return {reply:'Ya tienes otro trámite pendiente. Retómala o cancela ese borrador antes de registrar el diagnóstico.',skipHistory:true};
     const id='tg-solicitud-'+updateId;
     const step=advanceCommercialIntake('solicitar servicio',{id,natural:true,stage:'location',need:diagnosticSummary(diagnostic)},id);
     return step?{reply:step.reply,commercial:step.draft,diagnostic:null,state:null}: {reply:'No pude preparar la solicitud. El diagnóstico sigue guardado.'};
