@@ -13,14 +13,14 @@
   const welcome='¡Hola! Soy el asistente de Bonaire. Puedo ayudarte con productos, servicios y asesoramiento solar. ¿Qué necesitas hoy?';
   const groups=[
     {label:'Solicitudes y citas',items:['Atención residencial','Atención estatal','Atención privada','Proveedores y alianzas','Solicitar servicio','Solicitar visita técnica']},
-    {label:'Productos y servicios',items:['Ver productos','Qué servicios ofrecen','Quiero conocer precios','Necesito mantenimiento']},
+    {label:'Productos y servicios',items:['Ver productos','Qué servicios ofrecen','Quiero conocer precios','Diagnosticar avería','Planificar mantenimiento']},
     {label:'Asesoría solar',items:['Quiero asesoramiento solar']},
     {label:'Mi cuenta y seguimiento',items:['Mis solicitudes','Mis citas','Mis cotizaciones','Continuar solicitud']},
     {label:'Hablar con una persona',items:['Hablar con una persona']}
   ];
   let group=$state<number|null>(null),showOptions=$state(false);
   let nextActions=$state<string[]>([]);
-  const allowedActions=new Set(['Confirmar solicitud comercial','Cancelar borrador','Residencial','Estatal','Privado','Proveedor','Transferencia','Efectivo','Por definir']);
+  const allowedActions=new Set(['Confirmar solicitud comercial','Cancelar borrador','Residencial','Estatal','Privado','Proveedor','Transferencia','Efectivo','Por definir','Registrar diagnóstico','Cancelar diagnóstico']);
   function setActions(value:unknown){if(Array.isArray(value))nextActions=value.filter((x):x is string=>typeof x==='string'&&allowedActions.has(x)).slice(0,4);}
   let sessions:Session[]=$state([]);
   let sessionId:string|null=$state(null);
