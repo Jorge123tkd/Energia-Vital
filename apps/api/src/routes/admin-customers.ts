@@ -414,9 +414,14 @@ adminCustomersRoutes.patch('/appointments/:id', async c => {
     .bind(id).first<any>();
   if(!prior)return c.json({error:'Cita no encontrada'},404);
   if(prior.status===b.status)return c.json({message:'Sin cambios'});
-  const changed=await c.env.DB.prepare('UPDATE appointments SET status=?,updated_at=? WHERE id=? AND status=?')
-    .bind(b.status,now,id,prior.status).run();
-  if(!changed.meta?.changes)return c.json({error:'La cita cambió. Actualiza el panel.'},409);
+  // Cancellation releases the time. Reactivation must claim it again atomically.
+  const changed=await c.env.DB.prepare(`UPDATE appointments SET status=?,updated_at=? WHERE id=? AND status=?
+    AND (?='cancelled' OR NOT EXISTS (
+      SELECT 1 FROM appointments other WHERE other.id<>appointments.id AND other.status!='cancelled'
+        AND other.starts_at<appointments.ends_at AND other.ends_at>appointments.starts_at
+    ))`)
+    .bind(b.status,now,id,prior.status,b.status).run();
+  if(!changed.meta?.changes)return c.json({error:'La cita cambió o el horario está ocupado por otra solicitud, incluso pendiente. Actualiza el panel y revisa otro horario.'},409);
   if(prior.customer_id){
     try {
       const labels:Record<string,string>={pending:'pendiente',confirmed:'confirmada',in_progress:'en proceso',
