@@ -1586,6 +1586,35 @@ async function invalidJson(name, route, method, rawBody, expected, token, setupK
   assert.deepEqual(appointmentRace.map(r=>r.status).sort(),[201,409]);
   console.log('PASS simultaneous requests: exactly one pending appointment holds the interval');
 
+  // Independent contract lifecycle: never alter the earlier quote history fixtures.
+  const contractRequest=await request('Create dedicated customer request for contract delivery','/api/private/requests','POST',{type:'installation',title:'Instalación contractual QA '+uid,description:'Solicitud independiente para probar contrato y publicación privada.'},at,201);
+  const contractQuote=await request('Create dedicated quote for contract delivery','/api/quotes/requests/'+contractRequest.id+'/versions','POST',{...quotationBody,expected_latest_id:null,title:'Oferta contractual QA'},staffToken,201);
+  await request('Submit contract quote','/api/quotes/'+contractQuote.id+'/submit','PATCH',{},staffToken);
+  await request('Approve contract quote','/api/quotes/'+contractQuote.id+'/review','PATCH',{decision:'approve',reason:'Revisión administrativa de propuesta QA'},adminToken);
+  await request('Issue contract quote','/api/quotes/'+contractQuote.id+'/issue','POST',{},adminToken,201);
+  await request('Customer accepts contract quote','/api/private/quotes/'+contractQuote.id+'/decision','POST',{decision:'accept',note:'Aceptación QA de la propuesta'},at);
+  const contractPath='/api/quotes/contracts/'+contractQuote.id;
+  const contractTerms={reference:'CTR-QA-'+uid,expected_revision:0,supplier:'Proveedor QA Bonaire',customer:'Cliente QA identificado',site:'Lugar QA',scope:'Instalación solar de ensayo',payment:'Condiciones según propuesta QA',schedule:'Pendiente de coordinación',warranty:'Condiciones documentadas QA',obligations:'Obligaciones revisadas QA',changes:'Modificaciones por escrito',delivery:'Entrega con conformidad'};
+  await request('Admin prepares immutable contract draft',contractPath,'POST',contractTerms,adminToken,201);
+  await request('Draft cannot be published',contractPath+'/send','POST',fakeContractPdf,adminToken,409);
+  await request('Approve exact contract revision',contractPath+'/approve','POST',{revision:1,review_note:'Revisión jurídica y administrativa QA',reviewed:true},adminToken,201);
+  const sentContract=await request('Admin publishes approved contract to owner',contractPath+'/send','POST',fakeContractPdf,adminToken);
+  const repeatedContract=await request('Retry contract publication is idempotent',contractPath+'/send','POST',fakeContractPdf,adminToken);
+  assert.equal(repeatedContract.document_id,sentContract.document_id);
+  await request('Cannot replace published contract bytes',contractPath+'/send','POST',{...fakeContractPdf,pdf:Buffer.from('%PDF-1.4\nchanged QA').toString('base64')},adminToken,409);
+  const publishedDocs=await request('Customer lists issued contract in own documents','/api/private/documents/requests/'+contractRequest.id,'GET',null,at);
+  assert.equal(publishedDocs.documents.filter(d=>d.id===sentContract.document_id).length,1);
+  await request('Other customer cannot list contract documents','/api/private/documents/requests/'+contractRequest.id,'GET',null,bt,404);
+  await request('Other customer cannot download contract','/api/private/documents/files/'+sentContract.document_id,'GET',null,bt,404);
+  const contractDownload=await fetch(BASE+'/api/private/documents/files/'+sentContract.document_id,{headers:{Authorization:'Bearer '+at}});
+  assert.equal(contractDownload.status,200);
+  assert.equal(Buffer.from(await contractDownload.arrayBuffer()).toString('base64'),fakeContractPdf.pdf);
+  const contractNotices=await request('Owner receives contract notice','/api/notifications','GET',null,at);
+  assert.equal(contractNotices.notifications.filter(n=>n.id==='notice-'+sentContract.document_id).length,1);
+  const contractAfter=await request('Publishing does not imply signing',contractPath,'GET',null,adminToken);
+  assert.equal(contractAfter.signed,null);
+  console.log('PASS private contract lifecycle: accepted quote, approved revision, one PDF, one notice, owner only, no automatic signature');
+
   const otherDeviceB = await request('Customer B signs in from second device',
     '/api/auth/customer/login','POST',{email:b.email,password:b.password});
   await request('Second device works before password change',
