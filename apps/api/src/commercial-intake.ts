@@ -10,7 +10,7 @@ const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLower
 const kinds:Record<string,string>={'privada':'empresa_privada','privado':'empresa_privada','mipyme':'mipyme','empresa estatal':'estatal','estatal':'estatal','negocio privado':'empresa_privada','empresa privada':'empresa_privada','tcp':'tcp','cooperativa':'cooperativa','residencial':'persona','vivienda':'persona','proveedor':'otro','alianza':'otro','otro':'otro'};
 const labels:Record<string,string>={mipyme:'Privado',estatal:'Estatal',empresa_privada:'Privado',tcp:'Privado',cooperativa:'Privado',persona:'Residencial',otro:'Proveedor / alianza comercial'};
 export const startCommercialIntake=(s:string)=>/^(?:registrar (?:una )?solicitud comercial|crear (?:un )?expediente comercial|iniciar solicitud empresarial|registrar proyecto empresarial)[.!]*$/.test(norm(s));
-const optional=(s:string)=>/^(?:no se|por definir|pendiente|omitir|no disponible|aun no|todavia no)$/.test(norm(s));
+const optional=(s:string)=>/^(?:no se|por definir|pendiente|omitir|no disponible|aun no|todavia no|no lo se|no lo tengo definido|aun no lo sabemos|todavia no sabemos|no tengo presupuesto definido)$/.test(norm(s));
 export function commercialSummary(d:CommercialDraft):string{
  return ['Tipo: '+labels[d.kind||'otro'],'Entidad o titular: '+d.company,...(d.contact?['Persona de contacto: '+d.contact]:[]),'Necesidad: '+d.need,'Ubicación: '+d.location,'Forma de pago: '+(d.payment||'Por definir'),...(d.currency?['Moneda de pago: '+d.currency]:[]),'Presupuesto disponible USD: '+(d.budget||'Por definir')].join('\n');
 }
@@ -32,6 +32,27 @@ const prompt:Record<string,string>={
  payment:'¿Cómo prevén pagar? Transferencia, efectivo u otra forma. Si aún no lo saben, escribe «por definir».',
  budget:'¿Qué presupuesto aproximado tienen disponible en USD? Puedes escribir «por definir». No pedimos anticipo.'
 };
+export function commercialDraftActions(d:CommercialDraft|null|undefined):string[]{
+ if(!d||d.stage==='submitted')return [];
+ if(d.stage==='review')return ['Confirmar solicitud comercial','Cancelar borrador'];
+ if(d.stage==='kind')return ['Residencial','Estatal','Privado','Proveedor'];
+ if(d.stage==='payment')return ['Transferencia','Efectivo','Por definir'];
+ if(d.stage==='budget')return ['Por definir'];
+ return [];
+}
+/** Shared factual answers: no prices, dates, payments or contract terms invented. */
+export function commercialQuestionReply(text:string):string|null{
+ const m=norm(text).replace(/[¿?¡!]/g,'').trim();
+ const question=/[¿?]/.test(text)||/^(?:como|cuando|cuanto|cuanta|cual|cuales|que|donde|por que|para que|puedo|pueden|hay que|tengo que|es necesario|aceptan|hace falta|necesito pagar)\b/.test(m);
+ if(!question)return null;
+ if(/\b(?:anticipo|adelanto|deposito|pagar ahora|pagar por adelantado)\b/.test(m))return 'Para registrar y evaluar tu solicitud no necesitas pagar un anticipo. Las condiciones de pago se acuerdan posteriormente con el equipo, según la oferta y el contrato.';
+ if(/\b(?:forma de pago|formas de pago|metodo de pago|efectivo|transferencia|cheque)\b/.test(m)&&!/\b(?:precio|cuesta|cambio|tasa)\b/.test(m))return 'Puedes indicar la forma de pago que tienes prevista, como efectivo o transferencia, y la moneda si la conoces. El equipo confirmará las condiciones aplicables. Si todavía no sabes, responde «por definir».';
+ if(/\b(?:presupuesto)\b/.test(m)&&/\b(?:por que|para que|sin|no tengo|obligatorio|necesario|definir|hace falta|tengo que)\b/.test(m))return 'El presupuesto disponible en USD nos permite orientar la propuesta a tus posibilidades. Si aún no tienes un importe, indica «por definir». No es un compromiso de pago.';
+ if(/\b(?:cita|visita)\b/.test(m)&&/\b(?:confirmada|confirmar|solicitar|agendar|cuando|aprobada|automatica)\b/.test(m))return 'Una solicitud comercial no confirma una visita. Puedes solicitar una cita por separado; el equipo debe revisar y aprobar el horario.';
+ if(/\b(?:garantia|garantias)\b/.test(m))return 'La garantía depende del equipo, proveedor y servicio contratado. Debe quedar indicada en la oferta y documentación de entrega; no puedo confirmar un plazo sin esos datos.';
+ if(/\b(?:cuenta|registrarme|registro)\b/.test(m)&&/\b(?:obligatorio|necesario|hace falta|tengo que|sin|puedo)\b/.test(m))return 'Puedes recibir orientación sin comprometerte a comprar. Una cuenta vinculada permite consultar tus solicitudes y documentos privados. En Telegram también puedes elegir dejar un contacto de WhatsApp al confirmar la solicitud.';
+ return null;
+}
 function naturalNext(d:CommercialDraft):CommercialStep{
  for(const k of ['need','location','kind','company','payment','budget'] as const){
   if(d[k]===undefined){d.stage=k;return {draft:d,reply:prompt[k]};}
@@ -59,7 +80,9 @@ export function resumeCommercialIntake(d:CommercialDraft):string{
 function advanceNatural(text:string,prior:CommercialDraft|null,id:string):CommercialStep{
  const m=norm(text),d:CommercialDraft=prior?{...prior}:{id,stage:'need',natural:true};
  if(/^(?:cancelar|cancelar borrador|cancelar solicitud comercial|no gracias)$/.test(m))return {draft:null,reply:'Borrador cancelado. No se registró ninguna solicitud.'};
- if(/[¿?]/.test(text))return {draft:d,reply:'Tu solicitud sigue guardada. '+resumeCommercialIntake(d)};
+ const question= commercialQuestionReply(text);
+ if(question)return {draft:d,reply:question+'\n\nTu solicitud sigue guardada. '+resumeCommercialIntake(d)};
+ if(/[¿?]/.test(text)||/^(?:como|cuando|cuanto|cual|que|donde|por que|para que|puedo|pueden|aceptan)\b/.test(m))return {draft:d,reply:'No tengo suficiente información confirmada para responder esa duda. Puedes consultarla con un gestor.\n\nTu solicitud sigue guardada. '+resumeCommercialIntake(d)};
  if(d.stage==='review'&&/^(?:confirmar solicitud comercial|confirmar solicitud|enviar solicitud)$/.test(m))return {draft:d,reply:'',submit:true};
  const menu=naturalMenu.test(m.replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim())||/^(?:somos|soy) (?:una? )?(?:empresa(?: estatal| privada)?|mipyme|negocio privado|cooperativa)$/.test(m);
  if(menu){const kind=naturalKind(text);if(kind&&d.kind&&kind!==d.kind)return {draft:d,reply:'Ya tienes una solicitud de tipo '+labels[d.kind]+'. Para cambiar de tipo escribe «corregir tipo: residencial/estatal/privado» o cancela el borrador.\n\n'+resumeCommercialIntake(d)};if(kind&&!d.kind)d.kind=kind;return naturalNext(d);}
@@ -72,6 +95,7 @@ function advanceNatural(text:string,prior:CommercialDraft|null,id:string):Commer
  const explicitKind=naturalKind(text);
  if(explicitKind&&(d.kind===undefined||d.stage==='kind')){d.kind=explicitKind;matched=true;}
  assign('company',labelled(text,'(?:corregir\\s+)?(?:nombre(?: de la entidad)?|entidad|empresa)'),120,3);
+ if(!d.company&&d.kind==='persona'){const named=/\b(?:me llamo|mi nombre es)\s+([^;,\n]+?)(?=\.\s|\s+y\s+(?:vivo|estoy|tengo|necesito|pago)|[;,\n]|$)/i.exec(text);if(named)assign('company',named[1].trim(),120,3);}
  if(!d.company){const named=/(?:empresa|mipyme|mi pyme|negocio|cooperativa|entidad|fabricante)\s+(?:llamad[ao]|denominad[ao])\s+([^;,\n]+?)(?=\.\s|[;,\n]|$)/i.exec(text);if(named)assign('company',named[1].trim(),120,3);}
  assign('contact',labelled(text,'(?:persona de contacto|contacto|representante)'),120);
  assign('location',labelled(text,'(?:corregir\\s+)?(?:ubicaci[oó]n|municipio|provincia|direcci[oó]n)'),250);
@@ -79,9 +103,9 @@ function advanceNatural(text:string,prior:CommercialDraft|null,id:string):Commer
  assign('payment',labelled(text,'(?:corregir\\s+)?(?:forma de pago|pago)'),160);
  const currency=labelled(text,'(?:corregir\\s+)?moneda(?: de pago)?')||(/\b(?:transferencia|efectivo|cheque)\s+(?:en\s+)?(USD|CUP|MLC|EUR)\b/i.exec(text)?.[1]);
  if(currency&&/^(USD|CUP|MLC|EUR)$/i.test(currency)){d.currency=currency.toUpperCase();matched=true;}
- const place=/(?:somos|estamos|trabajamos|radicamos)\s+(?:de|en)\s+([^,;\n]+?)(?=\s+y\s+(?:necesit|querem|pag)|[,;\n]|$)/i.exec(text);
+ const place=/(?:somos|estamos|trabajamos|radicamos|vivo|vivimos|estoy|resido)\s+(?:de|en)\s+([^,;\n]+?)(?=\s+y\s+(?:necesit|querem|pag|teng|dispong)|\.\s|[,;\n]|$)/i.exec(text);
  if(place&&!d.location)assign('location',place[1].trim(),250);
- const need=/(?:necesitamos|necesito|queremos|requerimos)\s+(.+?)(?=\s+y\s+(?:somos|estamos|trabajamos)|\.\s+|[;\n]|$)/i.exec(text);
+ const need=/(?:necesitamos|necesito|queremos|requerimos|quiero contratar|quiero instalar)\s+(.+?)(?=\s+y\s+(?:somos|estamos|trabajamos|vivo|vivimos|pago|pagamos|tengo|tenemos)|\.\s+|[;\n]|$)/i.exec(text);
  if(need){const candidate=need[1].trim();if(!d.need||candidate.length>d.need.length)assign('need',candidate,1800,3);}
  if(!d.need&&place){const prefix=text.slice(0,place.index).replace(/\s+y\s*$/i,'').trim();assign('need',prefix,1800,3);}
  if(d.payment===undefined&&/\b(?:transferencia|efectivo|cheque)\b/.test(m)){
@@ -91,9 +115,12 @@ function advanceNatural(text:string,prior:CommercialDraft|null,id:string):Commer
  if(value){const amount=value.replace(/\s*USD$/i,'').trim(),parsed=parseRequestIntake({available_budget_usd:optional(amount)?'':amount,customer_type:d.kind});if(!parsed.error){d.budget=optional(amount)?'':amount;matched=true;}}
  // Un importe explícitamente en USD se entiende aunque no lleve etiqueta.
  if(d.budget===undefined&&!value){
-  const plain=/^(\d{1,9}(?:[.,]\d{1,2})?)\s*USD$/i.exec(text)||/\b(?:tenemos|dispongo de|disponemos de|cuento con|contamos con)\s+(\d{1,9}(?:[.,]\d{1,2})?)\s*USD\b/i.exec(text);
+  const plain=/^(\d{1,9}(?:[.,]\d{1,2})?)\s*USD$/i.exec(text)||/\b(?:tengo|tenemos|dispongo de|disponemos de|cuento con|contamos con|mi presupuesto es|presupuesto de)\s+(\d{1,9}(?:[.,]\d{1,2})?)\s*USD\b/i.exec(text);
   if(plain){d.budget=plain[1];matched=true;}
  }
+ // A standalone answer to the requested field must not be lost merely because it also contains a currency or classification.
+ if(d.stage==='budget'&&d.budget===undefined&&optional(text)){d.budget='';matched=true;}
+ if(d.stage==='payment'&&d.payment===undefined&&optional(text)){d.payment='';matched=true;}
  if(!matched&&d.stage!=='review'){
   switch(d.stage){
    case 'need':if(text.length>=3&&text.length<=1800)d.need=text;break;
@@ -114,6 +141,7 @@ function advanceNatural(text:string,prior:CommercialDraft|null,id:string):Commer
 
 export function advanceCommercialIntake(message:string, prior:CommercialDraft|null, id:string):CommercialStep|null{
  const text=message.trim(),m=norm(text);
+ if(prior&&/^(?:continuar solicitud|retomar solicitud)$/.test(m))return {draft:prior,reply:resumeCommercialIntake(prior)};
  if(prior?.natural&&prior.stage!=='submitted')return startCommercialIntake(text)?{draft:prior,reply:resumeCommercialIntake(prior)}:advanceNatural(text,prior,id);
  if((!prior||prior.stage==='submitted')&&naturalCommercialStart(text)&&!startCommercialIntake(text))return advanceNatural(text,null,id);
  if(startCommercialIntake(text)){
@@ -121,6 +149,7 @@ export function advanceCommercialIntake(message:string, prior:CommercialDraft|nu
    return {draft:{id,stage:'kind'},reply:'Vamos a preparar una solicitud comercial. ¿Es para una vivienda, una empresa estatal o un negocio privado? Si representas a un proveedor o buscas una alianza, también puedes indicarlo. Todavía no se enviará nada.'};
  }
  if(!prior)return null;
+ if(/^(?:continuar solicitud|retomar solicitud)$/.test(m))return {draft:prior,reply:resumeCommercialIntake(prior)};
  if(/^(?:cancelar borrador|cancelar solicitud comercial)$/.test(m)&&prior.stage!=='submitted')
    return {draft:null,reply:'Borrador cancelado. No se ha registrado ninguna solicitud.'};
  if(prior.stage==='submitted'){
@@ -128,6 +157,8 @@ export function advanceCommercialIntake(message:string, prior:CommercialDraft|nu
    return null;
  }
  // A question is not consent or a field value.
+ const question=commercialQuestionReply(text);
+ if(question)return {draft:prior,reply:question+'\n\n'+resumeCommercialIntake(prior)};
  if(/[¿?]/.test(text))return {draft:prior,reply:'Tu borrador sigue pendiente. Responde el dato solicitado o escribe «cancelar borrador». Puedes iniciar otro chat para una consulta diferente.'};
  const d={...prior};
  const invalid=(reply:string):CommercialStep=>({draft:prior,reply});
