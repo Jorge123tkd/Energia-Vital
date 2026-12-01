@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from '../types';
 import { businessProposalReply, businessServiceReply, detectIntent, generateResponse, loadAssistantContext, isOutOfScopeMessage, OUT_OF_SCOPE_REPLY } from '../assistant-engine';
-import { advanceCommercialIntake, commercialDraftActions, commercialQuestionReply, resumeCommercialIntake, type CommercialDraft } from '../commercial-intake';
+import { advanceCommercialIntake, commercialDraftActions, commercialQuestionReply, resumeCommercialIntake, type CommercialStep, type CommercialDraft } from '../commercial-intake';
 import { parseRequestIntake } from '../request-intake';
 import { callAI } from '../assistant-ai';
 import { getUser, requireCustomerAuth } from '../middleware';
@@ -101,7 +101,7 @@ assistantRoutes.post('/message', async c => {
     const draft=(privateContext.commercial as CommercialDraft|undefined)||null;
     // Questions about currency or unrelated topics must not be stored as customer details.
     const policyAnswer=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:commercialQuestionReply(message);
-    const step=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:
+    const step:CommercialStep|null=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:
       policyAnswer?{draft,reply:policyAnswer+(draft&&draft.stage!=='submitted'?'\n\n'+resumeCommercialIntake(draft):'')}:
       advanceCommercialIntake(message,draft,crypto.randomUUID());
     if(step){
