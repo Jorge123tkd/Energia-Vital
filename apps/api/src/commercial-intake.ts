@@ -3,7 +3,7 @@
 import {parseRequestIntake} from './request-intake';
 export type CommercialDraft = {
  id:string; stage:'kind'|'company'|'need'|'location'|'payment'|'budget'|'review'|'submitted';
- kind?:string; company?:string; need?:string; location?:string; payment?:string; budget?:string; contact?:string; currency?:string; natural?:boolean; contactMode?:'choice'|'name'|'phone'; guestSubmitted?:boolean;
+ kind?:string; company?:string; need?:string; location?:string; payment?:string; budget?:string; contact?:string; currency?:string; natural?:boolean; contactMode?:'choice'|'account'|'name'|'phone'; guestSubmitted?:boolean;
 };
 export type CommercialStep = {draft:CommercialDraft|null; reply:string; submit?:true};
 const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
