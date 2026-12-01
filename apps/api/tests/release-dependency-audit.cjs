@@ -22,9 +22,17 @@ function assess(report) {
 
 if(require.main===module) {
   try {
-    const result=assess(JSON.parse(fs.readFileSync(0,'utf8')));
+    const report=JSON.parse(fs.readFileSync(0,'utf8'));
+    const result=assess(report);
     console.log('Resumen audit del candidato:', JSON.stringify(result));
-    if(!result.ready) process.exitCode=2;
+    if(!result.ready){
+      // Report the affected dependencies and remediation metadata without printing credentials or environment.
+      for(const [name,entry] of Object.entries(report.vulnerabilities||{})){
+        if(!['critical','high','moderate'].includes(entry.severity))continue;
+        console.log('Dependencia bloqueada:',JSON.stringify({name,severity:entry.severity,range:entry.range,fixAvailable:entry.fixAvailable,advisories:(entry.via||[]).map(v=>typeof v==='string'?v:{title:v.title,url:v.url,range:v.range})}));
+      }
+      process.exitCode=2;
+    }
   } catch(error) {
     console.error(error.message);
     process.exitCode=3;
