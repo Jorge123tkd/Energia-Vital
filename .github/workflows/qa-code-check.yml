@@ -195,7 +195,7 @@ jobs:
           if ($err.Count -ne 0) { throw "Error de sintaxis publicador Worker" }
           $src=Get-Content scripts/publicar-solo-worker-bonaire.ps1 -Raw
           if ($src -match '[^\x00-\x7F]') { throw "Script PowerShell 5.1 debe usar ASCII" }
-          foreach($required in @('param([switch]$Publicar)','PUBLICAR_SOLO_WORKER_BONAIRE','wrangler@4.151.2 deploy --config wrangler.toml','r.total -ne 34','r.last_id -ne 34','r.residential_flow -ne 9','/health')){
+          foreach($required in @('param([switch]$Publicar,[switch]$HabilitarAlmacen)','PUBLICAR_SOLO_WORKER_BONAIRE','HABILITAR_ALMACEN_BONAIRE','Read-WarehouseGate','WAREHOUSE_ENABLED:true','BONAIRE_EXPECT_WAREHOUSE_ENABLED',"'wrangler@4.151.2','deploy','--config','wrangler.toml','--keep-vars'",'r.total -ne 34','r.last_id -ne 34','r.residential_flow -ne 9','/health')){
             if (!$src.Contains($required)) { throw "Falta control de release Worker: $required" }
           }
           if ($src -match 'pages deploy|d1 migrations apply|d1 export|r2 object put') { throw "Worker-only no debe publicar Pages ni modificar D1" }
