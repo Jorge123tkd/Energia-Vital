@@ -31,16 +31,17 @@ test('The production Worker responds to read-only health checks', async () => {
   assert.equal(health.service, 'energia-vital-api');
 });
 
-test('Enterprise warehouse and finance remain closed until a separate activation', async () => {
+test('Enterprise warehouse gate matches approved release; finance remains closed', async () => {
   assert.match(warehouseSource, /WAREHOUSE_ENABLED\s*!==\s*'true'/);
   assert.match(financeSource, /BUSINESS_FINANCE_ENABLED\s*!==\s*'true'/);
   assert.match(warehouseSource, /requireAdminAuth/);
   assert.match(financeSource, /requireAdminAuth/);
   assert.doesNotMatch(config, /^WAREHOUSE_ENABLED\s*=\s*["']true["']/m);
   assert.doesNotMatch(config, /^BUSINESS_FINANCE_ENABLED\s*=\s*["']true["']/m);
-  const warehouse = await getJson('/api/warehouse/items', 503);
+  const enabled=process.env.BONAIRE_EXPECT_WAREHOUSE_ENABLED==='true';
+  const warehouse = await getJson('/api/warehouse/items', enabled?401:503);
   assert.equal(typeof warehouse.error, 'string');
   const finance = await getJson('/api/business-finance/payables', 503);
   assert.equal(typeof finance.error, 'string');
-  console.log('[OK] Warehouse and finance gates closed; admin authorization required when enabled.');
+  console.log('[OK] Warehouse '+(enabled?'enabled; anonymous access denied':'closed')+'; finance gate remains closed.');
 });
