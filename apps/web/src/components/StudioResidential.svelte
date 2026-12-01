@@ -32,7 +32,7 @@
   pendingLink=id;error='';
   try{
    try{await apiRequest('/api/studio/v1/projects',{method:'POST',headers:auth(),body:JSON.stringify({id:projectId,name:projectName})})}catch(e){if((e as Error&{status?:number}).status!==409)throw e}
-   const r=await apiRequest('/api/warehouse/projects/'+encodeURIComponent(projectId)+'/link',{method:'POST',headers:auth(),body:JSON.stringify({requestId:id})});
+   const r=await apiRequest('/api/quotes/residential/project/'+encodeURIComponent(projectId)+'/link',{method:'POST',headers:auth(),body:JSON.stringify({requestId:id})});
    if(r.link?.request_id!==id||r.link?.project_id!==projectId)throw Error('Vínculo no confirmado.');
    linked=id;pendingLink='';creating=false;notice='Solicitud original vinculada al proyecto.';selected=id;return true;
   }catch(e){error=(e as Error).message+' · La solicitud se conserva. Reintenta la misma vinculación, no crees otra.';return false}
