@@ -2,7 +2,7 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "6bf220e80506a7992d97f9b4cca7b0fb6fb4dd97",
+    "app.js": "7a8ee2a9b4788fbd6fc4f01dbca5a19d7b900820",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "0e04dda75e9fcfedc1c68f5921b4bfb6be46dd74",
@@ -11,5 +11,11 @@
     "index.html": "52ba41b63254c03c15e306204a15c6252e7bc8ba",
     "business-menu.js": "a0901ab8410b7e9554594164a95b065334e7cc9e"
   },
-  "release": "3.9.0-beta.16"
+  "release": "3.9.0-beta.16",
+  "webChanges": {
+    "repository": "Jorge123tkd/Energia-Vital",
+    "baseCommit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
+    "appCommit": "e89117c20d7a3c2c0ba38c180ac4d236f9817cbb",
+    "scope": "Expedientes universales y gestión residencial; pendiente de portar a EV Pro Estudio Windows"
+  }
 }
