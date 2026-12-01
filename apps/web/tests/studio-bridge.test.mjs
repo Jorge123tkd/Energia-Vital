@@ -506,3 +506,15 @@ test('residential operations open only from a saved engineering project, not a d
  assert.match(component,/\/api\/quotes\/residential\/project\//);
  assert.match(component,/pendingLink=r\.id/);
 });
+
+test('customer contracts are project scoped and require administrator approval',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const app=read('public/studio-engineering/app.js'),bridge=read('public/studio-engineering/bridge.js'),frame=read('src/components/StudioEngineeringFrame.svelte'),component=read('src/components/StudioContracts.svelte');
+ assert.match(app,/function companyContractDialog/);
+ assert.match(app,/function openCustomerContract/);
+ assert.match(bridge,/verifiedAccount\?\.role!=='admin'/);
+ assert.match(frame,/data.section==='contracts'/);
+ assert.match(component,/customer_decision\?\.decision==='accept'/);
+ assert.match(component,/ServiceContract/);
+ assert.match(read('src/components/ServiceContract.svelte'),/Enviar contrato al cliente/);
+});
