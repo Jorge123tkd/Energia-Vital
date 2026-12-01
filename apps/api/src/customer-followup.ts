@@ -5,7 +5,7 @@ export function followupIntent(text:string):{reference:string|null}|null{
  const match=/^(?:seguimiento solicitud|seguimiento de solicitud|estado de mi instalaci[oó]n|estado de instalaci[oó]n|ver contrato|ver garant[ií]a|ver entrega|seguimiento|consultar seguimiento)\s+([A-Za-z0-9_-]{1,128})[?.!]?$/i.exec(text.trim());
  if(match)return {reference:match[1]};
  const m=normalize(text).replace(/[¿?¡!]/g,'').trim();
- if(/^(?:seguimiento|seguimiento de proyectos|seguimiento de mis proyectos|mis garantias|mi garantia|mis contratos|mi contrato|mis instalaciones|mi instalacion|mis entregas|estado de mi instalacion|como va mi instalacion|cuando me instalan|cuando vence mi garantia)$/.test(m))return {reference:null};
+ if(/^(?:seguimiento|seguimiento de proyectos|seguimiento de mis proyectos|mis garantias|mi garantia|mis contratos|mi contrato|mis instalaciones|mi instalacion|mis entregas|estado de mi instalacion|como va mi instalacion|cuando me instalan|cuando vence mi garantia|como va mi proyecto|como va mi solicitud|estado de mi proyecto|estado de mi solicitud|cuando comienza mi instalacion|esta listo mi contrato|esta listo mi presupuesto)$/.test(m))return {reference:null};
  return null;
 }
 const requestLabels:Record<string,string>={pending:'Pendiente de revisión',quoted:'Presupuestada',approved:'Aprobada',scheduled:'Programada',in_progress:'En proceso',completed:'Completada',cancelled:'Cancelada',rejected:'Rechazada'};
@@ -29,6 +29,8 @@ export async function customerFollowup(env:Env,customerId:string,reference:strin
   "WHERE r.id=? AND "+owner+" AND q.status='approved_internal' ORDER BY CASE WHEN d.decision='accept' THEN 0 ELSE 1 END,q.version_no DESC LIMIT 1"
  ).bind(reference,...args).first<{id:string;version_no:number;valid_until:string|null;decision:string|null;signed_on:string|null;work_reference:string|null;delivered_on:string|null;warranty_end:string|null;warranty_terms:string|null}>();
  const lines=[request.title.slice(0,180),'Referencia: '+request.id,'Estado: '+(requestLabels[request.status]||'Consultar con el equipo')];
+ const {results:replies}=await env.DB.prepare("SELECT n.message,n.created_at FROM notifications n JOIN customers c ON c.id=n.user_id WHERE n.user_type='customer' AND n.type='request_reply' AND "+owner+" AND json_extract(CASE WHEN json_valid(n.data) THEN n.data ELSE '{}' END,'$.request_id')=? ORDER BY n.created_at DESC,n.id DESC LIMIT 2").bind(...args,reference).all<{message:string;created_at:string}>();
+ if(replies?.length)lines.push('Últimas respuestas del equipo:',...replies.map(n=>n.created_at.slice(0,10)+' · '+n.message.slice(0,450)));
  if(request.status==='cancelled'){lines.push('La solicitud figura cancelada. Para cualquier revisión o reapertura, habla con un gestor.');return lines.join('\n');}
  if(!quote){lines.push('Presupuesto: no consta una cotización emitida a tu cuenta.');return lines.join('\n');}
  lines.push('Presupuesto: versión '+quote.version_no+' emitida'+(quote.decision==='accept'?' y aceptada.':quote.decision==='reject'?' y rechazada.':'. Sin aceptación registrada.')+(quote.valid_until?' Vigencia indicada: '+quote.valid_until+'.':''));
