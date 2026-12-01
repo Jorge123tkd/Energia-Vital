@@ -95,9 +95,15 @@ async function run(){
  assert.equal(act('✏️ Nuevo chat'),'new-chat');
 
  const client=conversation.telegramReplyKeyboard(false);
- const staff=conversation.telegramReplyKeyboard(true);
+ const staff=conversation.telegramReplyKeyboard(true,null,'team');
  const flatten=k=>JSON.stringify(k);
  assert.match(flatten(client),/Asesoría solar/);
+ assert.equal(client.keyboard.flat().length,6);
+ assert.match(flatten(client),/Solicitudes y citas/);
+ assert.match(flatten(client),/Mi cuenta y seguimiento/);
+ assert.doesNotMatch(flatten(client),/Atención residencial|Mis cotizaciones|Crear cuenta/);
+ assert.match(flatten(conversation.telegramReplyKeyboard(false,null,'account')),/Crear cuenta/);
+ assert.doesNotMatch(flatten(conversation.telegramReplyKeyboard(false,null,'team')),/Agenda del equipo/);
  assert.doesNotMatch(flatten(client),/Agenda del equipo|Solicitudes pendientes|Recordatorios/,
    'Las sugerencias del personal no se ofrecen a chats no verificados');
  assert.match(flatten(staff),/Agenda del equipo hoy/);
