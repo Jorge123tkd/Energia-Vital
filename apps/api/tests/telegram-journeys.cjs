@@ -19,7 +19,7 @@ let linked=false,customerId='qa-customer',update=100,commercial=null,appointment
 const env={ENVIRONMENT:'production',DB:{
  prepare(sql){return {sql,args:[],bind(...args){this.args=args;return this},
  async all(){if(sql.includes('FROM customers WHERE telegram_customer_chat_id'))return {results:linked?[{id:customerId,name:'Cliente QA'}]:[]};return {results:[]}},
- async first(){if(sql.includes('FROM requests r JOIN request_intake'))return requests.get(this.args[0])?.owner===null&&requests.get(this.args[0])?.args[2]===this.args[1]?{id:this.args[0]}:null;if(sql.includes('FROM telegram_staff_links'))return null;if(sql.includes('FROM customers WHERE id='))return linked?{id:customerId,name:'Cliente QA'}:null;if(sql.includes('FROM requests r JOIN customers'))return requests.get(this.args[0])?.owner===customerId?{id:this.args[0]}:null;if(sql.includes('FROM appointments a JOIN customers'))return appointments.has(this.args[0])?{id:this.args[0]}:null;return null},
+ async first(){if(sql.includes('FROM requests r JOIN request_intake'))return requests.get(this.args[0])?.owner===null&&requests.get(this.args[0])?.args[2]===this.args[1]?{id:this.args[0]}:null;if(sql.includes('FROM telegram_staff_links'))return null;if(sql.includes('FROM customers WHERE id='))return linked?{id:customerId,name:'Cliente QA'}:null;if(sql.includes('FROM requests r JOIN customers'))return requests.get(this.args[0])?.owner===customerId?{id:this.args[0],title:'Solicitud QA',status:'pending'}:null;if(sql.includes('FROM appointments a JOIN customers'))return appointments.has(this.args[0])?{id:this.args[0]}:null;return null},
  async run(){if(sql.includes('INSERT INTO appointments')){assert.equal(this.args[5],customerId);appointments.set(this.args[0],this.args);return {meta:{changes:1}}}throw Error('Unexpected write '+sql)}}},
  async batch(stmts){for(const s of stmts){if(s.sql.includes('INSERT INTO requests')&&s.sql.includes('VALUES (?,NULL')){assert.equal(linked,false);if(!requests.has(s.args[0]))requests.set(s.args[0],{owner:null,args:s.args})}else if(s.sql.includes('INSERT INTO requests')){assert.equal(s.args[6],customerId);assert.equal(s.args[7],'555001');if(!requests.has(s.args[0]))requests.set(s.args[0],{owner:customerId,args:s.args})}else if(s.sql.includes('INSERT INTO request_intake'))intakes.set(s.args[0],s.args);else throw Error('Unexpected batch '+s.sql)}return stmts.map(()=>({meta:{changes:1}}))}
 }};
@@ -52,6 +52,13 @@ async function say(text){const r=await decide(env,'555001',text,null,'qa-thread'
  const id=commercial.id;const pending=await say('confirmar solicitud comercial');assert.match(pending.reply,/crea o vincula/i);assert.equal(commercial.id,id);assert.equal(requests.size,0);
  linked=true;assert.match((await say('confirmar solicitud comercial')).reply,/Solicitud registrada/);assert.equal(requests.size,1);assert.equal(intakes.get(id)[1],250000);assert.equal(intakes.get(id)[3],'CUP');
  assert.match((await say('confirmar solicitud comercial')).reply,/ya está registrada/);assert.equal(requests.size,1);
+ const previousCommercial=JSON.stringify(commercial);
+ assert.match((await say('seguimiento solicitud '+id)).reply,/no consta una cotización emitida/);
+ assert.equal(JSON.stringify(commercial),previousCommercial);
+ assert.match((await say('seguimiento solicitud otra-referencia')).reply,/No encontré esa solicitud en tu cuenta/);
+ linked=false;assert.match((await say('seguimiento solicitud '+id)).reply,/crea o vincula tu cuenta/i);linked=true;
+ console.log('PASS Telegram followup owner, guest protection and unchanged commercial draft');
+
 
  // The full natural answer is parsed once; the next response is the review, not another field prompt.
  commercial=null;linked=false;const requestsBeforeFull=requests.size;
