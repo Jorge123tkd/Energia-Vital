@@ -30,13 +30,6 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Obtener lockfile corregido de npm para revisión
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/studio-contract-center'
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          git diff -- package-lock.json
-          node -e "console.log('WS_LOCK_METADATA '+JSON.stringify(require('./package-lock.json').packages['node_modules/ws']))"
-          git restore -- package-lock.json
       - name: Instalar dependencias del monorepo
         run: npm ci
       - name: Bloquear configuración QA vinculada a recursos de producción
