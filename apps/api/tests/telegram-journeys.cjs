@@ -49,7 +49,9 @@ async function say(text){const r=await decide(env,'555001',text,null,'qa-thread'
  await say('respaldo solar y somos de Boyeros');assert.equal(commercial.stage,'kind');
  await say('privada');await say('Nombre: Empresa QA; contacto: María');await say('Forma de pago: transferencia; moneda: CUP; presupuesto: 2500 USD');
  assert.equal(commercial.stage,'review');assert.equal(requests.size,0);assert.equal(intakes.size,0);
- const id=commercial.id;const pending=await say('confirmar solicitud comercial');assert.match(pending.reply,/crea o vincula/i);assert.equal(commercial.id,id);assert.equal(requests.size,0);
+ const id=commercial.id;const pending=await say('confirmar solicitud comercial');assert.match(pending.reply,/¿Tienes WhatsApp/);assert.doesNotMatch(JSON.stringify(pending.replyMarkup),/Crear cuenta|Vincular cuenta/);assert.equal(commercial.id,id);assert.equal(requests.size,0);
+ const withoutWhatsapp=await say('No tengo WhatsApp');assert.equal(commercial.contactMode,'account');assert.match(JSON.stringify(withoutWhatsapp.replyMarkup),/Crear cuenta/);assert.match(JSON.stringify(withoutWhatsapp.replyMarkup),/Vincular cuenta/);assert.equal(commercial.id,id);assert.equal(requests.size,0);
+ assert.match((await say('continuar solicitud')).reply,/sin WhatsApp/);
  linked=true;assert.match((await say('confirmar solicitud comercial')).reply,/Solicitud registrada/);assert.equal(requests.size,1);assert.equal(intakes.get(id)[1],250000);assert.equal(intakes.get(id)[3],'CUP');
  assert.match((await say('confirmar solicitud comercial')).reply,/ya está registrada/);assert.equal(requests.size,1);
  const previousCommercial=JSON.stringify(commercial);
@@ -77,7 +79,7 @@ async function say(text){const r=await decide(env,'555001',text,null,'qa-thread'
  assert.doesNotMatch(fullAnswer.reply,/¿Cuál es el nombre|¿Qué presupuesto|¿Cómo prevén pagar|¿En qué municipio/);
  assert.equal(requests.size,requestsBeforeFull,'No request before explicit confirmation and identity/phone choice');
  const fullChoice=await say('confirmar solicitud comercial');
- assert.match(JSON.stringify(fullChoice.replyMarkup),/Dejar número de WhatsApp/);
+ assert.match(JSON.stringify(fullChoice.replyMarkup),/Sí, tengo WhatsApp/);
  assert.equal(requests.size,requestsBeforeFull);
 
  commercial=null;linked=true;await say('solicitar servicio');await say('Necesito reparar el inversor y estamos en Plaza');await say('vivienda');await say('Ana Pérez');await say('efectivo');await say('por definir');
@@ -87,10 +89,10 @@ async function say(text){const r=await decide(env,'555001',text,null,'qa-thread'
  assert.match((await say('enviar solicitud de cita')).reply,/pendiente de confirmación de los administradores de Bonaire/);assert.equal(appointments.size,1);assert.equal(appointment,null);
  linked=false;commercial=null;
  await say('Empresas y negocios');await say('respaldo solar y somos de Boyeros');await say('estatal');await say('Nombre: Entidad QA');await say('transferencia');await say('por definir');
- const choice=await say('confirmar solicitud comercial');assert.match(JSON.stringify(choice.replyMarkup),/Dejar número de WhatsApp/);assert.equal(requests.size,1);
- await say('dejar número de WhatsApp');assert.equal(commercial.contactMode,'name');await say('María Pérez');assert.equal(commercial.contactMode,'phone');
+ const choice=await say('confirmar solicitud comercial');assert.match(JSON.stringify(choice.replyMarkup),/Sí, tengo WhatsApp/);assert.equal(requests.size,1);
+ await say('Sí, tengo WhatsApp');assert.equal(commercial.contactMode,'phone');
  await say('123');assert.equal(requests.size,1);const guest=await say('55551234');assert.match(guest.reply,/72 horas/);assert.equal(requests.size,2);assert.equal(commercial.guestSubmitted,true);
- assert.match(requests.get(commercial.id).args[2],/Teléfono: \+5355551234/);assert.equal(requests.get(commercial.id).owner,null);
+ assert.match(requests.get(commercial.id).args[2],/Teléfono: \+5355551234/);assert.equal(requests.get(commercial.id).owner,null);assert.match(requests.get(commercial.id).args[2],/Persona de contacto: no indicada/);
  await say('confirmar solicitud comercial');assert.equal(requests.size,2);
  // Direct sector buttons must create a real draft, not a generic reply.
  const countBefore=requests.size;
@@ -99,8 +101,8 @@ async function say(text){const r=await decide(env,'555001',text,null,'qa-thread'
  await say('Necesito respaldo solar y estamos en Boyeros');
  await say('Nombre: Ana Pérez');await say('efectivo');await say('1000 USD');
  assert.equal(commercial.stage,'review');
- assert.match((await say('confirmar solicitud comercial')).reply,/número de WhatsApp/i);
- await say('dejar número de WhatsApp');assert.equal(commercial.contactMode,'phone');
+ assert.match((await say('confirmar solicitud comercial')).reply,/¿Tienes WhatsApp/i);
+ await say('sí');assert.equal(commercial.contactMode,'phone');
  await say('solicitar cita');assert.ok(appointment);assert.equal(commercial.contactMode,'phone');
  await say('mañana');await say('10:00');assert.ok(appointment.date&&appointment.time);
  await say('cancelar cita');assert.equal(appointment,null);assert.equal(requests.size,countBefore);
