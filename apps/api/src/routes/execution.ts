@@ -2,6 +2,7 @@ import {Hono} from 'hono';
 import type {Env} from '../types';
 import {requireAdminAuth} from '../middleware';
 import {deliveryRoutes} from './delivery';
+import {validateSurvey,surveyMaterialPlan} from '../residential-survey';
 export const executionRoutes=new Hono<{Bindings:Env;Variables:{user?:any}}>();
 executionRoutes.route('/delivery',deliveryRoutes);
 executionRoutes.use('*',requireAdminAuth);
@@ -18,7 +19,12 @@ async function state(env:Env,quoteId:string){
  const order=await env.DB.prepare('SELECT * FROM service_work_orders WHERE quote_id=?').bind(quoteId).first();
  const shortages=context.project_id?(await env.DB.prepare('SELECT s.*,i.name,i.unit FROM procurement_project_shortages s JOIN warehouse_items i ON i.id=s.item_id WHERE s.project_id=? ORDER BY i.name LIMIT 101').bind(context.project_id).all()).results||[]:[];
  const works=(await env.DB.prepare('SELECT w.id,w.work_date,w.status,w.estimated_minutes,b.name AS brigade_name FROM service_work_assignments a JOIN brigade_work w ON w.id=a.work_id JOIN brigades b ON b.id=w.brigade_id WHERE a.quote_id=? ORDER BY w.work_date,w.id LIMIT 101').bind(quoteId).all()).results||[];
- return {context,order,requirements:shortages.slice(0,100),requirements_truncated:shortages.length>100,works:works.slice(0,100),works_truncated:works.length>100};
+ const intake=await env.DB.prepare('SELECT customer_type FROM request_intake WHERE request_id=?').bind(context.request_id).first<{customer_type:string}>();
+ const residential=intake?.customer_type==='persona';
+ const saved=residential?await env.DB.prepare('SELECT revision,body_json FROM residential_survey_versions WHERE request_id=? ORDER BY revision DESC LIMIT 1').bind(context.request_id).first<{revision:number;body_json:string}>():null;
+ let survey=null;try{survey=saved?validateSurvey(JSON.parse(saved.body_json)):null}catch{}
+ const residential_plan=residential?{revision:saved?.revision??null,plan:survey?surveyMaterialPlan(survey):null}:null;
+ return {context,order,residential_plan,requirements:shortages.slice(0,100),requirements_truncated:shortages.length>100,works:works.slice(0,100),works_truncated:works.length>100};
 }
 executionRoutes.get('/:id',async c=>{const q=c.req.param('id')||'';if(!id(q))return c.json({error:'Referencia inválida'},400);const data=await state(c.env,q);return data?c.json(data):c.json({error:'Se requiere contrato firmado.'},409)});
 executionRoutes.post('/:id',async c=>{
@@ -29,6 +35,8 @@ executionRoutes.post('/:id',async c=>{
  const data=await state(c.env,q);if(!data?.context.project_id)return c.json({error:'Vincula primero el proyecto con la solicitud.'},409);
  const same=(r:any)=>r&&r.reference===b.reference.trim()&&r.scope===b.scope.trim()&&r.readiness_note===b.readiness_note.trim()&&r.material_mode===b.material_mode;
  if(data.order)return same(data.order)?c.json(data):c.json({error:'La orden ya está autorizada. Requiere revisión administrativa formal.'},409);
+ if(data.residential_plan){const plan=data.residential_plan.plan;if(!plan)return c.json({error:'Guarda y revisa el levantamiento residencial antes de autorizar la orden.'},409);if(plan.material_mode!==b.material_mode)return c.json({error:'El origen de materiales no coincide con el levantamiento residencial. Si Bonaire aporta equipos, registra sus necesidades y confirma la cobertura.'},409);}
+ if(b.material_mode==='warehouse'&&c.env.WAREHOUSE_ENABLED!=='true')return c.json({error:'Almacén no habilitado. No puede confirmarse suministro de Bonaire hasta verificar las existencias y reservas.'},503);
  try{await c.env.DB.prepare('INSERT INTO service_work_orders(quote_id,project_id,reference,scope,readiness_note,material_mode,approved_by,approved_at) VALUES(?,?,?,?,?,?,?,?)').bind(q,data.context.project_id,b.reference.trim(),b.scope.trim(),b.readiness_note.trim(),b.material_mode,c.var.user!.user_id,new Date().toISOString()).run()}
  catch(e){if(/constraint|service_work_order/i.test(String(e)))return c.json({error:'No se puede autorizar: contrato, materiales reservados o solicitud no disponibles.'},409);throw e}
  return c.json(await state(c.env,q),201);
