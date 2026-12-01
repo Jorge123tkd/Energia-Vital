@@ -138,7 +138,8 @@ assistantRoutes.post('/message', async c => {
     const availability=/^(?:horarios disponibles|disponibilidad de citas|disponibilidad de brigadas)(?:\s+(?:el|para))?\s+(\d{4}-\d{2}-\d{2})$/.exec(normalized);
     if(availability&&!safety)accountReply=await appointmentAvailability(c.env,availability[1]);
     if(accountReply!==null){
-      const replyId=crypto.randomUUID(),reply=accountReply+(draft&&draft.stage!=='submitted'?'\n\nTu borrador sigue guardado. Escribe «continuar solicitud» para retomarlo.':'');
+      const resumes=[...(draft&&draft.stage!=='submitted'?['«continuar solicitud»']:[]),...(solarState?['«continuar asesoría solar»']:[]),...(appointment?['«continuar cita»']:[]),...(diagnostic?['«continuar diagnóstico»']:[])];
+      const replyId=crypto.randomUUID(),reply=accountReply+(resumes.length?'\n\nTu avance sigue guardado. Para retomarlo escribe '+resumes.join(' o ')+'.':'');
       await DB.prepare("INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at) SELECT ?,id,'assistant',?,'service_request',?,? FROM assistant_sessions WHERE id=? AND customer_id=? AND channel='web'")
         .bind(replyId,reply,JSON.stringify({source:'account'}),now,sessionId,user.user_id).run();
       return c.json({session_id:sessionId,response:reply,source:'account',intent:'service_request',message_id:replyId,actions:solarState?[]:commercialDraftActions(draft)});
@@ -291,25 +292,17 @@ assistantRoutes.post('/message', async c => {
 
     // El asesoramiento guiado conserva el avance en D1 para esta conversación
     // y no depende de una respuesta probabilística del modelo de IA.
-    const row = await DB.prepare('SELECT context FROM assistant_sessions WHERE id = ? AND customer_id = ?')
-      .bind(sessionId, user.user_id).first<{ context: string }>();
-    let sessionContext: Record<string, any> = {};
-    try {
-      const parsed = JSON.parse(row?.context || '{}');
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) sessionContext = parsed;
-    } catch { /* contexto anterior malformado; iniciar limpio */ }
+    const sessionContext={...privateContext};
     const guided = action==='products'||action==='services'?{handled:false}:advanceSolarGuidance(action==='solar'&&solarState?'continuar asesoría solar':message, sessionContext.solar as SolarState | undefined);
     if (guided.handled && 'reply' in guided) {
       if (guided.state) sessionContext.solar = guided.state;
       else delete sessionContext.solar;
       const replyId = crypto.randomUUID();
-      await DB.batch([
-        DB.prepare('UPDATE assistant_sessions SET context = ?, updated_at = ? WHERE id = ? AND customer_id = ?')
-          .bind(JSON.stringify(sessionContext), new Date().toISOString(), sessionId, user.user_id),
-        DB.prepare(`INSERT INTO assistant_messages (id, session_id, role, content, intent, metadata, created_at)
-          VALUES (?, ?, 'assistant', ?, 'solar_advice', ?, ?)`)
-          .bind(replyId, sessionId, guided.reply, JSON.stringify({ source: 'guided' }), new Date().toISOString()),
-      ]);
+      const saved=await DB.prepare("UPDATE assistant_sessions SET context=?,updated_at=? WHERE id=? AND customer_id=? AND channel='web' AND context=?")
+        .bind(JSON.stringify(sessionContext),now,sessionId,user.user_id,stored.context).run();
+      if(!saved.meta?.changes)return c.json({error:'El estudio cambió en otra interacción. Actualiza la conversación antes de continuar.'},409);
+      await DB.prepare("INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at) SELECT ?,id,'assistant',?,'solar_advice',?,? FROM assistant_sessions WHERE id=? AND customer_id=? AND channel='web'")
+        .bind(replyId,guided.reply,JSON.stringify({source:'guided'}),now,sessionId,user.user_id).run();
       return c.json({ session_id: sessionId, response: guided.reply, source: 'guided', intent: 'solar_advice', message_id: replyId,actions:guided.state?[]:commercialDraftActions(draft) });
     }
 
