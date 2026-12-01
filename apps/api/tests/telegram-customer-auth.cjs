@@ -49,7 +49,8 @@ function signed(date=now,user={id:123456,is_bot:false}){
  assert.match(unsupported({...voice,message:{...voice.message,voice:undefined,photo:[]}}).reply,/8 MB/);
  const callback={update_id:999,callback_query:{id:'callback-test',data:'customer:create',from:{id:123456},message:{chat:{id:123456,type:'private'}}}};
  assert.equal(routeModule.exports.extractTelegramAccountCallback(callback).input.text,'crear cuenta');
- assert.equal(routeModule.exports.extractTelegramAccountCallback({...callback,callback_query:{...callback.callback_query,data:'customer:contact'}}).input.text,'dejar número de WhatsApp');
+ assert.equal(routeModule.exports.extractTelegramAccountCallback({...callback,callback_query:{...callback.callback_query,data:'customer:contact'}}).input.text,'Sí, tengo WhatsApp');
+ assert.equal(routeModule.exports.extractTelegramAccountCallback({...callback,callback_query:{...callback.callback_query,data:'customer:no-contact'}}).input.text,'No tengo WhatsApp');
  assert.equal(routeModule.exports.normalizeContactPhone('55551234'),'+5355551234');
  assert.equal(routeModule.exports.normalizeContactPhone('+1 787 555 0123'),'+17875550123');
  assert.equal(routeModule.exports.normalizeContactPhone('123'),null);
