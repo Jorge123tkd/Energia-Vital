@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from '../types';
 import { businessProposalReply, businessServiceReply, detectIntent, generateResponse, loadAssistantContext, isOutOfScopeMessage, OUT_OF_SCOPE_REPLY } from '../assistant-engine';
-import { advanceCommercialIntake, type CommercialDraft } from '../commercial-intake';
+import { advanceCommercialIntake, commercialDraftActions, commercialQuestionReply, resumeCommercialIntake, type CommercialDraft } from '../commercial-intake';
 import { parseRequestIntake } from '../request-intake';
 import { callAI } from '../assistant-ai';
 import { getUser, requireCustomerAuth } from '../middleware';
@@ -98,7 +98,12 @@ assistantRoutes.post('/message', async c => {
     if(!stored)return c.json({error:'Conversación no disponible'},409);
     let privateContext:Record<string,any>={};
     try{const parsed=JSON.parse(stored.context||'{}');if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))privateContext=parsed;}catch{}
-    const step=advanceCommercialIntake(message,(privateContext.commercial as CommercialDraft|undefined)||null,crypto.randomUUID());
+    const draft=(privateContext.commercial as CommercialDraft|undefined)||null;
+    // Questions about currency or unrelated topics must not be stored as customer details.
+    const policyAnswer=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:commercialQuestionReply(message);
+    const step=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:
+      policyAnswer?{draft,reply:policyAnswer+(draft&&draft.stage!=='submitted'?'\n\n'+resumeCommercialIntake(draft):'')}:
+      advanceCommercialIntake(message,draft,crypto.randomUUID());
     if(step){
       let reply=step.reply;
       const writes:D1PreparedStatement[]=[];
@@ -132,7 +137,7 @@ assistantRoutes.post('/message', async c => {
       await DB.prepare(`INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at)
         SELECT ?,id,'assistant',?,'service_request',?,? FROM assistant_sessions WHERE id=? AND customer_id=? AND channel='web'`)
         .bind(replyId,reply,JSON.stringify({source:'commercial_intake'}),now,sessionId,user.user_id).run();
-      return c.json({session_id:sessionId,response:reply,source:'commercial_intake',intent:'service_request',message_id:replyId});
+      return c.json({session_id:sessionId,response:reply,source:'commercial_intake',intent:'service_request',message_id:replyId,actions:commercialDraftActions(step.draft)});
     }
 
     // Propuestas comerciales antes del asesor solar/FAQ/IA, con historial privado del dueño.
@@ -140,7 +145,7 @@ assistantRoutes.post('/message', async c => {
       WHERE session_id = ? AND id != ? ORDER BY created_at DESC, rowid DESC LIMIT 10`)
       .bind(sessionId, messageId).all<{role:string;content:string}>();
     const history = (recentMessages || []).reverse();
-    const commercial = businessProposalReply(message, history);
+    const commercial = intent==='currency_exchange'||isOutOfScopeMessage(message)?null:businessProposalReply(message, history);
     if (commercial) {
       const replyId = crypto.randomUUID();
       await DB.prepare(`INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at)
@@ -149,7 +154,7 @@ assistantRoutes.post('/message', async c => {
       return c.json({session_id:sessionId,response:commercial,source:'commercial',intent:'business_proposal',message_id:replyId});
     }
 
-    const enterprise = businessServiceReply(message,history);
+    const enterprise = intent==='currency_exchange'||isOutOfScopeMessage(message)?null:businessServiceReply(message,history);
     if(enterprise){
       const replyId=crypto.randomUUID();
       await DB.prepare(`INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at)
@@ -172,7 +177,7 @@ assistantRoutes.post('/message', async c => {
     // Nunca permitir que la IA invente tasas ni que el catálogo reemplace la pregunta.
     if (intent === 'currency_exchange') {
       const rates = await getElToqueRates(c.env.ELTOQUE_API_TOKEN);
-      const reply = formatExchangeReply(rates);
+      const reply = formatExchangeReply(rates)+(draft&&draft.stage!=='submitted'?'\n\n'+resumeCommercialIntake(draft):'');
       const replyId = crypto.randomUUID();
       const source = rates ? 'eltoque' : 'eltoque_unavailable';
       await DB.prepare(`INSERT INTO assistant_messages (id, session_id, role, content, intent, metadata, created_at)
@@ -230,10 +235,11 @@ assistantRoutes.post('/message', async c => {
 assistantRoutes.get('/session/:id/messages', async c => {
   const user = getUser(c)!;
   const session = c.req.param('id');
-  const existing = await c.env.DB.prepare("SELECT id FROM assistant_sessions WHERE id = ? AND customer_id = ? AND channel = 'web'")
-    .bind(session, user.user_id).first();
+  const existing = await c.env.DB.prepare("SELECT id,context FROM assistant_sessions WHERE id = ? AND customer_id = ? AND channel = 'web'")
+    .bind(session, user.user_id).first<{id:string;context:string}>();
   if (!existing) return c.json({ error: 'Conversación no encontrada' }, 404);
   const { results } = await c.env.DB.prepare('SELECT id, role, content, intent, created_at FROM assistant_messages WHERE session_id = ? ORDER BY created_at')
     .bind(session).all();
-  return c.json({ session_id: session, messages: results ?? [] });
+  let actions:string[]=[];try{actions=commercialDraftActions(JSON.parse(existing.context||'{}').commercial)}catch{}
+  return c.json({ session_id: session, messages: results ?? [],actions });
 });
