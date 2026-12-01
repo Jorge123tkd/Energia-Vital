@@ -518,3 +518,21 @@ test('customer contracts are project scoped and require administrator approval',
  assert.match(component,/ServiceContract/);
  assert.match(read('src/components/ServiceContract.svelte'),/Enviar contrato al cliente/);
 });
+
+test('engineering startup downloads bounded parallel groups and reports verified progress',async()=>{
+ const {pack,transport,createCache}=await import('../src/lib/engineering-assets.js');
+ const source={projects:Array.from({length:9},(_,i)=>({image:'data:image/png;base64,'+Buffer.from('fixture-'+i).toString('base64')}))};
+ const packed=await pack(source),progress=[];let active=0,peak=0,calls=0;
+ const cache=createCache();
+ const sync=transport(async(method,path)=>{
+  if(path==='/manifest')return {snapshot:packed.snapshot,rev:'one'};
+  active++;peak=Math.max(peak,active);calls++;
+  await new Promise(resolve=>setTimeout(resolve,5));active--;
+  return {data:packed.assets.get(path.split('/').at(-1))};
+ },{cache,onProgress:(done,total)=>progress.push([done,total])});
+ assert.deepEqual((await sync('GET')).snapshot,source);
+ assert.equal(peak,4);assert.equal(calls,9);assert.deepEqual(progress,[[0,9],[4,9],[8,9],[9,9]]);
+ assert.deepEqual((await sync('GET')).snapshot,source);assert.equal(calls,9);
+ const bad=transport(async(method,path)=>path==='/manifest'?{snapshot:packed.snapshot,rev:'one'}:{data:'data:image/png;base64,QQ=='});
+ await assert.rejects(()=>bad('GET'),/Integridad/);
+});
