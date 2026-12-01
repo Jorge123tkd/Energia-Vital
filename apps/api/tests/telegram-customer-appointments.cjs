@@ -39,3 +39,29 @@ assert.equal(bounds('2027-02-30'),null);
 assert.equal((Date.parse(bounds('2027-03-14').end)-Date.parse(bounds('2027-03-14').start))/3600000,23);
 assert.equal((Date.parse(bounds('2027-11-07').end)-Date.parse(bounds('2027-11-07').start))/3600000,25);
 console.log('PASS civil day boundaries in Cuba including both DST transitions');
+
+const {requestCustomerAppointment,appointmentAvailability}=mod.exports;
+const linkedDraft=advance('solicitar cita para solicitud req-qa',null,at);
+assert.equal(linkedDraft.draft.requestId,'req-qa');
+assert.equal(advance('cita sin vincular',linkedDraft.draft,at).draft.requestId,undefined);
+assert.equal(advance('mañana a las 10',linkedDraft.draft,at).draft.requestId,'req-qa');
+(async()=>{
+ let saved=false,writes=0,owned=true,free=1,active=1;
+ const env={DB:{prepare(sql){return {bind(...args){return {
+  first:async()=>sql.includes('FROM appointments a JOIN customers')?(saved?{id:'web-cita-qa'}:null):sql.includes('FROM requests r JOIN customers')?(owned?{id:'req-qa',title:'QA'}:null):sql.includes('FROM brigades b')?{active,free}:null,
+  all:async()=>({results:[{starts_at:'2027-01-20T13:00:00.000Z',ends_at:'2027-01-20T14:00:00.000Z'}]}),
+  run:async()=>{assert.match(sql,/JOIN requests r ON r.customer_id=c.id AND r.id=\?/);assert.match(sql,/'pending'/);assert.equal(args[5],'req-qa');assert.equal(args[6],'customer');writes++;saved=true;return {meta:{changes:1}};}
+ }}}}}};
+ const reply=await appointmentAvailability(env,'2027-01-20',at);
+ assert.match(reply,/09:00/);assert.doesNotMatch(reply,/08:00/);assert.match(reply,/No es una reserva/);
+ free=0;assert.match(await appointmentAvailability(env,'2027-01-20',at),/ocupada/);
+ active=0;assert.match(await appointmentAvailability(env,'2027-01-20',at),/No puedo confirmar/);
+ owned=false;
+ assert.match(await requestCustomerAppointment(env,'customer','web-cita-qa','confirmar cita 2027-01-20 10:00','req-qa'),/No encontré/);
+ assert.equal(writes,0);
+ owned=true;
+ assert.match(await requestCustomerAppointment(env,'customer','web-cita-qa','confirmar cita 2027-01-20 10:00','req-qa'),/Pendiente de aprobación/);
+ assert.match(await requestCustomerAppointment(env,'customer','web-cita-qa','confirmar cita 2027-01-20 10:00','req-qa'),/ya se solicitó/);
+ assert.equal(writes,1);
+ console.log('PASS owned appointment link, stable web confirmation, busy brigade and calendar capacity without private data');
+})().catch(e=>{console.error(e);process.exitCode=1});
