@@ -117,7 +117,7 @@ contractRoutes.post('/:id/approve',async c=>{
  if(!b||Object.keys(b).some(k=>!['review_note','reviewed','revision','expected_edit_token'].includes(k))||b.reviewed!==true||!Number.isSafeInteger(b.revision)||!str(b.review_note,15,900))return c.json({error:'Confirma la revisión jurídica y administrativa del contenido.'},400);
  const old=await read(c.env,quoteId);
  if(old.approved)return old.approved.revision===b.revision&&old.approved.review_note===b.review_note.trim()?c.json(old):c.json({error:'Ya existe una aprobación.'},409);
- if(old.draft?.revision!==b.revision||(old.draft.updated_at&&old.draft.edit_token!==b.expected_edit_token))return c.json({error:'Revisa la última versión del borrador.'},409);
+ if(!old.draft||old.draft.revision!==b.revision||(old.draft.updated_at&&old.draft.edit_token!==b.expected_edit_token))return c.json({error:'Revisa la última versión del borrador.'},409);
  try{const result=await c.env.DB.prepare('INSERT INTO service_contract_approvals(quote_id,revision,review_note,approved_by,approved_at,approved_cuba_date) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM service_contract_drafts WHERE quote_id=? AND revision=? AND COALESCE(updated_at,created_at)=?)').bind(quoteId,b.revision,b.review_note.trim(),c.var.user!.user_id,new Date().toISOString(),cubaToday(),quoteId,b.revision,old.draft.edit_token).run();if(!result.meta.changes)return c.json({error:'El borrador cambió antes de aprobar.'},409)}catch(e){if(conflict(e))return c.json({error:'No se pudo aprobar la revisión actual.'},409);throw e}
  return c.json(await read(c.env,quoteId),201);
 });
