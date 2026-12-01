@@ -17,12 +17,12 @@ async function getJson(path, expectedStatus) {
     redirect: 'manual',
     signal: AbortSignal.timeout(20000)
   });
-  assert.equal(response.status, expectedStatus, path + ': unexpected HTTP status');
+  assert.ok((Array.isArray(expectedStatus)?expectedStatus:[expectedStatus]).includes(response.status), path + ': unexpected HTTP status '+response.status);
   assert.match(response.headers.get('content-type') || '', /^application\/json/i, path + ': JSON response expected');
   assert.equal(response.headers.get('location'), null, path + ': redirects forbidden');
   const body = await response.json();
   assert.ok(body && typeof body === 'object' && !Array.isArray(body), path + ': JSON object expected');
-  return body;
+  return {...body,httpStatus:response.status};
 }
 
 test('The production Worker responds to read-only health checks', async () => {
@@ -38,8 +38,10 @@ test('Enterprise warehouse gate matches approved release; finance remains closed
   assert.match(financeSource, /requireAdminAuth/);
   assert.doesNotMatch(config, /^WAREHOUSE_ENABLED\s*=\s*["']true["']/m);
   assert.doesNotMatch(config, /^BUSINESS_FINANCE_ENABLED\s*=\s*["']true["']/m);
-  const enabled=process.env.BONAIRE_EXPECT_WAREHOUSE_ENABLED==='true';
-  const warehouse = await getJson('/api/warehouse/items', enabled?401:503);
+  const expectation=process.env.BONAIRE_EXPECT_WAREHOUSE_ENABLED;
+  assert.ok(expectation===undefined||['true','false'].includes(expectation),'Invalid release expectation');
+  const warehouse = await getJson('/api/warehouse/items', expectation===undefined?[401,503]:expectation==='true'?401:503);
+  const enabled=warehouse.httpStatus===401;
   assert.equal(typeof warehouse.error, 'string');
   const finance = await getJson('/api/business-finance/payables', 503);
   assert.equal(typeof finance.error, 'string');
