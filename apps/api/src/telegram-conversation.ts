@@ -31,7 +31,7 @@ export function classifyTelegramMessage(input:string):TelegramAction {
     return 'history';
   if(/^(?:desvincular|desvincular equipo|desvincular mi cuenta|quitar vinculo del equipo|desconectar mi telegram del equipo)$/.test(s))
     return 'unlink';
-  if(/^(?:vincular|vincular equipo|vincular mi cuenta|soy del equipo|soy trabajador de bonaire|soy administrador de bonaire|trabajo en bonaire|acceso del personal|acceso al equipo)$/.test(s))
+  if(/^(?:vincular equipo|vincular cuenta de personal|soy del equipo|soy trabajador de bonaire|soy administrador de bonaire|trabajo en bonaire|acceso del personal|acceso al equipo)$/.test(s))
     return 'link-help';
 
   // Las preferencias de recordatorios son cambios de estado: exigir intención explícita.
@@ -61,10 +61,10 @@ export function classifyTelegramMessage(input:string):TelegramAction {
       /\b(?:pendientes|por atender)\b.*\b(?:solicitudes|tickets)\b/.test(s))
     return 'pending';
 
-  if(/^(?:crear cuenta|mi cuenta|registrarme|vincular cuenta existente|registro de cliente)$/.test(s))return 'customer-account';
+  if(/^(?:crear cuenta|mi cuenta|registrarme|vincular|vincular mi cuenta|vincular cuenta|vincular cuenta existente|registro de cliente)$/.test(s))return 'customer-account';
   if(/^(?:mis solicitudes|mis expedientes|estado de mi solicitud|estado de mi expediente|mis proyectos)$/.test(s))return 'customer-requests';
   if(/^(?:mis citas|consultar mis citas)$/.test(s))return 'customer-appointments';
-  if(/^(?:empresa|empresas|negocio|negocios|atencion a empresas|empresas y negocios|proyecto empresarial|servicios para empresas|soy una empresa|somos una mipyme|somos una empresa estatal)$/.test(s))
+  if(/^(?:atencion estatal|atencion privada|empresa|empresas|negocio|negocios|atencion a empresas|empresas y negocios|proyecto empresarial|servicios para empresas|soy una empresa|somos una mipyme|somos una empresa estatal)$/.test(s))
     return 'business-services';
   if(/^(?:proveedores|proveedor|proveedores y alianzas|alianzas|alianza comercial|ser proveedor|quiero ser proveedor|distribuidor|distribucion en cuba|colaboracion comercial)$/.test(s))
     return 'business-partner';
@@ -74,7 +74,7 @@ export function classifyTelegramMessage(input:string):TelegramAction {
     return 'products';
   if(/^(?:servicios|ver servicios|que servicios ofrecen|que servicios tienen)$/.test(s))
     return 'services';
-  if(/^(?:solicitar servicio|quiero solicitar servicio|pedir servicio|necesito una reparacion|quiero una visita tecnica|registrar solicitud)$/.test(s))
+  if(/^(?:atencion residencial|solicitar servicio|quiero solicitar servicio|pedir servicio|necesito una reparacion|quiero una visita tecnica|registrar solicitud)$/.test(s))
     return 'request-service';
   if(/^(?:(?:quiero|quisiera|deseo|necesito|me gustaria) )?(?:hablar con una persona|hablar con asesor|hablar con un asesor|hablar con alguien|hablar con humano|hablar con un gestor|hablar con gestor|hablar con un comercial|hablar con ventas|contactar con un gestor|contactar al equipo|necesito atencion humana|atencion humana|atencion al cliente|contacto|gestor comercial|whatsapp de los gestores)$/.test(s))
     return 'human';
@@ -130,12 +130,16 @@ export function telegramReplyKeyboard(
     ?keyboard([
       ['📅 Agenda del equipo hoy','📆 Agenda del equipo mañana'],
       ['📋 Solicitudes pendientes','🔔 Recordatorios'],
-      ['🏢 Empresas y negocios','🤝 Proveedores y alianzas'],
+      ['🏠 Atención residencial','🏢 Atención estatal'],
+      ['🏪 Atención privada','🤝 Proveedores y alianzas'],
+      ['🏢 Empresas y negocios'],
       ['☀️ Asesoría solar','🛍️ Ver productos'],
       ['🛠️ Servicios','✏️ Nuevo chat']
     ])
     :keyboard([
-      ['🏢 Empresas y negocios','🤝 Proveedores y alianzas'],
+      ['🏠 Atención residencial','🏢 Atención estatal'],
+      ['🏪 Atención privada','🤝 Proveedores y alianzas'],
+      ['🏢 Empresas y negocios'],
       ['☀️ Asesoría solar','🛍️ Ver productos'],
       ['🛠️ Servicios','🧾 Solicitar servicio'],
       ['👤 Mi cuenta','📂 Mis solicitudes'],
