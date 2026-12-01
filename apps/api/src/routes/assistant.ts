@@ -5,6 +5,9 @@ import { advanceCommercialIntake, commercialDraftActions, commercialQuestionRepl
 import { parseRequestIntake } from '../request-intake';
 import { callAI } from '../assistant-ai';
 import { getUser, requireCustomerAuth } from '../middleware';
+import { issuedCustomerQuotes } from '../customer-quotes';
+import { humanWhatsAppReply } from '../telegram-human-contact';
+import { classifyTelegramMessage } from '../telegram-conversation';
 import { rateLimited } from '../rate-limit';
 import { advanceSolarGuidance, type SolarState } from '../solar-guidance';
 import { getElToqueRates, formatExchangeReply } from '../exchange-rates';
@@ -99,9 +102,37 @@ assistantRoutes.post('/message', async c => {
     let privateContext:Record<string,any>={};
     try{const parsed=JSON.parse(stored.context||'{}');if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))privateContext=parsed;}catch{}
     const draft=(privateContext.commercial as CommercialDraft|undefined)||null;
+    const action=classifyTelegramMessage(message);
+    const normalized=message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    let accountReply:string|null=null;
+    const labels:Record<string,string>={pending:'Pendiente',quoted:'Presupuestada',approved:'Aprobada',scheduled:'Programada',completed:'Completada',cancelled:'Cancelada',confirmed:'Confirmada',in_progress:'En proceso'};
+    if(action==='customer-requests'||action==='customer-appointments'){
+      const isRequests=action==='customer-requests';
+      const {results}=await DB.prepare(isRequests
+        ?"SELECT r.id,r.title,r.status,r.created_at AS date FROM requests r JOIN customers c ON c.id=r.customer_id WHERE c.id=? AND c.is_active=1 ORDER BY r.created_at DESC LIMIT 10"
+        :"SELECT a.id,a.title,a.status,a.starts_at AS date FROM appointments a JOIN customers c ON c.id=a.customer_id WHERE c.id=? AND c.is_active=1 ORDER BY a.starts_at DESC LIMIT 10")
+        .bind(user.user_id).all<{id:string;title:string;status:string;date:string}>();
+      accountReply=results?.length?(isRequests?'Tus últimas solicitudes:':'Tus últimas citas:')+'\n\n'+results.map(x=>x.title+' · '+(labels[x.status]||x.status)+'\nReferencia: '+x.id).join('\n\n'):'Todavía no tienes registros en esta sección.';
+    }else if(/^(?:mis cotizaciones|mis presupuestos|ver cotizaciones)$/.test(normalized)){
+      const quotes=await issuedCustomerQuotes(c.env,user.user_id);
+      accountReply=quotes.length?'Tus cotizaciones emitidas:\n\n'+quotes.slice(0,8).map(q=>q.title+'\nUSD '+(q.total_cents/100).toFixed(2)+' · Vigencia: '+q.valid_until+'\nReferencia: '+q.id).join('\n\n'):'Todavía no tienes cotizaciones emitidas.';
+    }else if(action==='human'){
+      const contact=await humanWhatsAppReply(DB);
+      accountReply=contact.reply+(contact.buttons.length?'\n\n'+contact.buttons.map(b=>b.text+': '+b.url).join('\n'):'');
+    }else if(action==='customer-account'){
+      accountReply='Puedes gestionar tus datos y vincular Telegram en tu perfil: https://bnergiv.com/perfil';
+    }else if(/^(?:solicitar cita|solicitar visita tecnica|quiero una cita)$/.test(normalized)){
+      accountReply='Utiliza «Solicitar visita técnica» debajo del chat para elegir el horario y enviar la solicitud. No se ha registrado una cita en esta conversación.';
+    }
+    if(accountReply!==null){
+      const replyId=crypto.randomUUID(),reply=accountReply+(draft&&draft.stage!=='submitted'?'\n\nTu borrador sigue guardado. Escribe «continuar solicitud» para retomarlo.':'');
+      await DB.prepare("INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at) SELECT ?,id,'assistant',?,'service_request',?,? FROM assistant_sessions WHERE id=? AND customer_id=? AND channel='web'")
+        .bind(replyId,reply,JSON.stringify({source:'account'}),now,sessionId,user.user_id).run();
+      return c.json({session_id:sessionId,response:reply,source:'account',intent:'service_request',message_id:replyId,actions:commercialDraftActions(draft)});
+    }
     // Questions about currency or unrelated topics must not be stored as customer details.
     const policyAnswer=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:commercialQuestionReply(message);
-    const step:CommercialStep|null=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:
+    const step:CommercialStep|null=intent==='currency_exchange'||isOutOfScopeMessage(message)||action==='products'||action==='services'||action==='solar'?null:
       policyAnswer?{draft,reply:policyAnswer+(draft&&draft.stage!=='submitted'?'\n\n'+resumeCommercialIntake(draft):'')}:
       advanceCommercialIntake(message,draft,crypto.randomUUID());
     if(step){
@@ -145,7 +176,7 @@ assistantRoutes.post('/message', async c => {
       WHERE session_id = ? AND id != ? ORDER BY created_at DESC, rowid DESC LIMIT 10`)
       .bind(sessionId, messageId).all<{role:string;content:string}>();
     const history = (recentMessages || []).reverse();
-    const commercial = intent==='currency_exchange'||isOutOfScopeMessage(message)?null:businessProposalReply(message, history);
+    const commercial = intent==='currency_exchange'||isOutOfScopeMessage(message)||action==='products'||action==='services'||action==='solar'?null:businessProposalReply(message, history);
     if (commercial) {
       const replyId = crypto.randomUUID();
       await DB.prepare(`INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at)
@@ -154,7 +185,7 @@ assistantRoutes.post('/message', async c => {
       return c.json({session_id:sessionId,response:commercial,source:'commercial',intent:'business_proposal',message_id:replyId});
     }
 
-    const enterprise = intent==='currency_exchange'||isOutOfScopeMessage(message)?null:businessServiceReply(message,history);
+    const enterprise = intent==='currency_exchange'||isOutOfScopeMessage(message)||action==='products'||action==='services'||action==='solar'?null:businessServiceReply(message,history);
     if(enterprise){
       const replyId=crypto.randomUUID();
       await DB.prepare(`INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at)
@@ -195,8 +226,8 @@ assistantRoutes.post('/message', async c => {
       const parsed = JSON.parse(row?.context || '{}');
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) sessionContext = parsed;
     } catch { /* contexto anterior malformado; iniciar limpio */ }
-    const guided = advanceSolarGuidance(message, sessionContext.solar as SolarState | undefined);
-    if (guided.handled) {
+    const guided = action==='products'||action==='services'?{handled:false}:advanceSolarGuidance(message, sessionContext.solar as SolarState | undefined);
+    if (guided.handled && 'reply' in guided) {
       if (guided.state) sessionContext.solar = guided.state;
       else delete sessionContext.solar;
       const replyId = crypto.randomUUID();
