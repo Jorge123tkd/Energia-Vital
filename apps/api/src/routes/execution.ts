@@ -36,7 +36,7 @@ executionRoutes.post('/:id',async c=>{
  const same=(r:any)=>r&&r.reference===b.reference.trim()&&r.scope===b.scope.trim()&&r.readiness_note===b.readiness_note.trim()&&r.material_mode===b.material_mode;
  if(data.order)return same(data.order)?c.json(data):c.json({error:'La orden ya está autorizada. Requiere revisión administrativa formal.'},409);
  if(data.residential_plan){const plan=data.residential_plan.plan;if(!plan)return c.json({error:'Guarda y revisa el levantamiento residencial antes de autorizar la orden.'},409);if(plan.material_mode!==b.material_mode)return c.json({error:'El origen de materiales no coincide con el levantamiento residencial. Si Bonaire aporta equipos, registra sus necesidades y confirma la cobertura.'},409);}
- if(b.material_mode==='warehouse'&&c.env.WAREHOUSE_ENABLED!=='true')return c.json({error:'Almacén no habilitado. No puede confirmarse suministro de Bonaire hasta verificar las existencias y reservas.'},503);
+ if(data.residential_plan&&b.material_mode==='warehouse'&&c.env.WAREHOUSE_ENABLED!=='true')return c.json({error:'Almacén no habilitado. No puede confirmarse suministro de Bonaire hasta verificar las existencias y reservas.'},503);
  try{await c.env.DB.prepare('INSERT INTO service_work_orders(quote_id,project_id,reference,scope,readiness_note,material_mode,approved_by,approved_at) VALUES(?,?,?,?,?,?,?,?)').bind(q,data.context.project_id,b.reference.trim(),b.scope.trim(),b.readiness_note.trim(),b.material_mode,c.var.user!.user_id,new Date().toISOString()).run()}
  catch(e){if(/constraint|service_work_order/i.test(String(e)))return c.json({error:'No se puede autorizar: contrato, materiales reservados o solicitud no disponibles.'},409);throw e}
  return c.json(await state(c.env,q),201);
