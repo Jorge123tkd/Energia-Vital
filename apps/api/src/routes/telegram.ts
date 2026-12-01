@@ -251,7 +251,7 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   // Otherwise a previously started appointment owns its date/time replies.
   const switchCommercial=action==='request-service'||action==='business-services'||action==='business-partner'||startCommercialIntake(text)||/^(?:confirmar solicitud(?: comercial)?|enviar solicitud|cancelar borrador)$/i.test(text);
   const appointmentCommand=/^(?:solicitar|pedir|reservar|agendar|confirmar|cancelar) cita\b|^(?:quiero|quisiera|necesito) (?:una cita|(?:reservar|pedir|solicitar|agendar|programar|hacer) (?:una )?cita)\b/i.test(text);
-  const visit=switchCommercial||(!appointmentCommand&&(prior?.contactMode==='name'||prior?.contactMode==='phone'))?null:advanceAppointmentDraft(text,appointment);
+  const visit=switchCommercial||(!appointment&&!appointmentCommand&&(prior?.contactMode==='name'||prior?.contactMode==='phone'))?null:advanceAppointmentDraft(text,appointment);
   if(visit){
     if(visit.submit){
       if(!customer)return {reply:'Tu horario está guardado. Crea o vincula tu cuenta para enviar la cita; después escribe «confirmar cita».',appointment:visit.draft,replyMarkup:accountButton,skipHistory:true};
