@@ -15,7 +15,7 @@
  let attachmentCache=createCache();
  let closeAction:'exit'|'logout'='exit',closeTimer:ReturnType<typeof setTimeout>|undefined;
  function finishClose(){const action=closeAction;close();if(action==='logout')void onLogout();else onExit()}
- const names:Record<string,string>={residential:'Gestión comercial residencial',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
+ const names:Record<string,string>={residential:'Gestión comercial residencial',contracts:'Contratos con clientes',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
  const route='/api/studio/v1/engineering';
  type EngineeringRequest=(method:string,suffix:string,payload?:unknown)=>Promise<any>;
  const auth=()=>({Authorization:'Bearer '+token});
@@ -92,7 +92,7 @@
    if(data.type==='studio-navigation'){
     if(reportOutput)return;
     if(data.section==='exit'||data.section==='logout'){requestClose(data.section);return}
-    if(data.section==='residential'){if(account.role!=='admin'||typeof data.projectId!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(data.projectId))return;commercialProject=data.projectId;section='residential';workspaceError='';return}
+    if(data.section==='residential'||data.section==='contracts'){if(account.role!=='admin'||typeof data.projectId!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(data.projectId))return;commercialProject=data.projectId;section=data.section;workspaceError='';return}
     if(data.section==='engineering'||Object.hasOwn(names,data.section)){commercialProject='';section=data.section;workspaceError='';if(section!=='engineering')void onBusinessOpen?.(section)}
     return;
    }
