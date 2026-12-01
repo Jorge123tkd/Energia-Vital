@@ -653,6 +653,11 @@ async function invalidJson(name, route, method, rawBody, expected, token, setupK
     '/api/quotes/requests/'+created.id,'GET',null,staffToken);
   assert.equal(checkedQuote.versions[0].status,'approved_internal');
   assert.equal(checkedQuote.versions[0].reviewed_by_email,adminEmail);
+  const fakeContractPdf={revision:1,reviewed:true,pdf:'JVBERi0xLjQK'};
+  await request('Customer cannot publish contracts','/api/quotes/contracts/'+quoteV2.id+'/send','POST',fakeContractPdf,at,401);
+  await request('Staff cannot publish contracts','/api/quotes/contracts/'+quoteV2.id+'/send','POST',fakeContractPdf,staffToken,403);
+  await request('Admin cannot send an unapproved contract','/api/quotes/contracts/'+quoteV2.id+'/send','POST',fakeContractPdf,adminToken,409);
+
   const newDraft=await request('Approved version can be revised in a NEW draft',
     '/api/quotes/requests/'+created.id+'/versions','POST',
     {...quotationBody,expected_latest_id:quoteV2.id,
