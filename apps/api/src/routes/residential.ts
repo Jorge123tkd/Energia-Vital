@@ -2,6 +2,7 @@ import {Hono} from 'hono';
 import type {Env} from '../types';
 import {requireStaffAuth,requireAdminAuth} from '../middleware';
 import {validateSurvey,surveyQuote} from '../residential-survey';
+import {linkStudioProject} from './warehouse';
 export const residentialRoutes=new Hono<{Bindings:Env;Variables:{user?:any}}>();
 residentialRoutes.use('*',requireStaffAuth);
 residentialRoutes.use('*',async(c,next)=>{
@@ -10,11 +11,12 @@ residentialRoutes.use('*',async(c,next)=>{
  await next();
 });
 const validId=(id:unknown):id is string=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id);
+residentialRoutes.post('/project/:id/link',requireAdminAuth,c=>linkStudioProject(c,true));
 residentialRoutes.get('/project/:id',requireAdminAuth,async c=>{
  const id=c.req.param('id');if(!validId(id))return c.json({error:'Proyecto inválido'},400);
  const includeClosed=c.req.query('include_closed')==='1';
  const link=await c.env.DB.prepare("SELECT l.request_id,r.title,r.status,ri.customer_type FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id LEFT JOIN request_intake ri ON ri.request_id=r.id WHERE l.project_id=?"+(includeClosed?'':" AND r.status NOT IN ('cancelled','completed')")).bind(id).first();
- if(!link)return c.json({error:'Vincula primero el proyecto con una solicitud comercial activa desde Almacén y compras.'},404);
+ if(!link)return c.json({error:'Vincula primero el proyecto con su solicitud comercial.'},404);
  return c.json(link);
 });
 residentialRoutes.get('/requests/:id',async c=>{
