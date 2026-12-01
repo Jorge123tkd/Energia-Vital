@@ -68,7 +68,7 @@ export async function requestCustomerAppointment(env:Env,customerId:string,id:st
  .bind(id,starts.toISOString(),ends.toISOString(),now.toISOString(),now.toISOString(),...(link?[requestId]:[]),...actorArgs,ends.toISOString(),starts.toISOString()).run();
  if(!result.meta?.changes){
   const saved=await env.DB.prepare("SELECT a.id FROM appointments a JOIN customers c ON c.id=a.customer_id WHERE a.id=? AND "+owner).bind(id,...actorArgs).first();
-  return saved?'Esta cita ya se solicitó. Referencia: '+id+'. Consulta «mis citas» para conocer el estado actualizado; la confirmación corresponde al personal autorizado desde el panel de administración.':'No se pudo registrar la solicitud para ese horario. Comprueba tu cuenta o elige otra fecha.';
+  return saved?'Esta cita ya se solicitó. Referencia: '+id+'. Consulta «mis citas» para conocer el estado actualizado; la confirmación corresponde al personal autorizado desde el panel de administración.':'No se pudo registrar la solicitud para ese horario. Una cita pendiente o confirmada bloquea ese intervalo hasta que se cancele. Comprueba tu cuenta o elige otro horario.';
  }
  return 'Cita solicitada para '+match[1]+' (hora de Cuba). Pendiente de aprobación; no es una visita confirmada. Referencia: '+id+'. '+APPOINTMENT_APPROVAL_NOTICE+(link?' Solicitud asociada: '+link.id+'.':'');
 }
