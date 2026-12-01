@@ -1542,6 +1542,11 @@ async function invalidJson(name, route, method, rawBody, expected, token, setupK
   await request('Pending appointment blocks another customer immediately','/api/private/appointments','POST',appointment,bt,409);
   const overlap={...appointment,starts_at:new Date(starts.getTime()+30*60000).toISOString(),ends_at:new Date(starts.getTime()+90*60000).toISOString()};
   await request('Pending appointment blocks partial overlap','/api/private/appointments','POST',overlap,bt,409);
+  const cubaParts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Havana',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(starts).map(p=>[p.type,p.value]));
+  const localSlot=cubaParts.year+'-'+cubaParts.month+'-'+cubaParts.day+' '+cubaParts.hour+':'+cubaParts.minute;
+  const crossChannel=await request('Assistant respects pending appointment created by web form','/api/assistant/message','POST',{message:'confirmar cita '+localSlot},bt);
+  assert.match(crossChannel.response,/Una cita pendiente o confirmada bloquea ese intervalo/);
+
   const appSearch=await request('Staff finds appointment by ID and page',
     '/api/admin-customers/appointments?q='+encodeURIComponent(booked.id)+'&page=1&page_size=20',
     'GET',null,staffToken);
