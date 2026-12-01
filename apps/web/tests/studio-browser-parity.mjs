@@ -229,7 +229,7 @@ try{
   if(p==='/api/admin-customers/requests'&&method==='GET'){assert.equal(url.searchParams.get('customer_type'),'persona');return reply({requests:[{id:'r1',title:'Solicitud original QA',customer_type:'persona',status:'pending',customer_name:'Vivienda QA'}],total:1})}
   if(p==='/api/admin-customers/requests'&&method==='POST'){created++;return reply({id:'unexpected'},201)}
   if(p==='/api/studio/v1/projects'&&method==='POST'){registered++;assert.equal(request.postDataJSON().id,'p1');return reply({id:'p1'},registered===1?201:409)}
-  if(p==='/api/warehouse/projects/p1/link'&&method==='POST'){linkAttempts++;assert.equal(request.postDataJSON().requestId,'r1');if(linkAttempts===1)return reply({error:'Fallo temporal QA'},503);link='r1';return reply({link:{request_id:link,project_id:'p1'}},201)}
+  if(p==='/api/quotes/residential/project/p1/link'&&method==='POST'){linkAttempts++;assert.equal(request.postDataJSON().requestId,'r1');if(linkAttempts===1)return reply({error:'Fallo temporal QA'},503);link='r1';return reply({link:{request_id:link,project_id:'p1'}},201)}
   return reply({error:'Ruta de expediente QA no simulada'},404);
  });
  const residentialUrl='http://127.0.0.1:5173/tests/fixtures/studio-parity.html?commercial=residential';
