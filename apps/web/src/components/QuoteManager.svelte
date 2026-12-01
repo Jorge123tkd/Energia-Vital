@@ -12,9 +12,9 @@
     delivery_terms:string|null;warranty_terms:string|null;payment_terms:string|null;
     stock_notes:string|null;tax_notes:string|null;freight_notes:string|null;
     internal_notes:string|null;status:string;created_by_email:string;
-    issued_at?:string|null;reviewed_by_email?:string|null;review_reason?:string|null;created_at:string};
+    issued_at?:string|null;reviewed_by_email?:string|null;review_reason?:string|null;created_at:string;updated_at:string};
   type ItemEdit={key:number;description:string;quantity:number;price_usd:number};
-  let {token,requestId,canReview=false,residentialProposal=null}:{token:string;requestId:string;canReview?:boolean;residentialProposal?:{revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];stockNotes:string;planningNotes:string;canImport:boolean}|null}=$props();
+  let {token,requestId,canReview=false,residentialProposal=null,startEditor=false,showContracts=true}:{token:string;requestId:string;canReview?:boolean;startEditor?:boolean;showContracts?:boolean;residentialProposal?:{revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];stockNotes:string;planningNotes:string;canImport:boolean}|null}=$props();
   let versions:Version[]=$state([]),loading=$state(false),busy=$state(false),
     editorOpen=$state(false),error=$state(''),success=$state(''),truncated=$state(false);
   let title=$state(''),items:ItemEdit[]=$state([]),validUntil=$state('');
@@ -26,6 +26,8 @@
   const decisions:Record<string,string>={accept:'Aceptada por el cliente',changes:'Modificaciones solicitadas',reject:'No aceptada por el cliente'};
   async function recordDecision(v:Version){if(busy||!canReview)return;if(!window.confirm('¿Registrar evidencia de la respuesta real del cliente? Esto no es firma de contrato.'))return;busy=true;error='';success='';try{await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/customer-decision',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({decision:decisionValue,note:decisionNote,evidence:decisionEvidence})});decisionId='';success='Respuesta documentada.';await reload()}catch(e){error=(e as Error).message}finally{busy=false}}
   let nextKey=0;
+  let editingDraft=$state<{id:string;updated_at:string;version_no:number}|null>(null);
+  let expectedLatest=$state<string|null>(null);
   let tariffs=$state<any[]>([]),tariffSearch=$state(''),tariffId=$state(''),tariffBusy=$state(false),tariffError=$state(''),tariffNext=$state<string|null>(null),tariffSource=$state('tariffs');
   async function loadTariffs(more=false){
     tariffBusy=true;tariffError='';if(!more){tariffs=[];tariffId='';tariffNext=null}
@@ -63,6 +65,7 @@
   function begin(){
     if(versions[0]?.status==='in_review')return;
     const last=versions[0];
+    expectedLatest=last?.id||null;editingDraft=last?.status==='draft'?{id:last.id,updated_at:last.updated_at,version_no:last.version_no}:null;
     title=last?.title||'Propuesta comercial';
     items=last?.items?.length?last.items.map(i=>({
       key:++nextKey,description:i.description,quantity:i.quantity,
@@ -95,7 +98,7 @@
     busy=true;error='';success='';
     try{
       const body={
-        expected_latest_id:versions[0]?.id||null,title:title.trim(),
+        expected_latest_id:expectedLatest,title:title.trim(),
         items:items.map(i=>({
           description:i.description.trim(),quantity:Number(i.quantity),
           unit_price_usd_cents:cents(i.price_usd)
@@ -110,8 +113,8 @@
         freight_notes:freightNotes.trim()||null,
         internal_notes:internalNotes.trim()||null
       };
-      const r=await api.createQuoteVersion(token,requestId,body);
-      success='Versión '+r.version_no+' guardada como borrador INTERNO. No se envió al cliente.';
+      const r=editingDraft?await apiRequest('/api/quotes/'+encodeURIComponent(editingDraft.id)+'/draft',{method:'PATCH',headers:{Authorization:'Bearer '+token},body:JSON.stringify({...body,expected_updated_at:editingDraft.updated_at})}):await api.createQuoteVersion(token,requestId,body);
+      success='Borrador '+r.version_no+' guardado. No se envió al cliente.';
       editorOpen=false;await reload();
     }catch(e){error=e instanceof Error?e.message:'No se pudo guardar el borrador.';}
     finally{busy=false;}
@@ -149,7 +152,14 @@
     catch(e){error=e instanceof Error?e.message:'No se pudo emitir.';}
     finally{busy=false;}
   }
-  onMount(()=>{void reload();});
+  async function draftAction(v:Version,action:'delete-draft'|'withdraw-review'){
+    if(busy||!canReview)return;
+    if(!window.confirm(action==='delete-draft'?'¿Eliminar este borrador sin enviar? Se conserva el historial aprobado.':'¿Retirar esta revisión para editar el mismo borrador?'))return;
+    busy=true;error='';success='';
+    try{const r=await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/'+action,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({expected_updated_at:v.updated_at})});await reload();success=r.message;if(action==='withdraw-review'&&!error)begin();}
+    catch(e){error=(e as Error).message}finally{busy=false}
+  }
+  onMount(()=>{void (async()=>{await reload();if(startEditor&&!error&&!versions.length)begin()})();});
 </script>
 
 <section class="rounded-2xl border border-slate-200 bg-white p-4 space-y-4" aria-label="Cotizaciones privadas">
@@ -163,7 +173,7 @@
         class="text-xs font-bold rounded-lg border border-slate-300 px-3 py-2">Actualizar</button>
       <button type="button" onclick={begin} disabled={busy||loading||versions[0]?.status==='in_review'}
         class="text-xs font-bold rounded-lg bg-teal-700 text-white px-3 py-2">
-        {versions.length?'+ Crear nueva versión':'+ Primer borrador'}
+        {versions[0]?.status==='draft'?'Editar presupuesto':versions.length?'+ Crear nueva versión':'+ Primer borrador'}
       </button>
     </div>
   </div>
@@ -210,7 +220,7 @@
       {:else if canReview&&decisionsAvailable&&v.status==='approved_internal'}<button type="button" disabled={busy} onclick={()=>{decisionId=v.id;decisionValue='changes';decisionNote='';decisionEvidence=''}} class="border rounded px-3 py-2 text-xs">Registrar respuesta documentada</button>
       {#if decisionId===v.id}<form class="space-y-2 border rounded p-3" onsubmit={e=>{e.preventDefault();void recordDecision(v)}}><label class="block text-sm">Decisión<select class="block w-full border rounded p-2" bind:value={decisionValue}><option value="accept">Acepta</option><option value="changes">Solicita modificaciones</option><option value="reject">No acepta</option></select></label><label class="block text-sm">Observaciones<textarea class="block w-full border rounded p-2" bind:value={decisionNote} required={decisionValue==='changes'} minlength={decisionValue==='changes'?3:0} maxlength="1000"></textarea></label><label class="block text-sm">Evidencia de la respuesta (referencia al documento o comunicación real)<textarea class="block w-full border rounded p-2" required minlength="12" maxlength="1000" bind:value={decisionEvidence}></textarea></label><button type="submit" disabled={busy} class="bg-teal-800 text-white rounded px-3 py-2">Registrar</button><button type="button" disabled={busy} onclick={()=>decisionId=''} class="ml-2">Cancelar</button></form>{/if}
       {/if}
-      {#if canReview&&v.customer_decision?.decision==='accept'}<ServiceContract {token} quoteId={v.id}/>{/if}
+      {#if showContracts&&canReview&&v.status==='approved_internal'&&(!v.customer_decision||v.customer_decision.decision==='accept')}<ServiceContract {token} quoteId={v.id}/>{/if}
       {#if v.reviewed_by_email}
         <p class="text-xs text-slate-600">Revisó: {v.reviewed_by_email}{v.review_reason?' · '+v.review_reason:''}</p>
       {/if}
@@ -222,10 +232,11 @@
       {#if v.status==='draft'}
         <button type="button" disabled={busy} onclick={()=>submit(v)}
           class="rounded-lg bg-teal-700 text-white font-semibold text-xs px-3 py-2">Enviar a revisión interna</button>
-        <p class="text-xs text-slate-500">Para corregir los importes debes crear otra versión; el historial original se conserva.</p>
+        {#if v.id===versions[0]?.id}<div class="flex flex-wrap gap-2"><button type="button" disabled={busy} onclick={begin} class="border rounded px-3 py-2 text-xs">Editar borrador</button>{#if canReview}<button type="button" disabled={busy} onclick={()=>draftAction(v,'delete-draft')} class="border border-red-300 text-red-800 rounded px-3 py-2 text-xs">Eliminar borrador</button>{/if}</div>{/if}<p class="text-xs text-slate-500">Corrige el mismo borrador sin acumular revisiones.</p>
       {/if}
       {#if v.status==='in_review'}
         {#if canReview}
+          <button type="button" disabled={busy} onclick={()=>draftAction(v,'withdraw-review')} class="border rounded px-3 py-2 text-xs">Retirar revisión y editar</button>
           <label class="block text-xs font-semibold">Observaciones del administrador (obligatorias al rechazar)
             <textarea rows="2" maxlength="500" bind:value={reviewReason}
               class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm"></textarea>
@@ -252,8 +263,8 @@
       class="m-0 w-full max-w-3xl max-h-[94dvh] overflow-y-auto rounded-2xl bg-white p-4 sm:p-6 space-y-4">
       <div class="flex flex-wrap justify-between gap-3 items-start">
         <div>
-          <h3 class="font-extrabold text-lg">Nueva versión {versions.length?(versions[0].version_no+1):1}</h3>
-          <p class="text-xs text-slate-600">Los cambios nunca borran ni editan la versión anterior.</p>
+          <h3 class="font-extrabold text-lg">{editingDraft?'Editar borrador '+editingDraft.version_no:'Nueva versión '+(versions.length?versions[0].version_no+1:1)}</h3>
+          <p class="text-xs text-slate-600">{editingDraft?'Los cambios se guardarán en este mismo borrador.':'Las versiones aprobadas se conservan.'}</p>
         </div>
         <button type="button" onclick={()=>editorOpen=false} disabled={busy} aria-label="Cerrar" class="rounded-lg bg-slate-100 p-2">✕</button>
       </div>
@@ -338,7 +349,7 @@
         <p class="text-xs text-slate-500">Se permite guardar un borrador incompleto. Para enviarlo a revisión se exige vigencia, entrega, garantía, pago, stock, impuestos, transporte y un total mayor que cero.</p>
         <button type="submit" disabled={busy||!Number.isFinite(estimated)||estimated<0}
           class="w-full rounded-xl bg-teal-700 text-white font-bold p-3 disabled:opacity-50">
-          {busy?'Guardando…':'Guardar nueva versión INTERNA'}
+          {busy?'Guardando…':'Guardar borrador INTERNO'}
         </button>
       </form>
     </dialog>
