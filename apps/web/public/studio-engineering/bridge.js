@@ -55,6 +55,7 @@
    if(action==='save-file'&&payload?.bytes instanceof Uint8Array)port.postMessage({id,action,payload},[payload.bytes.buffer]);else port.postMessage({id,action,payload});
   });
  }
+ Object.defineProperty(window,'EVContractProject',{value:Object.freeze({open:id=>{if(verifiedAccount?.role!=='admin'||!port||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id))throw Error('Proyecto no autorizado');port.postMessage({type:'studio-navigation',section:'contracts',projectId:id})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVResidentialProject',{value:Object.freeze({open:id=>{if(!port||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id))throw Error('Proyecto no confirmado');port.postMessage({type:'studio-navigation',section:'residential',projectId:id})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVEngineeringAccount',{value:Object.freeze({info:()=>call('account'),action:async action=>{if(action!=='logout')throw Error('Acción no disponible');if(!port)throw Error('Sesión no conectada');port.postMessage({type:'studio-navigation',section:'logout'})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVEngineeringReports',{value:Object.freeze({preview:(html,options)=>call('preview',{html,options}),saveFile:(name,bytes,mime)=>call('save-file',{name,bytes,mime}),pdfStatus:()=>call('pdf-status'),renderPdf:html=>call('render-pdf',{html})}),writable:false,configurable:false});
