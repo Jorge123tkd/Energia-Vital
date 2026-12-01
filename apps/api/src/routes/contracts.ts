@@ -32,6 +32,36 @@ const read=async(env:Env,id:string)=>{
 };
 // Use the existing project proof and unique project/request link for every client type.
 contractRoutes.post('/project/:id/link',c=>linkStudioProject(c));
+// Direct commercial intake from a saved Studio project. No public request or customer account required.
+// The internal request is a compatibility record for the existing quote/contract/execution ledger.
+contractRoutes.post('/project/:id/direct',async c=>{
+ const project=c.req.param('id'),actor=c.var.user!.user_id,db=c.env.DB;
+ const b=await readBody(c.req.raw,8192);
+ if(!id(project)||project.length>100||!b||Object.keys(b).sort().join(',')!=='customer_type,location,name,phone,title'||!str(b.name,3,120)||!str(b.title,3,180)||typeof b.location!=='string'||b.location.length>500||typeof b.phone!=='string'||b.phone.length>22||(b.phone&&!/^[+]?[0-9 ()-]{8,22}$/.test(b.phone))||!['persona','estatal','empresa_privada'].includes(b.customer_type))return c.json({error:'Comprueba nombre del cliente, tipo, proyecto y datos de contacto.'},400);
+ if(!c.env.STUDIO_API)return c.json({error:'Verificación de Studio no configurada'},503);
+ try{
+  const response=await c.env.STUDIO_API.fetch(new Request('https://studio.internal/v1/projects/'+project+'/warehouse-link-proof',{headers:{Authorization:c.req.header('authorization')||'',Accept:'application/json'},redirect:'manual'}));
+  if([401,403,404].includes(response.status))return c.json({error:'Proyecto no autorizado'},403);
+  if(!response.ok)return c.json({error:'Studio no pudo verificar el proyecto'},503);
+  const proof=await response.json() as {actor?:string;purpose?:string;project?:{id?:string}};
+  if(!proof||proof.actor!==actor||proof.purpose!=='warehouse-link-v1'||proof.project?.id!==project)return c.json({error:'Verificación incompatible'},503);
+ }catch{return c.json({error:'Studio no pudo verificar el proyecto'},503)}
+ const lookup=()=>db.prepare("SELECT l.project_id,l.request_id,r.status FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=?").bind(project).first<{project_id:string;request_id:string;status:string}>();
+ const previous=await lookup();
+ if(previous)return c.json({link:previous,replayed:true});
+ const requestId=crypto.randomUUID(),now=new Date().toISOString();
+ const details='[Contacto directo desde EV Pro Studio - sin cuenta]\nNombre: '+b.name.trim()+'\nTeléfono: '+(b.phone.trim()||'No informado')+'\nProyecto: '+project;
+ try{
+  await db.batch([
+   db.prepare("INSERT INTO requests(id,customer_id,type,request_category_id,title,description,status,priority,location,preferred_date,created_at,updated_at) SELECT ?,NULL,'consultation',NULL,?,?,'pending','medium',?,NULL,?,? WHERE NOT EXISTS(SELECT 1 FROM warehouse_project_links WHERE project_id=?)").bind(requestId,b.title.trim(),details,b.location.trim(),now,now,project),
+   db.prepare("INSERT INTO request_intake(request_id,customer_type,created_at,updated_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM requests WHERE id=?)").bind(requestId,b.customer_type,now,now,requestId),
+   db.prepare("INSERT INTO warehouse_project_links(project_id,request_id,linked_by) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM requests WHERE id=?)").bind(project,requestId,actor,requestId),
+   db.prepare("INSERT INTO audit_logs(id,admin_user_id,action,entity_type,entity_id,details,created_at) SELECT ?,?,'request_created_manual','request',?,?,? WHERE EXISTS(SELECT 1 FROM requests WHERE id=?)").bind(crypto.randomUUID(),actor,requestId,JSON.stringify({origin:'studio_direct',project_id:project,linked_customer:false}),now,requestId)
+  ]);
+ }catch(e){if(!conflict(e))throw e;}
+ const row=await lookup();
+ return row?c.json({link:row,replayed:row.request_id!==requestId},row.request_id===requestId?201:200):c.json({error:'No se pudo preparar el registro comercial del proyecto.'},409);
+});
 contractRoutes.get('/project/:id',async c=>{
  const projectId=c.req.param('id');if(!id(projectId))return c.json({error:'Proyecto inválido'},400);
  const row=await c.env.DB.prepare("SELECT l.request_id,r.title,r.status,ri.customer_type,cu.name AS customer_name FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id LEFT JOIN request_intake ri ON ri.request_id=r.id LEFT JOIN customers cu ON cu.id=r.customer_id WHERE l.project_id=?").bind(projectId).first();
