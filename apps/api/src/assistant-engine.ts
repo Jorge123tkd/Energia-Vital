@@ -10,7 +10,7 @@ export interface AssistantContext {
   config: Record<string, string>;
   faq: { question: string; answer: string }[];
   categories: { name: string }[];
-  products: { name: string; price: number | null; currency: string; stock_status: string }[];
+  products: { name: string; price: number | null; currency: string; stock_status: string; brand?:string|null; model?:string|null; warranty_months?:number|null; category?:string|null }[];
   services: { name: string; price: number | null; price_type: string; scope: string }[];
 }
 
@@ -319,7 +319,48 @@ function topicWords(question: string): string[] {
 }
 
 /** Carga el contexto del asistente desde D1 (config, FAQ, catálogo, servicios). */
-export async function loadAssistantContext(db: D1Database): Promise<AssistantContext> {
+const productTopics:Record<string,string[]>={bateria:['bateria','battery','batteries','acumulador'],inversor:['inversor','inverter'],panel:['panel','modulo fotovoltaico','modulo solar'],estacion:['estacion','power station','ecoflow'],regulador:['regulador','controlador','mppt']};
+function catalogTopic(text:string):string|undefined{
+ const m=normalize(text);
+ return Object.keys(productTopics).find(k=>productTopics[k].some(t=>m.includes(t)));
+}
+function catalogMeasures(text:string):string[]{
+ const m=normalize(text);
+ return [...m.matchAll(/(?:^|[^\d.,])(\d+(?:[.,]\d{1,2})?)\s*(kwh|kw|wh|w|ah|v)\b/g)].map(x=>{
+  const n=Number(x[1].replace(',','.')),u=x[2];
+  return (u==='kw'||u==='kwh'?n*1000:n)+':'+(u==='kw'?'w':u==='kwh'?'wh':u);
+ });
+}
+export function catalogSearchQuery(message:string,history:{role:string;content:string}[]=[]):string{
+ const m=normalize(message);
+ if(catalogTopic(message)||isCurrencyQuestion(message))return message;
+ if(/^(?:(?:y|de|uno de|una de)\s+)?\d+(?:[.,]\d{1,2})?\s*(?:kw|kwh|wh|w|ah|v)[?.! ]*$/.test(m)){
+  const prev=[...history].reverse().find(h=>h.role==='user');
+  if(prev&&['product_inquiry','price_inquiry'].includes(detectIntent(prev.content))&&catalogTopic(prev.content))
+   return 'Precio y disponibilidad de '+catalogTopic(prev.content)+' '+message;
+ }
+ return message;
+}
+export function catalogMatches(query:string,products:AssistantContext['products']):AssistantContext['products']{
+ const topic=catalogTopic(query),measures=catalogMeasures(query);
+ const terms=tokenize(query).filter(t=>!GENERIC_DOMAIN_WORDS.has(t)&&!productTopics[topic||'']?.some(x=>x.includes(t)||t.includes(x))&&!/^\d/.test(t)&&!['stock','disponibles','disponibilidad','catalogo','comprar','equipo','equipos','solares','marca','modelo','venta','venden','productos','producto'].includes(t));
+ const scored=products.map(product=>{
+  const name=normalize([product.name,product.brand,product.model,product.category].filter(Boolean).join(' '));
+  const stated=catalogMeasures([product.name,product.model].filter(Boolean).join(' '));
+  const kindOK=!topic||productTopics[topic].some(t=>name.includes(t));
+  const measuresOK=measures.every(v=>stated.includes(v));
+  const termsOK=terms.every(t=>name.includes(t));
+  return {product,ok:kindOK&&measuresOK&&termsOK,score:(topic?5:0)+measures.length*4+terms.length*2};
+ }).filter(x=>x.ok).sort((a,b)=>b.score-a.score||Number(b.product.stock_status==='in_stock')-Number(a.product.stock_status==='in_stock'));
+ return scored.slice(0,5).map(x=>x.product);
+}
+export async function loadAssistantContext(db: D1Database,query=''): Promise<AssistantContext> {
+ const topic=catalogTopic(query);
+ const terms=topic?productTopics[topic]:tokenize(query).filter(t=>!GENERIC_DOMAIN_WORDS.has(t)&&!['precio','precios','catalogo','productos','producto','disponibles','disponibilidad','comprar','equipo','equipos','solares','marca','modelo','venta','venden','stock'].includes(t)&&!/^\d/.test(t)).slice(0,5);
+ // Bound SQL parameters, active public products only. Accent folding for Spanish names.
+ const fields="lower(replace(replace(replace(replace(replace(p.name||' '||coalesce(p.brand,'')||' '||coalesce(p.model,'')||' '||coalesce(c.name,''),'á','a'),'é','e'),'í','i'),'ó','o'),'ú','u'))";
+ const select='SELECT p.name,p.price,p.currency,p.stock_status,p.brand,p.model,p.warranty_months,c.name AS category FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.is_active=1';
+ const search=terms.length?db.prepare(select+' AND ('+terms.map(()=>fields+" LIKE ? ESCAPE '\\'").join(' OR ')+') ORDER BY p.is_featured DESC,p.sort_order ASC LIMIT 100').bind(...terms.map(t=>'%'+t.replace(/[\\%_]/g,'\\export async function loadAssistantContext(db: D1Database): Promise<AssistantContext> {')+'%')):db.prepare(select+' ORDER BY p.is_featured DESC,p.sort_order ASC LIMIT 12');
   const [configRows, faqRows, catRows, prodRows, svcRows] = await Promise.all([
     db.prepare('SELECT key, value FROM assistant_config').all<{ key: string; value: string }>(),
     db
@@ -328,11 +369,7 @@ export async function loadAssistantContext(db: D1Database): Promise<AssistantCon
       )
       .all<{ question: string; answer: string }>(),
     db.prepare('SELECT name FROM categories WHERE is_active = 1 ORDER BY sort_order ASC').all<{ name: string }>(),
-    db
-      .prepare(
-        'SELECT name, price, currency, stock_status FROM products WHERE is_active = 1 ORDER BY is_featured DESC, sort_order ASC LIMIT 12'
-      )
-      .all<{ name: string; price: number | null; currency: string; stock_status: string }>(),
+    search.all<AssistantContext['products'][number]>(),
     db
       .prepare(
         'SELECT name, price, price_type, scope FROM services WHERE is_active = 1 ORDER BY sort_order ASC LIMIT 20'
@@ -360,7 +397,8 @@ function formatPrice(product: AssistantContext['products'][number]): string {
 function stockLabel(status: string): string {
   if (status === 'in_stock') return 'disponible';
   if (status === 'on_order') return 'en pedido';
-  return 'agotado';
+  if (status === 'out_of_stock') return 'agotado';
+  return 'estado no confirmado';
 }
 
 /** Formatea el precio de un servicio para mostrar al cliente. */
@@ -380,7 +418,7 @@ export function generateResponse(
 ): { text: string; intent: AssistantIntent; source: 'faq' | 'catalog' | 'template' } {
   const commercial = businessProposalReply(message, history);
   if (commercial) return {text:commercial,intent:'business_proposal',source:'template'};
-  let intent = detectIntent(message);
+  let intent = detectIntent(catalogSearchQuery(message,history));
   // Una respuesta corta ("sí", "48 voltios", "dos horas") continúa el asunto
   // de la conversación, en lugar de reiniciar el diálogo con una plantilla.
   const tokens = tokenize(message);
@@ -435,27 +473,11 @@ export function generateResponse(
 
     case 'product_inquiry':
     case 'price_inquiry': {
-      const current = normalize(message);
-      const topic = ['bateria', 'inversor', 'panel', 'estacion', 'ecoflow', 'regulador', 'controlador']
-        .find(word => current.includes(word));
-      const terms = tokenize(message).filter(t => !GENERIC_DOMAIN_WORDS.has(t));
-      const units = current.match(/\b\d+(?:[.,]\d+)?\s*(?:kw|kwh|w|ah|v)\b/g) || [];
-      const scored = ctx.products.map(product => {
-        const name = normalize(product.name);
-        let score = topic && name.includes(topic) ? 5 : 0;
-        score += terms.filter(t => name.includes(t)).length * 2;
-        score += units.filter(t => name.includes(t.replace(/\s+/g, '')) || name.includes(t)).length * 3;
-        return { product, score };
-      }).filter(x => x.score > 0).sort((x, y) => y.score - x.score).slice(0, 5);
-      const featured = scored.length ? scored.map(x => x.product) : (topic ? [] : ctx.products.slice(0, 5));
-      const products = featured.map(p => `- ${p.name}: ${formatPrice(p)} (estado publicado: ${stockLabel(p.stock_status)})`);
-      const line = products.length ? `\n\nEn el catálogo aparecen:\n${products.join('\n')}` :
-        '\n\nNo encuentro un equipo que coincida claramente con tu consulta en el catálogo publicado.';
-      return {
-        text: `Te ayudo a comparar equipos y preparar una cotización.${line}\n\nLa disponibilidad y la compatibilidad se confirman con nuestro equipo antes de cualquier pedido. ¿Qué potencia, voltaje o modelo necesitas? Puedes enviar la solicitud en «Solicitar servicio».`,
-        intent,
-        source: products.length ? 'catalog' : 'template',
-      };
+      const query=catalogSearchQuery(message,history);
+      const matches=catalogMatches(query,ctx.products);
+      const products=matches.map(p=>'• '+p.name+(p.model&&!p.name.includes(p.model)?' · '+p.model:'')+': '+formatPrice(p)+' (estado publicado: '+stockLabel(p.stock_status)+')');
+      const line=products.length?'En el catálogo publicado encontré:\n'+products.join('\n'):'No encontré una coincidencia exacta entre los productos consultados. No significa que sea imposible conseguirlo.';
+      return {text:line+'\n\n'+(products.length?'El precio y estado son referencias publicadas, no una reserva de inventario. La compatibilidad requiere comprobar las fichas técnicas.':'Indica el modelo, marca o capacidad que buscas, o solicita una cotización.')+'\nPara tramitar una compra o evaluación, escribe «solicitar servicio».',intent,source:products.length?'catalog':'template'};
     }
 
     case 'solar_advice': {
@@ -602,7 +624,7 @@ export function buildSystemPrompt(ctx: AssistantContext): string {
     'No inventes noticias actuales ni tasas cambiarias. Distingue el mercado informal elTOQUE de tasas oficiales y exige fuente reciente para cifras.',
     'La información del catálogo es orientativa: no inventes precios, existencias, garantía, compatibilidad, fechas ni trámites.',
     'Nunca afirmes que reservaste una cita, registraste una solicitud o realizaste un pedido: el chat no ejecuta esas acciones.',
-    'La persona ya inició sesión. No vuelvas a pedir contraseña, teléfono ni dirección por el chat; indícale Mi perfil si necesita actualizarlos.',
+    'No pidas contraseña ni códigos de acceso. El canal verifica la identidad por separado. Para actualizar datos privados, orienta a Mi perfil. Nunca declares que una acción se completó sin confirmación del servidor.',
     'Para solicitar cotización, instalación o visita indícale la sección Solicitar servicio. Para seguimiento, Mis solicitudes.',
     'Las estimaciones solares son orientativas: pide consumo, tensión, autonomía y propósito antes de hablar de dimensionamiento; exige revisión técnica.',
     'Si no tienes la información, indica que el equipo la confirmará contactando al cliente.',
