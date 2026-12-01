@@ -20,7 +20,7 @@ function CheckCloudflare {
   throw 'Pages no confirma un despliegue de produccion con rama main: no publicar.'
  }
  Write-Host '[OK] Cloudflare Pages: produccion main comprobada con JSON.'
- $raw=& npx.cmd --yes wrangler@4.151.2 d1 execute energia-vital-db --remote --config apps/api/wrangler.toml --json --command "SELECT COUNT(*) AS total, COALESCE(MAX(id),0) AS last_id FROM d1_migrations"
+ $raw=& npx.cmd --yes wrangler@4.151.2 d1 execute energia-vital-db --remote --config apps/api/wrangler.toml --json --command "SELECT COUNT(*) AS total, COALESCE(MAX(id),0) AS last_id, (SELECT COUNT(*) FROM pragma_table_info('service_contract_drafts') WHERE name='updated_at') AS editable_column, (SELECT COUNT(*) FROM d1_migrations WHERE id=35 AND name='035_editable_commercial_drafts.sql') AS migration35 FROM d1_migrations"
  MustSucceed 'No se pudo leer historial D1 comercial.'
  try{
   $obj=($raw -join [Environment]::NewLine)|ConvertFrom-Json
@@ -28,12 +28,12 @@ function CheckCloudflare {
   $total=[int]$r.total; $last=[int]$r.last_id
  }catch{throw 'Historial D1 con formato inesperado; no publicar.'}
  Write-Host "[LECTURA] D1 Bonaire: $total migraciones registradas; ultima ID $last."
- if($total -ne 34 -or $last -ne 34){
-  throw 'La version actual de Pages requiere D1 34/34. No publicar con esquema anterior o parcial.'
+ if($total -ne 35 -or $last -ne 35 -or [int]$r.editable_column -ne 1 -or [int]$r.migration35 -ne 1){
+  throw 'La version actual de Pages requiere D1 35/35. No publicar con esquema anterior o parcial.'
  }
- Write-Host '[OK] Esquema comercial 34/34 compatible con Pages: ningun dato ni migracion modificados.'
+ Write-Host '[OK] Esquema comercial 35/35 compatible con Pages: ningun dato ni migracion modificados.'
  if($HabilitarStudio){
-  if($total -ne 34 -or $last -ne 34){throw 'Studio requiere el esquema comercial 34/34.'}
+  if($total -ne 35 -or $last -ne 35){throw 'Studio requiere el esquema comercial 35/35.'}
   foreach($path in @('/v1/me','/v1/engineering/manifest')){
    $status=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}|%{content_type}' ('https://evpro-sync.bnergiv.com'+$path)
    MustSucceed 'No se pudo consultar el Worker Studio.'
