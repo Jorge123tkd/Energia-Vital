@@ -20,7 +20,7 @@
   ];
   let group=$state<number|null>(null),showOptions=$state(false);
   let nextActions=$state<string[]>([]);
-  const allowedActions=new Set(['Confirmar solicitud comercial','Cancelar borrador','Residencial','Estatal','Privado','Proveedor','Transferencia','Efectivo','Por definir','Registrar diagnóstico','Cancelar diagnóstico']);
+  const allowedActions=new Set(['Confirmar solicitud comercial','Cancelar borrador','Residencial','Estatal','Privado','Proveedor','Transferencia','Efectivo','Por definir','Registrar diagnóstico','Cancelar diagnóstico','Confirmar cita','Cancelar cita']);
   function setActions(value:unknown){if(Array.isArray(value))nextActions=value.filter((x):x is string=>typeof x==='string'&&allowedActions.has(x)).slice(0,4);}
   let sessions:Session[]=$state([]);
   let sessionId:string|null=$state(null);
@@ -147,7 +147,7 @@
       }
     }finally{busy=false;void scrollEnd();}
   }
-  function quickQuestion(message:string){if(busy||loading)return;if(message==='Solicitar visita técnica'){contact();return;}showOptions=false;group=null;chatInput=message;void sendMessage();}
+  function quickQuestion(message:string){if(busy||loading)return;if(message==='Solicitar visita técnica')message='Solicitar cita';showOptions=false;group=null;chatInput=message;void sendMessage();}
   function keydown(event:KeyboardEvent){
     if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();void sendMessage();}
   }
@@ -344,7 +344,7 @@
       <div class="px-3 sm:px-5 py-2 flex flex-wrap gap-x-4 gap-y-2 bg-white">
         {#if messages.length}<button type="button" disabled={busy||loading} aria-expanded={showOptions} class="text-xs font-semibold text-teal-800 underline" onclick={()=>{showOptions=!showOptions;group=null}}>Menú de opciones</button>{/if}
         <button type="button" class="text-xs font-semibold text-teal-800 underline" onclick={advisor}>Asesor solar paso a paso</button>
-        <button type="button" class="text-xs font-semibold text-teal-800 underline" onclick={contact}>Solicitar visita técnica</button>
+        <button type="button" class="text-xs font-semibold text-teal-800 underline" onclick={()=>quickQuestion('Solicitar cita')}>Solicitar visita técnica</button>
       </div>
       <form onsubmit={sendMessage} class="flex gap-2 items-end p-3 sm:p-4 bg-white border-t border-slate-200">
         <label class="sr-only" for={fullPage?'assistant-full-input':'assistant-panel-input'}>Escribe al asistente</label>
