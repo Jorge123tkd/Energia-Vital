@@ -4,6 +4,7 @@ import {requireAdminAuth} from '../middleware';
 import {cubaToday,validCubanWorkDate} from '../brigade-policy';
 import {documentFormat,maxDocumentBytes,saveRequestDocument} from '../request-documents';
 import {executionRoutes} from './execution';
+import {linkStudioProject} from './warehouse';
 export const contractRoutes=new Hono<{Bindings:Env;Variables:{user?:any}}>();
 contractRoutes.route('/execution',executionRoutes);
 contractRoutes.use('*',requireAdminAuth);
@@ -26,8 +27,16 @@ const read=async(env:Env,id:string)=>{
  const draft=await env.DB.prepare('SELECT quote_id,revision,reference,body_json,created_at FROM service_contract_drafts WHERE quote_id=? ORDER BY revision DESC LIMIT 1').bind(id).first<{quote_id:string;revision:number;reference:string;body_json:string;created_at:string}>();
  const approved=await env.DB.prepare('SELECT revision,review_note,approved_at,approved_cuba_date FROM service_contract_approvals WHERE quote_id=?').bind(id).first<{revision:number;review_note:string;approved_at:string;approved_cuba_date:string}>();
  const signed=await env.DB.prepare('SELECT signed_on,evidence_note,filename,sha256,size_bytes,recorded_at FROM service_contract_signatures WHERE quote_id=?').bind(id).first();
- return {draft:draft?{quote_id:draft.quote_id,revision:draft.revision,reference:draft.reference,created_at:draft.created_at,terms:JSON.parse(draft.body_json)}:null,approved,signed};
+ const issued=approved?await env.DB.prepare("SELECT d.id,d.filename,d.created_at,n.created_at AS notified_at FROM request_documents d JOIN commercial_quote_versions q ON q.request_id=d.request_id JOIN requests r ON r.id=q.request_id AND r.customer_id=d.customer_id LEFT JOIN notifications n ON n.id='notice-'||d.id AND n.user_id=d.customer_id AND n.user_type='customer' WHERE q.id=? AND d.id=? AND d.direction='staff'").bind(id,'contract-issued-'+id+'-r'+approved.revision).first():null;
+ return {issued,draft:draft?{quote_id:draft.quote_id,revision:draft.revision,reference:draft.reference,created_at:draft.created_at,terms:JSON.parse(draft.body_json)}:null,approved,signed};
 };
+// Use the existing project proof and unique project/request link for every client type.
+contractRoutes.post('/project/:id/link',c=>linkStudioProject(c));
+contractRoutes.get('/project/:id',async c=>{
+ const projectId=c.req.param('id');if(!id(projectId))return c.json({error:'Proyecto inválido'},400);
+ const row=await c.env.DB.prepare("SELECT l.request_id,r.title,r.status,ri.customer_type,cu.name AS customer_name FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id LEFT JOIN request_intake ri ON ri.request_id=r.id LEFT JOIN customers cu ON cu.id=r.customer_id WHERE l.project_id=?").bind(projectId).first();
+ return row?c.json(row):c.json({error:'Proyecto sin solicitud comercial vinculada.'},404);
+});
 contractRoutes.get('/:id',async c=>{
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const q=await c.env.DB.prepare(baseQuote).bind(quoteId).first<{items_json:string;[key:string]:unknown}>();
@@ -106,5 +115,7 @@ contractRoutes.post('/:id/send',async c=>{
  const actualHash=new Uint8Array(await crypto.subtle.digest('SHA-256',await actual.arrayBuffer())),inputHash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
  if(!actualHash.every((v,i)=>v===inputHash[i]))return c.json({error:'Ya existe otra copia publicada de esta revisión.'},409);
  await c.env.DB.prepare("INSERT INTO notifications(id,user_id,user_type,type,title,message,is_read,created_at) SELECT ?,cu.id,'customer','system','Contrato disponible para firma',?,0,? FROM requests r JOIN customers cu ON cu.id=r.customer_id JOIN request_documents d ON d.request_id=r.id AND d.customer_id=cu.id WHERE r.id=? AND cu.id=? AND cu.is_active=1 AND d.id=? ON CONFLICT(id) DO NOTHING").bind('notice-'+documentId,'Tu contrato '+q.reference+' R'+q.revision+' está disponible en los documentos de la solicitud '+q.request_id+'. Revisa el contenido antes de firmar.',new Date().toISOString(),q.request_id,q.customer_id,documentId).run();
+ const notice=await c.env.DB.prepare("SELECT id FROM notifications WHERE id=? AND user_id=? AND user_type='customer'").bind('notice-'+documentId,q.customer_id).first();
+ if(!notice)return c.json({error:'PDF guardado, aviso no confirmado. Reintenta con la misma copia.'},409);
  return c.json({document_id:documentId,message:'Contrato publicado en los documentos privados del cliente. No equivale a firma ni confirmación de instalación.'});
 });
