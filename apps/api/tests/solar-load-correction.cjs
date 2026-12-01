@@ -46,3 +46,25 @@ assert.equal(parseLoads('2 equipo: molino 500 W cada uno 3 h')[0].units,2);
 assert.equal(parseLoads('2 refrigeradores y un aparato desconocido').length,0);
 assert.equal(parseLoads('1 arrocera, 1 hornilla, 1 freidora de aire, 1 freezer, 1 laptop, 1 cajita, 1 bomba de agua, 1 ducha eléctrica').length,8);
 console.log('PASS shared solar conversation: partial lists, pending corrections, serialized state, manual loads, additions, replacement and final total');
+
+const synonyms=[
+ ['2 micro wave','Microondas',2],['1 microwave','Microondas',1],['1 horno microondas','Microondas',1],
+ ['dos splits','Aire acondicionado',2],['1 mini-split inverter','Aire acondicionado',1],['1 aire','Aire acondicionado',1],
+ ['1 frio','Refrigerador',1],['1 fridge','Refrigerador',1],['1 frizer','Congelador',1],
+ ['1 air fryer','Freidora de aire',1],['1 rice cooker','Arrocera',1],
+ ['1 hornilla de inducción','Cocina de inducción',1],['1 cocina vitrocerámica','Cocina vitrocerámica',1],
+ ['1 robot aspirador','Robot aspirador',1],['1 starlink','Internet satelital',1],
+ ['1 tv box','Decodificador de TV',1],['1 computadora portátil','Laptop',1],['1 ps5','Consola de videojuegos',1],
+ ['1 ventilador recargable','Ventilador recargable',1],['1 calentador eléctrico de agua 2000 W 1 h','Calentador eléctrico de agua',1],
+ ['1 wallbox 7000 W 2 h','Cargador de vehículo eléctrico',1]
+];
+for(const [input,name,units] of synonyms){
+ const loads=parseLoads(input);assert.equal(loads.length,1,input);assert.equal(loads[0].name,name,input);assert.equal(loads[0].units,units,input);
+}
+assert.equal(parseLoads('1 microondas, 1 microwave')[0].units,2);
+assert.equal(parseLoads('1 wallbox').length,0);
+assert.equal(parseLoads('1 concentrador de oxígeno').length,0);
+assert.equal(parseLoads('1 calentador de gas').length,0);
+assert.equal(parseLoads('1 split 12000 BTU').length,0);
+assert.equal(parseLoads('1 cocina de inducción y 1 nevera').length,0);
+console.log('PASS Cuban appliance aliases, modern loads and explicit electrical data gates');
