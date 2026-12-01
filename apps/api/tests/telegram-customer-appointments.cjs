@@ -65,3 +65,10 @@ assert.equal(advance('mañana a las 10',linkedDraft.draft,at).draft.requestId,'r
  assert.equal(writes,1);
  console.log('PASS owned appointment link, stable web confirmation, busy brigade and calendar capacity without private data');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+const {appointmentDraftReply,APPOINTMENT_APPROVAL_NOTICE}=mod.exports;
+for(const d of [{},{date:'2027-01-20'},{date:'2027-01-20',time:'10:00'}])assert.ok(appointmentDraftReply(d).includes(APPOINTMENT_APPROVAL_NOTICE));
+assert.equal(advance('enviar solicitud de cita',{date:'2027-01-20',time:'10:00'},at).submit,'2027-01-20 10:00');
+assert.equal(advance('confirmar cita',{date:'2027-01-20',time:'10:00'},at).submit,'2027-01-20 10:00');
+assert.match(APPOINTMENT_APPROVAL_NOTICE,/reuniones u otros compromisos internos/);
+console.log('PASS every proposed visit requires explicit administrator confirmation; old and new commands only request');
