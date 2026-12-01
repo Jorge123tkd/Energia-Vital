@@ -2,7 +2,7 @@ import {Hono} from 'hono';
 import type {Env} from '../types';
 import {requireAdminAuth} from '../middleware';
 import {cubaToday,validCubanWorkDate} from '../brigade-policy';
-import {documentFormat,maxDocumentBytes} from '../request-documents';
+import {documentFormat,maxDocumentBytes,saveRequestDocument} from '../request-documents';
 import {executionRoutes} from './execution';
 export const contractRoutes=new Hono<{Bindings:Env;Variables:{user?:any}}>();
 contractRoutes.route('/execution',executionRoutes);
@@ -78,4 +78,33 @@ contractRoutes.get('/:id/signed',async c=>{
  if(hash!==row.sha256)return c.json({error:'Integridad de la copia no confirmada'},409);
  let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return c.json({filename:row.filename,pdf:btoa(raw),sha256:hash});
+});
+
+/** Publish only a manually reviewed PDF of the approved, immutable contract revision.
+ * Reuse private request documents; no public links, signature or work authorization. */
+contractRoutes.post('/:id/send',async c=>{
+ const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
+ const b=await readBody(c.req.raw,Math.ceil(maxDocumentBytes/3)*4+4096);
+ if(!b||Object.keys(b).sort().join(',')!=='pdf,reviewed,revision'||b.reviewed!==true||!Number.isSafeInteger(b.revision)||typeof b.pdf!=='string')return c.json({error:'Confirma la revisión del PDF y la versión contractual.'},400);
+ const q=await c.env.DB.prepare("SELECT r.id AS request_id,cu.id AS customer_id,d.reference,d.revision FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id JOIN customers cu ON cu.id=r.customer_id JOIN commercial_quote_decisions a ON a.quote_id=q.id AND a.decision='accept' JOIN service_contract_approvals p ON p.quote_id=q.id JOIN service_contract_drafts d ON d.quote_id=q.id AND d.revision=p.revision WHERE q.id=? AND q.status='approved_internal' AND cu.is_active=1 AND r.status NOT IN ('cancelled','completed') AND d.revision=?").bind(quoteId,b.revision).first<{request_id:string;customer_id:string;reference:string;revision:number}>();
+ if(!q)return c.json({error:'Se requiere contrato aprobado para firma, solicitud abierta y cuenta activa del cliente. Si no tiene cuenta, descarga el PDF para entregarlo por un canal acordado.'},409);
+ let bytes:Uint8Array;try{bytes=Uint8Array.from(atob(b.pdf),x=>x.charCodeAt(0))}catch{return c.json({error:'PDF inválido'},400)}
+ const filename='Contrato-'+q.reference+'-R'+q.revision+'.pdf';
+ if(!documentFormat(filename,bytes))return c.json({error:'Solo PDF válido de hasta 8 MB.'},400);
+ const documentId='contract-issued-'+quoteId+'-r'+q.revision;
+ const prior=await c.env.DB.prepare("SELECT id,r2_key,size_bytes FROM request_documents WHERE id=? AND request_id=? AND customer_id=?").bind(documentId,q.request_id,q.customer_id).first<{id:string;r2_key:string;size_bytes:number}>();
+ if(prior){
+  const object=await c.env.BUCKET.get(prior.r2_key);
+  if(!object||object.size!==prior.size_bytes)return c.json({error:'La copia publicada no está disponible. Revisa el expediente.'},409);
+  const oldHash=await crypto.subtle.digest('SHA-256',await object.arrayBuffer()),newHash=await crypto.subtle.digest('SHA-256',bytes);
+  if(!new Uint8Array(oldHash).every((v,i)=>v===new Uint8Array(newHash)[i]))return c.json({error:'Esta revisión ya se publicó; no se reemplaza el documento enviado.'},409);
+ }else if(!await saveRequestDocument(c.env,{id:documentId,requestId:q.request_id,customerId:q.customer_id,direction:'staff',name:filename,bytes}))return c.json({error:'No se pudo publicar el documento. Comprueba la cuenta y el límite de documentos del expediente.'},409);
+ // In a concurrent retry, validate the actual stored copy before reporting success.
+ const saved=await c.env.DB.prepare("SELECT r2_key,size_bytes FROM request_documents WHERE id=? AND request_id=? AND customer_id=?").bind(documentId,q.request_id,q.customer_id).first<{r2_key:string;size_bytes:number}>();
+ const actual=saved?await c.env.BUCKET.get(saved.r2_key):null;
+ if(!actual||actual.size!==bytes.length)return c.json({error:'No se confirmó la copia publicada.'},409);
+ const actualHash=new Uint8Array(await crypto.subtle.digest('SHA-256',await actual.arrayBuffer())),inputHash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+ if(!actualHash.every((v,i)=>v===inputHash[i]))return c.json({error:'Ya existe otra copia publicada de esta revisión.'},409);
+ await c.env.DB.prepare("INSERT INTO notifications(id,user_id,user_type,type,title,message,is_read,created_at) SELECT ?,cu.id,'customer','system','Contrato disponible para firma',?,0,? FROM requests r JOIN customers cu ON cu.id=r.customer_id JOIN request_documents d ON d.request_id=r.id AND d.customer_id=cu.id WHERE r.id=? AND cu.id=? AND cu.is_active=1 AND d.id=? ON CONFLICT(id) DO NOTHING").bind('notice-'+documentId,'Tu contrato '+q.reference+' R'+q.revision+' está disponible en los documentos de la solicitud '+q.request_id+'. Revisa el contenido antes de firmar.',new Date().toISOString(),q.request_id,q.customer_id,documentId).run();
+ return c.json({document_id:documentId,message:'Contrato publicado en los documentos privados del cliente. No equivale a firma ni confirmación de instalación.'});
 });
