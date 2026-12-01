@@ -1533,6 +1533,14 @@ async function invalidJson(name, route, method, rawBody, expected, token, setupK
     { message: '¿Tienen disponibilidad de baterías?' }, at);
   assert.equal(commercial.intent, 'product_inquiry');
   assert.ok(!/reserva confirmada|pedido realizado/i.test(commercial.response));
+  const ownProgress=await request('Assistant reads owned request progress without unpublished quotes','/api/assistant/message','POST',{message:'seguimiento solicitud '+created.id},at);
+  assert.match(ownProgress.response,new RegExp(created.id));
+  assert.match(ownProgress.response,/no consta una cotización emitida/);
+  assert.doesNotMatch(ownProgress.response,/Cotización revisable con condiciones|Gestor debe confirmar existencias|Revisión interna de cifras/);
+  const foreignProgress=await request('Assistant denies another customer project progress','/api/assistant/message','POST',{message:'seguimiento solicitud '+created.id},bt);
+  assert.match(foreignProgress.response,/No encontré esa solicitud en tu cuenta/);
+  assert.ok(!foreignProgress.response.includes(created.id));
+
   await request('Customer B denied A chat', `/api/assistant/session/${chat.session_id}/messages`, 'GET', null, bt, 404);
   const starts = new Date(Date.now() + 48 * 3600 * 1000);
   starts.setUTCHours(14, 0, 0, 0);
