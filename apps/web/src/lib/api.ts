@@ -339,7 +339,7 @@ async function renewCustomerAccess(failedToken: string): Promise<string | null> 
   }
   return refreshing;
 }
-type DesktopStudioBridge={account:()=>Promise<{email:string;role:string;version:string}>;request:(path:string,method:string,body?:unknown)=>Promise<{ok:boolean;data?:any;status?:number;error?:string}>;leave:(action:'engineering'|'logout')=>Promise<unknown>};
+type DesktopStudioBridge={account:()=>Promise<{email:string;role:string;version:string}>;request:(path:string,method:string,body?:unknown)=>Promise<{ok:boolean;data?:any;status?:number;error?:string}>;leave:(action:'engineering'|'logout')=>Promise<unknown>;preview?:(html:string,options:{name:string;approved:boolean;intent?:'preview'|'print'|'pdf'})=>Promise<unknown>;saveFile?:(name:string,bytes:Uint8Array)=>Promise<{state:string;name?:string}>};
 export function desktopStudioBridge():DesktopStudioBridge|undefined{
  if(typeof window==='undefined'||window.location.pathname!=='/studio-desktop-operations')return undefined;
  return (window as Window&{EVStudioDesktop?:DesktopStudioBridge}).EVStudioDesktop;

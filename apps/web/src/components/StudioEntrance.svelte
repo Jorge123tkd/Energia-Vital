@@ -9,7 +9,7 @@
   import StudioTechnicalShare from './StudioTechnicalShare.svelte';
   import StudioProjectReader from './StudioProjectReader.svelte';
   import {savedProjects} from '../lib/studio-technical-share.js';
-  let {token,onExit,onLogout,desktopSection=''}: {token:string;onExit:()=>void;onLogout:()=>Promise<void>;desktopSection?:string} = $props();
+  let {token,onExit,onLogout,desktopSection='',desktopProject=''}: {token:string;onExit:()=>void;onLogout:()=>Promise<void>;desktopSection?:string;desktopProject?:string} = $props();
   const names:Record<string,string>={residential:'Gestión comercial residencial',contracts:'Contratos con clientes',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
   let account=$state({email:'',role:'worker'});
   type Project = {id:string;name:string};
@@ -82,7 +82,7 @@
       if(typeof me.user?.email!=='string'||!['admin','worker'].includes(me.user?.role))throw Error('Identidad de Studio no confirmada');
       account={email:me.user.email,role:me.user.role};isAdministrator=me.user.role==='admin';ready=true;
       // The original engineering program must not wait for optional commercial APIs.
-      void refreshBusiness(desktopSection||'all');
+      if(desktopSection!=='contracts')void refreshBusiness(desktopSection||'all');
     }catch(e){if(run===generation){const code=(e as Error&{status?:number}).status;error=code===403?'Tu cuenta no tiene acceso a Studio.':(e as Error).message||'No se pudo verificar Studio.'}}
     finally{if(run===generation)busy=false}
   }
@@ -160,7 +160,7 @@
     <main class="max-w-[1540px] mx-auto px-6 py-8">
       <h1 class="text-2xl font-bold mb-5">{names[desktopSection]||'Operaciones Bonaire'}</h1>
       {#if ready&&isAdministrator&&Object.hasOwn(names,desktopSection)}
-        {@render business(desktopSection,'')}
+        {@render business(desktopSection,desktopProject)}
       {:else if error}<p role="alert">{error}</p><button type="button" class="border rounded-lg px-3 py-2" onclick={load}>Reintentar conexión</button>
       {:else if ready}<p role="alert">Acceso de administrador requerido.</p>
       {:else}<p role="status">Verificando sesión de Bonaire…</p>{/if}

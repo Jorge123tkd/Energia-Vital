@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api,apiRequest } from '../lib/api';
-  import {printCommercialQuote,downloadCommercialQuoteHtml} from '../lib/commercial-quote-print';
+  import { api,apiRequest,desktopStudioBridge } from '../lib/api';
+  import {printCommercialQuote,downloadCommercialQuoteHtml,commercialQuoteHtml} from '../lib/commercial-quote-print';
   import ServiceContract from './ServiceContract.svelte';
 
   type Item={description:string;quantity:number;unit_price_usd_cents:number;
@@ -159,6 +159,10 @@
     try{const r=await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/'+action,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({expected_updated_at:v.updated_at})});await reload();success=r.message;if(action==='withdraw-review'&&!error)begin();}
     catch(e){error=(e as Error).message}finally{busy=false}
   }
+  async function outputQuote(v:Version,kind:'print'|'html'){
+    const approved=v.status==='approved_internal',native=desktopStudioBridge();
+    try{if(native){const name='Bonaire-propuesta-'+v.id.replace(/[^A-Za-z0-9_-]/g,'')+'-R'+v.version_no,html=commercialQuoteHtml(v,approved);if(kind==='print'){if(!native.preview)throw Error('Actualiza Studio para abrir vista previa.');await native.preview(html,{name,approved,intent:'preview'})}else{if(!native.saveFile)throw Error('Actualiza Studio para guardar archivos.');await native.saveFile(name+'.html',new TextEncoder().encode(html))}}else if(kind==='print')printCommercialQuote(v,approved);else downloadCommercialQuoteHtml(v,approved)}catch(e){error=(e as Error).message}
+  }
   onMount(()=>{void (async()=>{await reload();if(startEditor&&!error&&!versions.length)begin()})();});
 </script>
 
@@ -196,8 +200,8 @@
           <p class="text-xs font-semibold">{v.issued_at?'Emitida al cliente':states[v.status]||v.status}</p>
         </div>
       </div>
-      <button type="button" class="border rounded px-3 py-2 text-xs" onclick={()=>{try{printCommercialQuote(v,v.status==='approved_internal')}catch(e){error=(e as Error).message}}}>Imprimir / guardar PDF</button>
-      <button type="button" class="border rounded px-3 py-2 text-xs" onclick={()=>{try{downloadCommercialQuoteHtml(v,v.status==='approved_internal')}catch(e){error=(e as Error).message}}}>Descargar HTML imprimible</button>
+      <button type="button" class="border rounded px-3 py-2 text-xs" onclick={()=>outputQuote(v,'print')}>Imprimir / guardar PDF</button>
+      <button type="button" class="border rounded px-3 py-2 text-xs" onclick={()=>outputQuote(v,'html')}>Descargar HTML imprimible</button>
       <details>
         <summary class="text-xs font-bold text-teal-800 underline cursor-pointer">Ver partidas, importes y condiciones</summary>
         <div class="mt-3 space-y-2 text-xs">
