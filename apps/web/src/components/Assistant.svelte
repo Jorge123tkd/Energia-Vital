@@ -11,7 +11,17 @@
     onExpand?:()=>void;onBack?:()=>void;
   }=$props();
   const welcome='¡Hola! Soy el asistente de Bonaire. Puedo ayudarte con productos, servicios y asesoramiento solar. ¿Qué necesitas hoy?';
-  const suggestions=['Registrar solicitud comercial','Somos una empresa estatal','Queremos ser proveedores de Bonaire','Quiero un asesoramiento solar','Necesito mantenimiento','Quiero conocer precios'];
+  const groups=[
+    {label:'Solicitudes y citas',items:['Atención residencial','Atención estatal','Atención privada','Proveedores y alianzas','Solicitar servicio','Solicitar visita técnica']},
+    {label:'Productos y servicios',items:['Ver productos','Qué servicios ofrecen','Quiero conocer precios','Necesito mantenimiento']},
+    {label:'Asesoría solar',items:['Quiero asesoramiento solar']},
+    {label:'Mi cuenta y seguimiento',items:['Mis solicitudes','Mis citas','Mis cotizaciones','Continuar solicitud']},
+    {label:'Hablar con una persona',items:['Hablar con una persona']}
+  ];
+  let group=$state<number|null>(null),showOptions=$state(false);
+  let nextActions=$state<string[]>([]);
+  const allowedActions=new Set(['Confirmar solicitud comercial','Cancelar borrador','Residencial','Estatal','Privado','Proveedor','Transferencia','Efectivo','Por definir']);
+  function setActions(value:unknown){if(Array.isArray(value))nextActions=value.filter((x):x is string=>typeof x==='string'&&allowedActions.has(x)).slice(0,4);}
   let sessions:Session[]=$state([]);
   let sessionId:string|null=$state(null);
   let messages:ChatMessage[]=$state([]);
@@ -30,6 +40,7 @@
     if(scrollBox)scrollBox.scrollTop=scrollBox.scrollHeight;
   }
   function cache(id:string|null,msgs:ChatMessage[]){
+    if(sessionId!==id){nextActions=[];group=null;showOptions=false;}
     sessionId=id;messages=msgs;
     assistantSessionId.set(id);assistantMessages.set(msgs);
     if(id)sessionStorage.setItem(key(),id);
@@ -59,7 +70,7 @@
       const restored:ChatMessage[]=Array.isArray(data.messages)?data.messages.map((m:any)=>({
         id:String(m.id||''),role:m.role==='user'?'user':'assistant',content:String(m.content||'')
       })):[];
-      cache(id,restored);
+      cache(id,restored);setActions(data.actions);
       sidebarOpen=false;
     }catch(e){
       loadError=e instanceof Error?e.message:'No se pudo abrir la conversación.';
@@ -80,7 +91,7 @@
           if(!mounted)return;
           cache(selected.id,(history.messages||[]).map((m:any)=>({
             id:String(m.id||''),role:m.role==='user'?'user':'assistant',content:String(m.content||'')
-          })));
+          })));setActions(history.actions);
         }else cache(null,[]);
       }catch(e){
         if(mounted)loadError=e instanceof Error?e.message:'No fue posible recuperar el historial de conversaciones.';
@@ -119,7 +130,7 @@
       chatInput='';
       const result=await api.postAssistantMessage({session_id:id,message:value,channel:'web'});
       const answer=String(result.response||'No tengo una respuesta confirmada. Puedes solicitar una consulta a nuestro equipo.');
-      cache(id,[...messages,{role:'assistant',content:answer,id:result.message_id}]);
+      cache(id,[...messages,{role:'assistant',content:answer,id:result.message_id}]);setActions(result.actions);
       await loadList();
     }catch(e){
       const reason=e instanceof Error?e.message:'No se pudo enviar el mensaje.';
@@ -131,12 +142,12 @@
           const restored=await api.getAssistantMessages(id);
           cache(id,(restored.messages||[]).map((m:any)=>({
             id:String(m.id||''),role:m.role==='user'?'user':'assistant',content:String(m.content||'')
-          })));
-        }catch{cache(id,[]);}
+          })));setActions(restored.actions);
+        }catch{cache(id,[]);nextActions=[];}
       }
     }finally{busy=false;void scrollEnd();}
   }
-  function quickQuestion(message:string){chatInput=message;void sendMessage();}
+  function quickQuestion(message:string){if(busy||loading)return;if(message==='Solicitar visita técnica'){contact();return;}showOptions=false;group=null;chatInput=message;void sendMessage();}
   function keydown(event:KeyboardEvent){
     if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();void sendMessage();}
   }
@@ -168,7 +179,7 @@
           const history=await api.getAssistantMessages(next.id);
           cache(next.id,(history.messages||[]).map((m:any)=>({
             id:String(m.id||''),role:m.role==='user'?'user':'assistant',content:String(m.content||'')
-          })));
+          })));setActions(history.actions);
         }else cache(null,[]);
       }
     }catch(e){loadError=e instanceof Error?e.message:'No se pudo eliminar la conversación.';}
@@ -297,12 +308,14 @@
             <div class="mx-auto flex justify-center items-center rounded-2xl bg-teal-100 text-teal-800 w-14 h-14 font-black text-2xl">B</div>
             <h2 class="text-2xl font-extrabold text-slate-900">¿Qué quieres resolver hoy?</h2>
             <p class="text-sm text-slate-600">{welcome}</p>
-            <div class="flex flex-wrap justify-center gap-2 pt-4">
-              {#each suggestions as item}
-                <button type="button" onclick={()=>quickQuestion(item)} disabled={busy}
-                  class="rounded-full border border-teal-200 bg-white hover:bg-teal-50 text-xs font-semibold text-teal-800 px-3 py-2">{item}</button>
-              {/each}
-            </div>
+<div class="pt-4"><div class="flex flex-wrap justify-center gap-2">
+              {#if group===null}
+                {#each groups as item,i}<button type="button" onclick={()=>{if(item.items.length===1)quickQuestion(item.items[0]);else group=i}} disabled={busy||loading} class="rounded-lg border border-teal-200 bg-white hover:bg-teal-50 text-xs font-semibold text-teal-800 px-3 py-2">{item.label}</button>{/each}
+              {:else}
+                {#each groups[group].items as item}<button type="button" onclick={()=>quickQuestion(item)} disabled={busy||loading} class="rounded-lg border border-teal-200 bg-white hover:bg-teal-50 text-xs font-semibold text-teal-800 px-3 py-2">{item}</button>{/each}
+                <button type="button" onclick={()=>group=null} class="text-xs font-semibold text-teal-800 px-3 py-2">← Volver</button>
+              {/if}
+            </div></div>
           </div>
         {:else}
           {#each messages as m,i (m.id||i)}
@@ -319,7 +332,17 @@
       </div>
       {#if loadError}<p role="alert" class="px-4 py-2 text-xs text-red-700 bg-red-50">{loadError}</p>{/if}
       {#if notice}<p role="status" class="px-4 py-2 text-xs text-teal-800 bg-teal-50">{notice}</p>{/if}
+      {#if messages.length&&nextActions.length&&!busy&&!loading}<div class="flex flex-wrap gap-2 px-3 py-2 bg-white" aria-label="Siguientes pasos">{#each nextActions as item}<button type="button" class="rounded-lg border border-teal-300 px-3 py-2 text-xs font-semibold text-teal-800" onclick={()=>quickQuestion(item)}>{item}</button>{/each}</div>{/if}
+      {#if messages.length&&showOptions}<div class="p-3 bg-white border-t"><div class="flex flex-wrap justify-center gap-2">
+              {#if group===null}
+                {#each groups as item,i}<button type="button" onclick={()=>{if(item.items.length===1)quickQuestion(item.items[0]);else group=i}} disabled={busy||loading} class="rounded-lg border border-teal-200 bg-white hover:bg-teal-50 text-xs font-semibold text-teal-800 px-3 py-2">{item.label}</button>{/each}
+              {:else}
+                {#each groups[group].items as item}<button type="button" onclick={()=>quickQuestion(item)} disabled={busy||loading} class="rounded-lg border border-teal-200 bg-white hover:bg-teal-50 text-xs font-semibold text-teal-800 px-3 py-2">{item}</button>{/each}
+                <button type="button" onclick={()=>group=null} class="text-xs font-semibold text-teal-800 px-3 py-2">← Volver</button>
+              {/if}
+            </div></div>{/if}
       <div class="px-3 sm:px-5 py-2 flex flex-wrap gap-x-4 gap-y-2 bg-white">
+        {#if messages.length}<button type="button" disabled={busy||loading} aria-expanded={showOptions} class="text-xs font-semibold text-teal-800 underline" onclick={()=>{showOptions=!showOptions;group=null}}>Menú de opciones</button>{/if}
         <button type="button" class="text-xs font-semibold text-teal-800 underline" onclick={advisor}>Asesor solar paso a paso</button>
         <button type="button" class="text-xs font-semibold text-teal-800 underline" onclick={contact}>Solicitar visita técnica</button>
       </div>
