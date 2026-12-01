@@ -11,6 +11,7 @@ import { classifyTelegramMessage } from '../telegram-conversation';
 import { rateLimited } from '../rate-limit';
 import {advanceDiagnostic,diagnosticStart,diagnosticSummary,electricalSafetyReply,type DiagnosticDraft} from '../service-diagnostics';
 import { advanceSolarGuidance, solarTechnicalReply, resumeSolarGuidance, type SolarState } from '../solar-guidance';
+import {advanceAppointmentDraft,appointmentDraftReply,appointmentAvailability,ownAppointmentRequest,requestCustomerAppointment,type AppointmentDraft} from '../telegram-customer-appointments';
 import { getElToqueRates, formatExchangeReply } from '../exchange-rates';
 
 export const assistantRoutes = new Hono<{ Bindings: Env; Variables: { user?: any } }>();
@@ -106,6 +107,7 @@ assistantRoutes.post('/message', async c => {
     const solarState=(privateContext.solar as SolarState|undefined)||null;
     const diagnostic=(privateContext.diagnostic as DiagnosticDraft|undefined)||null;
     let diagnosticSeed:CommercialDraft|null=null;
+    const appointment=(privateContext.appointment as AppointmentDraft|undefined)||null;
     const action=classifyTelegramMessage(message);
     const normalized=message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
     let accountReply:string|null=null;
@@ -125,18 +127,54 @@ assistantRoutes.post('/message', async c => {
       accountReply=contact.reply+(contact.buttons.length?'\n\n'+contact.buttons.map(b=>b.text+': '+b.url).join('\n'):'');
     }else if(action==='customer-account'){
       accountReply='Puedes gestionar tus datos y vincular Telegram en tu perfil: https://bnergiv.com/perfil';
-    }else if(/^(?:solicitar cita|solicitar visita tecnica|quiero una cita)$/.test(normalized)){
-      accountReply='Utiliza «Solicitar visita técnica» debajo del chat para elegir el horario y enviar la solicitud. No se ha registrado una cita en esta conversación.';
     }
     const technical=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:solarTechnicalReply(message);
     const safety=electricalSafetyReply(message);
     if(technical)accountReply=technical+(solarState?'\n\nTu estudio solar sigue guardado. '+resumeSolarGuidance(solarState):'');
     if(safety)accountReply=safety;
+    const availability=/^(?:horarios disponibles|disponibilidad de citas|disponibilidad de brigadas)(?:\s+(?:el|para))?\s+(\d{4}-\d{2}-\d{2})$/.exec(normalized);
+    if(availability&&!safety)accountReply=await appointmentAvailability(c.env,availability[1]);
     if(accountReply!==null){
       const replyId=crypto.randomUUID(),reply=accountReply+(draft&&draft.stage!=='submitted'?'\n\nTu borrador sigue guardado. Escribe «continuar solicitud» para retomarlo.':'');
       await DB.prepare("INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at) SELECT ?,id,'assistant',?,'service_request',?,? FROM assistant_sessions WHERE id=? AND customer_id=? AND channel='web'")
         .bind(replyId,reply,JSON.stringify({source:'account'}),now,sessionId,user.user_id).run();
       return c.json({session_id:sessionId,response:reply,source:'account',intent:'service_request',message_id:replyId,actions:solarState?[]:commercialDraftActions(draft)});
+    }
+    // Explicit association or date/time confirmation in the same chat.
+    const association=/^(?:solicitar cita para solicitud|vincular cita a solicitud)\s+([A-Za-z0-9_-]{1,128})$/i.exec(message.trim());
+    const appointmentCommand=/^(?:solicitar|pedir|reservar|agendar|confirmar|cancelar|continuar|retomar) cita\b|^vincular cita a solicitud\b|^cita sin vincular$|^sin vincular solicitud$|^(?:quiero|quisiera|necesito) (?:una cita|(?:reservar|pedir|solicitar|agendar|programar|hacer) (?:una )?cita)\b|^(?:quiero una|solicitar) visita tecnica$/.test(normalized);
+    const appointmentInput=normalized==='solicitar visita tecnica'?'solicitar cita':message;
+    const visit=action==='products'||action==='services'||action==='solar'||action==='request-service'||action==='business-services'||action==='business-partner'||action==='resume-request'||intent==='currency_exchange'||isOutOfScopeMessage(message)?null:
+      (appointmentCommand||appointment&&!solarState&&action===null)?advanceAppointmentDraft(appointmentInput,appointment):null;
+    if(!appointment&&normalized==='confirmar cita'&&typeof privateContext.lastAppointmentReply==='string'&&visit){
+      const replyId=crypto.randomUUID(),reply=privateContext.lastAppointmentReply;
+      await DB.prepare("INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at) VALUES (?,?,'assistant',?,'appointment',?,?)").bind(replyId,sessionId,reply,JSON.stringify({source:'appointment'}),now).run();
+      return c.json({session_id:sessionId,response:reply,source:'appointment',intent:'appointment',message_id:replyId,actions:[]});
+    }
+    if(visit||association){
+      let reply=visit?.reply||'Indica el horario de tu visita.',next=visit?.draft??null;
+      if(association&&!await ownAppointmentRequest(c.env,user.user_id,association[1])){
+        next=appointment;reply='No encontré una solicitud activa con esa referencia en tu cuenta. Consulta «Mis solicitudes».';
+      }else if(next){
+        next={...next,id:appointment?.id||'web-cita-'+crypto.randomUUID()};
+        if(visit?.submit){
+          // Persist a stable identifier before the external write, so retries cannot duplicate it.
+          if(!appointment?.id){
+            privateContext.appointment=next;
+            const reserved=await DB.prepare("UPDATE assistant_sessions SET context=?,updated_at=? WHERE id=? AND customer_id=? AND channel='web' AND context=?").bind(JSON.stringify(privateContext),now,sessionId,user.user_id,stored.context).run();
+            if(!reserved.meta?.changes)return c.json({error:'La conversación cambió. Actualiza antes de confirmar.'},409);
+            stored.context=JSON.stringify(privateContext);
+          }
+          reply=await requestCustomerAppointment(c.env,user.user_id,next.id!, 'confirmar cita '+visit.submit,next.requestId);
+          if(/^(?:Cita solicitada|Esta cita ya se solicitó)/.test(reply)){privateContext.lastAppointmentReply=reply;next=null;}
+        }else if(next.date&&!next.time)reply+='\n\n'+await appointmentAvailability(c.env,next.date);
+      }
+      if(next)privateContext.appointment=next;else delete privateContext.appointment;
+      const result=await DB.prepare("UPDATE assistant_sessions SET context=?,updated_at=? WHERE id=? AND customer_id=? AND channel='web' AND context=?").bind(JSON.stringify(privateContext),now,sessionId,user.user_id,stored.context).run();
+      if(!result.meta?.changes)return c.json({error:'La conversación cambió. Actualiza antes de continuar.'},409);
+      const replyId=crypto.randomUUID();
+      await DB.prepare("INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at) SELECT ?,id,'assistant',?,'appointment',?,? FROM assistant_sessions WHERE id=? AND customer_id=? AND channel='web'").bind(replyId,reply,JSON.stringify({source:'appointment'}),now,sessionId,user.user_id).run();
+      return c.json({session_id:sessionId,response:reply,source:'appointment',intent:'appointment',message_id:replyId,actions:next?(next.date&&next.time?['Confirmar cita','Cancelar cita']:['Cancelar cita']):commercialDraftActions(draft)});
     }
     const diagnosticCommand=diagnosticStart(message)||/^(?:continuar|retomar|cancelar) diagnostico$/.test(normalized);
     const diagnosticHandoff=normalized==='registrar diagnostico';
@@ -302,6 +340,6 @@ assistantRoutes.get('/session/:id/messages', async c => {
   if (!existing) return c.json({ error: 'Conversación no encontrada' }, 404);
   const { results } = await c.env.DB.prepare('SELECT id, role, content, intent, created_at FROM assistant_messages WHERE session_id = ? ORDER BY created_at')
     .bind(session).all();
-  let actions:string[]=[];try{const parsed=JSON.parse(existing.context||'{}');actions=parsed.solar?[]:parsed.commercial&&parsed.commercial.stage!=='submitted'?commercialDraftActions(parsed.commercial):parsed.diagnostic?(parsed.diagnostic.stage==='review'?['Registrar diagnóstico','Cancelar diagnóstico']:['Cancelar diagnóstico']):[]}catch{}
+  let actions:string[]=[];try{const parsed=JSON.parse(existing.context||'{}');actions=parsed.appointment?(parsed.appointment.date&&parsed.appointment.time?['Confirmar cita','Cancelar cita']:['Cancelar cita']):parsed.solar?[]:parsed.commercial&&parsed.commercial.stage!=='submitted'?commercialDraftActions(parsed.commercial):parsed.diagnostic?(parsed.diagnostic.stage==='review'?['Registrar diagnóstico','Cancelar diagnóstico']:['Cancelar diagnóstico']):[]}catch{}
   return c.json({ session_id: session, messages: results ?? [],actions });
 });
