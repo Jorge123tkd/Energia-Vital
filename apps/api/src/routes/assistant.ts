@@ -11,7 +11,7 @@ import { classifyTelegramMessage } from '../telegram-conversation';
 import { rateLimited } from '../rate-limit';
 import {advanceDiagnostic,diagnosticStart,diagnosticSummary,electricalSafetyReply,type DiagnosticDraft} from '../service-diagnostics';
 import { advanceSolarGuidance, solarTechnicalReply, resumeSolarGuidance, type SolarState } from '../solar-guidance';
-import {advanceAppointmentDraft,appointmentDraftReply,appointmentAvailability,ownAppointmentRequest,requestCustomerAppointment,type AppointmentDraft} from '../telegram-customer-appointments';
+import {advanceAppointmentDraft,appointmentDraftReply,appointmentAvailability,APPOINTMENT_APPROVAL_NOTICE,ownAppointmentRequest,requestCustomerAppointment,type AppointmentDraft} from '../telegram-customer-appointments';
 import { getElToqueRates, formatExchangeReply } from '../exchange-rates';
 
 export const assistantRoutes = new Hono<{ Bindings: Env; Variables: { user?: any } }>();
@@ -142,12 +142,12 @@ assistantRoutes.post('/message', async c => {
     }
     // Explicit association or date/time confirmation in the same chat.
     const association=/^(?:solicitar cita para solicitud|vincular cita a solicitud)\s+([A-Za-z0-9_-]{1,128})$/i.exec(message.trim());
-    const appointmentCommand=/^(?:solicitar|pedir|reservar|agendar|confirmar|cancelar|continuar|retomar) cita\b|^vincular cita a solicitud\b|^cita sin vincular$|^sin vincular solicitud$|^(?:quiero|quisiera|necesito) (?:una cita|(?:reservar|pedir|solicitar|agendar|programar|hacer) (?:una )?cita)\b|^(?:quiero una|solicitar) visita tecnica$/.test(normalized);
+    const appointmentCommand=/^enviar solicitud de cita\b|^(?:solicitar|pedir|reservar|agendar|confirmar|cancelar|continuar|retomar) cita\b|^vincular cita a solicitud\b|^cita sin vincular$|^sin vincular solicitud$|^(?:quiero|quisiera|necesito) (?:una cita|(?:reservar|pedir|solicitar|agendar|programar|hacer) (?:una )?cita)\b|^(?:quiero una|solicitar) visita tecnica$/.test(normalized);
     const appointmentInput=normalized==='solicitar visita tecnica'?'solicitar cita':message;
     const visit=action==='products'||action==='services'||action==='solar'||action==='request-service'||action==='business-services'||action==='business-partner'||action==='resume-request'||intent==='currency_exchange'||isOutOfScopeMessage(message)?null:
       (appointmentCommand||appointment&&!solarState&&action===null)?advanceAppointmentDraft(appointmentInput,appointment):null;
-    if(!appointment&&normalized==='confirmar cita'&&typeof privateContext.lastAppointmentReply==='string'&&visit){
-      const replyId=crypto.randomUUID(),reply=privateContext.lastAppointmentReply;
+    if(!appointment&&['confirmar cita','enviar solicitud de cita'].includes(normalized)&&typeof privateContext.lastAppointmentReply==='string'&&visit){
+      const replyId=crypto.randomUUID(),reply=privateContext.lastAppointmentReply+' Consulta «Mis citas» para conocer el estado actualizado. '+APPOINTMENT_APPROVAL_NOTICE;
       await DB.prepare("INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at) VALUES (?,?,'assistant',?,'appointment',?,?)").bind(replyId,sessionId,reply,JSON.stringify({source:'appointment'}),now).run();
       return c.json({session_id:sessionId,response:reply,source:'appointment',intent:'appointment',message_id:replyId,actions:[]});
     }
@@ -174,7 +174,7 @@ assistantRoutes.post('/message', async c => {
       if(!result.meta?.changes)return c.json({error:'La conversación cambió. Actualiza antes de continuar.'},409);
       const replyId=crypto.randomUUID();
       await DB.prepare("INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at) SELECT ?,id,'assistant',?,'appointment',?,? FROM assistant_sessions WHERE id=? AND customer_id=? AND channel='web'").bind(replyId,reply,JSON.stringify({source:'appointment'}),now,sessionId,user.user_id).run();
-      return c.json({session_id:sessionId,response:reply,source:'appointment',intent:'appointment',message_id:replyId,actions:next?(next.date&&next.time?['Confirmar cita','Cancelar cita']:['Cancelar cita']):commercialDraftActions(draft)});
+      return c.json({session_id:sessionId,response:reply,source:'appointment',intent:'appointment',message_id:replyId,actions:next?(next.date&&next.time?['Enviar solicitud de cita','Cancelar cita']:['Cancelar cita']):commercialDraftActions(draft)});
     }
     const diagnosticCommand=diagnosticStart(message)||/^(?:continuar|retomar|cancelar) diagnostico$/.test(normalized);
     const diagnosticHandoff=normalized==='registrar diagnostico';
@@ -340,6 +340,6 @@ assistantRoutes.get('/session/:id/messages', async c => {
   if (!existing) return c.json({ error: 'Conversación no encontrada' }, 404);
   const { results } = await c.env.DB.prepare('SELECT id, role, content, intent, created_at FROM assistant_messages WHERE session_id = ? ORDER BY created_at')
     .bind(session).all();
-  let actions:string[]=[];try{const parsed=JSON.parse(existing.context||'{}');actions=parsed.appointment?(parsed.appointment.date&&parsed.appointment.time?['Confirmar cita','Cancelar cita']:['Cancelar cita']):parsed.solar?[]:parsed.commercial&&parsed.commercial.stage!=='submitted'?commercialDraftActions(parsed.commercial):parsed.diagnostic?(parsed.diagnostic.stage==='review'?['Registrar diagnóstico','Cancelar diagnóstico']:['Cancelar diagnóstico']):[]}catch{}
+  let actions:string[]=[];try{const parsed=JSON.parse(existing.context||'{}');actions=parsed.appointment?(parsed.appointment.date&&parsed.appointment.time?['Enviar solicitud de cita','Cancelar cita']:['Cancelar cita']):parsed.solar?[]:parsed.commercial&&parsed.commercial.stage!=='submitted'?commercialDraftActions(parsed.commercial):parsed.diagnostic?(parsed.diagnostic.stage==='review'?['Registrar diagnóstico','Cancelar diagnóstico']:['Cancelar diagnóstico']):[]}catch{}
   return c.json({ session_id: session, messages: results ?? [],actions });
 });
