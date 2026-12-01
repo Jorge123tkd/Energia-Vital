@@ -11,6 +11,7 @@
  const call=(path:string,body?:unknown)=>apiRequest(base+path,{headers:{Authorization:'Bearer '+token},...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})});
  const status:Record<string,string>={pending:'Pendiente',quoted:'Presupuestado',approved:'Aprobado',scheduled:'Programado',completed:'Entregado / completado',cancelled:'Cancelado'};
  let generation=0;
+ let listConfirmed=$state(false);
  let verified=$state(false),linked=$state(''),linkStatus=$state(''),pendingLink=$state(''),projectName=$state('');
  const auth=()=>({Authorization:'Bearer '+token});
  async function initialize(){
@@ -38,12 +39,12 @@
  async function choose(row:Entry){if(busy||saving||pendingLink||linked||['cancelled','completed'].includes(row.status))return;if(!window.confirm('¿Vincular esta solicitud existente al proyecto '+projectName+'? Comprueba cliente y ubicación.'))return;saving=true;try{await linkRequest(row.id)}finally{saving=false}}
  async function retryLink(){if(saving||!pendingLink)return;saving=true;try{await linkRequest(pendingLink)}finally{saving=false}}
  async function load(p=1){
-  const run=++generation;busy=true;error='';
+  const run=++generation;busy=true;error='';listConfirmed=false;
   try{
    const r=await call('/requests?'+new URLSearchParams({customer_type:'persona',page:String(p),page_size:String(size),q:applied}));
    if(run!==generation)return;
    if(!Array.isArray(r.requests)||r.requests.some((x:Entry)=>x.customer_type!=='persona')||!Number.isSafeInteger(r.total))throw Error('El servidor no confirma el filtro residencial. Actualiza Bonaire antes de continuar.');
-   rows=r.requests;page=p;total=r.total;
+   rows=r.requests;page=p;total=r.total;listConfirmed=true;
   }catch(e){if(run===generation){rows=[];total=0;error=(e as Error).message}}
   finally{if(run===generation)busy=false}
  }
@@ -53,7 +54,7 @@
   catch(e){error=(e as Error).message}finally{customerBusy=false}
  }
  async function create(e:SubmitEvent){
-  e.preventDefault();if(saving||uncertain||pendingLink||linked||!verified)return;
+  e.preventDefault();if(saving||uncertain||pendingLink||linked||!verified||!listConfirmed)return;
   if(!window.confirm('¿Registrar una nueva solicitud residencial? Confirma que no existe ya para este trabajo y cliente.'))return;
   saving=true;error='';notice='';
   try{
@@ -67,10 +68,10 @@
  onMount(()=>{void initialize();return()=>{generation++}});
 </script>
 <section class="space-y-4">
- <div class="rounded-2xl border bg-white p-4 space-y-3"><div class="flex flex-wrap justify-between gap-3"><div><h2 class="text-lg font-bold">Gestión comercial residencial</h2><p class="text-sm text-slate-600">{projectName||'Proyecto residencial'} · Vincula una solicitud original de Bonaire, sin duplicar el expediente técnico.</p></div><button type="button" class="rounded-lg bg-teal-800 px-4 py-2 text-white" disabled={saving||uncertain||!!pendingLink||!!linked||!verified} onclick={()=>creating=!creating}>{creating?'Cerrar formulario':'+ Nueva solicitud para este proyecto'}</button></div>
+ <div class="rounded-2xl border bg-white p-4 space-y-3"><div class="flex flex-wrap justify-between gap-3"><div><h2 class="text-lg font-bold">Gestión comercial residencial</h2><p class="text-sm text-slate-600">{projectName||'Proyecto residencial'} · Vincula una solicitud original de Bonaire, sin duplicar el expediente técnico.</p></div><button type="button" class="rounded-lg bg-teal-800 px-4 py-2 text-white" disabled={saving||uncertain||!!pendingLink||!!linked||!verified||!listConfirmed||busy} onclick={()=>creating=!creating}>{creating?'Cerrar formulario':'+ Nueva solicitud para este proyecto'}</button></div>
  {#if linked}<div class="rounded-lg bg-teal-50 p-3"><p>Solicitud vinculada: {linked} {linkStatus?' · '+(status[linkStatus]||linkStatus):''}</p><button type="button" class="border rounded-lg px-3 py-2" onclick={()=>selected=linked}>Abrir expediente comercial original</button></div>{:else if verified&&!pendingLink}<form class="flex gap-2 flex-wrap" onsubmit={search}><input aria-label="Buscar expediente residencial" placeholder="Cliente, teléfono, asunto o referencia" bind:value={q} maxlength="120" class="flex-1 border rounded-lg p-2"/><button disabled={busy} class="border rounded-lg px-3">Buscar</button><button type="button" disabled={busy} onclick={()=>load(page)} class="border rounded-lg px-3">Actualizar</button></form>
  
- {#if uncertain}<button type="button" class="border rounded-lg p-2" onclick={()=>{if(window.confirm('¿Has comprobado que la solicitud no se creó?'))uncertain=false}}>Confirmar revisión antes de reintentar</button>{/if}
+ {#if uncertain}<button type="button" class="border rounded-lg p-2" disabled={!listConfirmed||busy} onclick={()=>{if(window.confirm('¿Has comprobado el listado y confirmado que la solicitud no se creó?'))uncertain=false}}>Confirmar revisión antes de reintentar</button>{/if}
  {#if busy}<p role="status">Consultando expedientes…</p>{:else}<p class="text-sm text-slate-600">{total} expedientes residenciales</p>{/if}
  {#each rows as row (row.id)}<article class="border-t pt-3 flex flex-wrap justify-between gap-2"><div><h3 class="font-semibold">{row.title}</h3><p class="text-sm">{row.customer_name||'Contacto sin cuenta'} · {row.phone||''} · {row.location||'Ubicación pendiente'}</p><p class="text-xs text-slate-600">{status[row.status]||row.status} · {row.id}</p></div><button type="button" class="border rounded-lg px-3 py-2 text-teal-800" disabled={saving||['completed','cancelled'].includes(row.status)} onclick={()=>choose(row)}>Vincular solicitud</button></article>{:else}{#if !busy&&!error}<p class="text-sm">Sin expedientes en esta búsqueda.</p>{/if}{/each}
  <div class="flex items-center gap-3"><button type="button" disabled={busy||page<=1} onclick={()=>load(page-1)}>Anterior</button><span>Página {page}</span><button type="button" disabled={busy||page*size>=total} onclick={()=>load(page+1)}>Siguiente</button></div>{:else if busy}<p role="status">Verificando proyecto…</p>{/if}
@@ -79,7 +80,7 @@
  {#if creating}<form class="rounded-xl border bg-white p-4 space-y-3" onsubmit={create}><h3 class="font-bold">Registrar solicitud residencial</h3><div class="flex gap-2"><input aria-label="Buscar cliente existente" placeholder="Nombre, correo o teléfono" bind:value={customerSearch} maxlength="120"/><button type="button" disabled={customerBusy||saving} onclick={findCustomer}>Buscar cliente</button></div><label>Cuenta existente<select bind:value={customerId} disabled={saving||uncertain}><option value="">Contacto sin cuenta</option>{#each customers as c (c.id)}<option value={c.id}>{c.name} · {c.phone||''}</option>{/each}</select></label>
  {#if !customerId}<div class="grid gap-2 md:grid-cols-2"><label>Nombre<input required minlength="3" maxlength="120" bind:value={contactName}/></label><label>Teléfono / WhatsApp<input required pattern="[+]?[0-9 ()\\-]{8,22}" bind:value={contactPhone}/></label></div>{/if}
  <div class="grid gap-2 md:grid-cols-2"><label>Asunto<input required minlength="3" maxlength="180" bind:value={title}/></label><label>Tipo<select bind:value={kind}><option value="installation">Instalación</option><option value="maintenance">Mantenimiento</option><option value="repair">Reparación</option><option value="consultation">Consulta</option></select></label><label>Ubicación<input maxlength="500" bind:value={location}/></label><label>Presupuesto disponible (USD)<input inputmode="decimal" bind:value={budget} placeholder="Por declarar"/></label><label>Forma de pago prevista<input maxlength="160" bind:value={payment}/></label><label>Moneda prevista<input maxlength="30" bind:value={currency}/></label></div><label>Necesidad concreta<textarea required minlength="6" maxlength="3000" bind:value={description}></textarea></label>
- <p class="text-xs text-slate-600">No se crea una cuenta ficticia, ni se solicita anticipo o saldo en el primer contacto. Busca primero solicitudes y cuentas existentes.</p><button type="submit" disabled={saving||uncertain} class="rounded bg-teal-800 text-white px-4 py-2">{saving?'Guardando…':'Crear solicitud'}</button></form>{/if}
+ <p class="text-xs text-slate-600">No se crea una cuenta ficticia, ni se solicita anticipo o saldo en el primer contacto. Busca primero solicitudes y cuentas existentes.</p><button type="submit" disabled={saving||uncertain||!listConfirmed||busy} class="rounded bg-teal-800 text-white px-4 py-2">{saving?'Guardando…':'Crear solicitud'}</button></form>{/if}
 </section>
 {#if selected}{#key selected}<DossierPanel {token} requestId={selected} canReviewQuotes={true} onClose={()=>{selected=''}}/>{/key}{/if}
 <style>label{display:block;font-size:.875rem;font-weight:600}input,select,textarea{display:block;width:100%;border:1px solid #cbd5e1;border-radius:.5rem;padding:.5rem;font-weight:400}button:disabled{opacity:.5}</style>
