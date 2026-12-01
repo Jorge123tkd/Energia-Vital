@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { apiRequest } from '../lib/api';
+  import StudioResidential from './StudioResidential.svelte';
   import StudioOperations from './StudioOperations.svelte';
   import StudioEngineeringFrame from './StudioEngineeringFrame.svelte';
   import StudioManagement from './StudioManagement.svelte';
@@ -8,7 +9,7 @@
   import StudioProjectReader from './StudioProjectReader.svelte';
   import {savedProjects} from '../lib/studio-technical-share.js';
   let {token,onExit,onLogout,desktopSection=''}: {token:string;onExit:()=>void;onLogout:()=>Promise<void>;desktopSection?:string} = $props();
-  const names:Record<string,string>={catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
+  const names:Record<string,string>={residential:'Expedientes residenciales',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
   let account=$state({email:'',role:'worker'});
   type Project = {id:string;name:string};
   type Product = {id:string;name:string;brand:string|null;model:string|null;publishedStock:number|null;category?:string|null;specifications?:string|null;stockStatus?:string|null};
@@ -103,8 +104,8 @@
   onMount(()=>{void load();return()=>{generation++;businessRun++;};});
 </script>
 {#snippet business(section:string)}
-  {#if section!=='catalog'&&businessError}<p role="alert" class="rounded-lg bg-amber-50 p-3 mb-3">{businessError}</p>{/if}
-  {#if section!=='catalog'&&engineeringError}<p role="alert" class="rounded-lg bg-amber-50 p-3 mb-3">{engineeringError}</p>{/if}
+  {#if !['catalog','residential'].includes(section)&&businessError}<p role="alert" class="rounded-lg bg-amber-50 p-3 mb-3">{businessError}</p>{/if}
+  {#if !['catalog','residential'].includes(section)&&engineeringError}<p role="alert" class="rounded-lg bg-amber-50 p-3 mb-3">{engineeringError}</p>{/if}
   {#if isAdministrator&&['team','finance','inventory','backup','publication'].includes(section)}
    <section class="rounded-xl border bg-white p-4 mb-4 space-y-2"><div class="flex flex-wrap justify-between gap-2"><h3 class="font-bold">Expedientes y vinculación empresarial</h3><button type="button" class="border rounded-lg px-3 py-1 text-sm" disabled={businessLoading||registrationBusy||busy} onclick={()=>refreshBusiness(section)}>{businessLoading?'Consultando…':'Actualizar expedientes'}</button></div><p class="text-sm">Ingeniería guardada: {engineeringProjects.length} · Registro empresarial: {projects.length} · Pendientes de vincular: {unregistered.length}</p><p class="text-xs text-slate-600">Los expedientes de ingeniería son la base original. La vinculación registra su mismo ID para asignaciones, almacén y economía; no duplica el proyecto ni comparte archivos o costos privados. Para almacén y finanzas, vincula además la solicitud comercial real desde sus formularios.</p>
    {#if unregistered.length&&!businessLoading}<button type="button" class="rounded-lg bg-teal-800 text-white px-3 py-2 text-sm" disabled={registrationBusy||!!businessError||!!engineeringError||!!nextProject} onclick={()=>registerAll(section)}>{registrationBusy?'Vinculando…':'Vincular todos los expedientes pendientes'}</button><div class="max-h-64 overflow-auto divide-y">{#each unregistered as p (p.id)}<div class="flex flex-wrap justify-between items-center gap-2 py-2"><span class="text-sm">{p.name}</span><button type="button" class="border rounded-lg px-3 py-1 text-sm" disabled={registrationBusy||!!businessError||!!engineeringError||!!nextProject} onclick={()=>registerProject(p,section)}>Vincular expediente</button></div>{/each}</div>{/if}
@@ -113,7 +114,9 @@
    </section>
   {/if}
   {#if section==='team'&&isAdministrator}<div class="flex flex-wrap gap-2 mb-4">{#each [{id:'projects',name:'Expedientes vinculados'},{id:'staff',name:'Personal y permisos'},{id:'share',name:'Compartir y revisar tareas'},{id:'conflicts',name:'Resolver conflictos'}] as t}<button type="button" class={teamTab===t.id?'rounded-lg bg-teal-800 text-white px-3 py-2 text-sm':'rounded-lg border px-3 py-2 text-sm'} onclick={()=>teamTab=t.id}>{t.name}</button>{/each}</div>{/if}
-  {#if section==='catalog'||section==='assigned'||section==='team'}
+  {#if section==='residential'&&isAdministrator}
+    <StudioResidential {token}/>
+  {:else if section==='catalog'||section==='assigned'||section==='team'}
         <div class="space-y-4">
       {#if section!=='catalog'&&(section!=='team'||teamTab==='projects')}
       <section class="rounded-2xl border bg-white p-4 space-y-3 min-w-0"><h3 class="font-extrabold">Expedientes compartidos</h3><p class="text-xs text-slate-500">Son las secciones autorizadas del expediente original, no una segunda lista de proyectos de ingeniería.</p>
