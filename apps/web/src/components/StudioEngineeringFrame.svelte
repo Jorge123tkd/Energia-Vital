@@ -6,22 +6,22 @@
  import {STUDIO_RELEASE} from '../lib/studio-release';
  import StudioReportOutput from './StudioReportOutput.svelte';
  import {outputRequest,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
- let {token,business,onExit,onLogout,account,onBusinessOpen}:{token:string;business:Snippet<[string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>}=$props();
+ let {token,business,onExit,onLogout,account,onBusinessOpen}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>}=$props();
  let frame:HTMLIFrameElement|undefined=$state(),opened=$state(false),busy=$state(false),error=$state(''),workspaceError=$state('');
  let port:MessagePort|null=null,epoch=0,loads=0,operations=$state(0),firstRead:any=null,connected=false,closePending=$state(false);
- let section=$state('engineering');
+ let section=$state('engineering'),commercialProject=$state('');
  let reportOutput=$state.raw<OutputRequest|null>(null),finishOutput:((result:OutputResult)=>void)|null=null;
  function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;resolve?.(result)}
  let attachmentCache=createCache();
  let closeAction:'exit'|'logout'='exit',closeTimer:ReturnType<typeof setTimeout>|undefined;
  function finishClose(){const action=closeAction;close();if(action==='logout')void onLogout();else onExit()}
- const names:Record<string,string>={residential:'Expedientes residenciales',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
+ const names:Record<string,string>={residential:'Gestión comercial residencial',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
  const route='/api/studio/v1/engineering';
  type EngineeringRequest=(method:string,suffix:string,payload?:unknown)=>Promise<any>;
  const auth=()=>({Authorization:'Bearer '+token});
  function close(){
   closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
-  section='engineering';
+  section='engineering';commercialProject='';
  }
  function requestClose(action:'exit'|'logout'='exit'){
   if(closePending)return;closeAction=action;
@@ -92,7 +92,8 @@
    if(data.type==='studio-navigation'){
     if(reportOutput)return;
     if(data.section==='exit'||data.section==='logout'){requestClose(data.section);return}
-    if(data.section==='engineering'||Object.hasOwn(names,data.section)){section=data.section;workspaceError='';if(section!=='engineering')void onBusinessOpen?.(section)}
+    if(data.section==='residential'){if(account.role!=='admin'||typeof data.projectId!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(data.projectId))return;commercialProject=data.projectId;section='residential';workspaceError='';return}
+    if(data.section==='engineering'||Object.hasOwn(names,data.section)){commercialProject='';section=data.section;workspaceError='';if(section!=='engineering')void onBusinessOpen?.(section)}
     return;
    }
    if(!Number.isSafeInteger(data.id)||!['read','write','account','revision','preview','save-file','pdf-status','render-pdf'].includes(data.action))return;
@@ -133,7 +134,7 @@
   {#if section!=='engineering'}
     <section class="ev-business" aria-label={names[section]}>
       <header class="ev-business-header"><span>Studio / {names[section]}</span><div class="flex flex-wrap gap-2"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>section='engineering'}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="text-xs">{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>
-      <main class="ev-business-main"><h1 class="text-2xl sm:text-3xl font-bold mb-5">{names[section]}</h1>{@render business(section)}</main>
+      <main class="ev-business-main"><h1 class="text-2xl sm:text-3xl font-bold mb-5">{names[section]}</h1>{@render business(section,commercialProject)}</main>
     </section>
   {/if}
   {#if reportOutput}<StudioReportOutput request={reportOutput} onFinish={closeOutput} pdfStatus={checkPdf} pdfRender={renderPdf}/>{/if}
