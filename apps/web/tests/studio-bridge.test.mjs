@@ -503,6 +503,6 @@ test('residential operations open only from a saved engineering project, not a d
  assert.match(frame,/commercialProject=data\.projectId/);
  assert.match(component,/p\?\.companyId/);
  assert.match(component,/c\.type!=='Residencial'/);
- assert.match(component,/\/api\/warehouse\/projects\//);
+ assert.match(component,/\/api\/quotes\/residential\/project\//);
  assert.match(component,/pendingLink=r\.id/);
 });
