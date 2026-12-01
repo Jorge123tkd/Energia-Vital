@@ -19,7 +19,7 @@ import { classifyTelegramMessage,telegramReplyKeyboard,telegramMenuView,presentT
 import { humanWhatsAppReply } from '../telegram-human-contact';
 import { currentTelegramCustomer } from '../telegram-customer-auth';
 import { SITE_URL, startsRegistration, cancelsRegistration, isCustomerCode, activeRegistration, startRegistration, saveRegistrationStep, cancelRegistration, registrationPrompt, redeemCustomerCode, type Stage } from '../telegram-customer-onboarding';
-import { advanceCommercialIntake, startCommercialIntake, naturalCommercialStart, resumeCommercialIntake, recoverLegacyCommercialIntake, type CommercialDraft } from '../commercial-intake';
+import { advanceCommercialIntake, commercialQuestionReply, commercialDraftActions, startCommercialIntake, naturalCommercialStart, resumeCommercialIntake, recoverLegacyCommercialIntake, type CommercialDraft } from '../commercial-intake';
 import { parseRequestIntake } from '../request-intake';
 import { requestTelegramAppointment,advanceAppointmentDraft,appointmentDraftReply,type AppointmentDraft } from '../telegram-customer-appointments';
 import { setTelegramCustomerNotifications } from '../telegram-customer-notifications';
@@ -264,6 +264,11 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
     const labels:Record<string,string>={pending:'Pendiente',quoted:'Presupuestada',approved:'Aprobada',scheduled:'Programada',completed:'Completada',cancelled:'Cancelada',confirmed:'Confirmada',in_progress:'En proceso'};
     return {reply:results?.length?(isRequests?'Tus últimas solicitudes:\n\n':'Tus últimas citas:\n\n')+results.map(x=>x.title+'\n'+(labels[x.status]||x.status)+' · '+x.date+'\nReferencia: '+x.id).join('\n\n')+(isRequests?'\n\nEscribe «ver solicitud» seguido de su referencia para leer las respuestas del equipo.':''):'Todavía no tienes registros en esta sección.',skipHistory:true};
   }
+  // Shared policy questions are safe even while collecting guest contact details.
+  const policyAnswer=isOutOfScopeMessage(text)||isCurrencyQuestion(text)?null:commercialQuestionReply(text);
+  if(policyAnswer)return {reply:policyAnswer+(prior&&prior.stage!=='submitted'?'\n\n'+resumeCommercialIntake(prior):''),skipHistory:true};
+  if(isOutOfScopeMessage(text))return {reply:OUT_OF_SCOPE_REPLY,skipHistory:true};
+  if(isCurrencyQuestion(text))return {reply:formatExchangeReply(await getElToqueRates(env.ELTOQUE_API_TOKEN))+(prior&&prior.stage!=='submitted'?'\n\n'+resumeCommercialIntake(prior):''),skipHistory:true};
   // An explicit commercial menu switches back to the saved request.
   // Otherwise a previously started appointment owns its date/time replies.
   const switchCommercial=action==='request-service'||action==='business-services'||action==='business-partner'||startCommercialIntake(text)||/^(?:confirmar solicitud(?: comercial)?|enviar solicitud|cancelar borrador)$/i.test(text);
@@ -576,7 +581,8 @@ async function processUpdate(env:Env,input:NonNullable<ReturnType<typeof extract
     // Refrescar el vínculo después de procesar el mensaje: el OTP puede haberlo creado
     // o «desvincular» puede haberlo revocado en esta misma interacción.
     const currentStaff=await currentTelegramStaff(env,input.chatId);
-    const draftKeyboard:TelegramReplyMarkup|undefined=nextCommercial?.stage==='review'&&!nextCommercial.contactMode&&!nextAppointment?{keyboard:[[{text:'Confirmar solicitud comercial'},{text:'Cancelar borrador'}],[{text:'Hablar con una persona'},{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Revisa o confirma tu solicitud…'}:undefined;
+    const options=nextCommercial&&!nextCommercial.contactMode&&!nextAppointment?commercialDraftActions(nextCommercial):[];
+    const draftKeyboard:TelegramReplyMarkup|undefined=options.length?{keyboard:[options.map(text=>({text})),[{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Responde o elige una opción…'}:undefined;
     const keyboard=decision.replyMarkup||draftKeyboard||telegramReplyKeyboard(Boolean(currentStaff),nextState?.stage,decision.keyboardView||'normal',Boolean(linkedCustomer));
     const renderedReply=canonicalTelegramLinks(presentTelegramReply(decision.reply,nextState?.stage),site);
     await sendTelegramText(env,input.chatId,renderedReply,keyboard);
