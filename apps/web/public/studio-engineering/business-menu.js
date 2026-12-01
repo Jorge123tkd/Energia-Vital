@@ -1,6 +1,6 @@
 'use strict';
 (function(root){
- const items=Object.freeze([['residential','⌂','Expedientes residenciales'],['team','♙','Colaboración y permisos','projects'],['catalog','▥','Catálogo comercial','library'],['backup','↧','Copias de secciones compartidas','backups'],['inventory','▦','Almacén y compras'],['finance','＄','Finanzas y compromisos'],['publication','↗','Publicaciones comerciales']]);
+ const items=Object.freeze([['team','♙','Colaboración y permisos','projects'],['catalog','▥','Catálogo comercial','library'],['backup','↧','Copias de secciones compartidas','backups'],['inventory','▦','Almacén y compras'],['finance','＄','Finanzas y compromisos'],['publication','↗','Publicaciones comerciales']]);
  function install(send,{web=false}={}){
   const menu=document.getElementById('nav');if(!menu||menu.dataset.evBusinessInstalled)return;
   menu.dataset.evBusinessInstalled='true';
