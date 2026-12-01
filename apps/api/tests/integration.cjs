@@ -1538,6 +1538,10 @@ async function invalidJson(name, route, method, rawBody, expected, token, setupK
   starts.setUTCHours(14, 0, 0, 0);
   const appointment = { title: 'Visita solar de diagnóstico', starts_at: starts.toISOString(), ends_at: new Date(starts.getTime() + 3600000).toISOString() };
   const booked = await request('Customer A reserves time slot', '/api/private/appointments', 'POST', appointment, at, 201);
+  assert.equal(booked.status,'pending');
+  await request('Pending appointment blocks another customer immediately','/api/private/appointments','POST',appointment,bt,409);
+  const overlap={...appointment,starts_at:new Date(starts.getTime()+30*60000).toISOString(),ends_at:new Date(starts.getTime()+90*60000).toISOString()};
+  await request('Pending appointment blocks partial overlap','/api/private/appointments','POST',overlap,bt,409);
   const appSearch=await request('Staff finds appointment by ID and page',
     '/api/admin-customers/appointments?q='+encodeURIComponent(booked.id)+'&page=1&page_size=20',
     'GET',null,staffToken);
@@ -1554,6 +1558,16 @@ async function invalidJson(name, route, method, rawBody, expected, token, setupK
   await request('Duplicate time slot blocked', '/api/private/appointments', 'POST', appointment, bt, 409);
   const bAppointments = await request('B sees only own appointments', '/api/private/appointments', 'GET', null, bt);
   assert.equal(bAppointments.appointments.length, 0);
+  await request('Staff cancels appointment and releases slot','/api/admin-customers/appointments/'+booked.id,'PATCH',{status:'cancelled'},staffToken);
+  const replacement=await request('Second customer can request released slot','/api/private/appointments','POST',appointment,bt,201);
+  await request('Cannot reactivate cancelled appointment over pending replacement','/api/admin-customers/appointments/'+booked.id,'PATCH',{status:'confirmed'},staffToken,409);
+  await request('Staff cancels replacement','/api/admin-customers/appointments/'+replacement.id,'PATCH',{status:'cancelled'},staffToken);
+  await request('Reactivation allowed after slot released','/api/admin-customers/appointments/'+booked.id,'PATCH',{status:'pending'},staffToken);
+  const concurrent={...appointment,starts_at:new Date(starts.getTime()+2*3600000).toISOString(),ends_at:new Date(starts.getTime()+3*3600000).toISOString()};
+  const race=await Promise.all([at,bt].map(token=>fetch(BASE+'/api/private/appointments',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(concurrent)})));
+  assert.deepEqual(race.map(r=>r.status).sort(),[201,409]);
+  console.log('PASS simultaneous requests: exactly one pending appointment holds the interval');
+
   const otherDeviceB = await request('Customer B signs in from second device',
     '/api/auth/customer/login','POST',{email:b.email,password:b.password});
   await request('Second device works before password change',
