@@ -68,3 +68,5 @@ assert.equal(parseLoads('1 calentador de gas').length,0);
 assert.equal(parseLoads('1 split 12000 BTU').length,0);
 assert.equal(parseLoads('1 cocina de inducción y 1 nevera').length,0);
 console.log('PASS Cuban appliance aliases, modern loads and explicit electrical data gates');
+
+assert.equal(parseLoads('1 nevera starlink').length,0);
