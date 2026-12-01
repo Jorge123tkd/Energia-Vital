@@ -29,3 +29,13 @@ export function surveyQuote(s:Survey,revision:number){
  const planningNotes='Plan interno: '+(planning.join('; ')||'No aplica')+'. Sin reserva de almacén.';
  return {revision,items,missing,stockNotes,planningNotes,canImport:missing.length===0&&items.length>0&&stockNotes.length<=600};
 }
+
+/** Readiness classification only: the survey is not a physical inventory ledger. */
+export function surveyMaterialPlan(s:Survey){
+ const lines=s.lines.filter(l=>l.kind==='material').map(l=>({
+  name:l.name,unit:l.unit,required_milli:l.required_milli,client_milli:l.client_milli,
+  warehouse_milli:l.warehouse_milli,supplier_milli:l.required_milli-l.client_milli-l.warehouse_milli,
+  supply_milli:l.required_milli-l.client_milli
+ }));
+ return {mode:s.mode,lines,material_mode:lines.some(l=>l.supply_milli>0)?'warehouse':'customer_only'};
+}
