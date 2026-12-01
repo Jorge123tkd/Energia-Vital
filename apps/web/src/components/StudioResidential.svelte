@@ -12,15 +12,15 @@
  const status:Record<string,string>={pending:'Pendiente',quoted:'Presupuestado',approved:'Aprobado',scheduled:'Programado',completed:'Entregado / completado',cancelled:'Cancelado'};
  let generation=0;
  let verified=$state(false),linked=$state(''),linkStatus=$state(''),pendingLink=$state(''),projectName=$state('');
- const auth={Authorization:'Bearer '+token};
+ const auth=()=>({Authorization:'Bearer '+token});
  async function initialize(){
   busy=true;error='';verified=false;
   try{
-   const r=await apiRequest('/api/studio/v1/engineering/manifest',{headers:auth});
+   const r=await apiRequest('/api/studio/v1/engineering/manifest',{headers:auth()});
    const p=r.snapshot?.projects?.find((p:any)=>p.id===projectId),c=r.snapshot?.companies?.find((c:any)=>c.id===p?.companyId);
    if(!p||!c||c.type!=='Residencial'||c.archived)throw Error('Guarda el proyecto residencial en ingeniería y confirma que su expediente está activo.');
    projectName=p.name;title=p.name.slice(0,180);description=(p.objective||'').slice(0,3000);contactName=(c.name||'').slice(0,120);contactPhone=c.phone||'';location=[c.address,c.municipality,c.province].filter(Boolean).join(', ').slice(0,500);q=c.phone||c.name||'';applied=q.trim();
-   try{const link=await apiRequest('/api/quotes/residential/project/'+encodeURIComponent(projectId)+'?include_closed=1',{headers:auth});if(typeof link.request_id!=='string')throw Error('Vinculación no confirmada.');if(link.customer_type!=='persona')throw Error('La solicitud ya vinculada no está clasificada como residencial. Revisa su ficha antes de modificarla.');linked=link.request_id;linkStatus=link.status||'';}
+   try{const link=await apiRequest('/api/quotes/residential/project/'+encodeURIComponent(projectId)+'?include_closed=1',{headers:auth()});if(typeof link.request_id!=='string')throw Error('Vinculación no confirmada.');if(link.customer_type!=='persona')throw Error('La solicitud ya vinculada no está clasificada como residencial. Revisa su ficha antes de modificarla.');linked=link.request_id;linkStatus=link.status||'';}
    catch(e){if((e as Error&{status?:number}).status!==404)throw e;}
    verified=true;if(!linked)await load(1);
   }catch(e){error=(e as Error).message}finally{busy=false}
@@ -29,8 +29,8 @@
   if(!verified||!id||linked)return false;
   pendingLink=id;error='';
   try{
-   try{await apiRequest('/api/studio/v1/projects',{method:'POST',headers:auth,body:JSON.stringify({id:projectId,name:projectName})})}catch(e){if((e as Error&{status?:number}).status!==409)throw e}
-   const r=await apiRequest('/api/warehouse/projects/'+encodeURIComponent(projectId)+'/link',{method:'POST',headers:auth,body:JSON.stringify({requestId:id})});
+   try{await apiRequest('/api/studio/v1/projects',{method:'POST',headers:auth(),body:JSON.stringify({id:projectId,name:projectName})})}catch(e){if((e as Error&{status?:number}).status!==409)throw e}
+   const r=await apiRequest('/api/warehouse/projects/'+encodeURIComponent(projectId)+'/link',{method:'POST',headers:auth(),body:JSON.stringify({requestId:id})});
    if(r.link?.request_id!==id||r.link?.project_id!==projectId)throw Error('Vínculo no confirmado.');
    linked=id;pendingLink='';creating=false;notice='Solicitud original vinculada al proyecto.';selected=id;return true;
   }catch(e){error=(e as Error).message+' · La solicitud se conserva. Reintenta la misma vinculación, no crees otra.';return false}
@@ -78,7 +78,7 @@
  {#if pendingLink}<button type="button" disabled={saving} class="border rounded px-3 py-2" onclick={retryLink}>Reintentar vinculación de la misma solicitud</button>{:else if !verified&&!busy}<button type="button" onclick={initialize}>Volver a verificar proyecto</button>{/if}</div>
  {#if creating}<form class="rounded-xl border bg-white p-4 space-y-3" onsubmit={create}><h3 class="font-bold">Registrar solicitud residencial</h3><div class="flex gap-2"><input aria-label="Buscar cliente existente" placeholder="Nombre, correo o teléfono" bind:value={customerSearch} maxlength="120"/><button type="button" disabled={customerBusy||saving} onclick={findCustomer}>Buscar cliente</button></div><label>Cuenta existente<select bind:value={customerId} disabled={saving||uncertain}><option value="">Contacto sin cuenta</option>{#each customers as c (c.id)}<option value={c.id}>{c.name} · {c.phone||''}</option>{/each}</select></label>
  {#if !customerId}<div class="grid gap-2 md:grid-cols-2"><label>Nombre<input required minlength="3" maxlength="120" bind:value={contactName}/></label><label>Teléfono / WhatsApp<input required pattern="[+]?[0-9 ()\\-]{8,22}" bind:value={contactPhone}/></label></div>{/if}
- <div class="grid gap-2 md:grid-cols-2"><label>Asunto<input required minlength="3" maxlength="180" bind:value={title}/></label><label>Tipo<select bind:value={kind}><option value="installation">Instalación</option><option value="maintenance">Mantenimiento</option><option value="repair">Reparación</option><option value="consultation">Consulta</option></select></label><label>Ubicación<input maxlength="500" bind:value={location}/></label><label>Presupuesto disponible (USD)<input inputmode="decimal" bind:value={budget} placeholder="Por declarar"/></label><label>Forma de pago prevista<input maxlength="160" bind:value={payment}/></label><label>Moneda prevista<input maxlength="30" bind:value={currency}/></label></div><label>Necesidad concreta<textarea required minlength="6" maxlength="3000" bind:value={description}/></label>
+ <div class="grid gap-2 md:grid-cols-2"><label>Asunto<input required minlength="3" maxlength="180" bind:value={title}/></label><label>Tipo<select bind:value={kind}><option value="installation">Instalación</option><option value="maintenance">Mantenimiento</option><option value="repair">Reparación</option><option value="consultation">Consulta</option></select></label><label>Ubicación<input maxlength="500" bind:value={location}/></label><label>Presupuesto disponible (USD)<input inputmode="decimal" bind:value={budget} placeholder="Por declarar"/></label><label>Forma de pago prevista<input maxlength="160" bind:value={payment}/></label><label>Moneda prevista<input maxlength="30" bind:value={currency}/></label></div><label>Necesidad concreta<textarea required minlength="6" maxlength="3000" bind:value={description}></textarea></label>
  <p class="text-xs text-slate-600">No se crea una cuenta ficticia, ni se solicita anticipo o saldo en el primer contacto. Busca primero solicitudes y cuentas existentes.</p><button type="submit" disabled={saving||uncertain} class="rounded bg-teal-800 text-white px-4 py-2">{saving?'Guardando…':'Crear solicitud'}</button></form>{/if}
 </section>
 {#if selected}{#key selected}<DossierPanel {token} requestId={selected} canReviewQuotes={true} onClose={()=>{selected=''}}/>{/key}{/if}
