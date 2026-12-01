@@ -77,7 +77,7 @@ async function say(text){const r=await decide(env,'555001',text,null,'qa-thread'
  assert.equal(commercial.kind,'persona');assert.equal(commercial.stage,'review');await say('cancelar borrador');assert.equal(commercial,null);assert.equal(requests.size,1);
  await say('quiero ser proveedor');assert.equal(commercial.kind,'otro');await say('cancelar borrador');
  await say('solicitar cita');await say('mañana');await say('10:00');assert.equal(appointments.size,0);assert.ok(appointment.date&&appointment.time);
- assert.match((await say('confirmar cita')).reply,/Pendiente de aprobación/);assert.equal(appointments.size,1);assert.equal(appointment,null);
+ assert.match((await say('enviar solicitud de cita')).reply,/pendiente de confirmación de los administradores de Bonaire/);assert.equal(appointments.size,1);assert.equal(appointment,null);
  linked=false;commercial=null;
  await say('Empresas y negocios');await say('respaldo solar y somos de Boyeros');await say('estatal');await say('Nombre: Entidad QA');await say('transferencia');await say('por definir');
  const choice=await say('confirmar solicitud comercial');assert.match(JSON.stringify(choice.replyMarkup),/Dejar número de WhatsApp/);assert.equal(requests.size,1);
@@ -127,7 +127,7 @@ async function say(text){const r=await decide(env,'555001',text,null,'qa-thread'
  await say('solicitar cita');await say('mañana');await say('10:00');
  const savedVisit=JSON.stringify(appointment);
  await say('Menú principal');assert.equal(JSON.stringify(appointment),savedVisit);
- assert.match((await say('continuar cita')).reply,/confirmar cita/);
+ assert.match((await say('continuar cita')).reply,/enviar solicitud de cita/);
  assert.equal(requests.size,savedRequests);
  await say('cancelar cita');await say('cancelar borrador');
  assert.doesNotMatch(JSON.stringify((await say('Equipo Bonaire')).replyMarkup),/Agenda del equipo|Solicitudes pendientes/);
