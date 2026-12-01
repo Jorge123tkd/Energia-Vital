@@ -9,6 +9,7 @@ import { issuedCustomerQuotes } from '../customer-quotes';
 import { humanWhatsAppReply } from '../telegram-human-contact';
 import { classifyTelegramMessage } from '../telegram-conversation';
 import { rateLimited } from '../rate-limit';
+import {advanceDiagnostic,diagnosticStart,diagnosticSummary,electricalSafetyReply,type DiagnosticDraft} from '../service-diagnostics';
 import { advanceSolarGuidance, solarTechnicalReply, resumeSolarGuidance, type SolarState } from '../solar-guidance';
 import { getElToqueRates, formatExchangeReply } from '../exchange-rates';
 
@@ -103,6 +104,8 @@ assistantRoutes.post('/message', async c => {
     try{const parsed=JSON.parse(stored.context||'{}');if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))privateContext=parsed;}catch{}
     const draft=(privateContext.commercial as CommercialDraft|undefined)||null;
     const solarState=(privateContext.solar as SolarState|undefined)||null;
+    const diagnostic=(privateContext.diagnostic as DiagnosticDraft|undefined)||null;
+    let diagnosticSeed:CommercialDraft|null=null;
     const action=classifyTelegramMessage(message);
     const normalized=message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
     let accountReply:string|null=null;
@@ -126,18 +129,39 @@ assistantRoutes.post('/message', async c => {
       accountReply='Utiliza «Solicitar visita técnica» debajo del chat para elegir el horario y enviar la solicitud. No se ha registrado una cita en esta conversación.';
     }
     const technical=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:solarTechnicalReply(message);
+    const safety=electricalSafetyReply(message);
     if(technical)accountReply=technical+(solarState?'\n\nTu estudio solar sigue guardado. '+resumeSolarGuidance(solarState):'');
+    if(safety)accountReply=safety;
     if(accountReply!==null){
       const replyId=crypto.randomUUID(),reply=accountReply+(draft&&draft.stage!=='submitted'?'\n\nTu borrador sigue guardado. Escribe «continuar solicitud» para retomarlo.':'');
       await DB.prepare("INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at) SELECT ?,id,'assistant',?,'service_request',?,? FROM assistant_sessions WHERE id=? AND customer_id=? AND channel='web'")
         .bind(replyId,reply,JSON.stringify({source:'account'}),now,sessionId,user.user_id).run();
       return c.json({session_id:sessionId,response:reply,source:'account',intent:'service_request',message_id:replyId,actions:solarState?[]:commercialDraftActions(draft)});
     }
+    const diagnosticCommand=diagnosticStart(message)||/^(?:continuar|retomar|cancelar) diagnostico$/.test(normalized);
+    const diagnosticHandoff=normalized==='registrar diagnostico';
+    if(diagnosticHandoff){
+      if(diagnostic?.stage==='review'&&(!draft||draft.stage==='submitted')&&!solarState)diagnosticSeed={id:crypto.randomUUID(),natural:true,stage:'location',need:diagnosticSummary(diagnostic)};
+      else accountReply='Completa el diagnóstico y termina o cancela cualquier otro trámite activo antes de registrarlo.';
+    }
+    if(diagnosticCommand&&(solarState||draft&&draft.stage!=='submitted')&&normalized!=='cancelar diagnostico')accountReply='Hay otro trámite activo. Puedes terminarlo, cancelarlo o iniciar otro chat para el diagnóstico.';
+    const diagnosticStep=accountReply===null&&!diagnosticHandoff&&intent!=='currency_exchange'&&!isOutOfScopeMessage(message)&&(diagnosticCommand||diagnostic&&action===null&&(!draft||draft.stage==='submitted')&&!solarState&&!/^(?:registrar solicitud comercial|solicitar cita|solicitar visita|confirmar solicitud|cancelar borrador|continuar solicitud)\b/.test(normalized))?advanceDiagnostic(message,diagnostic):null;
+    if(accountReply!==null||diagnosticStep){
+      const replyId=crypto.randomUUID(),reply=accountReply||diagnosticStep!.reply;
+      if(diagnosticStep){
+        if(diagnosticStep.draft)privateContext.diagnostic=diagnosticStep.draft;else delete privateContext.diagnostic;
+        const result=await DB.prepare("UPDATE assistant_sessions SET context=?,updated_at=? WHERE id=? AND customer_id=? AND channel='web' AND context=?").bind(JSON.stringify(privateContext),now,sessionId,user.user_id,stored.context).run();
+        if(!result.meta?.changes)return c.json({error:'La conversación cambió. Actualiza antes de continuar.'},409);
+      }
+      await DB.prepare("INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at) SELECT ?,id,'assistant',?,'service_request',?,? FROM assistant_sessions WHERE id=? AND customer_id=? AND channel='web'").bind(replyId,reply,JSON.stringify({source:'diagnostic'}),now,sessionId,user.user_id).run();
+      const pending=diagnosticStep?diagnosticStep.draft:diagnostic;
+      return c.json({session_id:sessionId,response:reply,source:'diagnostic',intent:'service_request',message_id:replyId,actions:pending?(pending.stage==='review'?['Registrar diagnóstico','Cancelar diagnóstico']:['Cancelar diagnóstico']):[]});
+    }
     // Questions about currency or unrelated topics must not be stored as customer details.
     const policyAnswer=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:commercialQuestionReply(message);
     const commercialSwitch=action==='request-service'||action==='business-services'||action==='business-partner'||action==='resume-request'||/^(?:registrar solicitud comercial|confirmar solicitud(?: comercial)?|enviar solicitud|cancelar borrador|corregir\b)/i.test(message);
     const resumeSolar=/^(?:continuar|retomar) (?:la )?asesoria solar$/.test(normalized);
-    const step:CommercialStep|null=(solarState&&!commercialSwitch)||resumeSolar||intent==='currency_exchange'||isOutOfScopeMessage(message)||action==='products'||action==='services'||action==='solar'?null:
+    const step:CommercialStep|null=diagnosticSeed?advanceCommercialIntake('solicitar servicio',diagnosticSeed,diagnosticSeed.id):(solarState&&!commercialSwitch)||resumeSolar||intent==='currency_exchange'||isOutOfScopeMessage(message)||action==='products'||action==='services'||action==='solar'?null:
       policyAnswer?{draft,reply:policyAnswer+(draft&&draft.stage!=='submitted'?'\n\n'+resumeCommercialIntake(draft):'')}:
       advanceCommercialIntake(message,draft,crypto.randomUUID());
     if(step){
@@ -164,6 +188,7 @@ assistantRoutes.post('/message', async c => {
         reply='Solicitud comercial registrada. Referencia: '+d.id+'. Estado inicial: pendiente de revisión. Puedes consultarla en Mis solicitudes. No implica aceptación ni aprobación.';
       }
       if(commercialSwitch)delete privateContext.solar;
+      if(diagnosticSeed)delete privateContext.diagnostic;
       if(step.draft)privateContext.commercial=step.draft;
       else delete privateContext.commercial;
       writes.push(DB.prepare("UPDATE assistant_sessions SET context=?,updated_at=? WHERE id=? AND customer_id=? AND channel='web' AND context=?")
@@ -277,6 +302,6 @@ assistantRoutes.get('/session/:id/messages', async c => {
   if (!existing) return c.json({ error: 'Conversación no encontrada' }, 404);
   const { results } = await c.env.DB.prepare('SELECT id, role, content, intent, created_at FROM assistant_messages WHERE session_id = ? ORDER BY created_at')
     .bind(session).all();
-  let actions:string[]=[];try{const parsed=JSON.parse(existing.context||'{}');actions=parsed.solar?[]:commercialDraftActions(parsed.commercial)}catch{}
+  let actions:string[]=[];try{const parsed=JSON.parse(existing.context||'{}');actions=parsed.solar?[]:parsed.commercial&&parsed.commercial.stage!=='submitted'?commercialDraftActions(parsed.commercial):parsed.diagnostic?(parsed.diagnostic.stage==='review'?['Registrar diagnóstico','Cancelar diagnóstico']:['Cancelar diagnóstico']):[]}catch{}
   return c.json({ session_id: session, messages: results ?? [],actions });
 });
