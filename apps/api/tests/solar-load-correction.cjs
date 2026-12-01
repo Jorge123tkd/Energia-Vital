@@ -79,3 +79,11 @@ for(const [input,name] of [
 ]){assert.equal(parseLoads(input)[0]?.name,name,input);}
 assert.equal(parseLoads('tengo 3 neveras')[0].units,3);
 assert.equal(parseLoads('1 aire 900 W')[0].watts,900);
+
+for(const [input,name] of [
+ ['1 decodificador','Decodificador de TV'],['1 dispensador de agua','Dispensador de agua'],
+ ['1 grabador de vigilancia','Grabador de vigilancia'],['1 altavoz inteligente','Altavoz inteligente'],
+ ['1 enfriador evaporativo','Enfriador evaporativo'],['1 enfriador de bebidas','Enfriador de bebidas'],
+ ['1 concentrador de oxígeno 300 W 8 h','Equipo médico'],
+ ['1 calentador de agua 2000 W 1 h','Calentador eléctrico de agua']
+])assert.equal(parseLoads(input)[0]?.name,name,input);
