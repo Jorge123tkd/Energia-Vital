@@ -61,8 +61,8 @@ export function extractTelegramMessage(payload:any):{updateId:string;chatId:stri
 }
 export function extractTelegramAccountCallback(payload:any):{id:string;input:NonNullable<ReturnType<typeof extractTelegramMessage>>}|null{
   const q=payload?.callback_query;
-  if(!q||!['customer:create','customer:contact'].includes(q.data)||typeof q.id!=='string'||q.id.length>128||!validUpdateId(payload.update_id)||q.message?.chat?.type!=='private'||!validChatId(q.from?.id)||q.from.id!==q.message.chat.id||q.from.is_bot===true)return null;
-  const input=extractTelegramMessage({update_id:payload.update_id,message:{chat:q.message.chat,from:q.from,text:q.data==='customer:contact'?'dejar número de WhatsApp':'crear cuenta'}});
+  if(!q||!['customer:create','customer:contact','customer:no-contact'].includes(q.data)||typeof q.id!=='string'||q.id.length>128||!validUpdateId(payload.update_id)||q.message?.chat?.type!=='private'||!validChatId(q.from?.id)||q.from.id!==q.message.chat.id||q.from.is_bot===true)return null;
+  const input=extractTelegramMessage({update_id:payload.update_id,message:{chat:q.message.chat,from:q.from,text:q.data==='customer:contact'?'Sí, tengo WhatsApp':q.data==='customer:no-contact'?'No tengo WhatsApp':'crear cuenta'}});
   return input?{id:q.id,input}:null;
 }
 async function acknowledgeCallback(env:Env,id:string){
@@ -80,8 +80,10 @@ function canonicalMarkup(markup:TelegramReplyMarkup|undefined,site:string):Teleg
 function accountChoices(site:string):TelegramReplyMarkup{
   return {inline_keyboard:[[{text:'Crear cuenta',callback_data:'customer:create'}],[{text:'Vincular cuenta',url:site+'/perfil'}]]};
 }
-function commercialContactChoices(site:string):TelegramReplyMarkup{
- return {inline_keyboard:[[{text:'Dejar número de WhatsApp',callback_data:'customer:contact'}],[{text:'Crear cuenta',callback_data:'customer:create'}],[{text:'Vincular cuenta',url:site+'/perfil'}]]};
+const WHATSAPP_QUESTION='Tu solicitud está preparada y guardada. No necesitas crear una cuenta para enviarla. ¿Tienes WhatsApp para que nuestro equipo comercial pueda contactarte?';
+const NO_WHATSAPP_REPLY='De acuerdo. Para registrar la solicitud sin WhatsApp, crea una cuenta o vincula tu cuenta existente de Bonaire. Tu borrador sigue guardado y no tendrás que repetir los datos.';
+function commercialContactChoices():TelegramReplyMarkup{
+ return {inline_keyboard:[[{text:'Sí, tengo WhatsApp',callback_data:'customer:contact'},{text:'No tengo WhatsApp',callback_data:'customer:no-contact'}]]};
 }
 export function normalizeContactPhone(text:string):string|null{
  const raw=text.trim();
@@ -97,12 +99,12 @@ function cleanContactName(value:string|undefined):string|null{
  return name.length>=3&&name.length<=120&&/\p{L}/u.test(name)?name:null;
 }
 async function saveGuestCommercial(env:Env,d:CommercialDraft,phone:string):Promise<boolean>{
- const name=cleanContactName(d.contact);
+ const name=cleanContactName(d.contact||d.company);
  if(!name||d.stage!=='review'||!d.company||!d.need||!d.location||!d.kind||d.payment===undefined||d.budget===undefined)return false;
  const intake=parseRequestIntake({customer_type:d.kind,available_budget_usd:d.budget,payment_method:d.payment,payment_currency:d.currency});
  if(intake.error||!intake.value)return false;
  const title=('Solicitud comercial: '+d.company).slice(0,180);
- const description='[Contacto por WhatsApp - sin cuenta]\nNombre: '+name+'\nTeléfono: '+phone+'\n\n[Origen: Telegram]\nEntidad: '+d.company+'\nNecesidad: '+d.need;
+ const description='[Contacto por WhatsApp - sin cuenta]\nNombre: '+name+'\nTeléfono: '+phone+(d.kind!=='persona'&&!d.contact?'\nPersona de contacto: no indicada; nombre corresponde a la entidad.':'')+'\n\n[Origen: Telegram]\nEntidad: '+d.company+'\nNecesidad: '+d.need;
  const time=now();
  await env.DB.batch([
   env.DB.prepare("INSERT INTO requests (id,customer_id,type,request_category_id,title,description,status,priority,location,preferred_date,created_at,updated_at) VALUES (?,NULL,'consultation','consultation',?,?,'pending','medium',?,NULL,?,?) ON CONFLICT(id) DO NOTHING").bind(d.id,title,description,d.location,time,time),
@@ -203,7 +205,7 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
 
   const customer=await currentTelegramCustomer(env,chatId);
   const accountButton=accountChoices(site);
-  const contactButton=commercialContactChoices(site);
+  const contactButton=commercialContactChoices();
   const menu=telegramMenuView(action);
   if(menu){
     const title={normal:'¿En qué podemos ayudarte?',requests:'Selecciona el trámite que necesitas.',catalog:'Consulta nuestros productos y servicios.',account:'Gestiona tu cuenta y el seguimiento de tus trámites.',more:'Otras opciones de Bonaire.',team:'Herramientas del equipo Bonaire.',reminders:'Recordatorios del equipo.'}[menu];
@@ -212,7 +214,8 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   }
   if(action==='resume-request'){
     if(!prior||prior.stage==='submitted')return {reply:'No tienes una solicitud pendiente de confirmar. Puedes iniciar otra en Solicitudes y citas.',replyMarkup:telegramReplyKeyboard(Boolean(staff),null,'requests',Boolean(customer)),skipHistory:true};
-    if(!customer&&prior.contactMode==='choice')return {reply:'Tu solicitud sigue preparada. Elige cómo deseas recibir atención.',replyMarkup:contactButton,skipHistory:true};
+    if(!customer&&prior.contactMode==='choice')return {reply:WHATSAPP_QUESTION,replyMarkup:contactButton,skipHistory:true};
+    if(!customer&&prior.contactMode==='account')return {reply:NO_WHATSAPP_REPLY,replyMarkup:accountButton,skipHistory:true};
     if(!customer&&prior.contactMode==='name')return {reply:'Para continuar, indica el nombre completo de la persona de contacto.',replyMarkup:{remove_keyboard:true},skipHistory:true};
     if(!customer&&prior.contactMode==='phone')return {reply:'Para continuar, indica tu número de WhatsApp. Al enviarlo autorizas el contacto sobre esta solicitud.',replyMarkup:{remove_keyboard:true},skipHistory:true};
     return {reply:resumeCommercialIntake(prior),state:null,skipHistory:true,replyMarkup:prior.stage==='review'?{keyboard:[[{text:'Confirmar solicitud comercial'},{text:'Cancelar borrador'}],[{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Revisa o confirma tu solicitud…'}:{remove_keyboard:true}};
@@ -310,12 +313,15 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   // Keep names/phone outside assistant history and never authorize private reads by phone.
   if(prior?.stage==='review'&&!customer&&prior.contactMode){
     const contactText=normalize(text);
-    if(/^(?:dejar numero(?: de whatsapp)?|dejar telefono|solo telefono|whatsapp)$/.test(contactText)){
-      const name=cleanContactName(prior.contact||(prior.kind==='persona'?prior.company:undefined));
-      const d:CommercialDraft={...prior,contact:name||undefined,contactMode:name?'phone':'name'};
-      return {reply:name?'Indícame el número de WhatsApp donde podemos contactarte (incluye el prefijo del país, por ejemplo +53). Al enviarlo autorizas a Bonaire a contactarte sobre esta solicitud.':'¿Cuál es tu nombre completo como persona de contacto? Después te pediré tu número de WhatsApp.',commercial:d,replyMarkup:{remove_keyboard:true},skipHistory:true};
+    if(/^(?:no|no tengo whatsapp|no uso whatsapp|sin whatsapp|no dispongo de whatsapp)[.!]?$/.test(contactText)){
+      return {reply:NO_WHATSAPP_REPLY,commercial:{...prior,contactMode:'account'},replyMarkup:accountButton,skipHistory:true};
+    }
+    if(/^(?:si(?:,?\s+(?:tengo|uso) whatsapp)?|tengo whatsapp|dejar numero(?: de whatsapp)?|dejar telefono|solo telefono|whatsapp)[.!]?$/.test(contactText)){
+      return {reply:'Indícame tu número de WhatsApp, por ejemplo +53 seguido de tus 8 dígitos. Al enviarlo autorizas a Bonaire a contactarte sobre esta solicitud.',commercial:{...prior,contactMode:'phone'},replyMarkup:{remove_keyboard:true},skipHistory:true};
     }
     const interrupt=appointmentCommand||action!==null||/^(?:cancelar|cancelar borrador|cancelar solicitud comercial|no gracias|confirmar solicitud(?: comercial)?|enviar solicitud|corregir\b)/.test(contactText);
+    if(!interrupt&&prior.contactMode==='choice')return {reply:WHATSAPP_QUESTION,replyMarkup:contactButton,skipHistory:true};
+    if(!interrupt&&prior.contactMode==='account')return {reply:NO_WHATSAPP_REPLY,replyMarkup:accountButton,skipHistory:true};
     if(!interrupt&&prior.contactMode==='name'){
       const name=cleanContactName(text);
       if(!name||/[¿?]/.test(text)||/\d/.test(name))return {reply:'Escribe el nombre de la persona de contacto, sin teléfono. Puedes cancelar el borrador.',commercial:prior,skipHistory:true,replyMarkup:{remove_keyboard:true}};
@@ -339,7 +345,7 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
     const step=advanceCommercialIntake(intakeMessage,prior,'tg-solicitud-'+updateId);
     if(step){
       if(step.submit&&step.draft){
-        if(!customer)return {reply:'Tu solicitud está preparada y guardada. Deja un número de WhatsApp, o bien crea o vincula tu cuenta para consultar el expediente en línea. Si eliges una cuenta, después confirma la solicitud; no volveremos a pedir los datos.',commercial:{...step.draft,contactMode:'choice'},state:null,replyMarkup:contactButton,skipHistory:true};
+        if(!customer)return {reply:WHATSAPP_QUESTION,commercial:{...step.draft,contactMode:'choice'},state:null,replyMarkup:contactButton,skipHistory:true};
         const d=step.draft, time=now();
         const intake=parseRequestIntake({customer_type:d.kind,available_budget_usd:d.budget,payment_method:d.payment,payment_currency:d.currency});
         if(intake.error||!intake.value)return {reply:'Revisa el borrador antes de enviarlo.',commercial:prior,state:null};
