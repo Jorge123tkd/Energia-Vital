@@ -136,12 +136,16 @@ function paging(c: any) {
 
 adminCustomersRoutes.get('/requests', async c => {
   const {page, pageSize, q, advanced} = paging(c);
-  const where = q ? ` WHERE instr(lower(r.id), ?) > 0
+  const residential=c.req.query('customer_type')==='persona';
+  if(residential&&c.get('user')?.role!=='admin')return c.json({error:'Solo administrador.'},403);
+  const searchWhere = q ? `( instr(lower(r.id), ?) > 0
     OR instr(lower(r.title), ?) > 0
     OR instr(lower(COALESCE(r.description,'')), ?) > 0
     OR instr(lower(COALESCE(cu.name,'')), ?) > 0
     OR instr(lower(COALESCE(cu.phone,'')), ?) > 0
-    OR instr(lower(COALESCE(cu.email,'')), ?) > 0` : '';
+    OR instr(lower(COALESCE(cu.email,'')), ?) > 0)` : '';
+  const filters=[...(residential?["ri.customer_type='persona'"]:[]),...(searchWhere?[searchWhere]:[])];
+  const where=filters.length?' WHERE '+filters.join(' AND '):'';
   const args = q ? [q,q,q,q,q,q] : [];
   const joins = ` FROM requests r
     LEFT JOIN customers cu ON cu.id = r.customer_id
