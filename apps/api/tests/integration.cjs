@@ -1613,6 +1613,8 @@ async function invalidJson(name, route, method, rawBody, expected, token, setupK
   assert.equal(contractNotices.notifications.filter(n=>n.id==='notice-'+sentContract.document_id).length,1);
   const contractAfter=await request('Publishing does not imply signing',contractPath,'GET',null,adminToken);
   assert.equal(contractAfter.signed,null);
+  assert.equal(contractAfter.issued.id,sentContract.document_id);
+  assert.ok(contractAfter.issued.notified_at);
   console.log('PASS private contract lifecycle: accepted quote, approved revision, one PDF, one notice, owner only, no automatic signature');
 
   const otherDeviceB = await request('Customer B signs in from second device',
