@@ -11,7 +11,7 @@ import {
   businessProposalReply,businessServiceReply,
   OUT_OF_SCOPE_REPLY,isCurrencyQuestion
 } from '../assistant-engine';
-import { advanceSolarGuidance,type SolarState } from '../solar-guidance';
+import { advanceSolarGuidance,solarTechnicalReply,resumeSolarGuidance,type SolarState } from '../solar-guidance';
 import { callAI } from '../assistant-ai';
 import { getElToqueRates,formatExchangeReply } from '../exchange-rates';
 import { agendaForTeam,pendingTicketSummary } from '../telegram-agenda';
@@ -212,7 +212,7 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
     if(!customer&&prior.contactMode==='choice')return {reply:'Tu solicitud sigue preparada. Elige cómo deseas recibir atención.',replyMarkup:contactButton,skipHistory:true};
     if(!customer&&prior.contactMode==='name')return {reply:'Para continuar, indica el nombre completo de la persona de contacto.',replyMarkup:{remove_keyboard:true},skipHistory:true};
     if(!customer&&prior.contactMode==='phone')return {reply:'Para continuar, indica tu número de WhatsApp. Al enviarlo autorizas el contacto sobre esta solicitud.',replyMarkup:{remove_keyboard:true},skipHistory:true};
-    return {reply:resumeCommercialIntake(prior),skipHistory:true,replyMarkup:prior.stage==='review'?{keyboard:[[{text:'Confirmar solicitud comercial'},{text:'Cancelar borrador'}],[{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Revisa o confirma tu solicitud…'}:{remove_keyboard:true}};
+    return {reply:resumeCommercialIntake(prior),state:null,skipHistory:true,replyMarkup:prior.stage==='review'?{keyboard:[[{text:'Confirmar solicitud comercial'},{text:'Cancelar borrador'}],[{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Revisa o confirma tu solicitud…'}:{remove_keyboard:true}};
   }
   if(action==='resume-appointment'){
     if(!appointment)return {reply:'No tienes una cita pendiente de confirmar. Puedes solicitar una en Solicitudes y citas.',replyMarkup:telegramReplyKeyboard(Boolean(staff),null,'requests',Boolean(customer)),skipHistory:true};
@@ -269,6 +269,9 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   if(policyAnswer)return {reply:policyAnswer+(prior&&prior.stage!=='submitted'?'\n\n'+resumeCommercialIntake(prior):''),skipHistory:true};
   if(isOutOfScopeMessage(text))return {reply:OUT_OF_SCOPE_REPLY,skipHistory:true};
   if(isCurrencyQuestion(text))return {reply:formatExchangeReply(await getElToqueRates(env.ELTOQUE_API_TOKEN))+(prior&&prior.stage!=='submitted'?'\n\n'+resumeCommercialIntake(prior):''),skipHistory:true};
+  if(/^(?:continuar|retomar) (?:la )?asesor[ií]a solar$/i.test(text)){const solar=advanceSolarGuidance(text,state);return {reply:solar.reply,state:solar.state,skipHistory:true};}
+  const technical=solarTechnicalReply(text);
+  if(technical)return {reply:technical+(state?'\n\nTu estudio solar sigue guardado. '+resumeSolarGuidance(state):prior&&prior.stage!=='submitted'?'\n\n'+resumeCommercialIntake(prior):''),skipHistory:true};
   // An explicit commercial menu switches back to the saved request.
   // Otherwise a previously started appointment owns its date/time replies.
   const switchCommercial=action==='request-service'||action==='business-services'||action==='business-partner'||startCommercialIntake(text)||/^(?:confirmar solicitud(?: comercial)?|enviar solicitud|cancelar borrador)$/i.test(text);
@@ -306,6 +309,7 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   }
   const documentReply=await telegramDocuments(env,chatId,text);
   if(documentReply!==null)return {reply:documentReply,skipHistory:true};
+  if(state&&action===null&&!switchCommercial&&!appointmentCommand&&!appointment){const solar=advanceSolarGuidance(text,state);if(solar.handled)return {reply:solar.reply,state:solar.state};}
   const intakeMessage=(!prior||prior.stage==='submitted')&&action==='request-service'&&!naturalCommercialStart(text)?'solicitar servicio':(!prior||prior.stage==='submitted')&&action==='business-services'&&!naturalCommercialStart(text)?'empresas y negocios':(!prior||prior.stage==='submitted')&&action==='business-partner'&&!naturalCommercialStart(text)?'proveedores y alianzas':text;
   // Las acciones administrativas, nueva conversación y contacto humano no se consumen como campos.
   if(prior&&prior.stage!=='submitted'&&isCurrencyQuestion(text))return {reply:formatExchangeReply(await getElToqueRates(env.ELTOQUE_API_TOKEN))+'\n\n'+resumeCommercialIntake(prior),skipHistory:true};
@@ -419,16 +423,16 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
         '¿Quieres cambiarlo? Puedes pulsar «Activar avisos diarios» o «Desactivar avisos» debajo, '+
         'o simplemente decírmelo.',keyboardView:'reminders',skipHistory:true};
     case 'solar':{
-      const guided=advanceSolarGuidance('asesoramiento solar',null);
+      const guided=state?{reply:resumeSolarGuidance(state),state}:advanceSolarGuidance('asesoramiento solar',null);
       return {reply:guided.reply,state:guided.state};
     }
     case 'products':{
       const context=await loadAssistantContext(env.DB);
-      return {reply:generateResponse('¿Qué productos solares tienen disponibles?',context).text,state:null};
+      return {reply:generateResponse('¿Qué productos solares tienen disponibles?',context).text};
     }
     case 'services':{
       const context=await loadAssistantContext(env.DB);
-      return {reply:generateResponse('¿Qué servicios ofrecen?',context).text,state:null};
+      return {reply:generateResponse('¿Qué servicios ofrecen?',context).text};
     }
     case 'business-services':
       return {reply:'Atención empresarial · Bonaire\n\nAtendemos mipymes, empresas estatales, TCP, cooperativas y otros negocios. Podemos evaluar proyectos, suministro, instalaciones, reparaciones y mantenimiento; no solo viviendas.\n\n¿Qué necesita tu organización y en qué municipio sería el trabajo? No pedimos anticipos ni autorizaciones en este primer contacto. Esta conversación todavía no registra una solicitud.',state:null};
@@ -440,7 +444,7 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
     }
     case 'human':{
       const contact=await humanWhatsAppReply(env.DB);
-      return {reply:contact.reply,state:null,
+      return {reply:contact.reply,
         replyMarkup:contact.buttons.length
           ?{inline_keyboard:contact.buttons.map(b=>[{text:b.text,url:b.url}])}
           :undefined};
@@ -581,7 +585,7 @@ async function processUpdate(env:Env,input:NonNullable<ReturnType<typeof extract
     // Refrescar el vínculo después de procesar el mensaje: el OTP puede haberlo creado
     // o «desvincular» puede haberlo revocado en esta misma interacción.
     const currentStaff=await currentTelegramStaff(env,input.chatId);
-    const options=nextCommercial&&!nextCommercial.contactMode&&!nextAppointment?commercialDraftActions(nextCommercial):[];
+    const options=nextCommercial&&!nextCommercial.contactMode&&!nextAppointment&&!nextState?commercialDraftActions(nextCommercial):[];
     const draftKeyboard:TelegramReplyMarkup|undefined=options.length?{keyboard:[options.map(text=>({text})),[{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Responde o elige una opción…'}:undefined;
     const keyboard=decision.replyMarkup||draftKeyboard||telegramReplyKeyboard(Boolean(currentStaff),nextState?.stage,decision.keyboardView||'normal',Boolean(linkedCustomer));
     const renderedReply=canonicalTelegramLinks(presentTelegramReply(decision.reply,nextState?.stage),site);
