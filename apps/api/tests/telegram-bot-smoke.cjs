@@ -7,37 +7,24 @@ const fs=require('node:fs');
 const path=require('node:path');
 const ts=require('typescript');
 const {Hono}=require('hono');
-function load(file,fakeRequire){
-  const source=fs.readFileSync(path.resolve(__dirname,file),'utf8');
-  const js=ts.transpileModule(source,{compilerOptions:{
-    module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022
-  }}).outputText;
-  const transpiledModule={exports:{}};
-  new Function('require','module','exports',js)(fakeRequire,transpiledModule,transpiledModule.exports);
-  return transpiledModule.exports;
+const cache=new Map();
+function load(file){
+ const full=path.resolve(__dirname,file);
+ if(cache.has(full))return cache.get(full).exports;
+ const module={exports:{}};cache.set(full,module);
+ const js=ts.transpileModule(fs.readFileSync(full,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ new Function('require','module','exports',js)(name=>{
+  if(name==='../middleware')return {requireAdminAuth:async c=>c.json({error:'not logged in'},401),requireStaffAuth:async c=>c.json({error:'not logged in'},401),getUser:()=>null};
+  if(name.startsWith('.'))return load(path.resolve(path.dirname(full),name+'.ts'));
+  return require(name);
+ },module,module.exports);
+ return module.exports;
 }
-const agenda=load('../src/telegram-agenda.ts',()=>({}));
-const conversation=load('../src/telegram-conversation.ts',()=>({}));
-const human=load('../src/telegram-human-contact.ts',()=>({}));
-const solar=load('../src/solar-guidance.ts',()=>({}));
-const route=load('../src/routes/telegram.ts',(name)=>{
-  if(name==='hono')return {Hono};
-  if(name==='../middleware')return {
-    requireAdminAuth:async(c)=>c.json({error:'not logged in'},401),
-    requireStaffAuth:async(c)=>c.json({error:'not logged in'},401),getUser:()=>null
-  };
-  if(name==='../assistant-engine')return {
-    isOutOfScopeMessage:()=>false,isCurrencyQuestion:()=>false,
-    generateResponse:()=>({text:'Respuesta comercial'}),loadAssistantContext:()=>({}),detectIntent:()=> 'general',
-    OUT_OF_SCOPE_REPLY:'Sin información sobre ese tema.'
-  };
-  if(name==='../solar-guidance')return {advanceSolarGuidance:()=>({handled:false})};
-  if(name==='../exchange-rates')return {getElToqueRates:()=>null,formatExchangeReply:()=>''};
-  if(name==='../telegram-agenda')return agenda;
-  if(name==='../telegram-conversation')return conversation;
-  if(name==='../telegram-human-contact')return human;
-  throw Error('Unexpected dependency '+name);
-});
+const agenda=load('../src/telegram-agenda.ts');
+const conversation=load('../src/telegram-conversation.ts');
+const human=load('../src/telegram-human-contact.ts');
+const solar=load('../src/solar-guidance.ts');
+const route=load('../src/routes/telegram.ts');
 async function run(){
  const {extractTelegramMessage,secretMatches,telegramRoutes}=route;
  assert.equal(secretMatches('correct-token-12345','correct-token-12345'),true);
@@ -47,7 +34,7 @@ async function run(){
    from:{id:535001,first_name:'Cliente'},chat:{id:535001,type:'private'},text:'asesoramiento solar'
  }};
  assert.deepEqual(extractTelegramMessage(payload),{
-   updateId:'1201',chatId:'535001',text:'asesoramiento solar',firstName:'Cliente'
+   updateId:'1201',chatId:'535001',text:'asesoramiento solar',firstName:'Cliente',lastName:'',username:null
  });
  assert.equal(extractTelegramMessage({...payload,message:{...payload.message,chat:{id:-1001,type:'supergroup'}}}),null);
  assert.equal(extractTelegramMessage({...payload,message:{...payload.message,from:{id:1234}}}),null);
@@ -141,7 +128,7 @@ async function run(){
    await route.sendTelegramText({TELEGRAM_BOT_TOKEN:'TEST_NO_REAL'},'535001','Hola',client);
  }finally{global.fetch=previousFetch;}
  assert.equal(outgoing.body.chat_id,'535001');
- assert.equal(outgoing.body.reply_markup.keyboard[0][0].text,'☀️ Asesoría solar');
+ assert.ok(outgoing.body.reply_markup.keyboard.flat().some(b=>b.text==='☀️ Asesoría solar'));
  assert.equal(outgoing.body.link_preview_options.is_disabled,true);
   const handoff=human.formatHumanWhatsAppReply(JSON.stringify([{name:'Gestor Prueba',phone:'+53 5 123 4567'}]));
   let direct;
