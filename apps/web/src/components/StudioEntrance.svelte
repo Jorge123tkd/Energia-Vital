@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { apiRequest } from '../lib/api';
   import StudioResidential from './StudioResidential.svelte';
+  import StudioContracts from './StudioContracts.svelte';
   import StudioOperations from './StudioOperations.svelte';
   import StudioEngineeringFrame from './StudioEngineeringFrame.svelte';
   import StudioManagement from './StudioManagement.svelte';
@@ -9,7 +10,7 @@
   import StudioProjectReader from './StudioProjectReader.svelte';
   import {savedProjects} from '../lib/studio-technical-share.js';
   let {token,onExit,onLogout,desktopSection=''}: {token:string;onExit:()=>void;onLogout:()=>Promise<void>;desktopSection?:string} = $props();
-  const names:Record<string,string>={residential:'Gestión comercial residencial',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
+  const names:Record<string,string>={residential:'Gestión comercial residencial',contracts:'Contratos con clientes',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
   let account=$state({email:'',role:'worker'});
   type Project = {id:string;name:string};
   type Product = {id:string;name:string;brand:string|null;model:string|null;publishedStock:number|null;category?:string|null;specifications?:string|null;stockStatus?:string|null};
@@ -114,7 +115,9 @@
    </section>
   {/if}
   {#if section==='team'&&isAdministrator}<div class="flex flex-wrap gap-2 mb-4">{#each [{id:'projects',name:'Expedientes vinculados'},{id:'staff',name:'Personal y permisos'},{id:'share',name:'Compartir y revisar tareas'},{id:'conflicts',name:'Resolver conflictos'}] as t}<button type="button" class={teamTab===t.id?'rounded-lg bg-teal-800 text-white px-3 py-2 text-sm':'rounded-lg border px-3 py-2 text-sm'} onclick={()=>teamTab=t.id}>{t.name}</button>{/each}</div>{/if}
-  {#if section==='residential'&&isAdministrator}
+  {#if section==='contracts'&&isAdministrator}
+    {#if commercialProject}{#key commercialProject}<StudioContracts {token} projectId={commercialProject}/>{/key}{:else}<p>Selecciona Contrato con el cliente desde un proyecto de ingeniería.</p>{/if}
+  {:else if section==='residential'&&isAdministrator}
     {#if commercialProject}{#key commercialProject}<StudioResidential {token} projectId={commercialProject}/>{/key}{:else}<p>Abre primero el proyecto residencial desde su expediente.</p>{/if}
   {:else if section==='catalog'||section==='assigned'||section==='team'}
         <div class="space-y-4">
