@@ -20,7 +20,7 @@ export function commercialSummary(d:CommercialDraft):string{
 const naturalMenu=/^(?:atencion residencial|atencion estatal|atencion privada|empresas? y negocios|empresas?|negocios?|atencion a empresas|proyecto empresarial|servicios para empresas|proveedores y alianzas|proveedores?|alianzas|alianza comercial|ser proveedor|quiero ser proveedor|distribuidor|distribucion en cuba|colaboracion comercial|solicitar servicio|quiero solicitar servicio|pedir servicio|registrar solicitud)$/;
 export function naturalCommercialStart(text:string):boolean{
  const m=norm(text).replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
- if(naturalMenu.test(m)||/^(?:somos|soy) (?:una? )?(?:empresa(?: estatal| privada)?|mipyme|negocio privado|cooperativa)$/.test(m))return true;
+ if(naturalMenu.test(m)||m==='necesito una reparacion'||/^(?:somos|soy) (?:una? )?(?:empresa(?: estatal| privada)?|mipyme|negocio privado|cooperativa)$/.test(m))return true;
  if(/[¿?]/.test(text)||/\b(?:saber|informacion|conocer|que venden|que ofrecen)\b/.test(m))return false;
  return (/\b(?:empresa|mipyme|negocio|tcp|cooperativa|entidad|fabricante|proveedor)\b/.test(m)&&/\b(?:necesit\w*|queremos|solicitar|cotiz\w*|respaldo|proyecto|mantenimiento|reparacion|suministro|alianza)\b/.test(m))||(/\b(?:vivienda|casa|apartamento)\b/.test(m)&&/\b(?:contratar|solicitar|cotiz\w*|presupuesto)\b/.test(m));
 }
@@ -41,7 +41,7 @@ function naturalNext(d:CommercialDraft):CommercialStep{
 function naturalKind(text:string):string|undefined{
  const m=norm(text);
  if(/\b(?:estatal|organismo estatal|institucion publica)\b/.test(m))return 'estatal';
- if(/\b(?:residencial|vivienda|casa particular|mi casa|mi apartamento)\b/.test(m)||m==='casa')return 'persona';
+ if(/\b(?:residencial|vivienda|casa particular|mi casa|mi apartamento|apartamento)\b/.test(m)||m==='casa')return 'persona';
  if(/\b(?:privad[ao]|mipyme|mi pyme|tcp|cooperativa)\b/.test(m))return 'empresa_privada';
  if(/\b(?:proveedor|fabricante|alianza)\b/.test(m))return 'otro';
  return undefined;
