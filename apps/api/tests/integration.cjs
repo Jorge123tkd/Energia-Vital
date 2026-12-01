@@ -755,6 +755,32 @@ async function invalidJson(name, route, method, rawBody, expected, token, setupK
   const guestHistory=await request('Guest dossier retains responsible operator',
     '/api/dossiers/requests/'+guestRequest.id,'GET',null,adminToken);
   assert.ok(guestHistory.activities.some(x=>x.id===guestActivity.id&&x.actor_email===staffEmail));
+  // Residential Studio uses the central request and never needs a fictitious account.
+  const residentialRequest=await request('Residential intake registers existing commercial request format',
+    '/api/admin-customers/requests','POST',{contact_name:'Vivienda QA '+uid,contact_phone:'5355555555',type:'installation',title:'Respaldo residencial '+uid,description:'Instalación residencial de prueba.',location:'Boyeros',customer_type:'persona',available_budget_usd:'1500',payment_method:'Efectivo'},adminToken,201);
+  const residentialList='/api/admin-customers/requests?customer_type=persona&page=1&page_size=20&q='+encodeURIComponent(uid);
+  const residentialRows=await request('Admin can filter residential requests in D1',residentialList,'GET',null,adminToken);
+  assert.ok(residentialRows.requests.some(r=>r.id===residentialRequest.id));
+  assert.ok(residentialRows.requests.every(r=>r.customer_type==='persona'));
+  await request('Operator cannot enter Studio residential listing',residentialList,'GET',null,staffToken,403);
+  await request('Customer cannot enter Studio residential listing',residentialList,'GET',null,at,401);
+  const projectLink='/api/quotes/residential/project/qa-project/link';
+  await request('Residential link requires administrator',projectLink,'POST',{requestId:residentialRequest.id},staffToken,403);
+  await request('Residential link denies customers',projectLink,'POST',{requestId:residentialRequest.id},at,401);
+  await request('Residential link rejects invalid body before Studio proof',projectLink,'POST',{requestId:residentialRequest.id,extra:true},adminToken,400);
+  const surveyPath='/api/quotes/residential/requests/'+residentialRequest.id;
+  const survey={mode:'partial',site:'Boyeros',notes:'Visita QA',lines:[
+    {name:'Panel solar',kind:'material',unit:'unit',required_milli:8000,client_milli:5000,warehouse_milli:2000,sale_cents:10000},
+    {name:'Montaje de panel',kind:'labor',unit:'unit',required_milli:8000,client_milli:0,warehouse_milli:0,sale_cents:1500}
+  ]};
+  const surveyResult=await request('Residential partial supply and labor persist in D1',surveyPath,'POST',{expected_revision:0,survey},adminToken,201);
+  assert.equal(surveyResult.revision,1);
+  assert.equal(surveyResult.proposal.items[0].quantity,3);
+  assert.equal(surveyResult.proposal.items[1].quantity,8);
+  await request('Residential stale revision cannot overwrite survey',surveyPath,'POST',{expected_revision:0,survey},adminToken,409);
+  await request('Customer cannot modify residential survey',surveyPath,'POST',{expected_revision:1,survey},at,401);
+  const savedSurvey=await request('Residential survey reload uses same request',surveyPath,'GET',null,adminToken);
+  assert.equal(savedSurvey.revision,1);
   // Brigadas Bonaire: integración real con Worker + D1 local y JWT.
   // La administración de fichas NO asigna trabajos ni altera citas.
   await request('Brigades require a staff login','/api/brigades','GET',null,null,401);
