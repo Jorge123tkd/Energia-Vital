@@ -70,3 +70,12 @@ assert.equal(parseLoads('1 cocina de inducción y 1 nevera').length,0);
 console.log('PASS Cuban appliance aliases, modern loads and explicit electrical data gates');
 
 assert.equal(parseLoads('1 nevera starlink').length,0);
+
+for(const [input,name] of [
+ ['1 portátil','Laptop'],['2 computadoras portátiles','Laptop'],
+ ['1 monitor','Monitor'],['1 purificador de agua','Purificador de agua'],
+ ['1 secadora de cabello','Secador de pelo'],['tengo 3 neveras','Refrigerador'],
+ ['1 aire 900 W','Aire acondicionado']
+]){assert.equal(parseLoads(input)[0]?.name,name,input);}
+assert.equal(parseLoads('tengo 3 neveras')[0].units,3);
+assert.equal(parseLoads('1 aire 900 W')[0].watts,900);
