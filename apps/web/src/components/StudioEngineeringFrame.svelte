@@ -7,7 +7,7 @@
  import StudioReportOutput from './StudioReportOutput.svelte';
  import {outputRequest,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
  let {token,business,onExit,onLogout,account,onBusinessOpen}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>}=$props();
- let frame:HTMLIFrameElement|undefined=$state(),opened=$state(false),busy=$state(false),error=$state(''),workspaceError=$state('');
+ let frame:HTMLIFrameElement|undefined=$state(),opened=$state(false),busy=$state(false),error=$state(''),workspaceError=$state(''),startupProgress=$state({done:0,total:0});
  let port:MessagePort|null=null,epoch=0,loads=0,operations=$state(0),firstRead:any=null,connected=false,closePending=$state(false);
  let section=$state('engineering'),commercialProject=$state('');
  let reportOutput=$state.raw<OutputRequest|null>(null),finishOutput:((result:OutputResult)=>void)|null=null;
@@ -57,11 +57,11 @@
   };
  }
  async function open(){
-  if(busy||opened)return;busy=true;error='';workspaceError='';const run=++epoch;
+  if(busy||opened)return;busy=true;error='';workspaceError='';startupProgress={done:0,total:0};const run=++epoch;
   try{
    // Resolve the real manifest and attachments before opening the renderer.
    // Failure is shown in Bonaire, not disguised as damaged local encryption.
-   const result=await transport(requestFor(run,false),{cache:attachmentCache})('GET');
+   const result=await transport(requestFor(run,false),{cache:attachmentCache,onProgress:(done:number,total:number)=>{if(run===epoch)startupProgress={done,total}}})('GET');
    if(run!==epoch)return;
    if(!result||!Object.hasOwn(result,'snapshot')||typeof result.rev!=='string')throw Error('Respuesta de ingeniería online inválida');
    firstRead=result;loads=0;connected=false;opened=true;
@@ -141,7 +141,7 @@
   {#if workspaceError}<div role="alert" class="ev-error bg-amber-50 text-amber-900 px-4 py-2 text-sm flex items-center gap-3"><span class="flex-1">{workspaceError}</span><button type="button" onclick={()=>workspaceError=''}>Cerrar aviso</button></div>{/if}
   {#if closePending}<div role="status" class="ev-error bg-white p-3">Verificando guardado…</div>{/if}
  {:else}
-  <div class="grid h-full place-items-center p-5"><section class="w-full max-w-lg border rounded-xl bg-white p-6 space-y-4"><h1 class="text-2xl font-bold">EV Pro Studio</h1>{#if error}<p role="alert" class="text-amber-900">{error}</p><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={open}>Reintentar conexión</button>{:else}<p role="status">Cargando tu espacio de ingeniería…</p>{/if}<button type="button" class="border rounded-lg px-3 py-2" onclick={()=>requestClose('exit')}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" onclick={()=>requestClose('logout')}>Cerrar sesión</button></section></div>
+  <div class="grid h-full place-items-center p-5"><section class="w-full max-w-lg border rounded-xl bg-white p-6 space-y-4"><h1 class="text-2xl font-bold">EV Pro Studio</h1>{#if error}<p role="alert" class="text-amber-900">{error}</p><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={open}>Reintentar conexión</button>{:else}<p role="status">{startupProgress.total?'Recuperando adjuntos de ingeniería…':'Consultando tu espacio de ingeniería…'}</p>{#if startupProgress.total}<progress class="w-full" max={startupProgress.total} value={startupProgress.done}></progress><p class="text-sm text-slate-600">{startupProgress.done} de {startupProgress.total} adjuntos verificados</p>{/if}{/if}<button type="button" class="border rounded-lg px-3 py-2" onclick={()=>requestClose('exit')}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" onclick={()=>requestClose('logout')}>Cerrar sesión</button></section></div>
  {/if}
 </div>
 <style>
