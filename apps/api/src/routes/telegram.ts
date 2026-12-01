@@ -15,7 +15,7 @@ import { advanceSolarGuidance,type SolarState } from '../solar-guidance';
 import { callAI } from '../assistant-ai';
 import { getElToqueRates,formatExchangeReply } from '../exchange-rates';
 import { agendaForTeam,pendingTicketSummary } from '../telegram-agenda';
-import { classifyTelegramMessage,telegramReplyKeyboard,presentTelegramReply,type TelegramReplyMarkup } from '../telegram-conversation';
+import { classifyTelegramMessage,telegramReplyKeyboard,telegramMenuView,presentTelegramReply,type TelegramReplyMarkup } from '../telegram-conversation';
 import { humanWhatsAppReply } from '../telegram-human-contact';
 import { currentTelegramCustomer } from '../telegram-customer-auth';
 import { SITE_URL, startsRegistration, cancelsRegistration, isCustomerCode, activeRegistration, startRegistration, saveRegistrationStep, cancelRegistration, registrationPrompt, redeemCustomerCode, type Stage } from '../telegram-customer-onboarding';
@@ -201,6 +201,23 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   const customer=await currentTelegramCustomer(env,chatId);
   const accountButton=accountChoices(site);
   const contactButton=commercialContactChoices(site);
+  const menu=telegramMenuView(action);
+  if(menu){
+    const title={normal:'¿En qué podemos ayudarte?',requests:'Selecciona el trámite que necesitas.',catalog:'Consulta nuestros productos y servicios.',account:'Gestiona tu cuenta y el seguimiento de tus trámites.',more:'Otras opciones de Bonaire.',team:'Herramientas del equipo Bonaire.',reminders:'Recordatorios del equipo.'}[menu];
+    const resume=[...(prior&&prior.stage!=='submitted'?['«continuar solicitud»']:[]),...(appointment?['«continuar cita»']:[])];
+    return {reply:(menu==='team'&&!staff?'Acceso reservado al personal autorizado. Vincula tu cuenta del equipo desde /admin.':title)+(resume.length?'\n\nTu trámite sigue guardado. Para retomarlo escribe '+resume.join(' o ')+'.':''),replyMarkup:telegramReplyKeyboard(Boolean(staff),null,menu,Boolean(customer)),skipHistory:true};
+  }
+  if(action==='resume-request'){
+    if(!prior||prior.stage==='submitted')return {reply:'No tienes una solicitud pendiente de confirmar. Puedes iniciar otra en Solicitudes y citas.',replyMarkup:telegramReplyKeyboard(Boolean(staff),null,'requests',Boolean(customer)),skipHistory:true};
+    if(!customer&&prior.contactMode==='choice')return {reply:'Tu solicitud sigue preparada. Elige cómo deseas recibir atención.',replyMarkup:contactButton,skipHistory:true};
+    if(!customer&&prior.contactMode==='name')return {reply:'Para continuar, indica el nombre completo de la persona de contacto.',replyMarkup:{remove_keyboard:true},skipHistory:true};
+    if(!customer&&prior.contactMode==='phone')return {reply:'Para continuar, indica tu número de WhatsApp. Al enviarlo autorizas el contacto sobre esta solicitud.',replyMarkup:{remove_keyboard:true},skipHistory:true};
+    return {reply:resumeCommercialIntake(prior),skipHistory:true,replyMarkup:prior.stage==='review'?{keyboard:[[{text:'Confirmar solicitud comercial'},{text:'Cancelar borrador'}],[{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Revisa o confirma tu solicitud…'}:{remove_keyboard:true}};
+  }
+  if(action==='resume-appointment'){
+    if(!appointment)return {reply:'No tienes una cita pendiente de confirmar. Puedes solicitar una en Solicitudes y citas.',replyMarkup:telegramReplyKeyboard(Boolean(staff),null,'requests',Boolean(customer)),skipHistory:true};
+    return {reply:appointmentDraftReply(appointment),skipHistory:true,replyMarkup:appointment.date&&appointment.time?{keyboard:[[{text:'Confirmar cita'},{text:'Cancelar cita'}],[{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Confirma o modifica el horario…'}:{remove_keyboard:true}};
+  }
   if(/^(?:vincular|vincular mi cuenta|vincular cuenta|vincular cuenta existente|vincular cuenta de cliente)$/i.test(text))return {reply:'Entra en tu cuenta web, abre Mi perfil → Vincular Telegram, genera un código y envíamelo aquí. No compartas tu contraseña.',replyMarkup:{inline_keyboard:[[{text:'Abrir mi perfil',url:site+'/perfil'}]]},skipHistory:true};
   if(action==='customer-account')return customer
     ?{reply:'Tu cuenta Bonaire ya está vinculada, '+customer.name+'. Puedes entrar a la web con tu correo y contraseña o seguir aquí.',skipHistory:true}
@@ -258,7 +275,7 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
       const reply=await requestTelegramAppointment(env,customer.id,chatId,updateId,'confirmar cita '+visit.submit);
       return {reply,appointment:/^(?:Cita solicitada|Esta cita ya se solicitó)/.test(reply)?null:visit.draft,skipHistory:true};
     }
-    return {reply:visit.reply,appointment:visit.draft,state:null,skipHistory:true,replyMarkup:visit.draft?.date&&visit.draft?.time?{keyboard:[[{text:'Confirmar cita'},{text:'Cancelar cita'}],[{text:'Hablar con una persona'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Confirma o modifica el horario…'}:undefined};
+    return {reply:visit.reply,appointment:visit.draft,state:null,skipHistory:true,replyMarkup:visit.draft?.date&&visit.draft?.time?{keyboard:[[{text:'Confirmar cita'},{text:'Cancelar cita'}],[{text:'Hablar con una persona'},{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Confirma o modifica el horario…'}:undefined};
   }
   // Contact-only is an explicit continuation of a confirmed review, not an account.
   // Keep names/phone outside assistant history and never authorize private reads by phone.
@@ -559,7 +576,7 @@ async function processUpdate(env:Env,input:NonNullable<ReturnType<typeof extract
     // Refrescar el vínculo después de procesar el mensaje: el OTP puede haberlo creado
     // o «desvincular» puede haberlo revocado en esta misma interacción.
     const currentStaff=await currentTelegramStaff(env,input.chatId);
-    const draftKeyboard:TelegramReplyMarkup|undefined=nextCommercial?.stage==='review'&&!nextCommercial.contactMode&&!nextAppointment?{keyboard:[[{text:'Confirmar solicitud comercial'},{text:'Cancelar borrador'}],[{text:'Hablar con una persona'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Revisa o confirma tu solicitud…'}:undefined;
+    const draftKeyboard:TelegramReplyMarkup|undefined=nextCommercial?.stage==='review'&&!nextCommercial.contactMode&&!nextAppointment?{keyboard:[[{text:'Confirmar solicitud comercial'},{text:'Cancelar borrador'}],[{text:'Hablar con una persona'},{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Revisa o confirma tu solicitud…'}:undefined;
     const keyboard=decision.replyMarkup||draftKeyboard||telegramReplyKeyboard(Boolean(currentStaff),nextState?.stage,decision.keyboardView||'normal',Boolean(linkedCustomer));
     const renderedReply=canonicalTelegramLinks(presentTelegramReply(decision.reply,nextState?.stage),site);
     await sendTelegramText(env,input.chatId,renderedReply,keyboard);
