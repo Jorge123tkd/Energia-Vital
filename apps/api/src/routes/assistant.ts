@@ -6,6 +6,7 @@ import { parseRequestIntake } from '../request-intake';
 import { callAI } from '../assistant-ai';
 import { getUser, requireCustomerAuth } from '../middleware';
 import { issuedCustomerQuotes } from '../customer-quotes';
+import {followupIntent,customerFollowup} from '../customer-followup';
 import { humanWhatsAppReply } from '../telegram-human-contact';
 import { classifyTelegramMessage } from '../telegram-conversation';
 import { rateLimited } from '../rate-limit';
@@ -112,7 +113,9 @@ assistantRoutes.post('/message', async c => {
     const normalized=message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
     let accountReply:string|null=null;
     const labels:Record<string,string>={pending:'Pendiente',quoted:'Presupuestada',approved:'Aprobada',scheduled:'Programada',completed:'Completada',cancelled:'Cancelada',confirmed:'Confirmada',in_progress:'En proceso'};
-    if(action==='customer-requests'||action==='customer-appointments'){
+    const followup=followupIntent(message);
+    if(followup&&!electricalSafetyReply(message))accountReply=await customerFollowup(c.env,user.user_id,followup.reference);
+    else if(action==='customer-requests'||action==='customer-appointments'){
       const isRequests=action==='customer-requests';
       const {results}=await DB.prepare(isRequests
         ?"SELECT r.id,r.title,r.status,r.created_at AS date FROM requests r JOIN customers c ON c.id=r.customer_id WHERE c.id=? AND c.is_active=1 ORDER BY r.created_at DESC LIMIT 10"
@@ -130,7 +133,7 @@ assistantRoutes.post('/message', async c => {
     }
     const technical=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:solarTechnicalReply(message);
     const safety=electricalSafetyReply(message);
-    if(technical)accountReply=technical+(solarState?'\n\nTu estudio solar sigue guardado. '+resumeSolarGuidance(solarState):'');
+    if(technical&&accountReply===null)accountReply=technical+(solarState?'\n\nTu estudio solar sigue guardado. '+resumeSolarGuidance(solarState):'');
     if(safety)accountReply=safety;
     const availability=/^(?:horarios disponibles|disponibilidad de citas|disponibilidad de brigadas)(?:\s+(?:el|para))?\s+(\d{4}-\d{2}-\d{2})$/.exec(normalized);
     if(availability&&!safety)accountReply=await appointmentAvailability(c.env,availability[1]);
