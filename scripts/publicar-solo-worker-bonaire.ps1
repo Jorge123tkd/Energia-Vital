@@ -1,6 +1,6 @@
 # Bonaire: deploy ONLY the existing API Worker AFTER D1 reaches 28/28.
 # Default is READ-ONLY; -Publicar requires explicit confirmation. ASCII PowerShell 5.1.
-param([switch]$Publicar)
+param([switch]$Publicar,[switch]$HabilitarAlmacen)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $branch='feat/cloudflare-customer-accounts-hardening'
@@ -30,9 +30,17 @@ function Read-Schema {
  }
  Write-Host '[OK] D1 de produccion 34/34 y todos los modulos comerciales detectados.'
 }
+function Read-WarehouseGate {
+ $response=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}|%{content_type}' "$workerUrl/api/warehouse/items"
+ if($LASTEXITCODE -ne 0 -or "$response" -notmatch '^(401|503)\|application/json'){throw 'No se pudo confirmar la proteccion actual de almacen.'}
+ return ("$response" -match '^401\|')
+}
 Push-Location $api
 try{
  Read-Schema
+ $warehouseActive=Read-WarehouseGate
+ $enableWarehouse=$warehouseActive -or $HabilitarAlmacen
+ Write-Host "[PLAN] Almacen: actualmente activo=$warehouseActive; despues=$enableWarehouse. Finanzas empresariales no se activan."
  if(!$Publicar){
   Write-Host '[PLAN] Solo Worker energia-vital-api; sin Pages, D1 ni R2.'
   Write-Host '[PENDIENTE] -Publicar requiere confirmacion expresa.'
@@ -40,9 +48,16 @@ try{
  }
  $confirm=Read-Host 'Escribe PUBLICAR_SOLO_WORKER_BONAIRE para desplegar Worker sin tocar Pages ni D1'
  if($confirm -cne 'PUBLICAR_SOLO_WORKER_BONAIRE'){throw 'Cancelado antes de desplegar Worker'}
+ if($HabilitarAlmacen -and !$warehouseActive){
+  $approval=Read-Host 'Escribe HABILITAR_ALMACEN_BONAIRE si autorizas operaciones reales solo para administradores; no se importan existencias del catalogo'
+  if($approval -cne 'HABILITAR_ALMACEN_BONAIRE'){throw 'Activacion de almacen cancelada antes de desplegar'}
+ }
  if((git rev-parse HEAD).Trim() -cne $head){throw 'Codigo cambio antes de publicar'}
  Read-Schema
- & npx.cmd --yes wrangler@4.151.2 deploy --config wrangler.toml
+ if((Read-WarehouseGate) -ne $warehouseActive){throw 'Estado de almacen cambio durante la verificacion. No publicar.'}
+ $deployArgs=@('--yes','wrangler@4.151.2','deploy','--config','wrangler.toml','--keep-vars')
+ if($enableWarehouse){$deployArgs+=@('--var','WAREHOUSE_ENABLED:true')}
+ & npx.cmd @deployArgs
  if($LASTEXITCODE -ne 0){throw 'Despliegue Worker fallido: inspeccionar estado antes de reintentar'}
  $resp=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}|%{content_type}' "$workerUrl/health"
  if($LASTEXITCODE -ne 0 -or "$resp" -notmatch '^200\|application/json'){
@@ -51,7 +66,11 @@ try{
  Write-Host '[OK] Worker API desplegado y /health responde 200 JSON.'
  & node (Join-Path $root 'scripts/tests/production-delivery-gate.cjs')
  if($LASTEXITCODE -ne 0){throw 'La ruta de entrega no esta publicada o no esta protegida.'}
- & node --test (Join-Path $root 'scripts/tests/production-worker-gates.cjs')
- if($LASTEXITCODE -ne 0){throw 'Los gates de almacen/finanzas fallaron.'}
+ $previousGate=$env:BONAIRE_EXPECT_WAREHOUSE_ENABLED
+ try{
+  $env:BONAIRE_EXPECT_WAREHOUSE_ENABLED=if($enableWarehouse){'true'}else{'false'}
+  & node --test (Join-Path $root 'scripts/tests/production-worker-gates.cjs')
+  if($LASTEXITCODE -ne 0){throw 'Los gates de almacen/finanzas fallaron; Worker ya desplegado, revisar.'}
+ }finally{if($null -eq $previousGate){Remove-Item Env:BONAIRE_EXPECT_WAREHOUSE_ENABLED -ErrorAction SilentlyContinue}else{$env:BONAIRE_EXPECT_WAREHOUSE_ENABLED=$previousGate}}
  Write-Host '[OK] Rutas protegidas verificadas; Pages y D1 no se modificaron en este paso.'
 }finally{Pop-Location}
