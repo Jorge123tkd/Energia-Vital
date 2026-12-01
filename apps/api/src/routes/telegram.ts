@@ -7,7 +7,7 @@ import { Hono } from 'hono';
 import type { Env } from '../types';
 import { requireAdminAuth,requireStaffAuth,getUser } from '../middleware';
 import {
-  generateResponse,loadAssistantContext,detectIntent,isOutOfScopeMessage,
+  generateResponse,loadAssistantContext,catalogSearchQuery,detectIntent,isOutOfScopeMessage,
   businessProposalReply,businessServiceReply,
   OUT_OF_SCOPE_REPLY,isCurrencyQuestion
 } from '../assistant-engine';
@@ -474,13 +474,14 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
 
   const solar=advanceSolarGuidance(text,state);
   if(solar.handled)return {reply:solar.reply,state:solar.state};
-  const context=await loadAssistantContext(env.DB);
   const history=await env.DB.prepare(
     "SELECT role,content FROM telegram_bot_messages WHERE chat_id=? AND thread_id=? "+
     "ORDER BY created_at DESC LIMIT 12"
   ).bind(chatId,threadId).all<{role:string;content:string}>();
-  const fallback=generateResponse(text,context,(history.results||[]).reverse());
-  if(!prior&&!appointment&&env.AI&&env.WORKERS_AI_ENABLED!=='false'&&fallback.intent!=='general'){
+  const messages=(history.results||[]).reverse();
+  const context=await loadAssistantContext(env.DB,catalogSearchQuery(text,messages));
+  const fallback=generateResponse(text,context,messages);
+  if(!prior&&!appointment&&env.AI&&env.WORKERS_AI_ENABLED!=='false'&&!['general','product_inquiry','price_inquiry','service_request','repair','maintenance','appointment','complaint'].includes(fallback.intent)&&fallback.source!=='faq'){
     const ai=await callAI({...env,AI_API_KEY:undefined,AI_API_BASE:undefined},context,[],text);
     if(ai.text)return {reply:ai.text.slice(0,3000)+'\n\nOrientación del asistente. Las solicitudes y citas solo se registran mediante su confirmación explícita.'};
   }
