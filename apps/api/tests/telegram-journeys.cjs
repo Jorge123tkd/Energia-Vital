@@ -106,6 +106,10 @@ async function say(text){const r=await decide(env,'555001',text,null,'qa-thread'
  assert.equal(classifyTelegramMessage('vincular mi cuenta'),'customer-account');
  assert.equal(classifyTelegramMessage('vincular equipo'),'link-help');
  assert.equal(classifyTelegramMessage('mis solicitudes pendientes'),'customer-requests');
+ assert.equal(classifyTelegramMessage('Quiero una visita técnica'),null);
+ assert.ok(JSON.stringify(telegramReplyKeyboard(false)).includes('Crear cuenta'));
+ assert.ok(JSON.stringify(telegramReplyKeyboard(false)).includes('Vincular cuenta'));
+ assert.ok(!JSON.stringify(telegramReplyKeyboard(false,null,'normal',true)).includes('Crear cuenta'));
  for(const label of ['Atención residencial','Atención estatal','Atención privada'])assert.ok(JSON.stringify(telegramReplyKeyboard(false)).includes(label));
  console.log('PASS Telegram sector menus, customer/staff separation and appointment interruption without lost intake');
  console.log('PASS guest contact flow: explicit choice, no account, invalid number and repeat confirmation');
