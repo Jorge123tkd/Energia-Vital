@@ -102,3 +102,21 @@ say('corregir presupuesto: 1200 USD');assert.equal(d.budget,'1200');assert.equal
 say('corregir tipo: estatal');assert.equal(d.kind,'estatal');assert.equal(d.company,undefined);assert.equal(d.stage,'company');
 assert.equal(advance('¿Cómo calculo un sistema para mi casa?',null,'advice'),null);
 console.log('PASS sector-specific conversations, explicit sector correction, preserved draft and advisory separation');
+
+const {commercialDraftActions,commercialQuestionReply}=load('commercial-intake');
+d=null;say('Atención residencial');
+say('Necesito paneles y baterías. Vivo en Boyeros. Me llamo Ana Pérez. Tengo 2500 USD y pago en efectivo.');
+assert.equal(d.kind,'persona');assert.equal(d.company,'Ana Pérez');assert.equal(d.location,'Boyeros');assert.equal(d.payment,'efectivo');assert.equal(d.budget,'2500');assert.equal(d.stage,'review');
+const untouched=JSON.stringify(d);
+for(const question of ['¿Tengo que pagar anticipo?','Aceptan transferencia','¿Para qué necesitan mi presupuesto?','¿Cuándo confirman la cita?','¿Qué garantía tienen?']){
+ const result=say(question);assert.equal(JSON.stringify(d),untouched);assert.equal(result.submit,undefined);assert.ok(commercialQuestionReply(question));assert.match(result.reply,/solicitud|presupuesto|garantía|pago/i);
+}
+assert.deepEqual(commercialDraftActions(d),['Confirmar solicitud comercial','Cancelar borrador']);
+assert.equal(say('continuar solicitud').draft.id,d.id);
+assert.equal(say('confirmar solicitud comercial').submit,true);
+d=null;say('Atención privada');say('Necesito mantenimiento y estamos en Boyeros');say('Nombre: Negocio QA');
+assert.deepEqual(commercialDraftActions(d),['Transferencia','Efectivo','Por definir']);
+say('Por definir');assert.deepEqual(commercialDraftActions(d),['Por definir']);
+say('No lo sé');assert.equal(d.stage,'review');
+assert.equal(d.budget,'');assert.equal(d.payment,'');
+console.log('PASS shared autonomous commercial conversation: multiple fields, factual questions, no draft mutation, contextual actions and unknown budget');
