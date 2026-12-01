@@ -22,7 +22,7 @@ import { currentTelegramCustomer } from '../telegram-customer-auth';
 import { SITE_URL, startsRegistration, cancelsRegistration, isCustomerCode, activeRegistration, startRegistration, saveRegistrationStep, cancelRegistration, registrationPrompt, redeemCustomerCode, type Stage } from '../telegram-customer-onboarding';
 import { advanceCommercialIntake, commercialQuestionReply, commercialDraftActions, startCommercialIntake, naturalCommercialStart, resumeCommercialIntake, recoverLegacyCommercialIntake, type CommercialDraft } from '../commercial-intake';
 import { parseRequestIntake } from '../request-intake';
-import { requestTelegramAppointment,advanceAppointmentDraft,appointmentDraftReply,type AppointmentDraft } from '../telegram-customer-appointments';
+import { requestTelegramAppointment,advanceAppointmentDraft,appointmentDraftReply,appointmentAvailability,ownAppointmentRequest,type AppointmentDraft } from '../telegram-customer-appointments';
 import { setTelegramCustomerNotifications } from '../telegram-customer-notifications';
 import { issuedCustomerQuotes } from '../customer-quotes';
 import { extractTelegramPhoto, receiveTelegramPhoto } from '../telegram-customer-photos';
@@ -264,7 +264,7 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
       :"SELECT a.id,a.title,a.status,a.starts_at AS date FROM appointments a JOIN customers c ON c.id=a.customer_id WHERE a.customer_id=? AND c.telegram_customer_chat_id=? AND c.is_active=1 ORDER BY a.starts_at DESC LIMIT 10")
       .bind(customer.id,chatId).all<{id:string;title:string;status:string;date:string}>();
     const labels:Record<string,string>={pending:'Pendiente',quoted:'Presupuestada',approved:'Aprobada',scheduled:'Programada',completed:'Completada',cancelled:'Cancelada',confirmed:'Confirmada',in_progress:'En proceso'};
-    return {reply:results?.length?(isRequests?'Tus últimas solicitudes:\n\n':'Tus últimas citas:\n\n')+results.map(x=>x.title+'\n'+(labels[x.status]||x.status)+' · '+x.date+'\nReferencia: '+x.id).join('\n\n')+(isRequests?'\n\nEscribe «ver solicitud» seguido de su referencia para leer las respuestas del equipo.':''):'Todavía no tienes registros en esta sección.',skipHistory:true};
+    return {reply:results?.length?(isRequests?'Tus últimas solicitudes:\n\n':'Tus últimas citas:\n\n')+results.map(x=>x.title+'\n'+(labels[x.status]||x.status)+' · '+x.date+'\nReferencia: '+x.id).join('\n\n')+(isRequests?'\n\nEscribe «ver solicitud» seguido de su referencia para leer las respuestas del equipo, o «solicitar cita para solicitud REFERENCIA» para asociar una visita.':''):'Todavía no tienes registros en esta sección.',skipHistory:true};
   }
   // Shared policy questions are safe even while collecting guest contact details.
   const policyAnswer=isOutOfScopeMessage(text)||isCurrencyQuestion(text)?null:commercialQuestionReply(text);
@@ -272,6 +272,10 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   if(isOutOfScopeMessage(text))return {reply:OUT_OF_SCOPE_REPLY,skipHistory:true};
   if(isCurrencyQuestion(text))return {reply:formatExchangeReply(await getElToqueRates(env.ELTOQUE_API_TOKEN))+(prior&&prior.stage!=='submitted'?'\n\n'+resumeCommercialIntake(prior):''),skipHistory:true};
   if(/^(?:continuar|retomar) (?:la )?asesor[ií]a solar$/i.test(text)){const solar=advanceSolarGuidance(text,state);return {reply:solar.reply,state:solar.state,skipHistory:true};}
+  const availability=/^(?:horarios disponibles|disponibilidad de citas|disponibilidad de brigadas)(?:\s+(?:el|para))?\s+(\d{4}-\d{2}-\d{2})$/i.exec(text);
+  if(availability)return {reply:customer?await appointmentAvailability(env,availability[1]):'Para consultar horarios de visitas, crea o vincula tu cuenta. No se reservará ninguna cita.',skipHistory:true};
+  const association=/^(?:solicitar cita para solicitud|vincular cita a solicitud)\s+([A-Za-z0-9_-]{1,128})$/i.exec(text);
+  if(association&&(!customer||!await ownAppointmentRequest(env,customer.id,association[1],chatId)))return {reply:'Para asociar una cita, utiliza una referencia activa de «Mis solicitudes» de tu cuenta vinculada.',skipHistory:true};
   const technical=solarTechnicalReply(text);
   if(technical)return {reply:technical+(state?'\n\nTu estudio solar sigue guardado. '+resumeSolarGuidance(state):prior&&prior.stage!=='submitted'?'\n\n'+resumeCommercialIntake(prior):''),skipHistory:true};
   const diagnosticCommand=diagnosticStart(text)||/^(?:continuar|retomar|cancelar) diagn[oó]stico$/i.test(text);
@@ -289,15 +293,15 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   // An explicit commercial menu switches back to the saved request.
   // Otherwise a previously started appointment owns its date/time replies.
   const switchCommercial=action==='request-service'||action==='business-services'||action==='business-partner'||startCommercialIntake(text)||/^(?:confirmar solicitud(?: comercial)?|enviar solicitud|cancelar borrador)$/i.test(text);
-  const appointmentCommand=/^quiero una visita tecnica\b|^(?:solicitar|pedir|reservar|agendar|confirmar|cancelar) cita\b|^(?:quiero|quisiera|necesito) (?:una cita|(?:reservar|pedir|solicitar|agendar|programar|hacer) (?:una )?cita)\b/i.test(text);
+  const appointmentCommand=/^(?:vincular cita a solicitud|cita sin vincular|sin vincular solicitud)\b|^quiero una visita tecnica\b|^(?:solicitar|pedir|reservar|agendar|confirmar|cancelar) cita\b|^(?:quiero|quisiera|necesito) (?:una cita|(?:reservar|pedir|solicitar|agendar|programar|hacer) (?:una )?cita)\b/i.test(text);
   const visit=switchCommercial||(!appointment&&!appointmentCommand&&(prior?.contactMode==='name'||prior?.contactMode==='phone'))?null:advanceAppointmentDraft(text,appointment);
   if(visit){
     if(visit.submit){
       if(!customer)return {reply:'Tu horario está guardado. Crea o vincula tu cuenta para enviar la cita; después escribe «confirmar cita».',appointment:visit.draft,replyMarkup:accountButton,skipHistory:true};
-      const reply=await requestTelegramAppointment(env,customer.id,chatId,updateId,'confirmar cita '+visit.submit);
+      const reply=await requestTelegramAppointment(env,customer.id,chatId,updateId,'confirmar cita '+visit.submit,visit.draft?.requestId);
       return {reply,appointment:/^(?:Cita solicitada|Esta cita ya se solicitó)/.test(reply)?null:visit.draft,skipHistory:true};
     }
-    return {reply:visit.reply,appointment:visit.draft,state:null,skipHistory:true,replyMarkup:visit.draft?.date&&visit.draft?.time?{keyboard:[[{text:'Confirmar cita'},{text:'Cancelar cita'}],[{text:'Hablar con una persona'},{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Confirma o modifica el horario…'}:undefined};
+    return {reply:visit.reply+(customer&&visit.draft?.date&&!visit.draft.time?'\n\n'+await appointmentAvailability(env,visit.draft.date):''),appointment:visit.draft,state:null,skipHistory:true,replyMarkup:visit.draft?.date&&visit.draft?.time?{keyboard:[[{text:'Confirmar cita'},{text:'Cancelar cita'}],[{text:'Hablar con una persona'},{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Confirma o modifica el horario…'}:undefined};
   }
   // Contact-only is an explicit continuation of a confirmed review, not an account.
   // Keep names/phone outside assistant history and never authorize private reads by phone.
