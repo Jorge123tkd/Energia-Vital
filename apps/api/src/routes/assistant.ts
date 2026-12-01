@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from '../types';
-import { businessProposalReply, businessServiceReply, detectIntent, generateResponse, loadAssistantContext, isOutOfScopeMessage, OUT_OF_SCOPE_REPLY } from '../assistant-engine';
+import { businessProposalReply, businessServiceReply, detectIntent, generateResponse, loadAssistantContext, catalogSearchQuery, isOutOfScopeMessage, OUT_OF_SCOPE_REPLY } from '../assistant-engine';
 import { advanceCommercialIntake, commercialDraftActions, commercialQuestionReply, resumeCommercialIntake, type CommercialStep, type CommercialDraft } from '../commercial-intake';
 import { parseRequestIntake } from '../request-intake';
 import { callAI } from '../assistant-ai';
@@ -248,12 +248,12 @@ assistantRoutes.post('/message', async c => {
     }
 
     let context;
-    try { context = await loadAssistantContext(DB); }
+    try { context = await loadAssistantContext(DB,catalogSearchQuery(message,history)); }
     catch { context = { config: {}, faq: [], categories: [], products: [], services: [] }; }
     const fallback = generateResponse(message, context, history);
     // La IA no responde preguntas generales fuera de los servicios Bonaire,
     // incluso cuando se habilite un proveedor externo.
-    const ai = fallback.intent === 'general'
+    const ai = ['general','product_inquiry','price_inquiry','service_request','repair','maintenance','appointment','complaint'].includes(fallback.intent)||fallback.source==='faq'
       ? {text:'',provider:'none' as const}
       : await callAI(c.env, context, history, message);
     const reply = ai.text || fallback.text;
