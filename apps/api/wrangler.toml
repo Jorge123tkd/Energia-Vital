@@ -11,6 +11,10 @@ database_id = "bbb91e7a-37c6-4290-aa9c-29a8022226b4"
 binding = "BUCKET"
 bucket_name = "energia-vital-assets"
 
+[[services]]
+binding = "STUDIO_API"
+service = "evpro-sync-api"
+
 [vars]
 ENVIRONMENT = "production"
 # Activa/desactiva el binding de Workers AI. Si no hay binding AI configurado
