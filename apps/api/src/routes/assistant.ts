@@ -9,7 +9,7 @@ import { issuedCustomerQuotes } from '../customer-quotes';
 import { humanWhatsAppReply } from '../telegram-human-contact';
 import { classifyTelegramMessage } from '../telegram-conversation';
 import { rateLimited } from '../rate-limit';
-import { advanceSolarGuidance, type SolarState } from '../solar-guidance';
+import { advanceSolarGuidance, solarTechnicalReply, resumeSolarGuidance, type SolarState } from '../solar-guidance';
 import { getElToqueRates, formatExchangeReply } from '../exchange-rates';
 
 export const assistantRoutes = new Hono<{ Bindings: Env; Variables: { user?: any } }>();
@@ -102,6 +102,7 @@ assistantRoutes.post('/message', async c => {
     let privateContext:Record<string,any>={};
     try{const parsed=JSON.parse(stored.context||'{}');if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))privateContext=parsed;}catch{}
     const draft=(privateContext.commercial as CommercialDraft|undefined)||null;
+    const solarState=(privateContext.solar as SolarState|undefined)||null;
     const action=classifyTelegramMessage(message);
     const normalized=message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
     let accountReply:string|null=null;
@@ -124,15 +125,19 @@ assistantRoutes.post('/message', async c => {
     }else if(/^(?:solicitar cita|solicitar visita tecnica|quiero una cita)$/.test(normalized)){
       accountReply='Utiliza «Solicitar visita técnica» debajo del chat para elegir el horario y enviar la solicitud. No se ha registrado una cita en esta conversación.';
     }
+    const technical=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:solarTechnicalReply(message);
+    if(technical)accountReply=technical+(solarState?'\n\nTu estudio solar sigue guardado. '+resumeSolarGuidance(solarState):'');
     if(accountReply!==null){
       const replyId=crypto.randomUUID(),reply=accountReply+(draft&&draft.stage!=='submitted'?'\n\nTu borrador sigue guardado. Escribe «continuar solicitud» para retomarlo.':'');
       await DB.prepare("INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at) SELECT ?,id,'assistant',?,'service_request',?,? FROM assistant_sessions WHERE id=? AND customer_id=? AND channel='web'")
         .bind(replyId,reply,JSON.stringify({source:'account'}),now,sessionId,user.user_id).run();
-      return c.json({session_id:sessionId,response:reply,source:'account',intent:'service_request',message_id:replyId,actions:commercialDraftActions(draft)});
+      return c.json({session_id:sessionId,response:reply,source:'account',intent:'service_request',message_id:replyId,actions:solarState?[]:commercialDraftActions(draft)});
     }
     // Questions about currency or unrelated topics must not be stored as customer details.
     const policyAnswer=intent==='currency_exchange'||isOutOfScopeMessage(message)?null:commercialQuestionReply(message);
-    const step:CommercialStep|null=intent==='currency_exchange'||isOutOfScopeMessage(message)||action==='products'||action==='services'||action==='solar'?null:
+    const commercialSwitch=action==='request-service'||action==='business-services'||action==='business-partner'||action==='resume-request'||/^(?:registrar solicitud comercial|confirmar solicitud(?: comercial)?|enviar solicitud|cancelar borrador|corregir\b)/i.test(message);
+    const resumeSolar=/^(?:continuar|retomar) (?:la )?asesoria solar$/.test(normalized);
+    const step:CommercialStep|null=(solarState&&!commercialSwitch)||resumeSolar||intent==='currency_exchange'||isOutOfScopeMessage(message)||action==='products'||action==='services'||action==='solar'?null:
       policyAnswer?{draft,reply:policyAnswer+(draft&&draft.stage!=='submitted'?'\n\n'+resumeCommercialIntake(draft):'')}:
       advanceCommercialIntake(message,draft,crypto.randomUUID());
     if(step){
@@ -158,6 +163,7 @@ assistantRoutes.post('/message', async c => {
         step.draft={...d,stage:'submitted'};
         reply='Solicitud comercial registrada. Referencia: '+d.id+'. Estado inicial: pendiente de revisión. Puedes consultarla en Mis solicitudes. No implica aceptación ni aprobación.';
       }
+      if(commercialSwitch)delete privateContext.solar;
       if(step.draft)privateContext.commercial=step.draft;
       else delete privateContext.commercial;
       writes.push(DB.prepare("UPDATE assistant_sessions SET context=?,updated_at=? WHERE id=? AND customer_id=? AND channel='web' AND context=?")
@@ -176,7 +182,7 @@ assistantRoutes.post('/message', async c => {
       WHERE session_id = ? AND id != ? ORDER BY created_at DESC, rowid DESC LIMIT 10`)
       .bind(sessionId, messageId).all<{role:string;content:string}>();
     const history = (recentMessages || []).reverse();
-    const commercial = intent==='currency_exchange'||isOutOfScopeMessage(message)||action==='products'||action==='services'||action==='solar'?null:businessProposalReply(message, history);
+    const commercial = solarState||resumeSolar||intent==='currency_exchange'||isOutOfScopeMessage(message)||action==='products'||action==='services'||action==='solar'?null:businessProposalReply(message, history);
     if (commercial) {
       const replyId = crypto.randomUUID();
       await DB.prepare(`INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at)
@@ -185,7 +191,7 @@ assistantRoutes.post('/message', async c => {
       return c.json({session_id:sessionId,response:commercial,source:'commercial',intent:'business_proposal',message_id:replyId});
     }
 
-    const enterprise = intent==='currency_exchange'||isOutOfScopeMessage(message)||action==='products'||action==='services'||action==='solar'?null:businessServiceReply(message,history);
+    const enterprise = solarState||resumeSolar||intent==='currency_exchange'||isOutOfScopeMessage(message)||action==='products'||action==='services'||action==='solar'?null:businessServiceReply(message,history);
     if(enterprise){
       const replyId=crypto.randomUUID();
       await DB.prepare(`INSERT INTO assistant_messages (id,session_id,role,content,intent,metadata,created_at)
@@ -226,7 +232,7 @@ assistantRoutes.post('/message', async c => {
       const parsed = JSON.parse(row?.context || '{}');
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) sessionContext = parsed;
     } catch { /* contexto anterior malformado; iniciar limpio */ }
-    const guided = action==='products'||action==='services'?{handled:false}:advanceSolarGuidance(message, sessionContext.solar as SolarState | undefined);
+    const guided = action==='products'||action==='services'?{handled:false}:advanceSolarGuidance(action==='solar'&&solarState?'continuar asesoría solar':message, sessionContext.solar as SolarState | undefined);
     if (guided.handled && 'reply' in guided) {
       if (guided.state) sessionContext.solar = guided.state;
       else delete sessionContext.solar;
@@ -238,7 +244,7 @@ assistantRoutes.post('/message', async c => {
           VALUES (?, ?, 'assistant', ?, 'solar_advice', ?, ?)`)
           .bind(replyId, sessionId, guided.reply, JSON.stringify({ source: 'guided' }), new Date().toISOString()),
       ]);
-      return c.json({ session_id: sessionId, response: guided.reply, source: 'guided', intent: 'solar_advice', message_id: replyId });
+      return c.json({ session_id: sessionId, response: guided.reply, source: 'guided', intent: 'solar_advice', message_id: replyId,actions:guided.state?[]:commercialDraftActions(draft) });
     }
 
     let context;
@@ -256,7 +262,7 @@ assistantRoutes.post('/message', async c => {
     await DB.prepare(`INSERT INTO assistant_messages (id, session_id, role, content, intent, metadata, created_at)
       VALUES (?, ?, 'assistant', ?, ?, ?, ?)`)
       .bind(replyId, sessionId, reply, fallback.intent, JSON.stringify({ source }), new Date().toISOString()).run();
-    return c.json({ session_id: sessionId, response: reply, source, intent: fallback.intent, message_id: replyId });
+    return c.json({ session_id: sessionId, response: reply, source, intent: fallback.intent, message_id: replyId,actions:solarState?[]:commercialDraftActions(draft) });
   } catch (error) {
     console.error('Fallo del asistente', error);
     return c.json({ error: 'No se pudo procesar el mensaje' }, 500);
@@ -271,6 +277,6 @@ assistantRoutes.get('/session/:id/messages', async c => {
   if (!existing) return c.json({ error: 'Conversación no encontrada' }, 404);
   const { results } = await c.env.DB.prepare('SELECT id, role, content, intent, created_at FROM assistant_messages WHERE session_id = ? ORDER BY created_at')
     .bind(session).all();
-  let actions:string[]=[];try{actions=commercialDraftActions(JSON.parse(existing.context||'{}').commercial)}catch{}
+  let actions:string[]=[];try{const parsed=JSON.parse(existing.context||'{}');actions=parsed.solar?[]:commercialDraftActions(parsed.commercial)}catch{}
   return c.json({ session_id: session, messages: results ?? [],actions });
 });
