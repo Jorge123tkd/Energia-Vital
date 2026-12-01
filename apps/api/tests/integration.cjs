@@ -1569,8 +1569,8 @@ async function invalidJson(name, route, method, rawBody, expected, token, setupK
   await request('Staff cancels replacement','/api/admin-customers/appointments/'+replacement.id,'PATCH',{status:'cancelled'},staffToken);
   await request('Reactivation allowed after slot released','/api/admin-customers/appointments/'+booked.id,'PATCH',{status:'pending'},staffToken);
   const concurrent={...appointment,starts_at:new Date(starts.getTime()+2*3600000).toISOString(),ends_at:new Date(starts.getTime()+3*3600000).toISOString()};
-  const race=await Promise.all([at,bt].map(token=>fetch(BASE+'/api/private/appointments',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(concurrent)})));
-  assert.deepEqual(race.map(r=>r.status).sort(),[201,409]);
+  const appointmentRace=await Promise.all([at,bt].map(token=>fetch(BASE+'/api/private/appointments',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(concurrent)})));
+  assert.deepEqual(appointmentRace.map(r=>r.status).sort(),[201,409]);
   console.log('PASS simultaneous requests: exactly one pending appointment holds the interval');
 
   const otherDeviceB = await request('Customer B signs in from second device',
