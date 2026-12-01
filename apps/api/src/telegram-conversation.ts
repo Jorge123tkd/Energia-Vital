@@ -5,7 +5,9 @@
  */
 import type { SolarStage } from './solar-guidance';
 
-export type TelegramAction =
+export type TelegramMenuView = 'normal'|'requests'|'catalog'|'account'|'more'|'team'|'reminders';
+export type TelegramMenuAction = 'menu-main'|'menu-requests'|'menu-catalog'|'menu-account'|'menu-more'|'menu-team';
+export type TelegramAction = TelegramMenuAction | 'resume-request' | 'resume-appointment'
   | 'welcome' | 'help' | 'new-chat' | 'history' | 'erase-history'
   | 'link-help' | 'unlink' | 'agenda-today' | 'agenda-tomorrow' | 'pending'
   | 'reminders-enable' | 'reminders-disable' | 'reminders-info'
@@ -19,9 +21,17 @@ const normalize=(input:string)=>input.toLowerCase().normalize('NFD')
 export function classifyTelegramMessage(input:string):TelegramAction {
   const s=normalize(input);
   if(!s)return null;
+  if(/^(?:menu|menu principal|volver al menu|volver al menu principal|inicio|atras)$/.test(s))return 'menu-main';
+  if(s==='solicitudes y citas')return 'menu-requests';
+  if(s==='productos y servicios')return 'menu-catalog';
+  if(s==='mi cuenta y seguimiento')return 'menu-account';
+  if(s==='mas opciones')return 'menu-more';
+  if(s==='equipo bonaire')return 'menu-team';
+  if(s==='continuar solicitud')return 'resume-request';
+  if(s==='continuar cita')return 'resume-appointment';
   if(/^(?:start|iniciar|hola|holaa|hola bonaire|buenos dias|buenas tardes|buenas noches|saludos)$/.test(s))
     return 'welcome';
-  if(/^(?:ayuda|help|menu|opciones|que puedes hacer|que sabes hacer|como funcionas|como funciona esto)$/.test(s))
+  if(/^(?:ayuda|help|opciones|que puedes hacer|que sabes hacer|como funcionas|como funciona esto)$/.test(s))
     return 'help';
   if(/^(?:nuevo|nueva|new|nuevo chat|nueva conversacion|empezar de nuevo|comenzar de nuevo|otro chat|reiniciar conversacion)$/.test(s))
     return 'new-chat';
@@ -106,16 +116,50 @@ const keyboard=(labels:string[][]):TelegramReplyMarkup=>({
   input_field_placeholder:'Escríbeme lo que necesitas…'
 });
 
+export function telegramMenuView(action:TelegramAction):TelegramMenuView|null{
+  switch(action){case 'menu-main':return 'normal';case 'menu-requests':return 'requests';case 'menu-catalog':return 'catalog';case 'menu-account':return 'account';case 'menu-more':return 'more';case 'menu-team':return 'team';default:return null;}
+}
+
 export function telegramReplyKeyboard(
   staff:boolean,
   solarStage?:SolarStage|null,
-  view:'normal'|'reminders'='normal',
+  view:TelegramMenuView='normal',
   customerLinked=false
 ):TelegramReplyMarkup {
-  if(view==='reminders'){
-    return keyboard([
+  const back=['↩ Menú principal'];
+  if(view==='requests')return keyboard([
+    ['🏠 Atención residencial','🏢 Atención estatal'],
+    ['🏪 Atención privada','🏢 Empresas y negocios'],
+    ['🤝 Proveedores y alianzas'],
+    ['🧾 Solicitar servicio','Solicitar cita'],
+    back
+  ]);
+  if(view==='catalog')return keyboard([['🛍️ Ver productos','🛠️ Servicios'],back]);
+  if(view==='account')return keyboard([
+    ...(!customerLinked?[['Crear cuenta','Vincular cuenta']]:[]),
+    ['👤 Mi cuenta','📂 Mis solicitudes'],
+    ['📅 Mis citas','📄 Mis cotizaciones'],
+    ['🔔 Mis notificaciones','Configurar notificaciones'],
+    back
+  ]);
+  if(view==='more')return keyboard([
+    ['✏️ Nuevo chat','Historial'],
+    ['Borrar historial','Ayuda'],
+    ...(staff?[['Equipo Bonaire']]:[['Acceso del personal']]),
+    back
+  ]);
+  // Menus are suggestions only; staff authorization is rechecked by the route.
+  if(view==='team'||view==='reminders'){
+    if(!staff)return keyboard([['Acceso del personal'],back]);
+    if(view==='reminders')return keyboard([
       ['✅ Activar avisos diarios','🔕 Desactivar avisos'],
-      ['📅 Agenda del equipo hoy','📆 Agenda del equipo mañana']
+      ['📅 Agenda del equipo hoy','📆 Agenda del equipo mañana'],
+      back
+    ]);
+    return keyboard([
+      ['📅 Agenda del equipo hoy','📆 Agenda del equipo mañana'],
+      ['📋 Solicitudes pendientes','🔔 Recordatorios'],
+      ['Desvincular equipo'],back
     ]);
   }
   if(solarStage){
@@ -129,27 +173,10 @@ export function telegramReplyKeyboard(
     };
     return choices[solarStage]?keyboard(choices[solarStage]!):{remove_keyboard:true};
   }
-  return staff
-    ?keyboard([
-      ['📅 Agenda del equipo hoy','📆 Agenda del equipo mañana'],
-      ['📋 Solicitudes pendientes','🔔 Recordatorios'],
-      ['🏠 Atención residencial','🏢 Atención estatal'],
-      ['🏪 Atención privada','🤝 Proveedores y alianzas'],
-      ['🏢 Empresas y negocios'],
-      ['☀️ Asesoría solar','🛍️ Ver productos'],
-      ['🛠️ Servicios','✏️ Nuevo chat']
-    ])
-    :keyboard([
-      ['🏠 Atención residencial','🏢 Atención estatal'],
-      ['🏪 Atención privada','🤝 Proveedores y alianzas'],
-      ['🏢 Empresas y negocios'],
-      ['☀️ Asesoría solar','🛍️ Ver productos'],
-      ['🛠️ Servicios','🧾 Solicitar servicio'],
-      ...(!customerLinked?[['Crear cuenta','Vincular cuenta']]:[]),
-      ['👤 Mi cuenta','📂 Mis solicitudes'],
-      ['📅 Mis citas','Solicitar cita'],
-      ['📄 Mis cotizaciones','🔔 Mis notificaciones'],
-      ['🔔 Configurar notificaciones'],
-      ['🙋 Hablar con una persona','✏️ Nuevo chat']
-    ]);
+  return keyboard([
+    ['📋 Solicitudes y citas','🛍️ Productos y servicios'],
+    ['☀️ Asesoría solar','👤 Mi cuenta y seguimiento'],
+    ['💬 Hablar con una persona','☰ Más opciones'],
+    ...(staff?[['Equipo Bonaire']]:[])
+  ]);
 }
