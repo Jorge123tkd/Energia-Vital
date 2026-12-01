@@ -154,6 +154,36 @@ try{
  await fresh.waitForFunction(()=>!document.getElementById('dialog').open);
  console.log('PASS corporate ZIP contains PDF summary, PDF per project and PDF historical revision via real parent bridge (mock service)');
  await fresh.evaluate(()=>backupCompany(state.companies[0].id));await save.waitFor();const backupPromise=page.waitForEvent('download');await save.getByRole('button',{name:'Descargar archivo',exact:true}).click();const backup=await backupPromise;assert.equal(JSON.parse(await readFile(await backup.path(),'utf8')).projects.length,1);
+ // Universal dossier regression: use the actual form, preserve existing records and IDs.
+ const original=await fresh.evaluate(()=>({company:state.companies[0].id,project:state.projects[0].id}));
+ await fresh.evaluate(()=>nav('companies'));
+ await fresh.getByRole('button',{name:'+ Nuevo expediente',exact:true}).click();
+ const form=fresh.locator('#modalForm');
+ await form.locator('[name=type]').selectOption('Residencial');
+ assert.equal(await form.locator('[name=tax]').isVisible(),false);
+ assert.equal(await form.locator('[name=tax]').isEnabled(),false);
+ await form.locator('[name=type]').selectOption('Empresa estatal');
+ assert.equal(await form.locator('[name=tax]').isVisible(),true);
+ await form.locator('[name=type]').selectOption('Empresa privada');
+ assert.equal(await form.locator('[name=tax]').isEnabled(),true);
+ await form.locator('[name=type]').selectOption('Residencial');
+ await form.locator('[name=name]').fill('Vivienda QA');
+ await form.locator('[name=phone]').fill('55555555');
+ await form.getByRole('button',{name:'Guardar expediente',exact:true}).click();
+ await fresh.waitForFunction(()=>!document.getElementById('dialog').open);
+ const residential=await fresh.evaluate(()=>state.companies.find(c=>c.name==='Vivienda QA'));
+ assert.equal(residential.type,'Residencial');assert.equal(residential.tax,'');
+ await fresh.getByRole('button',{name:'+ Nuevo proyecto',exact:true}).click();
+ assert.equal(await fresh.locator('#modalForm [name=companyId]').inputValue(),residential.id);
+ await fresh.locator('#modalForm button[type=submit]').click();
+ await fresh.waitForFunction(()=>!document.getElementById('dialog').open&&project()?.companyId===companyId);
+ await fresh.evaluate(async()=>{await manualSaveNow()});
+ assert.ok(manifest.snapshot.projects.some(p=>p.id===original.project&&p.companyId===original.company));
+ assert.ok(manifest.snapshot.projects.some(p=>p.companyId===residential.id));
+ await fresh.getByRole('button',{name:'Gestión comercial residencial',exact:true}).click();
+ await page.getByTestId('business-section').filter({hasText:'residential'}).waitFor();
+ await page.getByRole('button',{name:'Volver a ingeniería',exact:true}).click();
+ console.log('PASS universal dossier: adaptive fields, original IDs, associated project and commercial navigation');
  assert.deepEqual(errors,[]);console.log('PASS Chromium: approval, print dispatch, real HTML download, persisted report and company backup; simulated API only');
 
  // Run the actual commercial component against isolated fixtures. Verify every
