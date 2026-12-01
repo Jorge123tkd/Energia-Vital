@@ -10,7 +10,7 @@ export type SolarState = {
   phase?: 'monofasica'|'bifasica'|'trifasica';
   origin?: 'equipos'|'medicion';
   watts?:number;hours?:number; backup?:number;
-  essentialPercent?:number; simpleLoads?:SimpleLoad[]; onlyCritical?:boolean;
+  essentialPercent?:number; simpleLoads?:SimpleLoad[]; pendingLoads?:string[]; onlyCritical?:boolean;
   existingInverter?:string;
 };
 type StepResult={handled:boolean;state:SolarState|null;reply:string};
@@ -20,53 +20,142 @@ const valid=(x:number,min:number,max:number)=>Number.isFinite(x)&&x>=min&&x<=max
 const ownershipQuestion='¡Empecemos tu estudio solar Bonaire! Antes de calcular: ¿ya tienes un inversor?\n\n1. No, necesito un sistema nuevo.\n2. Sí, tengo un inversor y quiero aprovecharlo o ampliarlo.\n\nResponde 1 o 2. Si lo tienes y sabes la marca, puedes escribir «sí, marca y modelo».';
 const sectorQuestion='¿Para qué necesitas energía?\n\n1. Vivienda o residencial\n2. Negocio privado\n3. Centro estatal\n\nResponde 1, 2 o 3.';
 const levelQuestion='¿Cuánta experiencia tienes con los datos eléctricos?\n\n1. Guía sencilla: dime tus electrodomésticos y estimaremos valores habituales.\n2. Modo técnico: conozco potencias, lecturas o datos del equipo.\n\nResponde 1 o 2.';
-const loadsQuestion='Escribe los equipos que tienes y la cantidad, separados por comas. Por ejemplo: «1 refrigerador, 1 televisor, 2 ventiladores, 6 luces LED, 1 router».\n\nUsaremos potencias y horas orientativas que podrás ajustar después desde «Asesor solar» en Bonaire.';
+const loadsQuestion='Escribe los equipos que tienes y la cantidad, separados por comas. Por ejemplo: «1 refrigerador, 1 televisor, 2 ventiladores, 6 luces LED, 1 router». También puedes usar un equipo por línea.\n\nUsaremos potencias y horas orientativas que podrás ajustar después desde «Asesor solar» en Bonaire.';
 const phaseQuestion='Para el cálculo técnico, ¿qué tipo de instalación tienes?\n\n1. Monofásica\n2. Dos líneas / 220 V\n3. Trifásica\n\nResponde 1, 2 o 3.';
 const originQuestion='¿De dónde vienen tus datos de consumo?\n\n1. Ya sumé las potencias de los equipos en vatios (W).\n2. Medí voltaje y amperios de las cargas encendidas.\n\nEl amperaje del breaker NO es el consumo. Responde 1 o 2.';
 const inverterQuestion='¿Ya tienes inversor solar? Responde «no» o «sí, marca y modelo». Si no sabes su modelo, escribe «sí». No te recomendaré conexiones serie/paralelo sin su ficha técnica y la de los paneles.';
+// Typical running power and use assumptions only; nameplate data takes precedence.
 const catalogue=[
-  {name:'Refrigerador',words:/nevera|frio|refrigerador|refri|congelador/,watts:150,hours:8,duty:0.40,critical:true},
-  {name:'Televisor',words:/televisor|television|tv\b/,watts:90,hours:5,duty:1,critical:false},
-  {name:'Ventilador',words:/ventilador|abanico/,watts:65,hours:8,duty:1,critical:true},
-  {name:'Bombilla LED',words:/bombilla|bombillo|luces|foco|lampara|led/,watts:10,hours:5,duty:1,critical:true},
-  {name:'Router',words:/router|modem|internet|wifi/,watts:15,hours:10,duty:1,critical:true},
-  {name:'Aire acondicionado',words:/\b(?:aires?|airas?)\s+acondicionad[oa]s?\b|\b(?:mini\s*)?splits?\b/,watts:1200,hours:5,duty:1,critical:false},
-  {name:'Bomba de agua',words:/bomba/,watts:750,hours:1,duty:1,critical:false},
-  {name:'Computadora',words:/computadora|ordenador|pc\b|laptop/,watts:150,hours:6,duty:1,critical:false},
-  {name:'Lavadora',words:/lavadora/,watts:600,hours:1,duty:1,critical:false},
-  {name:'Microondas',words:/microondas/,watts:1200,hours:0.4,duty:1,critical:false},
+  {name:'Refrigerador',words:/\b(?:neveras?|refrigerador(?:es)?|refrigeradoras?|refris?|frigider(?:es)?|frigorificos?)\b/,watts:150,hours:8,duty:0.40,critical:true},
+  {name:'Congelador',words:/\b(?:congelador(?:es)?|congeladoras?|freezers?|freezeres?|freez(?:e)?r|freezer|frizer(?:es)?|friz(?:e)?r|arcones? congeladores?|exhibidor(?:es)? refrigerados?)\b/,watts:250,hours:10,duty:0.5,critical:true},
+  {name:'Televisor',words:/\b(?:televisor(?:es)?|televisiones?|tv|tvs|tele|teles|smart\s*tv)\b/,watts:90,hours:5,duty:1,critical:false},
+  {name:'Ventilador',words:/\b(?:ventilador(?:es)?|abanicos?|ventiladoras?)\b/,watts:65,hours:8,duty:1,critical:true},
+  {name:'Bombilla LED',words:/\b(?:bombillas?|bombillos?|luces|luz|focos?|lamparas?|luminarias?|leds?)\b/,watts:10,hours:5,duty:1,critical:true},
+  {name:'Router',words:/\b(?:routers?|modems?|internet|wifi|wi-fi|onu|ont)\b/,watts:15,hours:10,duty:1,critical:true},
+  {name:'Aire acondicionado',words:/\b(?:aires?|airas?)\s+acondicionad[oa]s?\b|\b(?:mini\s*)?splits?\b|\bclimatizadores?\b|\bclimas?\b/,watts:1200,hours:5,duty:1,critical:false},
+  {name:'Bomba de agua',words:/\b(?:bombas?|motor(?:es)?\s+de\s+agua|turbinas?\s+de\s+agua|hidroneumaticos?)\b/,watts:750,hours:1,duty:1,critical:false},
+  {name:'Computadora',words:/\b(?:computadoras?|ordenador(?:es)?|pcs?|computadores?|computadoras? de escritorio)\b/,watts:150,hours:6,duty:1,critical:false},
+  {name:'Lavadora',words:/\b(?:lavadoras?|lavarropas?|lavadoras? de ropa)\b/,watts:600,hours:1,duty:1,critical:false},
+  {name:'Microondas',words:/\bmicroondas?\b/,watts:1200,hours:0.4,duty:1,critical:false},
+  {name:'Laptop',words:/\b(?:laptops?|portatiles?|notebooks?)\b/,watts:65,hours:6,duty:1,critical:false},
+  {name:'Arrocera',words:/\b(?:arroceras?|ollas?\s+arroceras?|rice\s*cookers?)\b/,watts:700,hours:0.8,duty:1,critical:false},
+  {name:'Olla eléctrica a presión',words:/\b(?:ollas?\s+reinas?|ollas?\s+de\s+presion\s+electricas?|ollas?\s+electricas?|multicocinas?)\b/,watts:1000,hours:1,duty:1,critical:false},
+  {name:'Cocina eléctrica',words:/\b(?:cocinas?\s+electricas?|hornillas?|anafes?|parrillas?\s+electricas?|placas?\s+de\s+induccion|fogones?\s+electricos?)\b/,watts:1800,hours:1,duty:1,critical:false},
+  {name:'Horno eléctrico',words:/\b(?:hornos?\s+electricos?|hornitos?)\b/,watts:1800,hours:0.7,duty:1,critical:false},
+  {name:'Freidora de aire',words:/\b(?:freidoras?\s+de\s+aire|air\s*fryers?)\b/,watts:1500,hours:0.5,duty:1,critical:false},
+  {name:'Cafetera',words:/\bcafeteras?\b/,watts:800,hours:0.25,duty:1,critical:false},
+  {name:'Hervidor eléctrico',words:/\b(?:hervidor(?:es)?|teteras?\s+electricas?|calentadores?\s+de\s+agua)\b/,watts:1500,hours:0.3,duty:1,critical:false},
+  {name:'Licuadora',words:/\b(?:licuadoras?|batidoras?|batidor(?:es)?)\b/,watts:400,hours:0.2,duty:1,critical:false},
+  {name:'Plancha de ropa',words:/\bplanchas?(?:\s+de\s+ropa)?\b/,watts:1200,hours:0.5,duty:1,critical:false},
+  {name:'Secadora de ropa',words:/\b(?:secadoras?\s+de\s+ropa|secadoras?)\b(?!\s+de\s+pelo)/,watts:2000,hours:1,duty:1,critical:false},
+  {name:'Secador de pelo',words:/\b(?:secador(?:es)?|secadoras?)\s+de\s+(?:pelo|cabello)\b/,watts:1500,hours:0.2,duty:1,critical:false},
+  {name:'Ducha eléctrica',words:/\b(?:duchas?\s+electricas?|termos?\s+electricos?)\b/,watts:3500,hours:0.3,duty:1,critical:false},
+  {name:'Cargador de teléfono',words:/\b(?:cargadores?\s+(?:de\s+)?(?:telefonos?|celulares?|moviles?)|cargadores?\s+usb|telefonos?|celulares?|moviles?)\b/,watts:15,hours:2,duty:1,critical:false},
+  {name:'Monitor',words:/\bmonitores?\b/,watts:35,hours:6,duty:1,critical:false},
+  {name:'Impresora',words:/\bimpresoras?\b/,watts:100,hours:0.5,duty:1,critical:false},
+  {name:'Cámara de seguridad',words:/\b(?:camaras?\s+de\s+(?:seguridad|vigilancia)|cctv)\b/,watts:10,hours:24,duty:1,critical:true},
+  {name:'Grabador de vigilancia',words:/\b(?:dvrs?|nvrs?|grabadores?\s+de\s+vigilancia)\b/,watts:30,hours:24,duty:1,critical:true},
+  {name:'Equipo de sonido',words:/\b(?:equipos?\s+de\s+sonido|bocinas?|altavoces?|radios?)\b/,watts:80,hours:4,duty:1,critical:false},
+  {name:'Decodificador de TV',words:/\b(?:cajitas?|decodificadores?|receptores?\s+digitales?)\b/,watts:15,hours:5,duty:1,critical:false},
+  {name:'Aspiradora',words:/\baspiradoras?\b/,watts:1000,hours:0.5,duty:1,critical:false},
+  {name:'Dispensador de agua',words:/\b(?:dispensadores?\s+de\s+agua|bebederos?)\b/,watts:150,hours:8,duty:0.5,critical:false},
+  {name:'Enfriador de bebidas',words:/\b(?:enfriadores?\s+de\s+bebidas|vitrinas?\s+refrigeradas?|botelleros?)\b/,watts:300,hours:10,duty:0.5,critical:true},
+  {name:'Caja registradora',words:/\b(?:cajas?\s+registradoras?|terminales?\s+de\s+venta|tpv|pos)\b/,watts:50,hours:8,duty:1,critical:false},
+  {name:'Compresor',words:/\bcompresor(?:es)?\b/,watts:1200,hours:1,duty:1,critical:false},
+  {name:'Purificador de agua',words:/\b(?:purificadores?|filtros?)\s+de\s+agua\b/,watts:40,hours:4,duty:1,critical:false},
 ];
+const countWords:Record<string,number>={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,veinte:20};
+function loadQuantity(part:string):{units:number;rest:string;explicit:boolean}{
+ const m=/^(\d+|un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|veinte)\s+(?=[a-z])/.exec(part);
+ return {units:m?(countWords[m[1]]??Number(m[1])):1,rest:m?part.slice(m[0].length):part,explicit:!!m};
+}
 function parseLoadChunk(input:string):SimpleLoad|null{
  const part=normalize(input);
- const known=catalogue.filter(x=>x.words.test(part));
- if(known.length!==1)return null;
- const count=/^(\d+)\s+(?=[a-z])/.exec(part);
- const units=count?Number(count[1]):1;
+ const count=loadQuantity(part),units=count.units;
  if(!Number.isInteger(units)||units<1||units>100)return null;
- let rest=count?part.slice(count[0].length):part;
+ let rest=count.rest;
+ // Unknown equipment can be entered deliberately with measured/nameplate power
+ // and daily hours; no generic invented wattage or automatic critical status.
+ const custom=/^equipo\s*:\s*(.+)$/.exec(rest);
+ const known=custom?[]:catalogue.filter(x=>x.words.test(rest));
+ if(!custom&&known.length!==1)return null;
  const powerMatches=[...rest.matchAll(/\b(\d+(?:\.\d{1,2})?)\s*(kw|w|vatios?|kilovatios?)\b/g)];
  const hourMatches=[...rest.matchAll(/\b(\d+(?:\.\d{1,2})?)\s*(?:h|horas?)\b/g)];
  if(powerMatches.length>1||hourMatches.length>1)return null;
  const power=powerMatches[0],hours=hourMatches[0];
+ if(custom&&(!power||!hours))return null;
  if(units>1&&power&&!/\b(?:cada|por equipo|por unidad)\b/.test(rest))return null;
  const watts=power?Number(power[1])*(/^(?:kw|kilovatios?)$/.test(power[2])?1000:1):known[0].watts;
  const dailyHours=hours?Number(hours[1]):known[0].hours;
- // Never silently treat Ah, BTU, model numbers or additional quantities as watts.
  if(power)rest=rest.replace(power[0],'');
  if(hours)rest=rest.replace(hours[0],'');
- if(/\d/.test(rest)||!valid(watts,1,25000)||!valid(dailyHours,.1,24))return null;
+ if(/\b(?:y|ademas de|junto con)\b/.test(rest)||/\d/.test(rest)||!valid(watts,1,25000)||!valid(dailyHours,.1,24))return null;
+ if(custom){
+  const name=rest.replace(/^equipo\s*:\s*/,'').replace(/\b(?:cada uno|cada una|por equipo|por unidad|al dia|diarias?|de)\b/g,' ').replace(/\s+/g,' ').trim();
+  if(!/^[a-z][a-z\s-]{1,59}$/.test(name))return null;
+  return {name:name[0].toUpperCase()+name.slice(1),units,watts,hours:dailyHours,duty:1,critical:false};
+ }
  return {name:known[0].name,units,watts,hours:dailyHours,duty:known[0].duty,critical:known[0].critical};
 }
-export function parseLoads(input:string):SimpleLoad[]{
- const items:SimpleLoad[]=[];
- for(const chunk of input.split(/[,;\n]+/).slice(0,30)){
-  const load=parseLoadChunk(chunk);
-  if(!load)continue;
-  const existing=items.find(x=>x.name===load.name&&x.watts===load.watts&&x.hours===load.hours);
+function loadChunks(input:string):string[]{
+ return input.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
+}
+function mergeLoads(base:SimpleLoad[],newLoads:SimpleLoad[]):SimpleLoad[]{
+ const items=base.map(x=>({...x}));
+ for(const load of newLoads){
+  const existing=items.find(x=>x.name===load.name&&x.watts===load.watts&&x.hours===load.hours&&x.duty===load.duty&&x.critical===load.critical);
   if(existing)existing.units+=load.units;
-  else items.push(load);
+  else items.push({...load});
  }
  return items;
+}
+export function parseLoads(input:string):SimpleLoad[]{
+ return mergeLoads([],loadChunks(input).slice(0,30).map(parseLoadChunk).filter((x):x is SimpleLoad=>!!x));
+}
+const loadSummary=(loads:SimpleLoad[])=>loads.map(x=>x.units+' × '+x.name+' ('+x.watts+' W/unidad, '+x.hours+' h/día)').join(', ');
+function pendingLoadPrompt(s:SolarState):string{
+ const pending=s.pendingLoads||[],loads=s.simpleLoads||[];
+ return 'No reconocí estos equipos o sus datos: '+pending.join('; ')+'.'+
+  (loads.length?'\n\nYa guardé: '+loadSummary(loads)+'.':'')+
+  '\n\nCorrige únicamente el primero pendiente: «'+pending[0]+'». Conservaremos todos los demás equipos y te pediré el siguiente si falta alguno.'+
+  '\nSi es un aparato especial, usa «equipo: nombre 500 W 3 h» (potencia real y horas diarias); para varias unidades indica la cantidad y «cada uno». No adivinaremos su consumo.'+
+  '\nPara sustituir toda la lista, escribe «lista completa:» seguido de todos los aparatos.';
+}
+function finishLoadCollection(s:SolarState,loads:SimpleLoad[]):StepResult{
+ return {handled:true,state:{...s,simpleLoads:loads,pendingLoads:[],stage:'essential'},
+ reply:'Anoté y guardé: '+loadSummary(loads)+'.\n\nPara las baterías, ¿qué quieres mantener durante un apagón?\n\n1. Solo esenciales (nevera, luces, ventiladores y router).\n2. Todos los equipos listados.\n\nSi falta algún aparato, escribe «añadir: 1 aparato». Para corregir toda la lista, escribe «lista completa:» y todos los equipos.'};
+}
+function collectLoadTurn(input:string,s:SolarState):StepResult{
+ const replacement=/^lista\s+completa\s*:\s*/.exec(input);
+ const adding=/^(?:anadir|agregar|sumar)\s*:\s*/.exec(input);
+ const text=replacement?input.slice(replacement[0].length):adding?input.slice(adding[0].length):input;
+ const chunks=loadChunks(text);
+ const base=replacement?[]:(s.simpleLoads||[]);
+ const pending=replacement?[]:(s.pendingLoads||[]);
+ const keep=(reply:string):StepResult=>({handled:true,state:s,reply});
+ if(!chunks.length||chunks.length>30)return keep('Escribe entre 1 y 30 partidas separadas por comas o saltos de línea. No he cambiado los equipos guardados.');
+ if(pending.length&&!adding){
+  if(chunks.length!==1)return keep(pendingLoadPrompt(s)+'\nCorrige una sola partida pendiente por mensaje, o usa «lista completa:» para sustituir toda la lista.');
+  let correction=chunks[0].replace(/^corregir\s*:\s*/,'');
+  const original=loadQuantity(pending[0]);
+  if(!loadQuantity(correction).explicit&&original.explicit)correction=original.units+' '+correction;
+  const load=parseLoadChunk(correction);
+  if(!load)return keep(pendingLoadPrompt(s)+'\nLa corrección aún no identifica un equipo o sus datos son ambiguos.');
+  const merged=mergeLoads(base,[load]),remaining=pending.slice(1);
+  if(merged.some(x=>x.units>100)||merged.length+remaining.length>30)return keep('La lista supera el límite de 100 unidades por partida o 30 partidas. Usa «lista completa:» para corregirla; lo guardado no cambia.');
+  const state:SolarState={...s,simpleLoads:merged,pendingLoads:remaining,stage:'simple-loads'};
+  return remaining.length?{handled:true,state,reply:pendingLoadPrompt(state)}:finishLoadCollection(state,merged);
+ }
+ const recognized:SimpleLoad[]=[],unresolved:string[]=[...pending];
+ for(const chunk of chunks){
+  const load=parseLoadChunk(chunk);if(load)recognized.push(load);else unresolved.push(chunk.slice(0,200));
+ }
+ const merged=mergeLoads(base,recognized);
+ if(merged.some(x=>x.units>100)||merged.length+unresolved.length>30)return keep('La lista supera 100 unidades por partida o 30 partidas. No he cambiado lo guardado. Usa «lista completa:» para corregirla.');
+ const state:SolarState={...s,stage:'simple-loads',simpleLoads:merged,pendingLoads:unresolved};
+ if(unresolved.length)return {handled:true,state,reply:pendingLoadPrompt(state)};
+ if(!merged.length)return keep(loadsQuestion);
+ return finishLoadCollection(state,merged);
 }
 /** Fast technical answers for both channels. No inferred model specs or installation instructions. */
 export function solarTechnicalReply(input:string):string|null{
@@ -99,6 +188,7 @@ export function resumeSolarGuidance(s:SolarState):string{
  hours:'¿Cuántas horas al día funcionan las cargas?',essential:s.level==='basico'?'¿Quieres respaldar solo las cargas esenciales o todos los equipos?':'¿Qué porcentaje de potencia necesitas respaldar durante el apagón (5–100%)?',
  inverter:inverterQuestion,backup:'¿Cuántas horas de autonomía necesitas?',sun:'¿Qué horas solares pico deseas usar como hipótesis?'
  };
+ if(s.stage==='simple-loads'&&s.pendingLoads?.length)return pendingLoadPrompt(s);
  return prompts[s.stage]||'Continúa tu estudio solar.';
 }
 const flowStart=/asesoramiento solar|asesoria solar|asesor solar|dimensionar (?:mi|un|el) sistema|calcular (?:mi|un|el) sistema solar|empezar (?:el|un) calculo solar|estudio solar paso a paso/;
@@ -180,21 +270,7 @@ export function advanceSolarGuidance(input:string,previous?:SolarState|null):Ste
       return {handled:true,state:{...previous,level,stage:level==='basico'?'simple-loads':'phase'},
         reply:level==='basico'?loadsQuestion:phaseQuestion};
     }
-    case 'simple-loads':{
-      const chunks=message.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
-      if(chunks.length>30)return invalid('Hay demasiadas partidas para este chat. Divide la consulta o utiliza el formulario de asesoría detallada.');
-      const unknown=chunks.filter(chunk=>!parseLoadChunk(chunk));
-      const loads=parseLoads(message);
-      if(unknown.length){
-        const recognized=loads.length ? '\nSí reconocí: '+loads.map(x=>x.units+' × '+x.name).join(', ')+'.' : '';
-        return invalid('No reconocí estos equipos: '+unknown.join(', ')+'.'+recognized+
-          '\nPrefiero preguntarte antes que omitirlos y calcular una batería insuficiente. Prueba «2 aires acondicionados» o «2 aires acondicionados de 1200 W cada uno, nevera 150 W». Usa punto decimal para medidas. Si conoces BTU o el modelo pero no los vatios, consulta la ficha o utiliza el formulario.');
-      }
-      if(!loads.length)return invalid(loadsQuestion+'\nNo reconocí equipos. Usa nombres como nevera, TV, ventiladores, luces LED o aires acondicionados.');
-      const summary=loads.map(x=>x.units+' × '+x.name+' ('+x.watts+' W aprox.)').join(', ');
-      return {handled:true,state:{...previous,simpleLoads:loads,stage:'essential'},
-        reply:'Anoté: '+summary+'.\n\nPara las baterías, ¿qué quieres mantener durante un apagón?\n\n1. Solo esenciales (nevera, luces, ventiladores y router).\n2. Todos los equipos listados.\n\nSi tienes aparatos especiales, el formulario «Asesor solar» te permite detallarlos.'};
-    }
+    case 'simple-loads':return collectLoadTurn(message,previous);
     case 'phase':{
       const phase=message==='1'||message.includes('monofas')?'monofasica':
         message==='2'||message.includes('bifas')||message.includes('dos linea')?'bifasica':
@@ -235,6 +311,7 @@ export function advanceSolarGuidance(input:string,previous?:SolarState|null):Ste
     }
     case 'essential':{
       if(previous.level==='basico'){
+        if(/^(?:anadir|agregar|sumar|lista\s+completa)\s*:/.test(message))return collectLoadTurn(message,previous);
         // Aceptar opciones conversacionales de Telegram sin romper 1/2 en la web.
         const essentials=message==='1'||/^(solo|solamente|los esenciales|cargas esenciales)/.test(message);
         const all=message==='2'||/^(todos|todo|todos los equipos|todos los aparatos)/.test(message);
