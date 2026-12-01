@@ -54,7 +54,7 @@ assert.equal(telegram.classifyTelegramMessage('¿Qué productos tienen?'),'produ
 assert.equal(telegram.classifyTelegramMessage('Necesito asesoramiento solar'),'solar');
 assert.equal(telegram.classifyTelegramMessage('Quiero reservar una cita mañana'),null);
 assert.equal(telegram.classifyTelegramMessage('Agenda del equipo hoy'),'agenda-today');
-const keyboard=telegram.telegramReplyKeyboard(false,null);
+const keyboard=telegram.telegramReplyKeyboard(false,null,'requests');
 assert.ok(keyboard.keyboard.flat().some(x=>x.text.includes('Empresas y negocios')));
 assert.ok(keyboard.keyboard.flat().some(x=>x.text.includes('Proveedores y alianzas')));
 console.log('PASS 23 enterprise inquiry, supplier, residential and Telegram routing checks');
