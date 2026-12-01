@@ -245,7 +245,7 @@ test('Studio route is a dedicated app, not a nested commercial admin page',()=>{
  const bridge=readFileSync(new URL('../public/studio-engineering/bridge.js',import.meta.url),'utf8');
  assert.match(admin,/\{#if token && ownId && tab === 'studio' && studioUiEnabled\}[\s\S]*?<StudioEntrance[\s\S]*?\{:else\}[\s\S]*?<header class="sticky/);
  assert.doesNotMatch(frame,/Abrir EV Pro Online|showModal\(/);
- assert.match(frame,/\{@render business\(section\)\}/);
+ assert.match(frame,/\{@render business\(section,commercialProject\)\}/);
  const menu=readFileSync(new URL('../public/studio-engineering/business-menu.js',import.meta.url),'utf8');
  assert.match(menu,/OPERACIONES BONAIRE/);assert.match(bridge,/EVBusinessMenu/);
  assert.match(bridge,/studio-navigation/);
@@ -368,7 +368,7 @@ test('desktop operations reuse exactly the authenticated web modules and managed
  const app=read('src/App.svelte'),entry=read('src/components/StudioEntrance.svelte'),desktop=read('src/components/StudioDesktopOperations.svelte'),api=read('src/lib/api.ts');
  assert.match(app,/currentRoute === '\/studio-desktop-operations'/);
  assert.match(desktop,/<StudioEntrance token="desktop-session" desktopSection=/);
- assert.match(entry,/\{@render business\(desktopSection\)\}/);
+ assert.match(entry,/\{@render business\(desktopSection,''\)\}/);
  assert.match(api,/desktop\.request\(path,options\.method/);
  assert.match(read('src/components/StudioTechnicalShare.svelte'),/!isDesktopStudio\(\)/);
  const manifest=JSON.parse(read('public/studio-engineering/source-version.json'));
@@ -492,4 +492,17 @@ test('web PDF rejects oversized JSON, including streamed requests, before contac
  assert.equal(calls,0);
  const source=readFileSync(new URL('../src/components/StudioEngineeringFrame.svelte',import.meta.url),'utf8');
  assert.match(source,/encode\(body\)\.length>12\*1024\*1024/);
+});
+
+test('residential operations open only from a saved engineering project, not a duplicate menu',()=>{
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const app=read('public/studio-engineering/app.js'),frame=read('src/components/StudioEngineeringFrame.svelte'),component=read('src/components/StudioResidential.svelte');
+ assert.match(app,/dossierTypes=\['Residencial','Empresa estatal','Empresa privada'\]/);
+ assert.match(app,/EVResidentialProject\.open/);
+ assert.doesNotMatch(read('public/studio-engineering/business-menu.js'),/\['residential',/);
+ assert.match(frame,/commercialProject=data\.projectId/);
+ assert.match(component,/p\?\.companyId/);
+ assert.match(component,/c\.type!=='Residencial'/);
+ assert.match(component,/\/api\/warehouse\/projects\//);
+ assert.match(component,/pendingLink=r\.id/);
 });
