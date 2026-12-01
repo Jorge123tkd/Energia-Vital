@@ -25,35 +25,68 @@ export function cubanAppointmentTime(input:string):Date|null{
  const matches=[4,5].map(h=>new Date(base+h*3600000)).filter(d=>localKey(d)===input);
  return matches.length===1?matches[0]:null;
 }
-export async function requestTelegramAppointment(env:Env,customerId:string,chatId:string,updateId:string,input:string):Promise<string>{
+/** Only aggregate day capacity and public candidate times, never other customers' details. */
+export async function appointmentAvailability(env:Env,date:string,at=new Date()):Promise<string>{
+ const bounds=cubanDayBounds(date);
+ if(!bounds||Date.parse(bounds.end)<=at.getTime()||Date.parse(bounds.start)>at.getTime()+366*86400000)return 'Indica una fecha futura válida en hora de Cuba.';
+ const [capacity,booked]=await Promise.all([
+  env.DB.prepare("SELECT COUNT(*) AS active, COALESCE(SUM(CASE WHEN NOT EXISTS(SELECT 1 FROM brigade_work w WHERE w.brigade_id=b.id AND w.work_date=? AND w.status IN ('scheduled','pending_approval','completed')) THEN 1 ELSE 0 END),0) AS free FROM brigades b WHERE b.is_active=1").bind(date).first<{active:number;free:number}>(),
+  env.DB.prepare("SELECT starts_at,ends_at FROM appointments WHERE status!='cancelled' AND starts_at<? AND ends_at>?").bind(bounds.end,bounds.start).all<{starts_at:string;ends_at:string}>()
+ ]);
+ if(!capacity||capacity.active===0)return 'No puedo confirmar capacidad de brigadas para ese día. El equipo deberá revisar la solicitud.';
+ if(capacity.free===0)return 'La planificación de brigadas está ocupada ese día. Puedes consultar otra fecha; cualquier excepción requiere revisión del equipo.';
+ const candidates:string[]=[];
+ for(let minute=480;minute+60<=1080;minute+=30){
+  const h=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0');
+  const start=cubanAppointmentTime(date+' '+h);if(!start||start<=at)continue;
+  const end=start.getTime()+3600000;
+  if(!(booked.results||[]).some(x=>start.getTime()<Date.parse(x.ends_at)&&end>Date.parse(x.starts_at)))candidates.push(h);
+ }
+ return candidates.length?'Horarios orientativos para '+date+' (Cuba): '+candidates.slice(0,6).join(', ')+'. Hay capacidad de brigadas según la planificación consultada. No es una reserva ni una asignación.':'No encontré horarios libres de una hora entre las 08:00 y las 18:00. Consulta otra fecha.';
+}
+export async function ownAppointmentRequest(env:Env,customerId:string,requestId:string,chatId?:string|null){
+ return env.DB.prepare("SELECT r.id,r.title FROM requests r JOIN customers c ON c.id=r.customer_id WHERE r.id=? AND c.id=? AND c.is_active=1 AND r.status NOT IN ('cancelled','completed')"+(chatId?" AND c.telegram_customer_chat_id=?":"")).bind(requestId,customerId,...(chatId?[chatId]:[])).first<{id:string;title:string}>();
+}
+/** Common write path. A stable ID is supplied by the confirmed conversation. */
+export async function requestCustomerAppointment(env:Env,customerId:string,id:string,input:string,requestId?:string|null,chatId?:string|null):Promise<string>{
  const match=/^confirmar cita (\d{4}-\d{2}-\d{2} \d{2}:\d{2})$/i.exec(input.trim());
- if(!match)return 'Para solicitar una visita de una hora, escribe «confirmar cita AAAA-MM-DD HH:mm» con la fecha y hora de Cuba. Ejemplo de formato: confirmar cita 2027-01-20 10:00. Quedará pendiente de aprobación por el equipo.';
+ if(!match)return 'Para solicitar una visita de una hora, escribe «confirmar cita AAAA-MM-DD HH:mm» con la fecha y hora de Cuba. Quedará pendiente de aprobación por el equipo.';
  const starts=cubanAppointmentTime(match[1]);
- // Each update has a stable ID, even when Telegram retries delivery.
- const id='tg-cita-'+updateId;
- const prior=await env.DB.prepare("SELECT a.id FROM appointments a JOIN customers c ON c.id=a.customer_id WHERE a.id=? AND c.id=? AND c.telegram_customer_chat_id=? AND c.is_active=1").bind(id,customerId,chatId).first();
+ const owner="c.id=? AND c.is_active=1"+(chatId?" AND c.telegram_customer_chat_id=?":"");
+ const actorArgs=chatId?[customerId,chatId]:[customerId];
+ const prior=await env.DB.prepare("SELECT a.id FROM appointments a JOIN customers c ON c.id=a.customer_id WHERE a.id=? AND "+owner).bind(id,...actorArgs).first();
  if(prior)return 'Esta cita ya se solicitó. Referencia: '+id+'. Consulta «mis citas».';
  const now=new Date();
  if(!starts||starts<=now||starts.getTime()>now.getTime()+366*86400000)return 'Introduce una fecha futura válida en hora de Cuba, dentro de los próximos 12 meses. Evita horas ambiguas del cambio de horario.';
  const ends=new Date(starts.getTime()+3600000);
+ const link=requestId?await ownAppointmentRequest(env,customerId,requestId,chatId):null;
+ if(requestId&&!link)return 'No encontré una solicitud activa con esa referencia en tu cuenta. Comprueba la referencia o solicita una cita sin vincular.';
  const result=await env.DB.prepare("INSERT INTO appointments(id,customer_id,service_id,request_id,title,starts_at,ends_at,status,notes,created_at,updated_at) "+
- "SELECT ?,id,NULL,NULL,'Visita solicitada por Telegram',?,?,'pending',NULL,?,? FROM customers WHERE id=? AND telegram_customer_chat_id=? AND is_active=1 "+
- "AND NOT EXISTS(SELECT 1 FROM appointments WHERE status!='cancelled' AND starts_at<? AND ends_at>?) ON CONFLICT(id) DO NOTHING")
- .bind(id,starts.toISOString(),ends.toISOString(),now.toISOString(),now.toISOString(),customerId,chatId,ends.toISOString(),starts.toISOString()).run();
- if(!result.meta?.changes)return 'No se pudo reservar ese horario. Comprueba tu cuenta o elige otra fecha.';
- return 'Cita solicitada para '+match[1]+' (hora de Cuba). Pendiente de aprobación; no es una visita confirmada. Referencia: '+id+'.';
+ "SELECT ?,c.id,NULL,"+(link?"r.id":"NULL")+","+(chatId?"'Visita solicitada por Telegram'":"'Visita solicitada por asistente web'")+",?,?,'pending',NULL,?,? FROM customers c "+(link?"JOIN requests r ON r.customer_id=c.id AND r.id=? AND r.status NOT IN ('cancelled','completed') ":"")+"WHERE "+owner+
+ " AND NOT EXISTS(SELECT 1 FROM appointments WHERE status!='cancelled' AND starts_at<? AND ends_at>?) ON CONFLICT(id) DO NOTHING")
+ .bind(id,starts.toISOString(),ends.toISOString(),now.toISOString(),now.toISOString(),...(link?[requestId]:[]),...actorArgs,ends.toISOString(),starts.toISOString()).run();
+ if(!result.meta?.changes){
+  const saved=await env.DB.prepare("SELECT a.id FROM appointments a JOIN customers c ON c.id=a.customer_id WHERE a.id=? AND "+owner).bind(id,...actorArgs).first();
+  return saved?'Esta cita ya se solicitó. Referencia: '+id+'. Consulta «mis citas».':'No se pudo reservar ese horario. Comprueba tu cuenta o elige otra fecha.';
+ }
+ return 'Cita solicitada para '+match[1]+' (hora de Cuba). Pendiente de aprobación; no es una visita confirmada. Referencia: '+id+'.'+(link?' Solicitud asociada: '+link.id+'.':'');
 }
-
-
-export type AppointmentDraft={date?:string;time?:string};
+export async function requestTelegramAppointment(env:Env,customerId:string,chatId:string,updateId:string,input:string,requestId?:string|null):Promise<string>{
+ return requestCustomerAppointment(env,customerId,'tg-cita-'+updateId,input,requestId,chatId);
+}
+export type AppointmentDraft={date?:string;time?:string;requestId?:string;id?:string};
 export function appointmentDraftReply(d:AppointmentDraft):string{
  if(!d.date)return '¿Qué día quieres la visita? Puedes decir mañana o escribir la fecha (día/mes/año).';
  if(!d.time)return '¿A qué hora de Cuba prefieres la visita? Por ejemplo, 10:00.';
- return 'Visita de una hora: '+d.date+' a las '+d.time+' (hora de Cuba). Escribe «confirmar cita» para solicitarla. Quedará pendiente de aprobación. Puedes indicar otra fecha u hora.';
+ return 'Visita de una hora: '+d.date+' a las '+d.time+' (hora de Cuba).'+(d.requestId?' Solicitud asociada: '+d.requestId+'.':'')+' Escribe «confirmar cita» para solicitarla. Quedará pendiente de aprobación. Puedes indicar otra fecha u hora.';
 }
 export function advanceAppointmentDraft(input:string,prior:AppointmentDraft|null,at=new Date()):{draft:AppointmentDraft|null;reply:string;submit?:string}|null{
  const text=input.trim(),m=text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const start=/^(?:solicitar cita|pedir cita|reservar cita|agendar cita|confirmar cita|quiero (?:una )?cita|(?:quiero|quisiera|necesito) (?:reservar|pedir|solicitar|agendar|programar|hacer) (?:una )?cita|quiero una visita tecnica)(?:\s|$)/.test(m);
+ const association=/^(?:solicitar cita para solicitud|vincular cita a solicitud)\s+([A-Za-z0-9_-]{1,128})$/i.exec(text);
+ if(association){const d={...prior,requestId:association[1]};return {draft:d,reply:appointmentDraftReply(d)};}
+ if(prior&&/^(?:cita sin vincular|sin vincular solicitud)$/.test(m)){const d={...prior};delete d.requestId;return {draft:d,reply:appointmentDraftReply(d)};}
+ if(prior&&/^(?:continuar|retomar) cita$/.test(m))return {draft:prior,reply:appointmentDraftReply(prior)};
  if(!prior&&!start)return null;
  if(/^(?:cancelar cita|cancelar borrador de cita)$/.test(m))return {draft:null,reply:'Borrador de cita cancelado. No se registró ninguna visita.'};
  if(/[¿?]/.test(text))return null;
