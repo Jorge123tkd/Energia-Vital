@@ -25,33 +25,51 @@
   }
   return {snapshot:await walk(snapshot),assets};
  }
- async function unpack(snapshot,load){
-  const cache=new Map();let total=0,expanded=0;
-  async function walk(v,depth=0){
+ async function unpack(snapshot,load,onProgress=()=>{}){
+  const counts=new Map(),cache=new Map();let total=0,expanded=0;
+  function collect(v,depth=0){
    if(depth>20)throw Error('Expediente demasiado profundo');
    if(ref(v)){
     const hash=v.__evAsset;
     if(!validHash(hash)||Object.keys(v).length!==1)throw Error('Referencia inválida');
-    if(!cache.has(hash)){
-     if(cache.size>=MAX_REFS)throw Error('Demasiados adjuntos');
-     const data=await load(hash);
-     if(!dataURL(data)||data.length>MAX_ASSET||await digest(data)!==hash)throw Error('Integridad del adjunto no confirmada');
-     total+=data.length;if(total>MAX_TOTAL)throw Error('Adjuntos exceden el límite');
-     cache.set(hash,data);
-    }
-    const value=cache.get(hash);expanded+=value.length;
-    if(expanded>MAX_TOTAL)throw Error('Tamaño de adjuntos reconstruidos excedido');
-    return value;
+    counts.set(hash,(counts.get(hash)||0)+1);
+    if(counts.size>MAX_REFS)throw Error('Demasiados adjuntos');
+    return;
    }
-   if(Array.isArray(v)){const a=[];for(const item of v)a.push(await walk(item,depth+1));return a}
-   if(v&&typeof v==='object'){const out=Object.create(null);for(const [k,item] of Object.entries(v)){if(['__proto__','constructor','prototype'].includes(k))throw Error('Campo inválido');out[k]=await walk(item,depth+1)}return out}
+   if(Array.isArray(v)){for(const item of v)collect(item,depth+1);return}
+   if(v&&typeof v==='object')for(const [k,item] of Object.entries(v)){if(['__proto__','constructor','prototype'].includes(k))throw Error('Campo inválido');collect(item,depth+1)}
+  }
+  collect(snapshot);
+  const hashes=[...counts.keys()];
+  onProgress(0,hashes.length);
+  // Four concurrent reads at most, shared by web and Windows. Never expose a
+  // partially reconstructed workspace: all bytes and bounds are verified first.
+  for(let i=0;i<hashes.length;i+=4){
+   const batch=hashes.slice(i,i+4);
+   const results=await Promise.allSettled(batch.map(async hash=>{
+    const data=await load(hash);
+    if(!dataURL(data)||data.length>MAX_ASSET||await digest(data)!==hash)throw Error('Integridad del adjunto no confirmada');
+    return [hash,data];
+   }));
+   const failed=results.find(r=>r.status==='rejected');if(failed)throw failed.reason;
+   for(const result of results){
+    const [hash,data]=result.value;total+=data.length;expanded+=data.length*counts.get(hash);
+    if(total>MAX_TOTAL||expanded>MAX_TOTAL)throw Error('Adjuntos exceden el límite');
+    cache.set(hash,data);
+   }
+   onProgress(cache.size,hashes.length);
+  }
+  function restore(v){
+   if(ref(v))return cache.get(v.__evAsset);
+   if(Array.isArray(v))return v.map(restore);
+   if(v&&typeof v==='object'){const out={};for(const [k,item] of Object.entries(v))out[k]=restore(item);return out}
    return v;
   }
-  return walk(snapshot);
+  return restore(snapshot);
  }
  function createCache(){return {values:new Map(),bytes:0}}
  function remember(cache,hash,data){if(!cache||cache.values.has(hash))return;while(cache.values.size>=MAX_REFS||cache.bytes+data.length>MAX_TOTAL){const first=cache.values.keys().next().value;if(first===undefined)return;cache.bytes-=cache.values.get(first).length;cache.values.delete(first)}cache.values.set(hash,data);cache.bytes+=data.length}
- function transport(request,{cache=null}={}){
+ function transport(request,{cache=null,onProgress=()=>{}}={}){
   return async(method,payload)=>{
    if(method==='REV'){const result=await request('GET','/manifest');if(typeof result?.rev!=='string')throw Error('Revisión inválida');return {rev:result.rev};}
    if(method==='GET'){
@@ -62,9 +80,8 @@
      const data=(await request('GET','/assets/'+hash)).data;
      if(dataURL(data)&&data.length<=MAX_ASSET&&await digest(data)===hash)remember(cache,hash,data);
      return data;
-    });
-    // Restore plain JSON prototypes (desktop comparison uses deep equality).
-    return {...result,snapshot:JSON.parse(JSON.stringify(snapshot))};
+    },onProgress);
+    return {...result,snapshot};
    }
    if(method!=='PUT')throw Error('Operación inválida');
    const {snapshot,assets}=await pack(payload.snapshot);
