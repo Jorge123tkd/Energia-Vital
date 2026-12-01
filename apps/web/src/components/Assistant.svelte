@@ -15,7 +15,7 @@
     {label:'Solicitudes y citas',items:['Atención residencial','Atención estatal','Atención privada','Proveedores y alianzas','Solicitar servicio','Solicitar visita técnica']},
     {label:'Productos y servicios',items:['Ver productos','Qué servicios ofrecen','Quiero conocer precios','Diagnosticar avería','Planificar mantenimiento']},
     {label:'Asesoría solar',items:['Quiero asesoramiento solar']},
-    {label:'Mi cuenta y seguimiento',items:['Mis solicitudes','Mis citas','Mis cotizaciones','Continuar solicitud']},
+    {label:'Mi cuenta y seguimiento',items:['Mis solicitudes','Mis citas','Mis cotizaciones','Seguimiento de proyectos','Continuar solicitud']},
     {label:'Hablar con una persona',items:['Hablar con una persona']}
   ];
   let group=$state<number|null>(null),showOptions=$state(false);
