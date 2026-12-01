@@ -81,10 +81,24 @@ assert.equal(d.company,'Empresa Ejemplo');assert.equal(d.contact,'María');asser
 console.log('PASS free-form multi-field business answer in a single message');
 
 const {commercialSummary}=load('commercial-intake');
-for(const kind of ['empresa_privada','mipyme','tcp','cooperativa','persona']){
+for(const kind of ['empresa_privada','mipyme','tcp','cooperativa']){
  const summary=commercialSummary({id:'q',stage:'review',kind,company:'Entidad',need:'Respaldo',location:'Boyeros',payment:'Transferencia',budget:'1000'});
  assert.match(summary,/Tipo: Privado/);
  assert.doesNotMatch(summary,/Mipyme|TCP|Cooperativa|Residencial/);
 }
 assert.match(commercialSummary({id:'q',stage:'review',kind:'estatal'}),/Tipo: Estatal/);
-console.log('PASS customer classification: only Estatal and Privado; subtypes remain internal');
+assert.match(commercialSummary({id:'q',stage:'review',kind:'persona'}),/Tipo: Residencial/);
+console.log('PASS customer classification: residential, state and private; business subtypes remain internal');
+
+for(const [menu,kind] of [['🏠 Atención residencial','persona'],['🏢 Atención estatal','estatal'],['🏪 Atención privada','empresa_privada']]){
+ d=null;say(menu);assert.equal(d.kind,kind);assert.equal(d.stage,'need');
+ say('Necesito respaldo solar y estamos en Boyeros');assert.equal(d.stage,'company');
+ say('Nombre: Cliente QA');say('transferencia');say('1500 USD');assert.equal(d.stage,'review');
+ const before={...d};say(kind==='persona'?'🏢 Atención estatal':'🏠 Atención residencial');assert.equal(d.kind,before.kind);assert.equal(d.need,before.need);
+ assert.equal(say('confirmar solicitud comercial').submit,true);
+}
+d=null;say('Atención residencial');say('Necesito respaldo solar y estamos en Boyeros');say('Nombre: Ana Pérez');say('efectivo');say('1000 USD');d.contactMode='phone';
+say('corregir presupuesto: 1200 USD');assert.equal(d.budget,'1200');assert.equal(d.contactMode,undefined);
+say('corregir tipo: estatal');assert.equal(d.kind,'estatal');assert.equal(d.company,undefined);assert.equal(d.stage,'company');
+assert.equal(advance('¿Cómo calculo un sistema para mi casa?',null,'advice'),null);
+console.log('PASS sector-specific conversations, explicit sector correction, preserved draft and advisory separation');
