@@ -5,13 +5,20 @@ import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 const source=readFileSync(new URL('../public/studio-engineering/app.js',import.meta.url),'utf8');
 const extract=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
-test('project menu has one actual action per destination',()=>{
- const context={arg:JSON.stringify,menu:items=>items};vm.createContext(context);
- const items=vm.runInContext(extract('function projectMenu(p)','\nfunction projectCard')+'\nprojectMenu({id:"p1"})',context);
- assert.equal(new Set(items.map(x=>x[1])).size,items.length);
- assert.equal(items.filter(x=>x[1].includes("'export'")).length,1);
- assert.equal(items.filter(x=>x[1].includes("'projectBackup'")).length,1);
- assert.equal(items.some(x=>x[1]==='openProject("p1")'),false);
+test('project menu has one actual action per destination and contracts only for enabled admins',()=>{
+ const availability=extract('function contractProjectAvailable()','\nfunction openCustomerContract');
+ const projectMenu=extract('function projectMenu(p)','\nfunction projectCard');
+ for(const [role,enabled] of [['admin',true],['admin',false],['moderator',true],['customer',true],[null,true]]){
+  const context={arg:JSON.stringify,menu:items=>items,centralAccount:role?{role}:null};
+  if(enabled)context.EVContractProject={open(){}};
+  vm.createContext(context);
+  const items=vm.runInContext(availability+'\n'+projectMenu+'\nprojectMenu({id:"p1"})',context);
+  assert.equal(new Set(items.map(x=>x[1])).size,items.length);
+  assert.equal(items.filter(x=>x[1].includes("'export'")).length,1);
+  assert.equal(items.filter(x=>x[1].includes("'projectBackup'")).length,1);
+  assert.equal(items.some(x=>x[1]==='openProject("p1")'),false);
+  assert.equal(items.filter(x=>x[1]==='openCustomerContract("p1")').length,role==='admin'&&enabled?1:0);
+ }
 });
 test('company creation and delivery are on company detail; backups remain private',()=>{
  const cards=extract('function companyList()','\nfunction showCompany');
