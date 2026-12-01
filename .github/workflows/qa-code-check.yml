@@ -40,6 +40,8 @@ jobs:
           node apps/api/tests/residential-survey.cjs
           node apps/web/tests/commercial-quote-print.cjs
           node apps/api/tests/telegram-journeys.cjs
+          node apps/api/tests/telegram-bot-smoke.cjs
+          node apps/api/tests/telegram-human-contact.cjs
           node apps/api/tests/telegram-customer-auth.cjs
           node apps/api/tests/telegram-customer-appointments.cjs
           node apps/api/tests/request-documents.cjs
