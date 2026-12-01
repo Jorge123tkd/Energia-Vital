@@ -42,8 +42,7 @@ export function parseLoads(input:string):SimpleLoad[]{
     const part=normalize(chunk);
     const known=catalogue.find(x=>x.words.test(part));
     if(!known)continue;
-    const matches=part.match(/\d{1,3}/g);
-    const qty=matches?Number(matches[0]):1;
+    const qty=part.match(/^(\d{1,3})\s+(?=[a-z])/) ? Number(part.match(/^(\d{1,3})\s+/)![1]) : 1;
     if(!Number.isInteger(qty)||qty<1||qty>100)continue;
     const existing=items.find(x=>x.name===known.name);
     if(existing)existing.units+=qty;
@@ -51,6 +50,39 @@ export function parseLoads(input:string):SimpleLoad[]{
       critical:known.critical,duty:known.duty});
   }
   return items;
+}
+/** Fast technical answers for both channels. No inferred model specs or installation instructions. */
+export function solarTechnicalReply(input:string):string|null{
+ const m=normalize(input).replace(/[¿?¡!]/g,'').trim();
+ const ask=/[¿?]/.test(input)||/^(?:como|cuanto|cuantas|cuantos|que|cual|puedo|pueden|es posible|sirve|se puede|necesito saber)\b/.test(m);
+ if(!ask)return null;
+ if(/\b(?:diferencia|significa|que es)\b/.test(m)&&/\b(?:kw|kwh)\b/.test(m))return 'kW mide potencia instantánea; kWh mide energía acumulada. Una carga de 1 kW funcionando durante 5 horas consume 5 kWh. El inversor se dimensiona por potencia y picos; la batería, por energía y autonomía.';
+ if(/\b(?:hsp|horas solares pico)\b/.test(m)&&/\b(?:que|significa|como|cuantas)\b/.test(m))return 'Las horas solares pico (HSP) representan la irradiación diaria equivalente a horas a 1.000 W/m². No son las horas de luz del día. Para estimar paneles necesitamos ubicación, época, sombras, consumo y pérdidas. Podemos usar 4,5 HSP como hipótesis inicial, no como medición garantizada.';
+ if(/\b(?:autonomia|cuanto dura|cuantas horas|horas de respaldo)\b/.test(m)&&/\bbaterias?\b/.test(m)){
+  const capacity=/\b(\d+(?:[.,]\d+)?)\s*kwh\b/.exec(m);
+  const load=/\b(\d+(?:[.,]\d+)?)\s*(kw|w)\b/.exec(m);
+  if(capacity&&load&&!/\b(?:cada|baterias de|baterias que|en paralelo|en serie|varias|dos baterias)\b/.test(m)){
+   const kwh=Number(capacity[1].replace(',','.')),kw=Number(load[1].replace(',','.'))*(load[2]==='w'?.001:1);
+   if(valid(kwh,.1,1000)&&valid(kw,.01,250)){
+    const usable=kwh*.8*.9,hours=usable/kw;
+    return 'Estimación con capacidad nominal total de '+kwh+' kWh y carga continua de '+kw+' kW: energía útil aproximada '+usable.toFixed(2)+' kWh (80% de descarga y 90% de eficiencia); autonomía aproximada '+hours.toFixed(2)+' horas. No incluye aporte solar, picos, envejecimiento ni consumo propio del inversor. Confirma los límites reales del equipo.';
+   }
+  }
+  return 'Para calcular autonomía necesito la capacidad nominal total de las baterías (kWh) y la potencia media de las cargas (W o kW). Si solo conoces voltaje y Ah, indica ambos y cuántas baterías tienes. La capacidad útil depende de la descarga permitida y las pérdidas.';
+ }
+ if(/\b(?:paneles?|strings?|mppt)\b/.test(m)&&/\b(?:serie|paralelo|conectar|compatibles?|voltaje maximo|voc|vmp)\b/.test(m))return 'La cantidad y conexión de paneles no se determina solo por los vatios del inversor. Necesito marca y modelo exactos, límites de tensión y corriente por MPPT, Voc, Vmp, Isc y coeficiente térmico del panel, además de temperatura mínima y configuración. No conectes los paneles hasta verificar estos límites y las protecciones con un técnico.';
+ if(/\b(?:baterias?|litio|bms)\b/.test(m)&&/\b(?:compatibles?|compatibilidad|mezclar|conectar|comunicacion|paralelo)\b/.test(m))return 'Para verificar compatibilidad necesito los modelos exactos del inversor y las baterías, tensión nominal y rango, corriente máxima, química y protocolo BMS admitido. La misma tensión nominal no garantiza compatibilidad. No mezcles bancos ni cambies conexiones sin revisión técnica.';
+ if(/\b(?:breaker|disyuntor|fusible|protecciones?|spd|puesta a tierra)\b/.test(m)&&/\b(?:que|cual|cuanto|como|sirve|necesito)\b/.test(m))return 'Las protecciones se seleccionan según tensión AC/DC, corriente de diseño, capacidad de corte, cables, condiciones de instalación y especificaciones de los equipos. Necesito esos datos para orientar la selección. No uses un breaker AC en DC ni sustituyas la protección por una de mayor corriente sin comprobar el circuito.';
+ return null;
+}
+export function resumeSolarGuidance(s:SolarState):string{
+ const prompts:Record<SolarStage,string>={
+ ownership:ownershipQuestion,sector:sectorQuestion,level:levelQuestion,'simple-loads':loadsQuestion,phase:phaseQuestion,origin:originQuestion,
+ power:'Indica la potencia total simultánea en W o kW.',measurement:'Indica tensión, amperios medidos y factor de potencia opcional (V, A, FP).',
+ hours:'¿Cuántas horas al día funcionan las cargas?',essential:s.level==='basico'?'¿Quieres respaldar solo las cargas esenciales o todos los equipos?':'¿Qué porcentaje de potencia necesitas respaldar durante el apagón (5–100%)?',
+ inverter:inverterQuestion,backup:'¿Cuántas horas de autonomía necesitas?',sun:'¿Qué horas solares pico deseas usar como hipótesis?'
+ };
+ return prompts[s.stage]||'Continúa tu estudio solar.';
 }
 const flowStart=/asesoramiento solar|asesoria solar|asesor solar|dimensionar (?:mi|un|el) sistema|calcular (?:mi|un|el) sistema solar|empezar (?:el|un) calculo solar|estudio solar paso a paso/;
 function finalEstimate(s:SolarState,hsp:number):string{
@@ -81,7 +113,7 @@ function finalEstimate(s:SolarState,hsp:number):string{
     '• Consumo diario total: '+daily.toFixed(2)+' kWh\n'+
     '• Potencia media de cargas a respaldar: '+avgBackup.toFixed(0)+' W\n'+
     '• Batería nominal TEÓRICA para '+backup+' h: '+battery.toFixed(2)+' kWh\n'+
-    '• Inversor orientativo para cargas esenciales: '+inverter.toFixed(0)+' W (sin picos de arranque)\n'+
+    '• Inversor orientativo para cargas seleccionadas: '+inverter.toFixed(0)+' W (sin picos de arranque)\n'+
     '• Paneles aproximados por energía diaria: '+panels+' de 450 W ('+pv.toFixed(2)+' kWp).'+
     loadLines+'\n\n'+
     (fits?'Referencia de banco nominal: '+sample+' kWh podría cubrir la energía calculada con los supuestos usados.':
@@ -100,10 +132,11 @@ function finalEstimate(s:SolarState,hsp:number):string{
 }
 export function advanceSolarGuidance(input:string,previous?:SolarState|null):StepResult{
   const message=normalize(input);
+  if(/^(?:continuar|retomar) (?:la )?asesoria solar$/.test(message))return previous?{handled:true,state:previous,reply:resumeSolarGuidance(previous)}:{handled:true,state:{stage:'ownership'},reply:ownershipQuestion};
   const reset=/^(reiniciar|empezar de nuevo|nuevo calculo)$/.test(message);
   const cancel=/^(cancelar|salir de asesoria|terminar asesoria|detener calculo)$/.test(message);
   if(cancel&&previous)return {handled:true,state:null,reply:'Asesoramiento cancelado. Escribe «asesoramiento solar» cuando quieras retomarlo.'};
-  if((reset&&previous)||flowStart.test(message))
+  if((reset&&previous)||(!previous&&flowStart.test(message)))
     return {handled:true,state:{stage:'ownership'},reply:ownershipQuestion};
   if(!previous)return {handled:false,state:null,reply:''};
   const invalid=(help:string):StepResult=>({handled:true,state:previous,
@@ -136,8 +169,8 @@ export function advanceSolarGuidance(input:string,previous?:SolarState|null):Ste
       // antes de calcular y evitar omisiones silenciosas.
       const unknown=chunks.filter(chunk=>{
         const matches=catalogue.filter(item=>item.words.test(chunk));
-        const qty=chunk.match(/\d{1,3}/);
-        return matches.length!==1 || (qty!==null && (!Number.isInteger(Number(qty[0])) ||
+        const qty=chunk.match(/^(\d+)\s+(?=[a-z])/);
+        return matches.length!==1 || (qty!==null && (!Number.isInteger(Number(qty[1])) ||
           Number(qty[0])<1 || Number(qty[0])>100));
       });
       const loads=parseLoads(message);
@@ -167,9 +200,10 @@ export function advanceSolarGuidance(input:string,previous?:SolarState|null):Ste
         :{handled:true,state:{...previous,origin,stage:'measurement'},reply:'Indica voltaje real, amperios medidos bajo carga y factor de potencia, separados por comas. Ejemplo: «220, 8, 0.85». Si no conoces FP, bastan V y A y usaremos 0.85 como supuesto.'};
     }
     case 'power':{
-      const values=numbers(message);
-      if(values.length!==1||!valid(values[0],1,250000))return invalid('Dime el total aproximado de vatios, por ejemplo «850 W».');
-      return {handled:true,state:{...previous,watts:values[0],stage:'hours'},
+      const match=/^(\d+(?:[.,]\d+)?)\s*(w|kw|vatios?|kilovatios?)?$/.exec(message);
+      const watts=match?Number(match[1].replace(',','.'))*(/^(?:kw|kilovatios?)$/.test(match[2]||'')?1000:1):NaN;
+      if(!valid(watts,1,250000))return invalid('Dime la potencia total, por ejemplo «850 W» o «2,5 kW».');
+      return {handled:true,state:{...previous,watts,stage:'hours'},
         reply:'¿Cuántas horas al día funcionan estas cargas? Responde solo un número, por ejemplo «6». Para diferentes horarios por aparato, usa el formulario.'};
     }
     case 'measurement':{
