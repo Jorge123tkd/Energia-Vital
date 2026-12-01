@@ -226,6 +226,10 @@ try{
   const reply=(json,status=200)=>route.fulfill({status,json});
   if(p==='/api/studio/v1/engineering/manifest')return reply({snapshot:{companies:[{id:'c1',type:'Residencial',name:'Vivienda QA',phone:'55555555'}],projects:[{id:'p1',companyId:'c1',name:'Solar QA',objective:'Respaldo de vivienda'}]},rev:'qa'});
   if(p==='/api/quotes/residential/project/p1')return link?reply({request_id:link,customer_type:'persona',status:'pending'}):reply({error:'Sin vínculo'},404);
+  if(p==='/api/quotes/residential/requests/r1')return reply({revision:1,request:{status:'pending'},survey:{mode:'partial',lines:[{kind:'material',name:'Panel QA',unit:'unit',required_milli:8000,client_milli:5000,warehouse_milli:2000}]}});
+  if(p==='/api/warehouse/procurement/shortages/p1')return reply({requirements:[{item_id:'item1',name:'Panel QA',unit:'unit',required_milli:3000,reserved_milli:1000,uncovered_milli:2000,shared_available_milli:1000,ordered_not_received_milli:1000}],next:null});
+  if(p==='/api/warehouse/items')return reply({items:[{id:'item1',name:'Panel QA',unit:'unit',available_milli:1000}],next:null});
+
   if(p==='/api/admin-customers/requests'&&method==='GET'){assert.equal(url.searchParams.get('customer_type'),'persona');return reply({requests:[{id:'r1',title:'Solicitud original QA',customer_type:'persona',status:'pending',customer_name:'Vivienda QA'}],total:1})}
   if(p==='/api/admin-customers/requests'&&method==='POST'){created++;return reply({id:'unexpected'},201)}
   if(p==='/api/studio/v1/projects'&&method==='POST'){registered++;assert.equal(request.postDataJSON().id,'p1');return reply({id:'p1'},registered===1?201:409)}
@@ -244,6 +248,15 @@ try{
  await residentialPage.getByRole('button',{name:'Abrir expediente comercial original',exact:true}).waitFor();
  assert.equal(await residentialPage.getByRole('button',{name:'Vincular solicitud',exact:true}).count(),0);
  assert.ok(await residentialPage.getByRole('button',{name:'+ Nueva solicitud para este proyecto',exact:true}).isDisabled());
+ await residentialPage.getByText('Materiales y disponibilidad del proyecto',{exact:true}).waitFor();
+ await residentialPage.getByText('Necesidad: 3 · Reservado: 1 · Faltante: 2',{exact:true}).waitFor();
+ await residentialPage.getByRole('button',{name:'Gestionar reserva y materiales',exact:true}).click();
+ await residentialPage.locator('select[name=kind]').waitFor();
+ assert.equal(await residentialPage.locator('select[name=kind]').inputValue(),'reserve');
+ assert.equal(await residentialPage.locator('select[name=kind] option[value=receive]').count(),0);
+ assert.equal(await residentialPage.locator('input[name=projectId]').inputValue(),'p1');
+ assert.match(await residentialPage.locator('select[name=itemId] option[value=item1]').textContent(),/Libre: 1/);
+ console.log('PASS residential material browser: forecasts separated from actual requirements and fixed project reservation');
  console.log('PASS residential commercial browser: original request, retry without duplication, persistent link');
 }finally{await browser.close()}
 
