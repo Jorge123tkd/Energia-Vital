@@ -35,9 +35,16 @@ residentialRoutes.post('/requests/:id',async c=>{
  const survey=validateSurvey(b?.survey),expected=b?.expected_revision;
  if(!survey||!Number.isSafeInteger(expected)||expected<0||expected>=1000000||Object.keys(b).sort().join(',')!=='expected_revision,survey')return c.json({error:'Revisa cantidades, modalidad y precios. El aporte del cliente y almacén no puede superar la necesidad.'},400);
  const actor=c.var.user!.user_id;
+ const mapped=survey.lines.filter(l=>l.warehouse_item_id);
+ if(mapped.length){
+  const ids=[...new Set(mapped.map(l=>l.warehouse_item_id!))];
+  const result=await c.env.DB.prepare('SELECT id,unit FROM warehouse_items WHERE id IN ('+ids.map(()=>'?').join(',')+')').bind(...ids).all<{id:string;unit:string}>();
+  const units=new Map(result.results.map(r=>[r.id,r.unit]));
+  if(mapped.some(l=>units.get(l.warehouse_item_id!)!==l.unit))return c.json({error:'La referencia de inventario no existe o su unidad es incompatible.'},400);
+ }
  try{
- const r=await c.env.DB.prepare("INSERT INTO residential_survey_versions(request_id,revision,mode,body_json,actor_id,created_at) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM requests WHERE id=? AND status NOT IN ('cancelled','completed')) AND COALESCE((SELECT MAX(revision) FROM residential_survey_versions WHERE request_id=?),0)=?").bind(id,expected+1,survey.mode,JSON.stringify(survey),actor,new Date().toISOString(),id,id,expected).run();
- if(r.meta?.changes!==1)return c.json({error:'El expediente cambió o está cerrado. Actualiza antes de guardar.'},409);
+ const r=await c.env.DB.prepare("INSERT INTO residential_survey_versions(request_id,revision,mode,body_json,actor_id,created_at) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM requests WHERE id=? AND status NOT IN ('cancelled','completed')) AND COALESCE((SELECT MAX(revision) FROM residential_survey_versions WHERE request_id=?),0)=? AND NOT EXISTS(SELECT 1 FROM service_work_orders o JOIN commercial_quote_versions q ON q.id=o.quote_id WHERE q.request_id=?)").bind(id,expected+1,survey.mode,JSON.stringify(survey),actor,new Date().toISOString(),id,id,expected,id).run();
+ if(r.meta?.changes!==1)return c.json({error:'El expediente cambió, está cerrado o tiene una orden autorizada. Actualiza antes de guardar.'},409);
  return c.json({revision:expected+1,survey,proposal:surveyQuote(survey,expected+1)},201);
  }catch(e){if(/constraint|residential_survey/i.test(String(e)))return c.json({error:'Conflicto de revisión. Actualiza el expediente.'},409);throw e}
 });
