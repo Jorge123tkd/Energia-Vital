@@ -8,7 +8,7 @@ export type CommercialDraft = {
 export type CommercialStep = {draft:CommercialDraft|null; reply:string; submit?:true};
 const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const kinds:Record<string,string>={'privada':'empresa_privada','privado':'empresa_privada','mipyme':'mipyme','empresa estatal':'estatal','estatal':'estatal','negocio privado':'empresa_privada','empresa privada':'empresa_privada','tcp':'tcp','cooperativa':'cooperativa','residencial':'persona','vivienda':'persona','proveedor':'otro','alianza':'otro','otro':'otro'};
-const labels:Record<string,string>={mipyme:'Privado',estatal:'Estatal',empresa_privada:'Privado',tcp:'Privado',cooperativa:'Privado',persona:'Privado',otro:'Proveedor / alianza comercial'};
+const labels:Record<string,string>={mipyme:'Privado',estatal:'Estatal',empresa_privada:'Privado',tcp:'Privado',cooperativa:'Privado',persona:'Residencial',otro:'Proveedor / alianza comercial'};
 export const startCommercialIntake=(s:string)=>/^(?:registrar (?:una )?solicitud comercial|crear (?:un )?expediente comercial|iniciar solicitud empresarial|registrar proyecto empresarial)[.!]*$/.test(norm(s));
 const optional=(s:string)=>/^(?:no se|por definir|pendiente|omitir|no disponible|aun no|todavia no)$/.test(norm(s));
 export function commercialSummary(d:CommercialDraft):string{
@@ -17,15 +17,15 @@ export function commercialSummary(d:CommercialDraft):string{
 
 // Natural enterprise intake: explicit menu or a clear commercial intention,
 // never a generic question. Use existing DB categories for compatibility.
-const naturalMenu=/^(?:empresas? y negocios|empresas?|negocios?|atencion a empresas|proyecto empresarial|servicios para empresas|proveedores y alianzas|proveedores?|alianzas|alianza comercial|ser proveedor|quiero ser proveedor|distribuidor|distribucion en cuba|colaboracion comercial|solicitar servicio|quiero solicitar servicio|pedir servicio|registrar solicitud)$/;
+const naturalMenu=/^(?:atencion residencial|atencion estatal|atencion privada|empresas? y negocios|empresas?|negocios?|atencion a empresas|proyecto empresarial|servicios para empresas|proveedores y alianzas|proveedores?|alianzas|alianza comercial|ser proveedor|quiero ser proveedor|distribuidor|distribucion en cuba|colaboracion comercial|solicitar servicio|quiero solicitar servicio|pedir servicio|registrar solicitud)$/;
 export function naturalCommercialStart(text:string):boolean{
  const m=norm(text).replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
  if(naturalMenu.test(m)||/^(?:somos|soy) (?:una? )?(?:empresa(?: estatal| privada)?|mipyme|negocio privado|cooperativa)$/.test(m))return true;
  if(/[¿?]/.test(text)||/\b(?:saber|informacion|conocer|que venden|que ofrecen)\b/.test(m))return false;
- return /\b(?:empresa|mipyme|negocio|tcp|cooperativa|entidad|fabricante|proveedor)\b/.test(m)&&/\b(?:necesit\w*|queremos|solicitar|cotiz\w*|respaldo|proyecto|mantenimiento|reparacion|suministro|alianza)\b/.test(m);
+ return /\b(?:empresa|mipyme|negocio|tcp|cooperativa|entidad|fabricante|proveedor|vivienda|casa|apartamento)\b/.test(m)&&/\b(?:necesit\w*|queremos|solicitar|cotiz\w*|respaldo|proyecto|mantenimiento|reparacion|suministro|alianza)\b/.test(m);
 }
 const prompt:Record<string,string>={
- kind:'¿La entidad es estatal o privada? (Privada incluye mipymes, TCP, cooperativas y viviendas.)',
+ kind:'¿Es para una vivienda, una empresa estatal o un negocio privado? También atendemos proveedores y alianzas.',
  company:'¿Cómo se llama la entidad o titular? Puedes indicar también la persona de contacto.',
  need:'¿Qué necesitas resolver? Podemos ayudarte con respaldo solar, suministro de equipos, instalación, mantenimiento o reparación. Cuéntame qué necesitas y en qué municipio sería el trabajo.',
  location:'¿En qué municipio, provincia o país sería el trabajo?',
@@ -41,7 +41,7 @@ function naturalNext(d:CommercialDraft):CommercialStep{
 function naturalKind(text:string):string|undefined{
  const m=norm(text);
  if(/\b(?:estatal|organismo estatal|institucion publica)\b/.test(m))return 'estatal';
- if(/\b(?:residencial|vivienda|casa particular)\b/.test(m))return 'persona';
+ if(/\b(?:residencial|vivienda|casa particular|mi casa|mi apartamento)\b/.test(m)||m==='casa')return 'persona';
  if(/\b(?:privad[ao]|mipyme|mi pyme|tcp|cooperativa)\b/.test(m))return 'empresa_privada';
  if(/\b(?:proveedor|fabricante|alianza)\b/.test(m))return 'otro';
  return undefined;
@@ -62,11 +62,13 @@ function advanceNatural(text:string,prior:CommercialDraft|null,id:string):Commer
  if(/[¿?]/.test(text))return {draft:d,reply:'Tu solicitud sigue guardada. '+resumeCommercialIntake(d)};
  if(d.stage==='review'&&/^(?:confirmar solicitud comercial|confirmar solicitud|enviar solicitud)$/.test(m))return {draft:d,reply:'',submit:true};
  const menu=naturalMenu.test(m.replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim())||/^(?:somos|soy) (?:una? )?(?:empresa(?: estatal| privada)?|mipyme|negocio privado|cooperativa)$/.test(m);
- if(menu){const kind=naturalKind(text);if(kind&&!d.kind)d.kind=kind;return naturalNext(d);}
+ if(menu){const kind=naturalKind(text);if(kind&&d.kind&&kind!==d.kind)return {draft:d,reply:'Ya tienes una solicitud de tipo '+labels[d.kind]+'. Para cambiar de tipo escribe «corregir tipo: residencial/estatal/privado» o cancela el borrador.\n\n'+resumeCommercialIntake(d)};if(kind&&!d.kind)d.kind=kind;return naturalNext(d);}
  let value:string|undefined,matched=false;
  const assign=(k:'company'|'contact'|'need'|'location'|'payment',v:string|undefined,max:number,min=2)=>{
   if(v&&v.length>=min&&v.length<=max){d[k]=v;matched=true;}
  };
+ const correction=/^corregir tipo\s*:\s*(.+)$/i.exec(text);
+ if(correction){const kind=naturalKind(correction[1]);if(!kind)return {draft:d,reply:'Indica residencial, estatal, privado o proveedor.'};if(d.kind!==kind){d.kind=kind;delete d.company;delete d.contact;delete d.contactMode;}return naturalNext(d);}
  const explicitKind=naturalKind(text);
  if(explicitKind&&(d.kind===undefined||d.stage==='kind')){d.kind=explicitKind;matched=true;}
  assign('company',labelled(text,'(?:corregir\\s+)?(?:nombre(?: de la entidad)?|entidad|empresa)'),120,3);
@@ -106,6 +108,7 @@ function advanceNatural(text:string,prior:CommercialDraft|null,id:string):Commer
   }
  }
  if(d.stage==='review'&&!matched)return {draft:d,reply:resumeCommercialIntake(d)};
+ if(matched&&d.contactMode)delete d.contactMode;
  return naturalNext(d);
 }
 
@@ -115,7 +118,7 @@ export function advanceCommercialIntake(message:string, prior:CommercialDraft|nu
  if((!prior||prior.stage==='submitted')&&naturalCommercialStart(text)&&!startCommercialIntake(text))return advanceNatural(text,null,id);
  if(startCommercialIntake(text)){
    if(prior&&prior.stage!=='submitted')return {draft:prior,reply:'Ya tienes un borrador en esta conversación. Continúa respondiendo la última pregunta o escribe «cancelar borrador» para comenzar nuevamente.'};
-   return {draft:{id,stage:'kind'},reply:'Vamos a preparar una solicitud comercial. ¿Eres cliente estatal o privado? Si representas a un proveedor o buscas una alianza, también puedes indicarlo. Todavía no se enviará nada.'};
+   return {draft:{id,stage:'kind'},reply:'Vamos a preparar una solicitud comercial. ¿Es para una vivienda, una empresa estatal o un negocio privado? Si representas a un proveedor o buscas una alianza, también puedes indicarlo. Todavía no se enviará nada.'};
  }
  if(!prior)return null;
  if(/^(?:cancelar borrador|cancelar solicitud comercial)$/.test(m)&&prior.stage!=='submitted')
@@ -130,7 +133,7 @@ export function advanceCommercialIntake(message:string, prior:CommercialDraft|nu
  const invalid=(reply:string):CommercialStep=>({draft:prior,reply});
  switch(d.stage){
  case 'kind':{
-  const kind=Object.prototype.hasOwnProperty.call(kinds,m)?kinds[m]:undefined;if(!kind)return invalid('Indica estatal o privado (incluye residencial, mipyme, TCP y cooperativa), o proveedor/alianza.');
+  const kind=Object.prototype.hasOwnProperty.call(kinds,m)?kinds[m]:undefined;if(!kind)return invalid('Indica residencial, estatal, privado (mipyme, TCP o cooperativa), o proveedor/alianza.');
   d.kind=kind;d.stage='company';return {draft:d,reply:'¿Cuál es el nombre de la entidad o titular? Usaremos el contacto de tu cuenta registrada.'};
  }
  case 'company':
