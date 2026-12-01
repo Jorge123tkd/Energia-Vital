@@ -139,6 +139,7 @@ export function telegramReplyKeyboard(
     ...(!customerLinked?[['Crear cuenta','Vincular cuenta']]:[]),
     ['👤 Mi cuenta','📂 Mis solicitudes'],
     ['📅 Mis citas','📄 Mis cotizaciones'],
+    ['Seguimiento de proyectos'],
     ['🔔 Mis notificaciones','Configurar notificaciones'],
     back
   ]);
