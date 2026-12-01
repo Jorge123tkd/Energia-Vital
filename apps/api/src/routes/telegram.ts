@@ -22,7 +22,7 @@ import { currentTelegramCustomer } from '../telegram-customer-auth';
 import { SITE_URL, startsRegistration, cancelsRegistration, isCustomerCode, activeRegistration, startRegistration, saveRegistrationStep, cancelRegistration, registrationPrompt, redeemCustomerCode, type Stage } from '../telegram-customer-onboarding';
 import { advanceCommercialIntake, commercialQuestionReply, commercialDraftActions, startCommercialIntake, naturalCommercialStart, resumeCommercialIntake, recoverLegacyCommercialIntake, type CommercialDraft } from '../commercial-intake';
 import { parseRequestIntake } from '../request-intake';
-import { requestTelegramAppointment,advanceAppointmentDraft,appointmentDraftReply,appointmentAvailability,ownAppointmentRequest,type AppointmentDraft } from '../telegram-customer-appointments';
+import { requestTelegramAppointment,advanceAppointmentDraft,appointmentDraftReply,appointmentAvailability,APPOINTMENT_APPROVAL_NOTICE,ownAppointmentRequest,type AppointmentDraft } from '../telegram-customer-appointments';
 import { setTelegramCustomerNotifications } from '../telegram-customer-notifications';
 import { issuedCustomerQuotes } from '../customer-quotes';
 import { extractTelegramPhoto, receiveTelegramPhoto } from '../telegram-customer-photos';
@@ -218,7 +218,7 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   }
   if(action==='resume-appointment'){
     if(!appointment)return {reply:'No tienes una cita pendiente de confirmar. Puedes solicitar una en Solicitudes y citas.',replyMarkup:telegramReplyKeyboard(Boolean(staff),null,'requests',Boolean(customer)),skipHistory:true};
-    return {reply:appointmentDraftReply(appointment),skipHistory:true,replyMarkup:appointment.date&&appointment.time?{keyboard:[[{text:'Confirmar cita'},{text:'Cancelar cita'}],[{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Confirma o modifica el horario…'}:{remove_keyboard:true}};
+    return {reply:appointmentDraftReply(appointment),skipHistory:true,replyMarkup:appointment.date&&appointment.time?{keyboard:[[{text:'Enviar solicitud de cita'},{text:'Cancelar cita'}],[{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Envía la solicitud o modifica el horario…'}:{remove_keyboard:true}};
   }
   if(/^(?:vincular|vincular mi cuenta|vincular cuenta|vincular cuenta existente|vincular cuenta de cliente)$/i.test(text))return {reply:'Entra en tu cuenta web, abre Mi perfil → Vincular Telegram, genera un código y envíamelo aquí. No compartas tu contraseña.',replyMarkup:{inline_keyboard:[[{text:'Abrir mi perfil',url:site+'/perfil'}]]},skipHistory:true};
   if(action==='customer-account')return customer
@@ -293,15 +293,15 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   // An explicit commercial menu switches back to the saved request.
   // Otherwise a previously started appointment owns its date/time replies.
   const switchCommercial=action==='request-service'||action==='business-services'||action==='business-partner'||startCommercialIntake(text)||/^(?:confirmar solicitud(?: comercial)?|enviar solicitud|cancelar borrador)$/i.test(text);
-  const appointmentCommand=/^(?:vincular cita a solicitud|cita sin vincular|sin vincular solicitud)\b|^quiero una visita tecnica\b|^(?:solicitar|pedir|reservar|agendar|confirmar|cancelar) cita\b|^(?:quiero|quisiera|necesito) (?:una cita|(?:reservar|pedir|solicitar|agendar|programar|hacer) (?:una )?cita)\b/i.test(text);
+  const appointmentCommand=/^enviar solicitud de cita\b|^(?:vincular cita a solicitud|cita sin vincular|sin vincular solicitud)\b|^quiero una visita tecnica\b|^(?:solicitar|pedir|reservar|agendar|confirmar|cancelar) cita\b|^(?:quiero|quisiera|necesito) (?:una cita|(?:reservar|pedir|solicitar|agendar|programar|hacer) (?:una )?cita)\b/i.test(text);
   const visit=switchCommercial||(!appointment&&!appointmentCommand&&(prior?.contactMode==='name'||prior?.contactMode==='phone'))?null:advanceAppointmentDraft(text,appointment);
   if(visit){
     if(visit.submit){
-      if(!customer)return {reply:'Tu horario está guardado. Crea o vincula tu cuenta para enviar la cita; después escribe «confirmar cita».',appointment:visit.draft,replyMarkup:accountButton,skipHistory:true};
+      if(!customer)return {reply:'Tu horario está guardado. Crea o vincula tu cuenta para enviar la cita; después escribe «enviar solicitud de cita». '+APPOINTMENT_APPROVAL_NOTICE,appointment:visit.draft,replyMarkup:accountButton,skipHistory:true};
       const reply=await requestTelegramAppointment(env,customer.id,chatId,updateId,'confirmar cita '+visit.submit,visit.draft?.requestId);
       return {reply,appointment:/^(?:Cita solicitada|Esta cita ya se solicitó)/.test(reply)?null:visit.draft,skipHistory:true};
     }
-    return {reply:visit.reply+(customer&&visit.draft?.date&&!visit.draft.time?'\n\n'+await appointmentAvailability(env,visit.draft.date):''),appointment:visit.draft,state:null,skipHistory:true,replyMarkup:visit.draft?.date&&visit.draft?.time?{keyboard:[[{text:'Confirmar cita'},{text:'Cancelar cita'}],[{text:'Hablar con una persona'},{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Confirma o modifica el horario…'}:undefined};
+    return {reply:visit.reply+(customer&&visit.draft?.date&&!visit.draft.time?'\n\n'+await appointmentAvailability(env,visit.draft.date):''),appointment:visit.draft,state:null,skipHistory:true,replyMarkup:visit.draft?.date&&visit.draft?.time?{keyboard:[[{text:'Enviar solicitud de cita'},{text:'Cancelar cita'}],[{text:'Hablar con una persona'},{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Envía la solicitud o modifica el horario…'}:undefined};
   }
   // Contact-only is an explicit continuation of a confirmed review, not an account.
   // Keep names/phone outside assistant history and never authorize private reads by phone.
