@@ -11,6 +11,7 @@ import {
   businessProposalReply,businessServiceReply,
   OUT_OF_SCOPE_REPLY,isCurrencyQuestion
 } from '../assistant-engine';
+import {advanceDiagnostic,diagnosticStart,diagnosticSummary,electricalSafetyReply,type DiagnosticDraft} from '../service-diagnostics';
 import { advanceSolarGuidance,solarTechnicalReply,resumeSolarGuidance,type SolarState } from '../solar-guidance';
 import { callAI } from '../assistant-ai';
 import { getElToqueRates,formatExchangeReply } from '../exchange-rates';
@@ -183,11 +184,12 @@ async function redeemCode(env:Env,chatId:string,code:string):Promise<string>{
 }
 type Session={chat_id:string;thread_id:string;solar_context:string;window_start:string|null;window_count:number};
 type BotDecision={
-  reply:string;state?:SolarState|null;commercial?:CommercialDraft|null;appointment?:AppointmentDraft|null;newThread?:boolean;skipHistory?:boolean;
+  reply:string;state?:SolarState|null;commercial?:CommercialDraft|null;appointment?:AppointmentDraft|null;diagnostic?:DiagnosticDraft|null;newThread?:boolean;skipHistory?:boolean;
   keyboardView?:'reminders';replyMarkup?:TelegramReplyMarkup;
 };
-export async function decide(env:Env,chatId:string,raw:string,state:SolarState|null,threadId:string,prior:CommercialDraft|null,updateId:string,appointment:AppointmentDraft|null=null):Promise<BotDecision>{
+export async function decide(env:Env,chatId:string,raw:string,state:SolarState|null,threadId:string,prior:CommercialDraft|null,updateId:string,appointment:AppointmentDraft|null=null,diagnostic:DiagnosticDraft|null=null):Promise<BotDecision>{
   const text=raw.trim();
+  const safety=electricalSafetyReply(text);if(safety)return {reply:safety,skipHistory:true};
   // Un empleado obtiene su código desde /admin y lo escribe AQUÍ sin comandos.
   // Por compatibilidad seguimos admitiendo /vincular 12345678.
   const linkCode=text.match(/^(?:\/?vincular\s+|codigo\s+|mi codigo es\s+)(\d{8})$/i);
@@ -204,7 +206,7 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   const menu=telegramMenuView(action);
   if(menu){
     const title={normal:'¿En qué podemos ayudarte?',requests:'Selecciona el trámite que necesitas.',catalog:'Consulta nuestros productos y servicios.',account:'Gestiona tu cuenta y el seguimiento de tus trámites.',more:'Otras opciones de Bonaire.',team:'Herramientas del equipo Bonaire.',reminders:'Recordatorios del equipo.'}[menu];
-    const resume=[...(prior&&prior.stage!=='submitted'?['«continuar solicitud»']:[]),...(appointment?['«continuar cita»']:[])];
+    const resume=[...(prior&&prior.stage!=='submitted'?['«continuar solicitud»']:[]),...(appointment?['«continuar cita»']:[]),...(diagnostic?['«continuar diagnóstico»']:[])];
     return {reply:(menu==='team'&&!staff?'Acceso reservado al personal autorizado. Vincula tu cuenta del equipo desde /admin.':title)+(resume.length?'\n\nTu trámite sigue guardado. Para retomarlo escribe '+resume.join(' o ')+'.':''),replyMarkup:telegramReplyKeyboard(Boolean(staff),null,menu,Boolean(customer)),skipHistory:true};
   }
   if(action==='resume-request'){
@@ -272,6 +274,18 @@ export async function decide(env:Env,chatId:string,raw:string,state:SolarState|n
   if(/^(?:continuar|retomar) (?:la )?asesor[ií]a solar$/i.test(text)){const solar=advanceSolarGuidance(text,state);return {reply:solar.reply,state:solar.state,skipHistory:true};}
   const technical=solarTechnicalReply(text);
   if(technical)return {reply:technical+(state?'\n\nTu estudio solar sigue guardado. '+resumeSolarGuidance(state):prior&&prior.stage!=='submitted'?'\n\n'+resumeCommercialIntake(prior):''),skipHistory:true};
+  const diagnosticCommand=diagnosticStart(text)||/^(?:continuar|retomar|cancelar) diagn[oó]stico$/i.test(text);
+  if(/^registrar diagn[oó]stico$/i.test(text)){
+    if(!diagnostic||diagnostic.stage!=='review')return {reply:'Completa primero el diagnóstico. Escribe «diagnosticar avería» o «continuar diagnóstico».',skipHistory:true};
+    if(prior&&prior.stage!=='submitted')return {reply:'Ya tienes una solicitud pendiente. Retómala o cancela ese borrador antes de registrar el diagnóstico.',skipHistory:true};
+    const id='tg-solicitud-'+updateId;
+    const step=advanceCommercialIntake('solicitar servicio',{id,natural:true,stage:'location',need:diagnosticSummary(diagnostic)},id);
+    return step?{reply:step.reply,commercial:step.draft,diagnostic:null,state:null}: {reply:'No pude preparar la solicitud. El diagnóstico sigue guardado.'};
+  }
+  if(diagnosticCommand&&(prior&&prior.stage!=='submitted'||appointment||state)&&!/^cancelar/i.test(text))return {reply:'Hay otro trámite activo. Termínalo o cancélalo antes de comenzar el diagnóstico; también puedes usar otro chat.',skipHistory:true};
+  if(diagnosticCommand||diagnostic&&action===null&&(!prior||prior.stage==='submitted')&&!appointment&&!state&&!/^(?:solicitar|pedir|reservar|agendar|confirmar|cancelar) cita\b/i.test(text)&&!startCommercialIntake(text)){
+    const step=advanceDiagnostic(text,diagnostic);if(step)return {reply:step.reply,diagnostic:step.draft,state:null,skipHistory:true,replyMarkup:step.draft?{keyboard:step.draft.stage==='review'?[[{text:'Registrar diagnóstico'},{text:'Cancelar diagnóstico'}],[{text:'↩ Menú principal'}]]:[[{text:'Cancelar diagnóstico'},{text:'↩ Menú principal'}]],resize_keyboard:true,one_time_keyboard:true,input_field_placeholder:'Describe el equipo…'}:undefined};
+  }
   // An explicit commercial menu switches back to the saved request.
   // Otherwise a previously started appointment owns its date/time replies.
   const switchCommercial=action==='request-service'||action==='business-services'||action==='business-partner'||startCommercialIntake(text)||/^(?:confirmar solicitud(?: comercial)?|enviar solicitud|cancelar borrador)$/i.test(text);
@@ -537,10 +551,10 @@ async function processUpdate(env:Env,input:NonNullable<ReturnType<typeof extract
       ]);
       return;
     }
-    let state:SolarState|null=null, commercial:CommercialDraft|null=null, appointment:AppointmentDraft|null=null;
+    let state:SolarState|null=null, commercial:CommercialDraft|null=null, appointment:AppointmentDraft|null=null, diagnostic:DiagnosticDraft|null=null;
     const currentCustomer=await currentTelegramCustomer(env,input.chatId);
     try{const parsed=JSON.parse(session.solar_context);
-      if(parsed&&typeof parsed==='object'&&'commercial' in parsed){state=parsed.solar||null;const sameOwner=(parsed.customerId??null)===(currentCustomer?.id??null)||parsed.customerId===null&&!!currentCustomer;commercial=sameOwner?parsed.commercial||null:null;appointment=sameOwner?parsed.appointment||null:null;}
+      if(parsed&&typeof parsed==='object'&&'commercial' in parsed){state=parsed.solar||null;const sameOwner=(parsed.customerId??null)===(currentCustomer?.id??null)||parsed.customerId===null&&!!currentCustomer;commercial=sameOwner?parsed.commercial||null:null;appointment=sameOwner?parsed.appointment||null:null;diagnostic=sameOwner?parsed.diagnostic||null:null;if(!sameOwner)state=null;}
       else state=parsed as SolarState|null;
     }catch{/* recuperar estado vacío */}
     let decision:BotDecision|undefined;
@@ -577,9 +591,10 @@ async function processUpdate(env:Env,input:NonNullable<ReturnType<typeof extract
         decision=registrationDecision(step.stage,site,!step.valid);
       }
     }
-    decision=decision||await decide(env,input.chatId,input.text,state,session.thread_id,commercial,input.updateId,appointment);
+    decision=decision||await decide(env,input.chatId,input.text,state,session.thread_id,commercial,input.updateId,appointment,diagnostic);
     const nextCommercial=decision.newThread?null:decision.commercial===undefined?commercial:decision.commercial;
     const nextAppointment=decision.newThread?null:decision.appointment===undefined?appointment:decision.appointment;
+    const nextDiagnostic=decision.newThread?null:decision.diagnostic===undefined?diagnostic:decision.diagnostic;
     const linkedCustomer=await currentTelegramCustomer(env,input.chatId);
     const nextThread=decision.newThread?crypto.randomUUID():session.thread_id;
     const nextState=decision.newThread?null:decision.state===undefined?state:decision.state;
@@ -608,7 +623,7 @@ async function processUpdate(env:Env,input:NonNullable<ReturnType<typeof extract
     await env.DB.batch([
       env.DB.prepare(
         'UPDATE telegram_bot_sessions SET thread_id=?,solar_context=?,window_start=?,window_count=?,updated_at=? WHERE chat_id=?'
-      ).bind(nextThread,JSON.stringify({solar:nextState,commercial:nextCommercial,appointment:nextAppointment,customerId:linkedCustomer?.id??null}),current?session.window_start:time,count,time,input.chatId),
+      ).bind(nextThread,JSON.stringify({solar:nextState,commercial:nextCommercial,appointment:nextAppointment,diagnostic:nextDiagnostic,customerId:linkedCustomer?.id??null}),current?session.window_start:time,count,time,input.chatId),
       ...audit,
       env.DB.prepare("UPDATE telegram_bot_updates SET status='sent',updated_at=? WHERE update_id=?")
         .bind(time,input.updateId)
