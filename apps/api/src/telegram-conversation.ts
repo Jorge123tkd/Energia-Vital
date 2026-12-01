@@ -134,7 +134,7 @@ export function telegramReplyKeyboard(
     ['🧾 Solicitar servicio','Solicitar cita'],
     back
   ]);
-  if(view==='catalog')return keyboard([['🛍️ Ver productos','🛠️ Servicios'],back]);
+  if(view==='catalog')return keyboard([['🛍️ Ver productos','🛠️ Servicios'],['Diagnosticar avería','Planificar mantenimiento'],back]);
   if(view==='account')return keyboard([
     ...(!customerLinked?[['Crear cuenta','Vincular cuenta']]:[]),
     ['👤 Mi cuenta','📂 Mis solicitudes'],
