@@ -76,7 +76,7 @@ export function classifyTelegramMessage(input:string):TelegramAction {
     return 'products';
   if(/^(?:servicios|ver servicios|que servicios ofrecen|que servicios tienen)$/.test(s))
     return 'services';
-  if(/^(?:atencion residencial|solicitar servicio|quiero solicitar servicio|pedir servicio|necesito una reparacion|quiero una visita tecnica|registrar solicitud)$/.test(s))
+  if(/^(?:atencion residencial|solicitar servicio|quiero solicitar servicio|pedir servicio|necesito una reparacion|registrar solicitud)$/.test(s))
     return 'request-service';
   if(/^(?:(?:quiero|quisiera|deseo|necesito|me gustaria) )?(?:hablar con una persona|hablar con asesor|hablar con un asesor|hablar con alguien|hablar con humano|hablar con un gestor|hablar con gestor|hablar con un comercial|hablar con ventas|contactar con un gestor|contactar al equipo|necesito atencion humana|atencion humana|atencion al cliente|contacto|gestor comercial|whatsapp de los gestores)$/.test(s))
     return 'human';
@@ -109,7 +109,8 @@ const keyboard=(labels:string[][]):TelegramReplyMarkup=>({
 export function telegramReplyKeyboard(
   staff:boolean,
   solarStage?:SolarStage|null,
-  view:'normal'|'reminders'='normal'
+  view:'normal'|'reminders'='normal',
+  customerLinked=false
 ):TelegramReplyMarkup {
   if(view==='reminders'){
     return keyboard([
@@ -144,6 +145,7 @@ export function telegramReplyKeyboard(
       ['🏢 Empresas y negocios'],
       ['☀️ Asesoría solar','🛍️ Ver productos'],
       ['🛠️ Servicios','🧾 Solicitar servicio'],
+      ...(!customerLinked?[['Crear cuenta','Vincular cuenta']]:[]),
       ['👤 Mi cuenta','📂 Mis solicitudes'],
       ['📅 Mis citas','Solicitar cita'],
       ['📄 Mis cotizaciones','🔔 Mis notificaciones'],
