@@ -20,7 +20,7 @@
   ];
   let group=$state<number|null>(null),showOptions=$state(false);
   let nextActions=$state<string[]>([]);
-  const allowedActions=new Set(['Confirmar solicitud comercial','Cancelar borrador','Residencial','Estatal','Privado','Proveedor','Transferencia','Efectivo','Por definir','Registrar diagnóstico','Cancelar diagnóstico','Confirmar cita','Cancelar cita']);
+  const allowedActions=new Set(['Confirmar solicitud comercial','Cancelar borrador','Residencial','Estatal','Privado','Proveedor','Transferencia','Efectivo','Por definir','Registrar diagnóstico','Cancelar diagnóstico','Confirmar cita','Enviar solicitud de cita','Cancelar cita']);
   function setActions(value:unknown){if(Array.isArray(value))nextActions=value.filter((x):x is string=>typeof x==='string'&&allowedActions.has(x)).slice(0,4);}
   let sessions:Session[]=$state([]);
   let sessionId:string|null=$state(null);
