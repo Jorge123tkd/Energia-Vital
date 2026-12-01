@@ -3,6 +3,7 @@
 import { Hono, type Context } from 'hono';
 import type { Env } from '../types';
 import { requireAdminAuth } from '../middleware';
+import {validateSurvey,surveyMaterialPlan} from '../residential-survey';
 export const warehouseRoutes=new Hono<{Bindings:Env;Variables:{user?:any}}>();
 warehouseRoutes.use('*',async(c,next)=>{
   c.header('Cache-Control','private, no-store');
@@ -233,8 +234,22 @@ warehouseRoutes.post('/projects/:id/requirements',async c=>{
  const lookup=()=>db.prepare('SELECT project_id,item_id,quantity_milli,approved_by FROM warehouse_project_requirements WHERE project_id=? AND item_id=? AND '+actorGuard).bind(project,b.itemId,actor).first();
  const previous=await lookup();
  if(previous)return previous.quantity_milli===b.quantityMilli?c.json({requirement:previous,replayed:true}):c.json({error:'Necesidad ya aprobada; requiere revisión formal'},409);
+ const residential=await db.prepare("SELECT l.request_id FROM warehouse_project_links l JOIN request_intake ri ON ri.request_id=l.request_id WHERE l.project_id=? AND ri.customer_type='persona' AND "+actorGuard).bind(project,actor).first<{request_id:string}>();
+ let guard='',guardArgs:(string|number)[]=[];
+ if(residential){
+  const row=await db.prepare('SELECT revision,body_json FROM residential_survey_versions WHERE request_id=? ORDER BY revision DESC LIMIT 1').bind(residential.request_id).first<{revision:number;body_json:string}>();
+  let survey=null;try{survey=row?validateSurvey(JSON.parse(row.body_json)):null}catch{}
+  if(!survey||!row)return c.json({error:'Primero guarda el levantamiento residencial e identifica los artículos exactos.'},409);
+  const plan=surveyMaterialPlan(survey),lines=plan.lines.filter(l=>l.supply_milli>0);
+  if(lines.some(l=>!l.warehouse_item_id))return c.json({error:'Identifica todos los artículos que aporta Bonaire antes de aprobar necesidades.'},409);
+  const matching=lines.filter(l=>l.warehouse_item_id===b.itemId),expected=matching.reduce((sum,l)=>sum+l.supply_milli,0);
+  const article=await db.prepare('SELECT unit FROM warehouse_items WHERE id=?').bind(b.itemId).first<{unit:string}>();
+  if(!matching.length||expected!==b.quantityMilli||!article||matching.some(l=>l.unit!==article.unit))return c.json({error:'El artículo y la cantidad deben coincidir exactamente con el suministro de Bonaire en el levantamiento.'},409);
+  guard=" AND (SELECT COALESCE(MAX(revision),0) FROM residential_survey_versions WHERE request_id=?)=? AND NOT EXISTS(SELECT 1 FROM service_work_orders WHERE project_id=?)";
+  guardArgs=[residential.request_id,row.revision,project];
+ }
  try{
-  const result=await db.prepare("INSERT INTO warehouse_project_requirements(project_id,item_id,quantity_milli,approved_by) SELECT ?,?,?,? WHERE "+actorGuard+" ON CONFLICT(project_id,item_id) DO NOTHING").bind(project,b.itemId,b.quantityMilli,actor,actor).run();
+  const result=await db.prepare("INSERT INTO warehouse_project_requirements(project_id,item_id,quantity_milli,approved_by) SELECT ?,?,?,? WHERE "+actorGuard+guard+" ON CONFLICT(project_id,item_id) DO NOTHING").bind(project,b.itemId,b.quantityMilli,actor,actor,...guardArgs).run();
   const row=await lookup();
   return row?.quantity_milli===b.quantityMilli?c.json({requirement:row,replayed:result.meta.changes!==1},result.meta.changes===1?201:200):c.json({error:'Necesidad no confirmada'},409);
  }catch(e){if(knownConstraint(e))return c.json({error:'Proyecto, artículo o cantidad incompatible'},409);throw e}
