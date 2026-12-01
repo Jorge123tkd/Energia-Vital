@@ -73,3 +73,24 @@ test('Bonaire ships the recorded EV Pro engineering assets without drift',()=>{
  assert.match(html,/connect-src 'none'/);
  assert.ok(html.indexOf('src="bridge.js?')>=0 && html.indexOf('src="bridge.js?')<html.indexOf('src="app.js?'));
 });
+
+test('company detail keeps two primary actions and puts extra actions in one menu',()=>{
+ const detail=extract('function companyView()','\nfunction addContact');
+ const toolbar=detail.slice(0,detail.indexOf("+panel("));
+ assert.match(toolbar,/B\('Editar expediente'/);
+ assert.match(toolbar,/B\('\+ Nuevo proyecto'/);
+ assert.match(toolbar,/menu\(\[/);
+ assert.doesNotMatch(toolbar,/B\('Resumen integral ZIP'|B\('Proveedor · RFQ'|B\('Contratos con clientes'|B\('Respaldo integral del expediente'/);
+});
+test('global action menus close outside, on selection and Escape without touching other details',()=>{
+ const code=extract('function closeActionMenus(', 'function menu(items)');
+ const make=()=>({open:true,focus:false,querySelector(){return {focus:()=>{this.focus=true}}}});
+ const a=make(),b=make(),ordinary=make(),listeners={};
+ const doc={activeElement:null,querySelectorAll(sel){assert.equal(sel,'details.dots[open]');return [a,b].filter(x=>x.open)},querySelector(){return [a,b].find(x=>x.open)},addEventListener(type,fn){listeners[type]=fn}};
+ vm.runInNewContext(code,{document:doc});
+ const target=(menu,action=false)=>({closest:s=>s==='details.dots'?menu:s==='.dropdown button'&&action?{}:null});
+ listeners.pointerdown({target:target(a)});assert.equal(a.open,true);assert.equal(b.open,false);
+ listeners.click({target:target(a,true)});assert.equal(a.open,false);
+ a.open=true;b.open=true;listeners.pointerdown({target:target(null)});assert.equal(a.open,false);assert.equal(b.open,false);
+ a.open=true;listeners.keydown({key:'Escape',defaultPrevented:false});assert.equal(a.open,false);assert.equal(a.focus,true);assert.equal(ordinary.open,true);
+});

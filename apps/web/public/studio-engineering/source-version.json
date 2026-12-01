@@ -2,10 +2,10 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "ddbf21ca5dda00627ca32256e2ae33b701b94de1",
+    "app.js": "d1a23a7b8ac7f79ed88900f7efb906885146460d",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
-    "style.css": "0e04dda75e9fcfedc1c68f5921b4bfb6be46dd74",
+    "style.css": "1ca06ce8954659765112b9a1d5409366e55e0adf",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
     "index.html": "52ba41b63254c03c15e306204a15c6252e7bc8ba",
@@ -15,7 +15,7 @@
   "webChanges": {
     "repository": "Jorge123tkd/Energia-Vital",
     "baseCommit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
-    "appCommit": "330b5113e283116531252e9a4407694f8868e8d5",
-    "scope": "Expedientes universales, gestión residencial y accesos a contratos; pendiente de portar a Windows"
+    "appCommit": "05442ab255a807a4934c02acedf533454d4b5e26",
+    "scope": "Expedientes universales, gestión residencial, contratos y cierre global de menús de acciones; cambios web pendientes de portar a Windows"
   }
 }
