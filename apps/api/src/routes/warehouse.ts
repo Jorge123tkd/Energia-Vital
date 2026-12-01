@@ -1,6 +1,6 @@
 // Warehouse administration is intentionally closed until the release is approved.
 // This first API supports stock readings and movements only for verified links.
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import type { Env } from '../types';
 import { requireAdminAuth } from '../middleware';
 export const warehouseRoutes=new Hono<{Bindings:Env;Variables:{user?:any}}>();
@@ -200,7 +200,7 @@ warehouseRoutes.get('/procurement/shortages/:project',async c=>{
 
 // Verified cross-service link. No client-supplied project name or membership
 // accepted as proof. Missing binding leaves this endpoint closed.
-warehouseRoutes.post('/projects/:id/link',async c=>{
+export async function linkStudioProject(c:Context<{Bindings:Env;Variables:{user?:any}},'/project/:id/link'|'/projects/:id/link'>,residentialOnly=false){
  const project=c.req.param('id'),actor=c.var.user!.user_id,db=c.env.DB;
  const b=await smallBody(c.req.raw);
  if(!id(project)||!b||Object.keys(b).join(',')!=='requestId'||!id(b.requestId))return c.json({error:'Vinculación inválida'},400);
@@ -214,15 +214,17 @@ warehouseRoutes.post('/projects/:id/link',async c=>{
   proof=await response.json();
  }catch{return c.json({error:'Studio no pudo verificar el proyecto'},503)}
  if(!isObject(proof)||proof.actor!==actor||proof.purpose!=='warehouse-link-v1'||!isObject(proof.project)||proof.project.id!==project)return c.json({error:'Verificación incompatible'},503);
+ if(residentialOnly&&!await db.prepare("SELECT request_id FROM request_intake WHERE request_id=? AND customer_type='persona'").bind(b.requestId).first())return c.json({error:'La solicitud no es residencial'},409);
  const lookup=()=>db.prepare('SELECT project_id,request_id,linked_by FROM warehouse_project_links WHERE project_id=? AND '+actorGuard).bind(project,actor).first();
  const previous=await lookup();
  if(previous)return previous.request_id===b.requestId?c.json({link:previous,replayed:true}):c.json({error:'Proyecto ya vinculado a otra solicitud'},409);
  try{
-  const result=await db.prepare("INSERT INTO warehouse_project_links(project_id,request_id,linked_by) SELECT ?,r.id,? FROM requests r WHERE r.id=? AND r.status<>'cancelled' AND "+actorGuard+" ON CONFLICT(project_id) DO NOTHING").bind(project,actor,b.requestId,actor).run();
+  const result=await db.prepare("INSERT INTO warehouse_project_links(project_id,request_id,linked_by) SELECT ?,r.id,? FROM requests r WHERE r.id=? AND r.status<>'cancelled' AND "+actorGuard+(residentialOnly?" AND r.status<>'completed' AND EXISTS(SELECT 1 FROM request_intake ri WHERE ri.request_id=r.id AND ri.customer_type='persona')":"")+" ON CONFLICT(project_id) DO NOTHING").bind(project,actor,b.requestId,actor).run();
   const row=await lookup();
   return row?.request_id===b.requestId?c.json({link:row,replayed:result.meta.changes!==1},result.meta.changes===1?201:200):c.json({error:'Solicitud no disponible o vínculo incompatible'},409);
  }catch(e){if(knownConstraint(e))return c.json({error:'La solicitud ya pertenece a otro proyecto'},409);throw e}
-});
+}
+warehouseRoutes.post('/projects/:id/link',c=>linkStudioProject(c));
 // Explicit material requirement approval. Unlike stock reservation, this is
 // a demand baseline, immutable until revision workflow is implemented.
 warehouseRoutes.post('/projects/:id/requirements',async c=>{
