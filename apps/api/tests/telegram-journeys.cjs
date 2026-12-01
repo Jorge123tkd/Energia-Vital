@@ -107,10 +107,31 @@ async function say(text){const r=await decide(env,'555001',text,null,'qa-thread'
  assert.equal(classifyTelegramMessage('vincular equipo'),'link-help');
  assert.equal(classifyTelegramMessage('mis solicitudes pendientes'),'customer-requests');
  assert.equal(classifyTelegramMessage('Quiero una visita técnica'),null);
- assert.ok(JSON.stringify(telegramReplyKeyboard(false)).includes('Crear cuenta'));
- assert.ok(JSON.stringify(telegramReplyKeyboard(false)).includes('Vincular cuenta'));
- assert.ok(!JSON.stringify(telegramReplyKeyboard(false,null,'normal',true)).includes('Crear cuenta'));
- for(const label of ['Atención residencial','Atención estatal','Atención privada'])assert.ok(JSON.stringify(telegramReplyKeyboard(false)).includes(label));
+ assert.ok(JSON.stringify(telegramReplyKeyboard(false,null,'account')).includes('Crear cuenta'));
+ assert.ok(JSON.stringify(telegramReplyKeyboard(false,null,'account')).includes('Vincular cuenta'));
+ assert.ok(!JSON.stringify(telegramReplyKeyboard(false,null,'account',true)).includes('Crear cuenta'));
+ for(const label of ['Atención residencial','Atención estatal','Atención privada'])assert.ok(JSON.stringify(telegramReplyKeyboard(false,null,'requests')).includes(label));
+ const main=telegramReplyKeyboard(false);
+ assert.equal(main.keyboard.length,3);assert.equal(main.keyboard.flat().length,6);
+ for(const [label,view,expected] of [['📋 Solicitudes y citas','requests','Atención residencial'],['🛍️ Productos y servicios','catalog','Ver productos'],['👤 Mi cuenta y seguimiento','account','Mis solicitudes'],['☰ Más opciones','more','Nuevo chat']]){
+  const menu=await say(label);assert.match(JSON.stringify(menu.replyMarkup),new RegExp(expected));assert.match(JSON.stringify(menu.replyMarkup),/Menú principal/);
+  assert.equal(menu.skipHistory,true);assert.equal(commercial,null);
+  assert.equal((await say('↩ Menú principal')).replyMarkup.keyboard.flat().length,6);
+ }
+ await say('🏠 Atención residencial');await say('Necesito respaldo solar y estamos en Boyeros');
+ const savedDraft=JSON.stringify(commercial),savedRequests=requests.size;
+ for(const button of ['Productos y servicios','Mi cuenta y seguimiento','Más opciones','Solicitudes y citas','Menú principal']){
+  const reply=await say(button);assert.equal(JSON.stringify(commercial),savedDraft);assert.match(reply.reply,/continuar solicitud/);
+ }
+ assert.equal(requests.size,savedRequests);assert.match((await say('continuar solicitud')).reply,/titular|entidad|nombre/i);
+ await say('solicitar cita');await say('mañana');await say('10:00');
+ const savedVisit=JSON.stringify(appointment);
+ await say('Menú principal');assert.equal(JSON.stringify(appointment),savedVisit);
+ assert.match((await say('continuar cita')).reply,/confirmar cita/);
+ assert.equal(requests.size,savedRequests);
+ await say('cancelar cita');await say('cancelar borrador');
+ assert.doesNotMatch(JSON.stringify((await say('Equipo Bonaire')).replyMarkup),/Agenda del equipo|Solicitudes pendientes/);
+ console.log('PASS compact navigation: six buttons, grouped options, role protection, drafts unchanged and resume');
  console.log('PASS Telegram sector menus, customer/staff separation and appointment interruption without lost intake');
  console.log('PASS guest contact flow: explicit choice, no account, invalid number and repeat confirmation');
  console.log('PASS real Telegram decision journeys: business, household, supplier, identity gate, duplicate confirmation, cancellation and appointment');
