@@ -25,7 +25,7 @@
   }
   return {snapshot:await walk(snapshot),assets};
  }
- async function unpack(snapshot,load,onProgress=()=>{}){
+ async function unpack(snapshot,load,onProgress=(done,total)=>{}){
   const counts=new Map(),cache=new Map();let total=0,expanded=0;
   function collect(v,depth=0){
    if(depth>20)throw Error('Expediente demasiado profundo');
@@ -69,7 +69,7 @@
  }
  function createCache(){return {values:new Map(),bytes:0}}
  function remember(cache,hash,data){if(!cache||cache.values.has(hash))return;while(cache.values.size>=MAX_REFS||cache.bytes+data.length>MAX_TOTAL){const first=cache.values.keys().next().value;if(first===undefined)return;cache.bytes-=cache.values.get(first).length;cache.values.delete(first)}cache.values.set(hash,data);cache.bytes+=data.length}
- function transport(request,{cache=null,onProgress=()=>{}}={}){
+ function transport(request,{cache=null,onProgress=(done,total)=>{}}={}){
   return async(method,payload)=>{
    if(method==='REV'){const result=await request('GET','/manifest');if(typeof result?.rev!=='string')throw Error('Revisión inválida');return {rev:result.rev};}
    if(method==='GET'){
