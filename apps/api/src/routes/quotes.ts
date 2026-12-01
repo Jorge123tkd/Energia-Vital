@@ -192,15 +192,65 @@ quoteRoutes.post('/requests/:requestId/versions',async c=>{
     message:'Borrador interno creado. No es una oferta oficial.'},201);
 });
 
+
+const editableQuote=async(db:Env['DB'],id:string)=>db.prepare("SELECT q.request_id,q.version_no,q.status,q.updated_at FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id WHERE q.id=? AND r.status NOT IN ('cancelled','completed') AND NOT EXISTS(SELECT 1 FROM commercial_quote_versions v WHERE v.request_id=q.request_id AND v.version_no>q.version_no)").bind(id).first<{request_id:string;version_no:number;status:string;updated_at:string}>();
+quoteRoutes.patch('/:id/draft',async c=>{
+ const id=c.req.param('id');if(!validId(id))return c.json({error:'Cotización inválida.'},400);
+ const raw=await c.req.json().catch(()=>null);
+ if(!isObject(raw)||typeof raw.expected_updated_at!=='string'||raw.expected_updated_at.length>100)return c.json({error:'Actualiza el borrador antes de editar.'},400);
+ const {expected_updated_at,...body}=raw,parsed=validate(body);
+ if(parsed.error)return c.json({error:parsed.error},400);
+ const db=c.env.DB,prior=await editableQuote(db,id);
+ if(!prior||prior.status!=='draft'||prior.updated_at!==expected_updated_at||body.expected_latest_id!==id)return c.json({error:'El borrador cambió o ya no es editable.'},409);
+ const v=parsed.data!,actor=c.var.user!.user_id as string,now=new Date().toISOString();
+ try{
+  const result=await db.batch([
+   db.prepare("UPDATE commercial_quote_versions SET title=?,items_json=?,subtotal_cents=?,taxes_cents=?,freight_cents=?,discount_cents=?,total_cents=?,valid_until=?,delivery_terms=?,warranty_terms=?,payment_terms=?,stock_notes=?,tax_notes=?,freight_notes=?,internal_notes=?,updated_at=? WHERE id=? AND status='draft' AND updated_at=? AND EXISTS(SELECT 1 FROM requests r WHERE r.id=commercial_quote_versions.request_id AND r.status NOT IN ('cancelled','completed')) AND NOT EXISTS(SELECT 1 FROM commercial_quote_versions v WHERE v.request_id=commercial_quote_versions.request_id AND v.version_no>commercial_quote_versions.version_no)").bind(v.title,JSON.stringify(v.items),v.subtotal_cents,v.taxes_cents,v.freight_cents,v.discount_cents,v.total_cents,v.valid_until,v.delivery_terms,v.warranty_terms,v.payment_terms,v.stock_notes,v.tax_notes,v.freight_notes,v.internal_notes,now,id,expected_updated_at),
+   audit(db,actor,'quote_draft_updated',prior.request_id,id,{version_no:prior.version_no},now,{status:'draft',updated_at:now})
+  ]);
+  if(!result[0].meta.changes)return c.json({error:'El borrador cambió. Actualiza antes de guardar.'},409);
+ }catch(e){if(conflict(e))return c.json({error:'El presupuesto ya no se puede modificar.'},409);throw e}
+ return c.json({id,version_no:prior.version_no,status:'draft',message:'Cambios guardados en el mismo borrador.'});
+});
+quoteRoutes.post('/:id/delete-draft',requireAdminAuth,async c=>{
+ const id=c.req.param('id');if(!validId(id))return c.json({error:'Cotización inválida.'},400);
+ const body=await c.req.json().catch(()=>null);
+ if(!isObject(body)||typeof body.expected_updated_at!=='string')return c.json({error:'Confirma el borrador actual.'},400);
+ const db=c.env.DB,prior=await editableQuote(db,id);
+ if(!prior||prior.status!=='draft'||prior.updated_at!==body.expected_updated_at)return c.json({error:'El borrador cambió o ya no es editable.'},409);
+ const now=new Date().toISOString();
+ const where="id=? AND status='draft' AND updated_at=? AND EXISTS(SELECT 1 FROM requests r WHERE r.id=commercial_quote_versions.request_id AND r.status NOT IN ('cancelled','completed')) AND NOT EXISTS(SELECT 1 FROM commercial_quote_versions v WHERE v.request_id=commercial_quote_versions.request_id AND v.version_no>commercial_quote_versions.version_no)";
+ try{
+  const result=await db.batch([
+   db.prepare("INSERT INTO audit_logs(id,admin_user_id,action,entity_type,entity_id,details,created_at) SELECT ?,?,'quote_draft_deleted','quote',id,?,? FROM commercial_quote_versions WHERE "+where).bind(crypto.randomUUID(),c.var.user!.user_id,JSON.stringify({request_id:prior.request_id,version_no:prior.version_no}),now,id,prior.updated_at),
+   db.prepare("DELETE FROM commercial_quote_versions WHERE "+where).bind(id,prior.updated_at)
+  ]);
+  if(!result[1].meta.changes)return c.json({error:'El borrador cambió antes de eliminar.'},409);
+ }catch(e){if(conflict(e))return c.json({error:'No se elimina una cotización con documentos relacionados.'},409);throw e}
+ return c.json({deleted:true,message:'Borrador eliminado. Se conserva el historial comercial.'});
+});
+quoteRoutes.post('/:id/withdraw-review',requireAdminAuth,async c=>{
+ const id=c.req.param('id');if(!validId(id))return c.json({error:'Cotización inválida.'},400);
+ const body=await c.req.json().catch(()=>null);
+ const db=c.env.DB,prior=await editableQuote(db,id);
+ if(!isObject(body)||!prior||prior.status!=='in_review'||prior.updated_at!==body.expected_updated_at)return c.json({error:'La revisión cambió. Actualiza el expediente.'},409);
+ const now=new Date().toISOString(),actor=c.var.user!.user_id as string;
+ const result=await db.batch([
+  db.prepare("UPDATE commercial_quote_versions SET status='draft',updated_at=? WHERE id=? AND status='in_review' AND updated_at=? AND EXISTS(SELECT 1 FROM requests r WHERE r.id=commercial_quote_versions.request_id AND r.status NOT IN ('cancelled','completed'))").bind(now,id,prior.updated_at),
+  audit(db,actor,'quote_review_withdrawn',prior.request_id,id,{},now,{status:'draft',updated_at:now})
+ ]);
+ if(!result[0].meta.changes)return c.json({error:'La revisión cambió.'},409);
+ return c.json({status:'draft',message:'Revisión retirada. Puedes editar el mismo presupuesto.'});
+});
 quoteRoutes.patch('/:id/submit',async c=>{
   const id=c.req.param('id');
   if(!validId(id))return c.json({error:'Identificador inválido.'},400);
   const q=await c.env.DB.prepare(
-    'SELECT request_id,status,valid_until,delivery_terms,warranty_terms,'+
+    'SELECT request_id,status,updated_at,valid_until,delivery_terms,warranty_terms,'+
     'payment_terms,stock_notes,tax_notes,freight_notes,total_cents '+
     'FROM commercial_quote_versions WHERE id=?'
   ).bind(id).first<{
-    request_id:string;status:string;valid_until:string|null;
+    request_id:string;status:string;updated_at:string;valid_until:string|null;
     delivery_terms:string|null;warranty_terms:string|null;payment_terms:string|null;
     stock_notes:string|null;tax_notes:string|null;freight_notes:string|null;
     total_cents:number
@@ -214,8 +264,8 @@ quoteRoutes.patch('/:id/submit',async c=>{
   const now=new Date().toISOString(),actor=c.var.user!.user_id as string;
   const results=await c.env.DB.batch([
     c.env.DB.prepare(
-      "UPDATE commercial_quote_versions SET status='in_review',updated_at=? WHERE id=? AND status='draft'"
-    ).bind(now,id),
+      "UPDATE commercial_quote_versions SET status='in_review',updated_at=? WHERE id=? AND status='draft' AND updated_at=?"
+    ).bind(now,id,q.updated_at),
     audit(c.env.DB,actor,'quote_submitted_for_review',q.request_id,id,{},now,
       {status:'in_review',updated_at:now})
   ]);
@@ -235,8 +285,8 @@ quoteRoutes.patch('/:id/review',requireAdminAuth,async c=>{
      (body.decision==='reject'&&reason.trim().length<3))
     return c.json({error:'La revisión requiere un motivo válido (obligatorio al rechazar).'},400);
   const q=await c.env.DB.prepare(
-    "SELECT request_id,status,valid_until,total_cents FROM commercial_quote_versions WHERE id=?"
-  ).bind(id).first<{request_id:string;status:string;valid_until:string|null;total_cents:number}>();
+    "SELECT request_id,status,updated_at,valid_until,total_cents FROM commercial_quote_versions WHERE id=?"
+  ).bind(id).first<{request_id:string;status:string;updated_at:string;valid_until:string|null;total_cents:number}>();
   if(!q)return c.json({error:'Versión inexistente.'},404);
   if(q.status!=='in_review')return c.json({error:'La versión ya no está pendiente de revisión.'},409);
   if(body.decision==='approve'&&(!q.valid_until||q.valid_until<cubaToday()||q.total_cents<=0))
@@ -247,8 +297,8 @@ quoteRoutes.patch('/:id/review',requireAdminAuth,async c=>{
     const results=await c.env.DB.batch([
       c.env.DB.prepare(
         "UPDATE commercial_quote_versions SET status=?,reviewed_by=?,reviewed_at=?,review_reason=?,updated_at=? "+
-        "WHERE id=? AND status='in_review'"
-      ).bind(status,actor,now,reason.trim()||null,now,id),
+        "WHERE id=? AND status='in_review' AND updated_at=?"
+      ).bind(status,actor,now,reason.trim()||null,now,id,q.updated_at),
       audit(c.env.DB,actor,'quote_'+status,q.request_id,id,{decision:body.decision},now,
         {status,updated_at:now})
     ]);
