@@ -2,6 +2,7 @@
  import {onMount} from 'svelte';
  import {apiRequest} from '../lib/api';
  import DossierPanel from './DossierPanel.svelte';
+ import ResidentialMaterials from './ResidentialMaterials.svelte';
  let {token,projectId}:{token:string;projectId:string}=$props();
  type Entry={id:string;title:string;status:string;customer_type:string;customer_name?:string;phone?:string;location?:string;created_at:string};
  type Customer={id:string;name:string;phone?:string;is_active:number};
@@ -83,5 +84,6 @@
  <div class="grid gap-2 md:grid-cols-2"><label>Asunto<input required minlength="3" maxlength="180" bind:value={title}/></label><label>Tipo<select bind:value={kind}><option value="installation">Instalación</option><option value="maintenance">Mantenimiento</option><option value="repair">Reparación</option><option value="consultation">Consulta</option></select></label><label>Ubicación<input maxlength="500" bind:value={location}/></label><label>Presupuesto disponible (USD)<input inputmode="decimal" bind:value={budget} placeholder="Por declarar"/></label><label>Forma de pago prevista<input maxlength="160" bind:value={payment}/></label><label>Moneda prevista<input maxlength="30" bind:value={currency}/></label></div><label>Necesidad concreta<textarea required minlength="6" maxlength="3000" bind:value={description}></textarea></label>
  <p class="text-xs text-slate-600">No se crea una cuenta ficticia, ni se solicita anticipo o saldo en el primer contacto. Busca primero solicitudes y cuentas existentes.</p><button type="submit" disabled={saving||uncertain||!listConfirmed||busy} class="rounded bg-teal-800 text-white px-4 py-2">{saving?'Guardando…':'Crear solicitud'}</button></form>{/if}
 </section>
+{#if linked}{#key linked}<ResidentialMaterials {token} {projectId} {projectName} requestId={linked}/>{/key}{/if}
 {#if selected}{#key selected}<DossierPanel {token} requestId={selected} canReviewQuotes={true} onClose={()=>{selected=''}}/>{/key}{/if}
 <style>label{display:block;font-size:.875rem;font-weight:600}input,select,textarea{display:block;width:100%;border:1px solid #cbd5e1;border-radius:.5rem;padding:.5rem;font-weight:400}button:disabled{opacity:.5}</style>
