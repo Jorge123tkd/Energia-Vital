@@ -25,27 +25,27 @@ const phaseQuestion='Para el cálculo técnico, ¿qué tipo de instalación tien
 const originQuestion='¿De dónde vienen tus datos de consumo?\n\n1. Ya sumé las potencias de los equipos en vatios (W).\n2. Medí voltaje y amperios de las cargas encendidas.\n\nEl amperaje del breaker NO es el consumo. Responde 1 o 2.';
 const inverterQuestion='¿Ya tienes inversor solar? Responde «no» o «sí, marca y modelo». Si no sabes su modelo, escribe «sí». No te recomendaré conexiones serie/paralelo sin su ficha técnica y la de los paneles.';
 // Typical running power and use assumptions only; nameplate data takes precedence.
-const catalogue=[
-  {name:'Refrigerador',words:/\b(?:neveras?|refrigerador(?:es)?|refrigeradoras?|refris?|frigider(?:es)?|frigorificos?)\b/,watts:150,hours:8,duty:0.40,critical:true},
-  {name:'Congelador',words:/\b(?:congelador(?:es)?|congeladoras?|freezers?|freezeres?|freez(?:e)?r|freezer|frizer(?:es)?|friz(?:e)?r|arcones? congeladores?|exhibidor(?:es)? refrigerados?)\b/,watts:250,hours:10,duty:0.5,critical:true},
-  {name:'Televisor',words:/\b(?:televisor(?:es)?|televisiones?|tv|tvs|tele|teles|smart\s*tv)\b/,watts:90,hours:5,duty:1,critical:false},
-  {name:'Ventilador',words:/\b(?:ventilador(?:es)?|abanicos?|ventiladoras?)\b/,watts:65,hours:8,duty:1,critical:true},
+const catalogue:{name:string;words:RegExp;watts:number;hours:number;duty:number;critical:boolean;needsData?:boolean}[]=[
+  {name:'Refrigerador',words:/\b(?:neveras?|refrigerador(?:es)?|refrigeradoras?|refris?|frigider(?:es)?|frigorificos?|frigos?|fridges?|refrigerators?|frios?)\b/,watts:150,hours:8,duty:0.40,critical:true},
+  {name:'Congelador',words:/\b(?:congelador(?:es)?|congeladoras?|freezers?|freezeres?|frizer(?:es)?|friz(?:e)?r|arcones? congeladores?|deep\s*freezers?)\b/,watts:250,hours:10,duty:0.5,critical:true},
+  {name:'Televisor',words:/\b(?:televisor(?:es)?|televisiones?|tv|tvs|tele|teles|smart\s*tv|television\s+inteligente)\b/,watts:90,hours:5,duty:1,critical:false},
+  {name:'Ventilador',words:/\b(?:ventilador(?:es)?|abanicos?|ventiladoras?|fans?)\b/,watts:65,hours:8,duty:1,critical:true},
   {name:'Bombilla LED',words:/\b(?:bombillas?|bombillos?|luces|luz|focos?|lamparas?|luminarias?|leds?)\b/,watts:10,hours:5,duty:1,critical:true},
   {name:'Router',words:/\b(?:routers?|modems?|internet|wifi|wi-fi|onu|ont)\b/,watts:15,hours:10,duty:1,critical:true},
-  {name:'Aire acondicionado',words:/\b(?:aires?|airas?)\s+acondicionad[oa]s?\b|\b(?:mini\s*)?splits?\b|\bclimatizadores?\b|\bclimas?\b/,watts:1200,hours:5,duty:1,critical:false},
+  {name:'Aire acondicionado',words:/\b(?:aires?|airas?)\s+acondicionad[oa]s?\b|\b(?:mini[\s-]*)?splits?\b|\bclimas?\b|\b(?:aire|aires)\s+(?:inverter|de ventana|portatil(?:es)?)\b|\b(?:air\s*conditioners?|a\/c)\b|^(?:aires?|ac)$/,watts:1200,hours:5,duty:1,critical:false},
   {name:'Bomba de agua',words:/\b(?:bombas?|motor(?:es)?\s+de\s+agua|turbinas?\s+de\s+agua|hidroneumaticos?)\b/,watts:750,hours:1,duty:1,critical:false},
-  {name:'Computadora',words:/\b(?:computadoras?|ordenador(?:es)?|pcs?|computadores?|computadoras? de escritorio)\b/,watts:150,hours:6,duty:1,critical:false},
-  {name:'Lavadora',words:/\b(?:lavadoras?|lavarropas?|lavadoras? de ropa)\b/,watts:600,hours:1,duty:1,critical:false},
-  {name:'Microondas',words:/\bmicroondas?\b/,watts:1200,hours:0.4,duty:1,critical:false},
-  {name:'Laptop',words:/\b(?:laptops?|portatiles?|notebooks?)\b/,watts:65,hours:6,duty:1,critical:false},
-  {name:'Arrocera',words:/\b(?:arroceras?|ollas?\s+arroceras?|rice\s*cookers?)\b/,watts:700,hours:0.8,duty:1,critical:false},
-  {name:'Olla eléctrica a presión',words:/\b(?:ollas?\s+reinas?|ollas?\s+de\s+presion\s+electricas?|ollas?\s+electricas?|multicocinas?)\b/,watts:1000,hours:1,duty:1,critical:false},
-  {name:'Cocina eléctrica',words:/\b(?:cocinas?\s+electricas?|hornillas?|anafes?|parrillas?\s+electricas?|placas?\s+de\s+induccion|fogones?\s+electricos?)\b/,watts:1800,hours:1,duty:1,critical:false},
+  {name:'Computadora',words:/\b(?:computadoras?|ordenador(?:es)?|pcs?|computadores?|desktop(?:s)?|torres?\s+de\s+pc)\b/,watts:150,hours:6,duty:1,critical:false},
+  {name:'Lavadora',words:/\b(?:lavadoras?|lavarropas?|washing\s*machines?)\b/,watts:600,hours:1,duty:1,critical:false},
+  {name:'Microondas',words:/\b(?:micro[\s-]*ondas?|micro[\s-]*waves?|microwaves?)\b/,watts:1200,hours:0.4,duty:1,critical:false},
+  {name:'Laptop',words:/\b(?:laptops?|portatiles?|notebooks?|macbooks?|computadoras?\s+portatiles?)\b/,watts:65,hours:6,duty:1,critical:false},
+  {name:'Arrocera',words:/\b(?:arroceras?|ollas?\s+arroceras?|rice[\s-]*cookers?)\b/,watts:700,hours:0.8,duty:1,critical:false},
+  {name:'Olla eléctrica a presión',words:/\b(?:ollas?\s+reinas?|ollas?\s+de\s+presion\s+electricas?|ollas?\s+electricas?|ollas?\s+multiproposito|multicocinas?|multi[\s-]*cookers?|instant\s*pot)\b/,watts:1000,hours:1,duty:1,critical:false},
+  {name:'Cocina eléctrica',words:/\b(?:cocinas?\s+electricas?|hornillas?|anafes?|parrillas?\s+electricas?|fogones?\s+electricos?|electric\s+cooktops?)\b/,watts:1800,hours:1,duty:1,critical:false},
   {name:'Horno eléctrico',words:/\b(?:hornos?\s+electricos?|hornitos?)\b/,watts:1800,hours:0.7,duty:1,critical:false},
-  {name:'Freidora de aire',words:/\b(?:freidoras?\s+de\s+aire|air\s*fryers?)\b/,watts:1500,hours:0.5,duty:1,critical:false},
-  {name:'Cafetera',words:/\bcafeteras?\b/,watts:800,hours:0.25,duty:1,critical:false},
-  {name:'Hervidor eléctrico',words:/\b(?:hervidor(?:es)?|teteras?\s+electricas?|calentadores?\s+de\s+agua)\b/,watts:1500,hours:0.3,duty:1,critical:false},
-  {name:'Licuadora',words:/\b(?:licuadoras?|batidoras?|batidor(?:es)?)\b/,watts:400,hours:0.2,duty:1,critical:false},
+  {name:'Freidora de aire',words:/\b(?:freidoras?\s+de\s+aire|freidoras?\s+sin\s+aceite|air[\s-]*fryers?)\b/,watts:1500,hours:0.5,duty:1,critical:false},
+  {name:'Cafetera',words:/\b(?:cafeteras?|coffee\s*makers?|maquinas?\s+de\s+(?:cafe|espresso)|cafeteras?\s+expreso)\b/,watts:800,hours:0.25,duty:1,critical:false},
+  {name:'Hervidor eléctrico',words:/\b(?:hervidor(?:es)?|teteras?\s+electricas?|kettles?|electric\s+kettles?)\b/,watts:1500,hours:0.3,duty:1,critical:false},
+  {name:'Licuadora',words:/\b(?:licuadoras?|batidoras?|batidor(?:es)?|blenders?|nutribullets?)\b/,watts:400,hours:0.2,duty:1,critical:false},
   {name:'Plancha de ropa',words:/\bplanchas?(?:\s+de\s+ropa)?\b/,watts:1200,hours:0.5,duty:1,critical:false},
   {name:'Secadora de ropa',words:/\b(?:secadoras?\s+de\s+ropa|secadoras?)\b(?!\s+de\s+pelo)/,watts:2000,hours:1,duty:1,critical:false},
   {name:'Secador de pelo',words:/\b(?:secador(?:es)?|secadoras?)\s+de\s+(?:pelo|cabello)\b/,watts:1500,hours:0.2,duty:1,critical:false},
@@ -56,13 +56,33 @@ const catalogue=[
   {name:'Cámara de seguridad',words:/\b(?:camaras?\s+de\s+(?:seguridad|vigilancia)|cctv)\b/,watts:10,hours:24,duty:1,critical:true},
   {name:'Grabador de vigilancia',words:/\b(?:dvrs?|nvrs?|grabadores?\s+de\s+vigilancia)\b/,watts:30,hours:24,duty:1,critical:true},
   {name:'Equipo de sonido',words:/\b(?:equipos?\s+de\s+sonido|bocinas?|altavoces?|radios?)\b/,watts:80,hours:4,duty:1,critical:false},
-  {name:'Decodificador de TV',words:/\b(?:cajitas?|decodificadores?|receptores?\s+digitales?)\b/,watts:15,hours:5,duty:1,critical:false},
+  {name:'Decodificador de TV',words:/\b(?:cajitas?|decodificadores?|receptores?\s+digitales?|tv[\s-]*box(?:es)?|android\s+box(?:es)?|fire\s*tv\s*stick|roku|chromecast)\b/,watts:15,hours:5,duty:1,critical:false},
   {name:'Aspiradora',words:/\baspiradoras?\b/,watts:1000,hours:0.5,duty:1,critical:false},
   {name:'Dispensador de agua',words:/\b(?:dispensadores?\s+de\s+agua|bebederos?)\b/,watts:150,hours:8,duty:0.5,critical:false},
-  {name:'Enfriador de bebidas',words:/\b(?:enfriadores?\s+de\s+bebidas|vitrinas?\s+refrigeradas?|botelleros?)\b/,watts:300,hours:10,duty:0.5,critical:true},
+  {name:'Enfriador de bebidas',words:/\b(?:enfriadores?\s+de\s+bebidas|vitrinas?\s+refrigeradas?|botelleros?|exhibidor(?:es)?(?:\s+refrigerados?)?|exhibidoras?)\b/,watts:300,hours:10,duty:0.5,critical:true},
   {name:'Caja registradora',words:/\b(?:cajas?\s+registradoras?|terminales?\s+de\s+venta|tpv|pos)\b/,watts:50,hours:8,duty:1,critical:false},
   {name:'Compresor',words:/\bcompresor(?:es)?\b/,watts:1200,hours:1,duty:1,critical:false},
   {name:'Purificador de agua',words:/\b(?:purificadores?|filtros?)\s+de\s+agua\b/,watts:40,hours:4,duty:1,critical:false},
+  {name:"Cocina de inducción",words:/\b(?:induccion|induction\s*cooktops?)\b/,watts:1800,hours:1,duty:1,critical:false},
+  {name:"Cocina vitrocerámica",words:/\b(?:vitroceramicas?|ceramic\s*cooktops?)\b/,watts:1800,hours:1,duty:1,critical:false},
+  {name:"Robot aspirador",words:/\b(?:robots?\s+aspirador(?:es|as)?|aspiradoras?\s+robots?|roomba|roborock|robot\s+vacuum)\b/,watts:50,hours:2,duty:1,critical:false},
+  {name:"Lavavajillas",words:/\b(?:lava[\s-]*vajillas?|lavaplatos?|dishwashers?)\b/,watts:1500,hours:1,duty:1,critical:false},
+  {name:"Consola de videojuegos",words:/\b(?:consolas?(?:\s+de\s+videojuegos)?|play\s*station|ps[345]|xbox|nintendo\s+switch)\b/,watts:150,hours:3,duty:1,critical:false},
+  {name:"Internet satelital",words:/\b(?:starlink|antenas?\s+satelitales?|internet\s+satelital)\b/,watts:75,hours:12,duty:1,critical:true},
+  {name:"Iluminación inteligente",words:/\b(?:bombillos?|luces|lamparas?)\s+(?:inteligentes?|smart)\b/,watts:10,hours:5,duty:1,critical:true},
+  {name:"Altavoz inteligente",words:/\b(?:alexa|echo\s*dot|google\s*home|homepod|altavoces?\s+inteligentes?)\b/,watts:10,hours:12,duty:1,critical:false},
+  {name:"Proyector",words:/\b(?:proyector(?:es)?|data\s*shows?|projectors?)\b/,watts:250,hours:3,duty:1,critical:false},
+  {name:"Deshumidificador",words:/\b(?:deshumidificador(?:es)?|dehumidifiers?)\b/,watts:350,hours:6,duty:1,critical:false},
+  {name:"Enfriador evaporativo",words:/\b(?:climatizadores?\s+evaporativos?|enfriadores?\s+de\s+aire|air\s*coolers?)\b/,watts:80,hours:6,duty:1,critical:false},
+  {name:"Ventilador recargable",words:/\b(?:ventilador(?:es)?|abanicos?|fans?)\s+recargables?\b/,watts:30,hours:4,duty:1,critical:false},
+  {name:"Cargador de moto eléctrica",words:/\b(?:cargadores?\s+(?:de|para)\s+(?:motos?|motorinas?|bicicletas?|scooters?)\s*(?:electric[oa]s?)?|motorinas?|motos?\s+electricas?|e[\s-]*bikes?)\b/,watts:0,hours:0,duty:1,critical:false,needsData:true},
+  {name:"Cargador de vehículo eléctrico",words:/\b(?:cargadores?\s+(?:de|para)\s+(?:autos?|carros?|vehiculos?|coches?)\s+electricos?|wallbox|evse|autos?\s+electricos?|carros?\s+electricos?)\b/,watts:0,hours:0,duty:1,critical:false,needsData:true},
+  {name:"Calentador eléctrico de agua",words:/\b(?:calentadores?\s+(?:electricos?|de\s+agua)|termos?\s+electricos?|water\s*heaters?)\b/,watts:0,hours:0,duty:1,critical:false,needsData:true},
+  {name:"Servidor informático",words:/\b(?:servidor(?:es)?|nas|server(?:s)?)\b/,watts:0,hours:0,duty:1,critical:false,needsData:true},
+  {name:"Equipo de soldadura",words:/\b(?:soldadoras?|maquinas?\s+de\s+soldar|welder(?:s)?)\b/,watts:0,hours:0,duty:1,critical:false,needsData:true},
+  {name:"Máquina de hielo",words:/\b(?:maquinas?\s+de\s+hielo|fabricadores?\s+de\s+hielo|ice\s*makers?)\b/,watts:0,hours:0,duty:1,critical:false,needsData:true},
+  {name:"Máquina de coser",words:/\b(?:maquinas?\s+de\s+coser|sewing\s*machines?)\b/,watts:100,hours:3,duty:1,critical:false},
+  {name:"Equipo médico",words:/\b(?:concentradores?\s+de\s+oxigeno|cpap|bipap|equipos?\s+medicos?)\b/,watts:0,hours:0,duty:1,critical:true,needsData:true},
 ];
 const countWords:Record<string,number>={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,veinte:20};
 function loadQuantity(part:string):{units:number;rest:string;explicit:boolean}{
@@ -72,23 +92,30 @@ function loadQuantity(part:string):{units:number;rest:string;explicit:boolean}{
 function parseLoadChunk(input:string):SimpleLoad|null{
  const part=normalize(input);
  const count=loadQuantity(part),units=count.units;
+ if(/\b(?:y|ademas de|junto con)\b/.test(count.rest))return null;
  if(!Number.isInteger(units)||units<1||units>100)return null;
  let rest=count.rest;
  // Unknown equipment can be entered deliberately with measured/nameplate power
  // and daily hours; no generic invented wattage or automatic critical status.
  const custom=/^equipo\s*:\s*(.+)$/.exec(rest);
- const known=custom?[]:catalogue.filter(x=>x.words.test(rest));
+ const matches=custom?[]:catalogue.filter(x=>x.words.test(rest));
+ // Resolve only known synonym overlaps, not unrelated appliances in one chunk.
+ const overlap:Record<string,string[]>={'Cocina de inducción':['Cocina eléctrica'],'Cocina vitrocerámica':['Cocina eléctrica'],'Robot aspirador':['Aspiradora'],'Internet satelital':['Router'],'Iluminación inteligente':['Bombilla LED'],'Altavoz inteligente':['Equipo de sonido'],'Enfriador evaporativo':['Aire acondicionado'],'Ventilador recargable':['Ventilador'],'Decodificador de TV':['Televisor'],'Laptop':['Computadora'],'Calentador eléctrico de agua':['Ducha eléctrica']};
+ const known=matches.filter(x=>!matches.some(y=>y!==x&&overlap[y.name]?.includes(x.name)));
  if(!custom&&known.length!==1)return null;
  const powerMatches=[...rest.matchAll(/\b(\d+(?:\.\d{1,2})?)\s*(kw|w|vatios?|kilovatios?)\b/g)];
  const hourMatches=[...rest.matchAll(/\b(\d+(?:\.\d{1,2})?)\s*(?:h|horas?)\b/g)];
  if(powerMatches.length>1||hourMatches.length>1)return null;
  const power=powerMatches[0],hours=hourMatches[0];
- if(custom&&(!power||!hours))return null;
+ if((custom||known[0]?.needsData)&&(!power||!hours))return null;
+ // Gas equipment, model numbers and thermal ratings are not electrical input.
+ if(!custom&&/\b(?:gas|queroseno|diesel|gasolina)\b/.test(rest))return null;
  if(units>1&&power&&!/\b(?:cada|por equipo|por unidad)\b/.test(rest))return null;
  const watts=power?Number(power[1])*(/^(?:kw|kilovatios?)$/.test(power[2])?1000:1):known[0].watts;
  const dailyHours=hours?Number(hours[1]):known[0].hours;
  if(power)rest=rest.replace(power[0],'');
  if(hours)rest=rest.replace(hours[0],'');
+ if(known[0]?.name==='Consola de videojuegos')rest=rest.replace(/\bps[345]\b/g,'');
  if(/\b(?:y|ademas de|junto con)\b/.test(rest)||/\d/.test(rest)||!valid(watts,1,25000)||!valid(dailyHours,.1,24))return null;
  if(custom){
   const name=rest.replace(/^equipo\s*:\s*/,'').replace(/\b(?:cada uno|cada una|por equipo|por unidad|al dia|diarias?|de)\b/g,' ').replace(/\s+/g,' ').trim();
@@ -118,7 +145,7 @@ function pendingLoadPrompt(s:SolarState):string{
  return 'No reconocí estos equipos o sus datos: '+pending.join('; ')+'.'+
   (loads.length?'\n\nYa guardé: '+loadSummary(loads)+'.':'')+
   '\n\nCorrige únicamente el primero pendiente: «'+pending[0]+'». Conservaremos todos los demás equipos y te pediré el siguiente si falta alguno.'+
-  '\nSi es un aparato especial, usa «equipo: nombre 500 W 3 h» (potencia real y horas diarias); para varias unidades indica la cantidad y «cada uno». No adivinaremos su consumo.'+
+  '\nSi es un aparato especial, usa «equipo: nombre 500 W 3 h» (potencia real y horas diarias); para varias unidades indica la cantidad y «cada uno». No adivinaremos su consumo. Para cargadores de vehículos, calentadores de agua, servidores, soldadoras o equipos médicos necesitamos vatios eléctricos reales y horas de uso. BTU, toneladas y potencia de salida del microondas no equivalen al consumo eléctrico.'+
   '\nPara sustituir toda la lista, escribe «lista completa:» seguido de todos los aparatos.';
 }
 function finishLoadCollection(s:SolarState,loads:SimpleLoad[]):StepResult{
