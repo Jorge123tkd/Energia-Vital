@@ -134,3 +134,38 @@ assert.notEqual(generateResponse('Necesito asesoramiento solar',ctx,commercialHi
 assert.match(generateResponse('Cancelar',ctx,commercialHistory).text,/dejamos la propuesta/i);
 assert.match(buildSystemPrompt(ctx),/No preguntes el tipo de cliente/);
 console.log('PASS commercial proposals: suppliers, promotion, distribution, partnerships, follow-up and advice separation');
+
+const {catalogMatches,catalogSearchQuery}=load('assistant-engine.ts');
+const items=[
+ {name:'Inversor Marca A 5 kW 48 V',brand:'Marca A',model:'AX5000',price:400,currency:'USD',stock_status:'on_order'},
+ {name:'Inversor Marca B 3 kW 24 V',brand:'Marca B',model:'BX3000',price:300,currency:'USD',stock_status:'in_stock'},
+ {name:'Batería Marca A 5 kWh 48 V',brand:'Marca A',price:600,currency:'USD',stock_status:'in_stock'}
+];
+assert.deepEqual(catalogMatches('Precio inversor 5000 W 48 V',items).map(x=>x.model),['AX5000']);
+assert.equal(catalogMatches('Precio inversor 6 kW',items).length,0);
+assert.equal(catalogMatches('Precio batería 5 kWh',items).length,1);
+assert.equal(catalogMatches('Precio AX5000',items).length,1);
+assert.match(catalogSearchQuery('y 5 kW',[{role:'user',content:'Precio inversores'}]),/inversor/);
+assert.doesNotMatch(generateResponse('Precio inversor 6 kW',{...ctx,products:items}).text,/Marca A|Marca B/);
+const {solarTechnicalReply}=load('solar-guidance.ts');
+assert.match(solarTechnicalReply('¿Cuánta autonomía da una batería de 10 kWh con una carga de 500 W?'),/14\.40 horas/);
+assert.match(solarTechnicalReply('¿Puedo conectar paneles en serie a mi inversor?'),/MPPT/);
+assert.equal(parseLoads('Nevera 150 W')[0].units,1);
+assert.equal(parseLoads('2 aires acondicionados de 1200 W cada uno')[0].watts,1200);
+assert.equal(parseLoads('2 aires acondicionados de 1200 W').length,0);
+assert.equal(parseLoads('1000 ventiladores').length,0);
+assert.equal(advanceSolarGuidance('2,5 kW',{stage:'power'}).state.watts,2500);
+const {advanceDiagnostic,diagnosticSummary,electricalSafetyReply}=load('service-diagnostics.ts');
+let diag=advanceDiagnostic('diagnosticar avería',null);
+assert.equal(diag.draft.stage,'equipment');
+diag=advanceDiagnostic('inversor',diag.draft);
+diag=advanceDiagnostic('no sé',diag.draft);
+assert.equal(diag.draft.model,'No identificado');
+diag=advanceDiagnostic('no enciende',diag.draft);
+assert.equal(diag.draft.stage,'review');
+assert.match(diagnosticSummary(diag.draft),/no enciende/);
+assert.match(advanceDiagnostic('corregir modelo: Modelo QA',diag.draft).reply,/Modelo QA/);
+assert.equal(advanceDiagnostic('cancelar diagnóstico',diag.draft).draft,null);
+assert.match(electricalSafetyReply('Mi inversor tiene chispas'),/no manipules/i);
+assert.equal(advanceDiagnostic('¿qué productos venden?',null),null);
+console.log('PASS shared catalog exact capacities and model, technical estimates, measured loads, diagnostic interview and electrical safety');
