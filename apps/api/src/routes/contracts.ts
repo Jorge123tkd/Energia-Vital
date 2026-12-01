@@ -22,13 +22,13 @@ async function readBody(req:Request,limit:number){
  try{let length=0,raw='';const decoder=new TextDecoder();for(;;){const part=await reader.read();if(part.done)break;length+=part.value.byteLength;if(length>limit){await reader.cancel();return null}raw+=decoder.decode(part.value,{stream:true})}const b=JSON.parse(raw+decoder.decode());return b&&typeof b==='object'&&!Array.isArray(b)?b:null}catch{return null}finally{reader.releaseLock()}
 }
 const conflict=(e:unknown)=>/constraint|service_contract_/i.test(String(e));
-const baseQuote="SELECT q.id,q.request_id,q.title,q.version_no,q.currency,q.items_json,q.subtotal_cents,q.taxes_cents,q.freight_cents,q.discount_cents,q.total_cents,q.valid_until,q.stock_notes,q.payment_terms,q.delivery_terms,q.warranty_terms,r.location,r.status AS request_status,d.decided_at FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id JOIN commercial_quote_decisions d ON d.quote_id=q.id WHERE q.id=? AND d.decision='accept' AND q.status='approved_internal'";
+const baseQuote="SELECT q.id,q.request_id,q.title,q.version_no,q.currency,q.items_json,q.subtotal_cents,q.taxes_cents,q.freight_cents,q.discount_cents,q.total_cents,q.valid_until,q.stock_notes,q.payment_terms,q.delivery_terms,q.warranty_terms,r.location,r.title AS request_title,r.description AS request_description,r.customer_id,cu.name AS customer_name,r.status AS request_status,d.decided_at,d.decision AS customer_decision FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id LEFT JOIN customers cu ON cu.id=r.customer_id LEFT JOIN commercial_quote_decisions d ON d.quote_id=q.id WHERE q.id=? AND q.status='approved_internal'";
 const read=async(env:Env,id:string)=>{
- const draft=await env.DB.prepare('SELECT quote_id,revision,reference,body_json,created_at FROM service_contract_drafts WHERE quote_id=? ORDER BY revision DESC LIMIT 1').bind(id).first<{quote_id:string;revision:number;reference:string;body_json:string;created_at:string}>();
+ const draft=await env.DB.prepare('SELECT quote_id,revision,reference,body_json,created_at,updated_at FROM service_contract_drafts WHERE quote_id=? ORDER BY revision DESC LIMIT 1').bind(id).first<{quote_id:string;revision:number;reference:string;body_json:string;created_at:string;updated_at:string|null}>();
  const approved=await env.DB.prepare('SELECT revision,review_note,approved_at,approved_cuba_date FROM service_contract_approvals WHERE quote_id=?').bind(id).first<{revision:number;review_note:string;approved_at:string;approved_cuba_date:string}>();
  const signed=await env.DB.prepare('SELECT signed_on,evidence_note,filename,sha256,size_bytes,recorded_at FROM service_contract_signatures WHERE quote_id=?').bind(id).first();
  const issued=approved?await env.DB.prepare("SELECT d.id,d.filename,d.created_at,n.created_at AS notified_at FROM request_documents d JOIN commercial_quote_versions q ON q.request_id=d.request_id JOIN requests r ON r.id=q.request_id AND r.customer_id=d.customer_id LEFT JOIN notifications n ON n.id='notice-'||d.id AND n.user_id=d.customer_id AND n.user_type='customer' WHERE q.id=? AND d.id=? AND d.direction='staff'").bind(id,'contract-issued-'+id+'-r'+approved.revision).first():null;
- return {issued,draft:draft?{quote_id:draft.quote_id,revision:draft.revision,reference:draft.reference,created_at:draft.created_at,terms:JSON.parse(draft.body_json)}:null,approved,signed};
+ return {issued,draft:draft?{quote_id:draft.quote_id,revision:draft.revision,reference:draft.reference,created_at:draft.created_at,updated_at:draft.updated_at,edit_token:draft.updated_at||draft.created_at,terms:JSON.parse(draft.body_json)}:null,approved,signed};
 };
 // Use the existing project proof and unique project/request link for every client type.
 contractRoutes.post('/project/:id/link',c=>linkStudioProject(c));
@@ -70,28 +70,55 @@ contractRoutes.get('/project/:id',async c=>{
 contractRoutes.get('/:id',async c=>{
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const q=await c.env.DB.prepare(baseQuote).bind(quoteId).first<{items_json:string;[key:string]:unknown}>();
- if(!q)return c.json({error:'Se requiere una propuesta aceptada.'},409);
- const {items_json,...quote}=q;return c.json({quote:{...quote,items:JSON.parse(items_json)},...await read(c.env,quoteId)});
+ if(!q)return c.json({error:'Se requiere una cotización aprobada internamente.'},409);
+ const {items_json,request_description,...quote}=q;
+ const manualName=typeof request_description==='string'&&/^\[Contacto (?:directo desde EV Pro Studio|por WhatsApp) - sin cuenta\]/.test(request_description)?request_description.match(/^Nombre: ([^\r\n]{1,120})/m)?.[1]:'';
+ return c.json({quote:{...quote,customer_name:q.customer_name||manualName||'',items:JSON.parse(items_json)},today:cubaToday(),...await read(c.env,quoteId)});
 });
 contractRoutes.post('/:id',async c=>{
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const b=await readBody(c.req.raw,16000);
- if(!b||Object.keys(b).sort().join(',')!==[...fields,'reference','expected_revision'].sort().join(',')||!Number.isSafeInteger(b.expected_revision)||b.expected_revision<0||b.expected_revision>=1000000||!str(b.reference,3,80)||!fields.every(k=>str(b[k],3,k==='supplier'||k==='customer'?500:1200)))return c.json({error:'Completa identificación de las partes, alcance y condiciones del contrato.'},400);
+ if(!b||Object.keys(b).some(k=>![...fields,'reference','expected_revision','expected_edit_token','subject','document_date'].includes(k as any))||!Number.isSafeInteger(b.expected_revision)||b.expected_revision<0||b.expected_revision>=1000000||!str(b.reference,3,80)||!fields.every(k=>str(b[k],3,k==='supplier'||k==='customer'?500:1200))||(b.subject!==undefined&&!str(b.subject,3,180))||(b.document_date!==undefined&&!validCubanWorkDate(b.document_date)))return c.json({error:'Completa identificación de las partes, asunto, fecha, alcance y condiciones del contrato.'},400);
  const terms=Object.fromEntries(fields.map(k=>[k,b[k].trim()]));
- const body=JSON.stringify(terms),reference=b.reference.trim(),actor=c.var.user!.user_id;
- const prior=await read(c.env,quoteId);if(prior.draft&&prior.draft.reference===reference&&JSON.stringify(prior.draft.terms)===body)return c.json(prior);
- if(prior.approved||(prior.draft?.revision||0)!==b.expected_revision||(prior.draft&&prior.draft.reference!==reference))return c.json({error:'Revisión desactualizada, referencia modificada o contrato ya aprobado.'},409);
- try{await c.env.DB.prepare('INSERT INTO service_contract_drafts(quote_id,revision,reference,body_json,created_by,created_at) VALUES(?,?,?,?,?,?)').bind(quoteId,b.expected_revision+1,reference,body,actor,new Date().toISOString()).run()}catch(e){if(conflict(e))return c.json({error:'No se pudo crear: propuesta no aceptada, referencia repetida o expediente cerrado.'},409);throw e}
- return c.json(await read(c.env,quoteId),201);
+ if(b.subject!==undefined)terms.subject=b.subject.trim();
+ if(b.document_date!==undefined)terms.document_date=b.document_date;
+ const body=JSON.stringify(terms),reference=b.reference.trim(),actor=c.var.user!.user_id,now=new Date().toISOString();
+ const prior=await read(c.env,quoteId);
+ if(prior.approved)return c.json({error:'El contrato aprobado se conserva sin cambios.'},409);
+ if(prior.draft&&prior.draft.reference===reference&&JSON.stringify(prior.draft.terms)===body)return c.json(prior);
+ if((prior.draft?.revision||0)!==b.expected_revision||(prior.draft&&prior.draft.edit_token!==b.expected_edit_token))return c.json({error:'Borrador desactualizado. Recarga el contrato antes de guardar.'},409);
+ try{
+  if(prior.draft){
+   const result=await c.env.DB.prepare("UPDATE service_contract_drafts SET reference=?,body_json=?,updated_at=? WHERE quote_id=? AND revision=? AND COALESCE(updated_at,created_at)=? AND NOT EXISTS(SELECT 1 FROM service_contract_approvals WHERE quote_id=?)").bind(reference,body,now,quoteId,b.expected_revision,b.expected_edit_token,quoteId).run();
+   if(!result.meta.changes)return c.json({error:'El borrador cambió. Recarga el contrato.'},409);
+  }else await c.env.DB.prepare('INSERT INTO service_contract_drafts(quote_id,revision,reference,body_json,created_by,created_at) VALUES(?,?,?,?,?,?)').bind(quoteId,1,reference,body,actor,now).run();
+ }catch(e){if(conflict(e))return c.json({error:'No se pudo guardar: presupuesto no apto, referencia repetida o expediente cerrado.'},409);throw e}
+ return c.json(await read(c.env,quoteId),prior.draft?200:201);
+});
+contractRoutes.post('/:id/delete-draft',async c=>{
+ const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
+ const b=await readBody(c.req.raw,2048);
+ if(!b||!Number.isSafeInteger(b.revision)||!str(b.expected_edit_token,1,100))return c.json({error:'Confirma el borrador que deseas eliminar.'},400);
+ const prior=await read(c.env,quoteId);
+ if(!prior.draft||prior.approved||prior.draft.revision!==b.revision||prior.draft.edit_token!==b.expected_edit_token)return c.json({error:'El borrador cambió o está aprobado.'},409);
+ const db=c.env.DB,now=new Date().toISOString();
+ try{
+  const results=await db.batch([
+   db.prepare("INSERT INTO audit_logs(id,admin_user_id,action,entity_type,entity_id,details,created_at) SELECT ?,?,'contract_draft_deleted','quote',?,?,? WHERE EXISTS(SELECT 1 FROM service_contract_drafts WHERE quote_id=? AND revision=? AND COALESCE(updated_at,created_at)=?) AND NOT EXISTS(SELECT 1 FROM service_contract_approvals WHERE quote_id=?)").bind(crypto.randomUUID(),c.var.user!.user_id,quoteId,JSON.stringify({reference:prior.draft.reference,revision:b.revision}),now,quoteId,b.revision,b.expected_edit_token,quoteId),
+   db.prepare("WITH allowed AS MATERIALIZED (SELECT quote_id FROM service_contract_drafts WHERE quote_id=? AND revision=? AND COALESCE(updated_at,created_at)=? AND NOT EXISTS(SELECT 1 FROM service_contract_approvals WHERE quote_id=?)) DELETE FROM service_contract_drafts WHERE quote_id IN (SELECT quote_id FROM allowed)").bind(quoteId,b.revision,b.expected_edit_token,quoteId)
+  ]);
+  if(!results[1].meta.changes)return c.json({error:'No se confirmó la eliminación del borrador.'},409);
+ }catch(e){if(conflict(e))return c.json({error:'No se puede eliminar un contrato aprobado o relacionado con documentos históricos.'},409);throw e}
+ return c.json({deleted:true,message:'Borrador eliminado. El presupuesto y los documentos aprobados se conservan.'});
 });
 contractRoutes.post('/:id/approve',async c=>{
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const b=await readBody(c.req.raw,8192);
- if(!b||Object.keys(b).sort().join(',')!=='review_note,reviewed,revision'||b.reviewed!==true||!Number.isSafeInteger(b.revision)||!str(b.review_note,15,900))return c.json({error:'Confirma la revisión jurídica y administrativa del contenido.'},400);
+ if(!b||Object.keys(b).some(k=>!['review_note','reviewed','revision','expected_edit_token'].includes(k))||b.reviewed!==true||!Number.isSafeInteger(b.revision)||!str(b.review_note,15,900))return c.json({error:'Confirma la revisión jurídica y administrativa del contenido.'},400);
  const old=await read(c.env,quoteId);
  if(old.approved)return old.approved.revision===b.revision&&old.approved.review_note===b.review_note.trim()?c.json(old):c.json({error:'Ya existe una aprobación.'},409);
- if(old.draft?.revision!==b.revision)return c.json({error:'Revisa la última versión del borrador.'},409);
- try{await c.env.DB.prepare('INSERT INTO service_contract_approvals(quote_id,revision,review_note,approved_by,approved_at,approved_cuba_date) VALUES(?,?,?,?,?,?)').bind(quoteId,b.revision,b.review_note.trim(),c.var.user!.user_id,new Date().toISOString(),cubaToday()).run()}catch(e){if(conflict(e))return c.json({error:'No se pudo aprobar la revisión actual.'},409);throw e}
+ if(old.draft?.revision!==b.revision||(old.draft.updated_at&&old.draft.edit_token!==b.expected_edit_token))return c.json({error:'Revisa la última versión del borrador.'},409);
+ try{const result=await c.env.DB.prepare('INSERT INTO service_contract_approvals(quote_id,revision,review_note,approved_by,approved_at,approved_cuba_date) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM service_contract_drafts WHERE quote_id=? AND revision=? AND COALESCE(updated_at,created_at)=?)').bind(quoteId,b.revision,b.review_note.trim(),c.var.user!.user_id,new Date().toISOString(),cubaToday(),quoteId,b.revision,old.draft.edit_token).run();if(!result.meta.changes)return c.json({error:'El borrador cambió antes de aprobar.'},409)}catch(e){if(conflict(e))return c.json({error:'No se pudo aprobar la revisión actual.'},409);throw e}
  return c.json(await read(c.env,quoteId),201);
 });
 contractRoutes.post('/:id/signed',async c=>{
@@ -99,6 +126,7 @@ contractRoutes.post('/:id/signed',async c=>{
  const b=await readBody(c.req.raw,Math.ceil(maxDocumentBytes/3)*4+4096);
  if(!b||Object.keys(b).sort().join(',')!=='evidence,filename,pdf,reviewed,signed_on'||b.reviewed!==true||!validCubanWorkDate(b.signed_on)||b.signed_on>cubaToday()||!str(b.evidence,15,900)||!str(b.filename,5,120)||typeof b.pdf!=='string'||b.pdf.length>Math.ceil(maxDocumentBytes/3)*4)return c.json({error:'Adjunta el PDF firmado y confirma la comprobación presencial/documental.'},400);
  const old=await read(c.env,quoteId);if(!old.draft||!old.approved)return c.json({error:'Primero genera y aprueba el contrato para firma.'},409);
+ if(!await c.env.DB.prepare("SELECT quote_id FROM commercial_quote_decisions WHERE quote_id=? AND decision='accept'").bind(quoteId).first())return c.json({error:'Registra primero la aceptación real de la cotización. No se registra la firma antes de la aceptación.'},409);
  let bytes:Uint8Array;try{bytes=Uint8Array.from(atob(b.pdf),s=>s.charCodeAt(0))}catch{return c.json({error:'PDF inválido'},400)}
  const format=documentFormat(b.filename,bytes);if(format?.contentType!=='application/pdf')return c.json({error:'Solo PDF de hasta 8 MB.'},400);
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -125,7 +153,7 @@ contractRoutes.post('/:id/send',async c=>{
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const b=await readBody(c.req.raw,Math.ceil(maxDocumentBytes/3)*4+4096);
  if(!b||Object.keys(b).sort().join(',')!=='pdf,reviewed,revision'||b.reviewed!==true||!Number.isSafeInteger(b.revision)||typeof b.pdf!=='string')return c.json({error:'Confirma la revisión del PDF y la versión contractual.'},400);
- const q=await c.env.DB.prepare("SELECT r.id AS request_id,cu.id AS customer_id,d.reference,d.revision FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id JOIN customers cu ON cu.id=r.customer_id JOIN commercial_quote_decisions a ON a.quote_id=q.id AND a.decision='accept' JOIN service_contract_approvals p ON p.quote_id=q.id JOIN service_contract_drafts d ON d.quote_id=q.id AND d.revision=p.revision WHERE q.id=? AND q.status='approved_internal' AND cu.is_active=1 AND r.status NOT IN ('cancelled','completed') AND d.revision=?").bind(quoteId,b.revision).first<{request_id:string;customer_id:string;reference:string;revision:number}>();
+ const q=await c.env.DB.prepare("SELECT r.id AS request_id,cu.id AS customer_id,d.reference,d.revision FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id JOIN customers cu ON cu.id=r.customer_id JOIN service_contract_approvals p ON p.quote_id=q.id JOIN service_contract_drafts d ON d.quote_id=q.id AND d.revision=p.revision WHERE q.id=? AND q.status='approved_internal' AND cu.is_active=1 AND r.status NOT IN ('cancelled','completed') AND d.revision=? AND NOT EXISTS(SELECT 1 FROM commercial_quote_decisions a WHERE a.quote_id=q.id AND a.decision<>'accept') AND (EXISTS(SELECT 1 FROM commercial_quote_decisions a WHERE a.quote_id=q.id AND a.decision='accept') OR NOT EXISTS(SELECT 1 FROM commercial_quote_versions v WHERE v.request_id=q.request_id AND v.version_no>q.version_no AND v.status='approved_internal'))").bind(quoteId,b.revision).first<{request_id:string;customer_id:string;reference:string;revision:number}>();
  if(!q)return c.json({error:'Se requiere contrato aprobado para firma, solicitud abierta y cuenta activa del cliente. Si no tiene cuenta, descarga el PDF para entregarlo por un canal acordado.'},409);
  let bytes:Uint8Array;try{bytes=Uint8Array.from(atob(b.pdf),x=>x.charCodeAt(0))}catch{return c.json({error:'PDF inválido'},400)}
  const filename='Contrato-'+q.reference+'-R'+q.revision+'.pdf';
