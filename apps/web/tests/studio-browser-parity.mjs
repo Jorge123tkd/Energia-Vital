@@ -218,5 +218,32 @@ try{
  await field('obligationId').selectOption('pay1');await field('amount').fill('51');await field('reference').fill('Pago QA');await field('date').fill('2025-01-01');await field('evidence').fill('Evidencia ficticia de pago QA');await commercial.getByRole('button',{name:'Confirmar registro',exact:true}).click();await commercial.getByText('El pago supera el saldo pendiente.',{exact:true}).waitFor();assert.equal(posts.length,3);
  await field('amount').fill('25');await submit();assert.equal(posts.at(-1).body.obligationId,'pay1');assert.equal(posts.at(-1).body.amountMinor,2500);
  console.log('PASS commercial browser: stock receipt, procurement receipt, project obligation and payment, invalid overpayment rejected');
+ // Verify the real commercial component, not merely navigation to a placeholder.
+ const residentialPage=await context.newPage();residentialPage.on('dialog',d=>d.accept());
+ let link=null,linkAttempts=0,created=0,registered=0;
+ await residentialPage.route('**/api/**',async route=>{
+  const request=route.request(),url=new URL(request.url()),p=url.pathname,method=request.method();
+  const reply=(json,status=200)=>route.fulfill({status,json});
+  if(p==='/api/studio/v1/engineering/manifest')return reply({snapshot:{companies:[{id:'c1',type:'Residencial',name:'Vivienda QA',phone:'55555555'}],projects:[{id:'p1',companyId:'c1',name:'Solar QA',objective:'Respaldo de vivienda'}]},rev:'qa'});
+  if(p==='/api/quotes/residential/project/p1')return link?reply({request_id:link,customer_type:'persona',status:'pending'}):reply({error:'Sin vínculo'},404);
+  if(p==='/api/admin-customers/requests'&&method==='GET'){assert.equal(url.searchParams.get('customer_type'),'persona');return reply({requests:[{id:'r1',title:'Solicitud original QA',customer_type:'persona',status:'pending',customer_name:'Vivienda QA'}],total:1})}
+  if(p==='/api/admin-customers/requests'&&method==='POST'){created++;return reply({id:'unexpected'},201)}
+  if(p==='/api/studio/v1/projects'&&method==='POST'){registered++;assert.equal(request.postDataJSON().id,'p1');return reply({id:'p1'},registered===1?201:409)}
+  if(p==='/api/warehouse/projects/p1/link'&&method==='POST'){linkAttempts++;assert.equal(request.postDataJSON().requestId,'r1');if(linkAttempts===1)return reply({error:'Fallo temporal QA'},503);link='r1';return reply({link:{request_id:link,project_id:'p1'}},201)}
+  return reply({error:'Ruta de expediente QA no simulada'},404);
+ });
+ const residentialUrl='http://127.0.0.1:5173/tests/fixtures/studio-parity.html?commercial=residential';
+ await residentialPage.goto(residentialUrl);
+ await residentialPage.getByRole('button',{name:'Vincular solicitud',exact:true}).click();
+ await residentialPage.getByRole('button',{name:'Reintentar vinculación de la misma solicitud',exact:true}).waitFor();
+ assert.ok(await residentialPage.getByRole('button',{name:'+ Nueva solicitud para este proyecto',exact:true}).isDisabled());
+ await residentialPage.getByRole('button',{name:'Reintentar vinculación de la misma solicitud',exact:true}).click();
+ await residentialPage.getByRole('button',{name:'Abrir expediente comercial original',exact:true}).waitFor({state:'attached'});
+ assert.equal(created,0);assert.equal(linkAttempts,2);
+ await residentialPage.reload();
+ await residentialPage.getByRole('button',{name:'Abrir expediente comercial original',exact:true}).waitFor();
+ assert.equal(await residentialPage.getByRole('button',{name:'Vincular solicitud',exact:true}).count(),0);
+ assert.ok(await residentialPage.getByRole('button',{name:'+ Nueva solicitud para este proyecto',exact:true}).isDisabled());
+ console.log('PASS residential commercial browser: original request, retry without duplication, persistent link');
 }finally{await browser.close()}
 
