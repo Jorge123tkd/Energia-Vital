@@ -137,7 +137,7 @@ function paging(c: any) {
 adminCustomersRoutes.get('/requests', async c => {
   const {page, pageSize, q, advanced} = paging(c);
   const residential=c.req.query('customer_type')==='persona';
-  if(residential&&c.get('user')?.role!=='admin')return c.json({error:'Solo administrador.'},403);
+  if(residential&&!await c.env.DB.prepare("SELECT id FROM admin_users WHERE id=? AND is_active=1 AND role='admin'").bind(c.get('user')?.user_id).first())return c.json({error:'Solo administrador.'},403);
   const searchWhere = q ? `( instr(lower(r.id), ?) > 0
     OR instr(lower(r.title), ?) > 0
     OR instr(lower(COALESCE(r.description,'')), ?) > 0
