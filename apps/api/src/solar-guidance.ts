@@ -36,20 +36,37 @@ const catalogue=[
   {name:'Lavadora',words:/lavadora/,watts:600,hours:1,duty:1,critical:false},
   {name:'Microondas',words:/microondas/,watts:1200,hours:0.4,duty:1,critical:false},
 ];
+function parseLoadChunk(input:string):SimpleLoad|null{
+ const part=normalize(input);
+ const known=catalogue.filter(x=>x.words.test(part));
+ if(known.length!==1)return null;
+ const count=/^(\d+)\s+(?=[a-z])/.exec(part);
+ const units=count?Number(count[1]):1;
+ if(!Number.isInteger(units)||units<1||units>100)return null;
+ let rest=count?part.slice(count[0].length):part;
+ const powerMatches=[...rest.matchAll(/\b(\d+(?:\.\d{1,2})?)\s*(kw|w|vatios?|kilovatios?)\b/g)];
+ const hourMatches=[...rest.matchAll(/\b(\d+(?:\.\d{1,2})?)\s*(?:h|horas?)\b/g)];
+ if(powerMatches.length>1||hourMatches.length>1)return null;
+ const power=powerMatches[0],hours=hourMatches[0];
+ if(units>1&&power&&!/\b(?:cada|por equipo|por unidad)\b/.test(rest))return null;
+ const watts=power?Number(power[1])*(/^(?:kw|kilovatios?)$/.test(power[2])?1000:1):known[0].watts;
+ const dailyHours=hours?Number(hours[1]):known[0].hours;
+ // Never silently treat Ah, BTU, model numbers or additional quantities as watts.
+ if(power)rest=rest.replace(power[0],'');
+ if(hours)rest=rest.replace(hours[0],'');
+ if(/\d/.test(rest)||!valid(watts,1,25000)||!valid(dailyHours,.1,24))return null;
+ return {name:known[0].name,units,watts,hours:dailyHours,duty:known[0].duty,critical:known[0].critical};
+}
 export function parseLoads(input:string):SimpleLoad[]{
-  const items:SimpleLoad[]=[];
-  for(const chunk of input.split(/[,;\n]+/).slice(0,30)){
-    const part=normalize(chunk);
-    const known=catalogue.find(x=>x.words.test(part));
-    if(!known)continue;
-    const qty=part.match(/^(\d{1,3})\s+(?=[a-z])/) ? Number(part.match(/^(\d{1,3})\s+/)![1]) : 1;
-    if(!Number.isInteger(qty)||qty<1||qty>100)continue;
-    const existing=items.find(x=>x.name===known.name);
-    if(existing)existing.units+=qty;
-    else items.push({name:known.name,watts:known.watts,hours:known.hours,units:qty,
-      critical:known.critical,duty:known.duty});
-  }
-  return items;
+ const items:SimpleLoad[]=[];
+ for(const chunk of input.split(/[,;\n]+/).slice(0,30)){
+  const load=parseLoadChunk(chunk);
+  if(!load)continue;
+  const existing=items.find(x=>x.name===load.name&&x.watts===load.watts&&x.hours===load.hours);
+  if(existing)existing.units+=load.units;
+  else items.push(load);
+ }
+ return items;
 }
 /** Fast technical answers for both channels. No inferred model specs or installation instructions. */
 export function solarTechnicalReply(input:string):string|null{
@@ -59,9 +76,9 @@ export function solarTechnicalReply(input:string):string|null{
  if(/\b(?:diferencia|significa|que es)\b/.test(m)&&/\b(?:kw|kwh)\b/.test(m))return 'kW mide potencia instantánea; kWh mide energía acumulada. Una carga de 1 kW funcionando durante 5 horas consume 5 kWh. El inversor se dimensiona por potencia y picos; la batería, por energía y autonomía.';
  if(/\b(?:hsp|horas solares pico)\b/.test(m)&&/\b(?:que|significa|como|cuantas)\b/.test(m))return 'Las horas solares pico (HSP) representan la irradiación diaria equivalente a horas a 1.000 W/m². No son las horas de luz del día. Para estimar paneles necesitamos ubicación, época, sombras, consumo y pérdidas. Podemos usar 4,5 HSP como hipótesis inicial, no como medición garantizada.';
  if(/\b(?:autonomia|cuanto dura|cuantas horas|horas de respaldo)\b/.test(m)&&/\bbaterias?\b/.test(m)){
-  const capacity=/\b(\d+(?:[.,]\d+)?)\s*kwh\b/.exec(m);
-  const load=/\b(\d+(?:[.,]\d+)?)\s*(kw|w)\b/.exec(m);
-  if(capacity&&load&&!/\b(?:cada|baterias de|baterias que|en paralelo|en serie|varias|dos baterias)\b/.test(m)){
+  const capacities=[...m.matchAll(/\b(\d+(?:[.,]\d{1,2})?)\s*kwh\b/g)],loads=[...m.matchAll(/\b(\d+(?:[.,]\d{1,2})?)\s*(kw|w)\b/g)];
+  const capacity=capacities[0],load=loads[0];
+  if(capacities.length===1&&loads.length===1&&capacity&&load&&/\b(?:carga|consumo|consum[eo]|consumiendo)\b/.test(m)&&(/\b(?:total|nominal total|una bateria|mi bateria)\b/.test(m))&&!/\b(?:cada|en paralelo|en serie|varias)\b/.test(m)&&!/\d[.,]\d{3,}\b/.test(m)){
    const kwh=Number(capacity[1].replace(',','.')),kw=Number(load[1].replace(',','.'))*(load[2]==='w'?.001:1);
    if(valid(kwh,.1,1000)&&valid(kw,.01,250)){
     const usable=kwh*.8*.9,hours=usable/kw;
@@ -105,7 +122,7 @@ function finalEstimate(s:SolarState,hsp:number):string{
   const fits=battery<=sample;
   const sampleHours=avgBackup>0?sample*1000*.72/avgBackup:0;
   const maxWatts=sample*1000*.72/backup;
-  const loadLines=isBasic?'\n\nSupuestos por equipo (orientativos, no medidos):\n'+loads.map(x=>
+  const loadLines=isBasic?'\n\nPotencias y horarios introducidos o estimados; confirma los datos reales:\n'+loads.map(x=>
     '• '+x.units+' × '+x.name+' · '+x.watts+' W · '+x.hours+' h/día'+
     (x.critical?' · esencial':'')).join('\n'):'';
   return 'Estimación inicial de Bonaire ('+(s.sector||'residencial')+', '+(isBasic?'guía sencilla':'datos técnicos')+'):\n\n'+
@@ -164,20 +181,14 @@ export function advanceSolarGuidance(input:string,previous?:SolarState|null):Ste
         reply:level==='basico'?loadsQuestion:phaseQuestion};
     }
     case 'simple-loads':{
-      const chunks=message.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).slice(0,30);
-      // Si hay varios nombres sin coma, o una cantidad inválida, preguntar
-      // antes de calcular y evitar omisiones silenciosas.
-      const unknown=chunks.filter(chunk=>{
-        const matches=catalogue.filter(item=>item.words.test(chunk));
-        const qty=chunk.match(/^(\d+)\s+(?=[a-z])/);
-        return matches.length!==1 || (qty!==null && (!Number.isInteger(Number(qty[1])) ||
-          Number(qty[0])<1 || Number(qty[0])>100));
-      });
+      const chunks=message.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
+      if(chunks.length>30)return invalid('Hay demasiadas partidas para este chat. Divide la consulta o utiliza el formulario de asesoría detallada.');
+      const unknown=chunks.filter(chunk=>!parseLoadChunk(chunk));
       const loads=parseLoads(message);
       if(unknown.length){
         const recognized=loads.length ? '\nSí reconocí: '+loads.map(x=>x.units+' × '+x.name).join(', ')+'.' : '';
         return invalid('No reconocí estos equipos: '+unknown.join(', ')+'.'+recognized+
-          '\nPrefiero preguntarte antes que omitirlos y calcular una batería insuficiente. Prueba «2 aires acondicionados» o descríbelos en la página Asesor solar.');
+          '\nPrefiero preguntarte antes que omitirlos y calcular una batería insuficiente. Prueba «2 aires acondicionados» o «2 aires acondicionados de 1200 W cada uno, nevera 150 W». Usa punto decimal para medidas. Si conoces BTU o el modelo pero no los vatios, consulta la ficha o utiliza el formulario.');
       }
       if(!loads.length)return invalid(loadsQuestion+'\nNo reconocí equipos. Usa nombres como nevera, TV, ventiladores, luces LED o aires acondicionados.');
       const summary=loads.map(x=>x.units+' × '+x.name+' ('+x.watts+' W aprox.)').join(', ');
