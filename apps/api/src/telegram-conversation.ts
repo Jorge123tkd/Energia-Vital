@@ -56,6 +56,8 @@ export function classifyTelegramMessage(input:string):TelegramAction {
     if(/\bhoy\b/.test(s))return 'agenda-today';
     if(/\bagenda\b/.test(s)&&/\b(?:mi|nuestra|del equipo)\b/.test(s))return 'agenda-today';
   }
+  if(/^(?:mis solicitudes(?: pendientes)?|mis expedientes|estado de mi solicitud|estado de mi expediente|mis proyectos)$/.test(s))return 'customer-requests';
+  if(/^(?:mis citas|consultar mis citas)$/.test(s))return 'customer-appointments';
   if(/^(?:pendientes|tickets pendientes|solicitudes pendientes|solicitudes por atender|pedidos pendientes|cuantas solicitudes hay pendientes|cuantos tickets tenemos pendientes)$/.test(s) ||
       /\b(?:solicitudes|tickets)\b.*\b(?:pendientes|por atender|por gestionar|quedan|faltan|abiertas)\b/.test(s) ||
       /\b(?:pendientes|por atender)\b.*\b(?:solicitudes|tickets)\b/.test(s))
