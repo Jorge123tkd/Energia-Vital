@@ -6,7 +6,7 @@ const api='https://energia-vital-api.astrustrus.workers.dev';
 const image=api+'/api/public/products/image/a';
 function fixture(active=1){
  const calls=[];
- const env={ADMIN_SESSION_API:{fetch:async(url,options)=>{calls.push({url,options});const path=new URL(url).pathname;
+ const env={ADMIN_SESSION_API:{fetch:async(url,options)=>{calls.push({url,options});if(options.redirect!=='manual')throw new TypeError('Service binding only supports manual/follow');const path=new URL(url).pathname;
  if(path==='/api/public/products/p')return Response.json({product:{id:'p',name:'Panel <script>alert(1)</script>',is_active:active,description:'& energía',internal_notes:'PRIVATE'},images:[{url:image,is_primary:1},{url:'javascript:alert(1)'},{url:'https://example.com/other.jpg'}]});
  if(path==='/api/public/services/s')return Response.json({service:{id:'s',name:'Instalación',is_active:active,image_url:image}});
  if(path==='/api/public/extras/services/s/images')return Response.json({images:[{url:image}]});
@@ -43,4 +43,16 @@ test('moderators share public content without opening administrative mutations',
  assert.match(admin,/staffRole === 'admin' && \(tab === 'products'/);
  assert.match(admin,/staffRole==='admin'&&\['products','services','gallery','site'\]\.includes\(selected\)/);
  const content=read('components/AdminContent.svelte');assert.match(content,/Compartir ahora <SharePublication/);
+});
+
+test('Workers service binding uses manual redirects and rejects upstream redirects without following',async()=>{
+ let calls=0;
+ const env={ADMIN_SESSION_API:{fetch:async(url,options)=>{calls++;assert.equal(options.redirect,'manual');assert.equal(options.method,'GET');assert.deepEqual(options.headers,{Accept:'application/json'});return new Response('',{status:302,headers:{Location:'https://example.com/private'}})}}};
+ const response=await onRequest({request:new Request('https://bnergiv.com/compartir/producto/p?format=json'),env,params:{kind:'producto',id:'p'}});
+ assert.equal(response.status,503);assert.equal(calls,1);
+});
+test('upstream non-JSON is rejected with a controlled error',async()=>{
+ const env={ADMIN_SESSION_API:{fetch:async()=>new Response('<html>wrong route</html>',{headers:{'Content-Type':'text/html'}})}};
+ const r=await onRequest({request:new Request('https://bnergiv.com/compartir/producto/p?format=json'),env,params:{kind:'producto',id:'p'}});
+ assert.equal(r.status,503);
 });

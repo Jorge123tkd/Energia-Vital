@@ -10,11 +10,12 @@
   let supportsNative=$derived(typeof navigator!=='undefined'&&typeof navigator.share==='function');
   const path=()=>'/compartir/'+kind+'/'+encodeURIComponent(id);
   async function open(){
-    if(dialog.open)return;
-    const run=++generation;data=null;files=[];chosen=[];preparedKey='';error='';notice='';busy=true;preparing=false;dialog.showModal();
+    if(busy)return;
+    const run=++generation;data=null;files=[];chosen=[];preparedKey='';error='';notice='';busy=true;preparing=false;if(!dialog.open)dialog.showModal();
     try{
       const res=await fetch(path()+'?format=json',{credentials:'omit',cache:'no-store'});
-      if(!res.ok)throw Error(res.status===404?'Esta publicación ya no está disponible.':'No se pudo consultar la publicación.');
+      if(!res.ok)throw Error(res.status===404?'Esta publicación ya no está disponible.':'No se pudo consultar la publicación (HTTP '+res.status+').');
+      if(!res.headers.get('content-type')?.includes('application/json'))throw Error('La ruta de compartir no devolvió los datos esperados.');
       const p=await res.json() as Publication;if(run!==generation)return;
       data=p;chosen=[...p.images];
     }catch(e){if(run===generation)error=(e as Error).message}
@@ -91,7 +92,7 @@
       </section>
     {/if}
   {/if}
-  {#if error}<p role="alert" class="text-sm text-red-700 mt-3">{error}</p>{/if}
+  {#if error}<p role="alert" class="text-sm text-red-700 mt-3">{error}</p>{#if !data&&!busy}<button type="button" class="mt-3 w-full rounded-xl border border-teal-700 text-teal-800 p-3 font-bold text-sm" onclick={open}>Reintentar</button>{/if}{/if}
   {#if notice}<p role="status" class="text-sm text-teal-800 mt-3">{notice}</p>{/if}
 </dialog>
 <style>dialog::backdrop{background:rgba(15,23,42,.65)}</style>

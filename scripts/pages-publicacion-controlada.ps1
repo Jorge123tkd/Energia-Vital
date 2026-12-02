@@ -153,6 +153,8 @@ try{
  $adminDeep=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' "$site/admin/citas"
  MustSucceed 'Fallo verificacion de enlace directo admin.'
  if("$adminDeep".Trim() -ne '200'){throw 'Pages publicado pero /admin/citas no responde 200; revisar rollback.'}
+ & node scripts/tests/production-public-sharing.cjs
+ MustSucceed 'Pages YA se publico, pero la verificacion de publicaciones compartidas fallo. Revisar el diagnostico antes de reintentar.'
  if($HabilitarStudio){
   $adminStudio=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' ($site+'/admin/ev-pro-studio')
   MustSucceed 'Fallo comprobacion ruta Studio admin'
