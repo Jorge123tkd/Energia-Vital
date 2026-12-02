@@ -6,10 +6,24 @@ $branch='feat/cloudflare-customer-accounts-hardening'
 $site='https://bnergiv.com'
 Set-Location $root
 function MustSucceed([string]$message){if($LASTEXITCODE -ne 0){throw $message}}
+# Retry ONLY the read-only deployment listing. Never retry the actual deployment.
+. (Join-Path $PSScriptRoot 'pages-read-retry.ps1')
+function Read-PagesDeployments {
+ Invoke-PagesReadWithRetry -Read {
+  $stderr=Join-Path ([IO.Path]::GetTempPath()) ('bonaire-pages-read-'+[guid]::NewGuid().ToString('N')+'.log')
+  try{
+   # Windows PowerShell 5.1 native stderr can otherwise terminate the command.
+   $ErrorActionPreference='Continue'
+   $output=@(& npx.cmd --yes wrangler@4.151.2 pages deployment list --project-name energia-vital-web --environment production --json 2> $stderr)
+   $code=$LASTEXITCODE
+   $detail=if(Test-Path -LiteralPath $stderr){Get-Content -LiteralPath $stderr -Raw -ErrorAction SilentlyContinue}else{''}
+   [pscustomobject]@{ExitCode=$code;Output=$output;ErrorText=[string]$detail}
+  }finally{Remove-Item -LiteralPath $stderr -Force -ErrorAction SilentlyContinue}
+ }
+}
 function CheckCloudflare {
  # Wrangler human-readable tables are not a stable interface: read the official JSON instead.
- $d=& npx.cmd --yes wrangler@4.151.2 pages deployment list --project-name energia-vital-web --environment production --json
- MustSucceed 'Pages inaccesible: no se publico.'
+ $d=Read-PagesDeployments
  try{
   $deployments=($d -join [Environment]::NewLine) | ConvertFrom-Json
  }catch{

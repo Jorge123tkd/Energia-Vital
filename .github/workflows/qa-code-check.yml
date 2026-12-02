@@ -104,6 +104,9 @@ jobs:
           }
           if ($src -match 'wrangler deploy|d1 migrations apply|r2 object put|r2 object delete'){ throw 'Script Pages no debe mutar Worker, D1 o R2' }
           Write-Host '[OK] PowerShell Pages listo, publicacion bloqueada por defecto.'
+      - name: Probar recuperacion acotada de errores temporales Pages sin Cloudflare
+        shell: pwsh
+        run: ./scripts/tests/pages-read-retry.test.ps1
       - name: Probar politica de release Pages aislado con D1 035
         run: node scripts/tests/pages-only-policy.cjs
       - name: Ensayar migraciones en memoria con registros ficticios
