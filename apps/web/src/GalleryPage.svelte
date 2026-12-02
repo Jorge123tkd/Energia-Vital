@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from './lib/api';
+  import SharePublication from './components/SharePublication.svelte';
   import CardImage from './components/CardImage.svelte';
   import Pagination from './components/Pagination.svelte';
   let { featured = false }: { featured?: boolean } = $props();
@@ -24,7 +25,7 @@
   onMount(async()=>{
     try{
       const [g,c]=await Promise.all([api.getGallery(featured),featured ? Promise.resolve({categories:[]}) : api.getGalleryCategories()]);
-      gallery=g.gallery||[];categories=c.categories||[];
+      gallery=g.gallery||[];categories=c.categories||[];if(!featured){const id=new URLSearchParams(location.search).get('project');const item=gallery.find(g=>g.id===id);if(item)void show(item);}
     }catch(e){error=e instanceof Error?e.message:'No se pudo cargar la galería';}
     finally{loading=false;}
   });
@@ -80,6 +81,7 @@
           <article class="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-lg transition min-w-0 {featured ? 'shrink-0 w-[82vw] sm:w-[44vw] md:w-[31vw] lg:w-[calc(20%_-_0.6rem)] snap-start' : ''}">
             <div class="block relative w-full bg-slate-100 overflow-hidden">
               <CardImage src={work.url} alt={work.title} />
+              <div class="absolute top-2 right-2 z-20"><SharePublication kind="galeria" id={work.id} title={work.title} /></div>
               {#if work.image_count}<span class="absolute right-2 bottom-2 bg-slate-950/80 text-white rounded-full px-2.5 py-1 text-[11px] font-bold">▧ {work.image_count} fotos</span>{/if}
             </div>
             <div class="flex flex-col flex-1 p-4 gap-2">
@@ -110,6 +112,7 @@
     <dialog open aria-label={'Fotografías del proyecto '+selected.title} class="relative m-0 w-full max-w-4xl max-h-[94vh] overflow-y-auto rounded-3xl bg-white shadow-2xl">
       <header class="sticky top-0 bg-white z-10 border-b border-slate-200 p-4 sm:p-5 flex justify-between gap-3 items-start">
         <div><p class="text-xs font-bold text-teal-700 uppercase">{selected.category||'Bonaire'}</p><h2 class="font-extrabold text-slate-900 text-lg sm:text-2xl mt-1">{selected.title}</h2></div>
+        <SharePublication kind="galeria" id={selected.id} title={selected.title} />
         <button type="button" onclick={close} aria-label="Cerrar" class="rounded-xl bg-slate-100 text-slate-700 font-bold w-10 h-10 shrink-0">✕</button>
       </header>
       <div class="p-4 sm:p-6 space-y-5">

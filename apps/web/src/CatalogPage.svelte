@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from './lib/api';
+  import SharePublication from './components/SharePublication.svelte';
   import CardImage from './components/CardImage.svelte';
   import Pagination from './components/Pagination.svelte';
   import { parseSalesManagers, salesWhatsAppLink } from './lib/sales';
@@ -225,6 +226,7 @@
         <article class="group relative min-w-0 flex flex-col bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-lg hover:border-teal-200 transition {featured ? 'shrink-0 w-[82vw] sm:w-[44vw] md:w-[31vw] lg:w-[calc(20%_-_0.6rem)] snap-start' : ''}">
           <div class="relative block w-full bg-gradient-to-br from-teal-50 to-slate-100 overflow-hidden">
             <CardImage src={imageOf(product)} alt={product.name} />
+              <div class="absolute top-2 right-2 z-20"><SharePublication kind="producto" id={product.id} title={product.name} /></div>
             {#if product.is_featured}
               <span class="absolute top-2 left-2 rounded-full bg-amber-100 text-amber-900 px-2.5 py-1 text-[10px] font-extrabold shadow-sm">Destacado</span>
             {/if}
@@ -287,6 +289,7 @@
           <p class="text-xs uppercase tracking-wider font-bold text-teal-700">{selected.category_name || 'Catálogo Bonaire'}</p>
           <h2 class="text-xl sm:text-2xl font-extrabold text-slate-950 mt-1 break-words">{selected.name}</h2>
         </div>
+        <SharePublication kind="producto" id={selected.id} title={selected.name} />
         <button type="button" class="shrink-0 rounded-xl bg-slate-100 hover:bg-slate-200 w-10 h-10 text-slate-700 font-bold" aria-label="Cerrar detalles" onclick={closeDetails}>✕</button>
       </div>
       <div class="grid md:grid-cols-2 gap-6 p-5 sm:p-7">

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
+  import SharePublication from './SharePublication.svelte';
   import Pagination from './Pagination.svelte';
   import ImagePicker from './ImagePicker.svelte';
   import AdminMediaGallery from './AdminMediaGallery.svelte';
@@ -525,6 +526,7 @@
                 <p class="text-xs text-slate-500 line-clamp-2">{p.short_description || p.description || 'Sin descripción'}</p>
                 <p class="font-bold">{p.price == null ? 'Consultar precio' : Number(p.price).toLocaleString('es-CU') + ' ' + (p.currency || 'USD')}</p>
                 <div class="flex flex-wrap items-center gap-2">
+                  {#if p.is_active}<SharePublication kind="producto" id={p.id} title={p.name} />{/if}
                   <button type="button" class="admin-secondary flex-1" onclick={() => editProduct(p)}>✎ Editar</button>
                   <button type="button" class="admin-secondary text-xs" disabled={busy || (!p.is_featured && productFeaturedCount>=5 && p.is_active)}
                     onclick={() => setFeaturedProduct(p)}>{p.is_featured ? '★ Quitar' : '☆ Destacar'}</button>
@@ -572,6 +574,7 @@
                 <p class="text-xs text-slate-500 line-clamp-2">{s.description || 'Sin descripción'}</p>
                 <p class="text-sm font-semibold">{s.price_type === 'fixed' && s.price != null ? Number(s.price).toLocaleString('es-CU') + ' USD' : s.price_type === 'free' ? 'Gratuito' : 'Bajo presupuesto'}</p>
                 <div class="flex flex-wrap items-center gap-2">
+                  {#if s.is_active}<SharePublication kind="servicio" id={s.id} title={s.name} />{/if}
                   <button type="button" class="admin-secondary flex-1" onclick={() => editService(s)}>✎ Editar</button>
                   <button type="button" class="admin-secondary text-xs" disabled={busy || (!s.is_featured && serviceFeaturedCount>=5 && s.is_active)}
                     onclick={() => setFeaturedService(s)}>{s.is_featured ? '★ Quitar' : '☆ Destacar'}</button>
@@ -614,7 +617,8 @@
         </div>
         <p class="text-xs text-slate-500 line-clamp-2 min-h-[2rem]">{g.description || 'Sin descripción'}</p>
         <div class="flex gap-1 pt-1">
-          <button class="admin-secondary text-xs flex-1" onclick={() => { galleryEdit = { ...g, is_featured: Boolean(g.is_featured) }; modal = 'gallery-edit'; error = ''; }}>Editar</button>
+          {#if g.is_active}<SharePublication kind="galeria" id={g.id} title={g.title} />{/if}
+                  <button class="admin-secondary text-xs flex-1" onclick={() => { galleryEdit = { ...g, is_featured: Boolean(g.is_featured) }; modal = 'gallery-edit'; error = ''; }}>Editar</button>
           <button type="button" class="admin-secondary text-xs" disabled={busy || (!g.is_featured && galleryFeaturedCount>=5 && g.is_active)}
             onclick={() => setFeaturedGallery(g)}>{g.is_featured ? '★ Quitar' : '☆ Destacar'}</button>
           <button disabled={busy} class="admin-link text-xs text-red-700" onclick={() => removeGallery(g)}>Eliminar</button>

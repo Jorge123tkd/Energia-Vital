@@ -2,7 +2,8 @@
   "version": 1,
   "include": [
     "/api/admin-session/*",
-    "/api/studio/*"
+    "/api/studio/*",
+    "/compartir/*"
   ],
   "exclude": []
 }

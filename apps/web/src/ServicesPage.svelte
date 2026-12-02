@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from './lib/api';
+  import SharePublication from './components/SharePublication.svelte';
   import CardImage from './components/CardImage.svelte';
   import Pagination from './components/Pagination.svelte';
   import PageHero from './components/PageHero.svelte';
@@ -14,7 +15,7 @@
   let selected:any=$state(null),images:{id:string;url:string}[]=$state([]);
   let photoIndex=$state(0),loadingPhotos=$state(false);
   onMount(()=>{
-    api.getServices(featured).then(r=>{services=r.services??[];})
+    api.getServices(featured).then(r=>{services=r.services??[];if(!featured){const id=new URLSearchParams(location.search).get('service');const item=services.find(s=>s.id===id);if(item)void details(item);}})
       .catch(e=>error=e instanceof Error?e.message:'No se pudieron cargar los servicios.')
       .finally(()=>loading=false);
   });
@@ -61,6 +62,7 @@
         <article class="group relative bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm flex flex-col hover:shadow-lg transition min-w-0 {featured ? 'shrink-0 w-[82vw] sm:w-[44vw] md:w-[31vw] lg:w-[calc(20%_-_0.6rem)] snap-start' : ''}">
           <div class="w-full relative overflow-hidden bg-teal-50">
             <CardImage src={service.image_url} alt={service.name} />
+              <div class="absolute top-2 right-2 z-20"><SharePublication kind="servicio" id={service.id} title={service.name} /></div>
           </div>
           <div class="p-4 flex flex-col flex-1 space-y-2">
             <h2 class="font-extrabold text-sm sm:text-base text-slate-900 line-clamp-2">{service.name}</h2>
@@ -88,6 +90,7 @@
     <dialog open aria-label={'Servicio '+selected.name} class="relative m-0 w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white shadow-2xl">
       <div class="sticky top-0 bg-white z-10 border-b border-slate-100 flex justify-between items-start gap-4 px-5 py-4">
         <div><p class="text-xs uppercase font-bold text-teal-700">Bonaire · Servicios</p><h2 class="font-extrabold text-xl text-slate-900 mt-1">{selected.name}</h2></div>
+        <SharePublication kind="servicio" id={selected.id} title={selected.name} />
         <button type="button" onclick={close} aria-label="Cerrar" class="rounded-xl bg-slate-100 w-10 h-10 shrink-0">✕</button>
       </div>
       <div class="p-5 space-y-4">

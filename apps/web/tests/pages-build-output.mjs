@@ -14,7 +14,7 @@ assert.ok(existsSync(manifest),'Falta dist/_routes.json: las Functions de Studio
 assert.ok(existsSync(studio),'Falta la Pages Function de Studio');
 const raw=JSON.parse(readFileSync(manifest,'utf8'));
 assert.equal(raw.version,1);
-assert.deepEqual([...raw.include].sort(),['/api/admin-session/*','/api/studio/*'].sort(),
+assert.deepEqual([...raw.include].sort(),['/api/admin-session/*','/api/studio/*','/compartir/*'].sort(),
  'El artefacto Pages debe incluir exactamente los dos puentes protegidos');
 assert.deepEqual(raw.exclude,[],'No excluir rutas protegidas');
 const wrangler=readFileSync(config,'utf8');

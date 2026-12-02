@@ -56,7 +56,9 @@ jobs:
       - name: Construir frontend
         run: npm run build --workspace=apps/web
       - name: Verificar artefacto Pages generado y rutas protegidas
-        run: node apps/web/tests/pages-build-output.mjs
+        run: |
+          node apps/web/tests/pages-build-output.mjs
+          node --test apps/web/tests/studio-bridge.test.mjs apps/web/tests/public-sharing.test.mjs
       - name: Probar renovación y cierre de sesiones en navegador simulado
         run: node apps/web/tests/auth-session.cjs
       - name: Ensayo de preservación de datos históricos ficticios (sin Cloudflare real)

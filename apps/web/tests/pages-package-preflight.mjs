@@ -12,7 +12,7 @@ function verify(file){
 }
 export function verifySourceRoutes(raw){
  assert.equal(raw.version,1)
- assert.deepEqual([...raw.include].sort(),['/api/admin-session/*','/api/studio/*'].sort())
+ assert.deepEqual([...raw.include].sort(),['/api/admin-session/*','/api/studio/*','/compartir/*'].sort())
  assert.deepEqual(raw.exclude,[])
  return true
 }

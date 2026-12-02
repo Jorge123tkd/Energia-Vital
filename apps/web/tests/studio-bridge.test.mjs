@@ -5,7 +5,7 @@ import {onRequest} from '../functions/api/studio/[[path]].js';
 test('Pages routes include only the supported Studio and session bridges', () => {
  const config=JSON.parse(readFileSync(new URL('../public/_routes.json',import.meta.url),'utf8'));
  assert.equal(config.version,1);
- assert.deepEqual(config.include.sort(),['/api/admin-session/*','/api/studio/*'].sort());
+ assert.deepEqual(config.include.sort(),['/api/admin-session/*','/api/studio/*','/compartir/*'].sort());
  assert.deepEqual(config.exclude,[]);
 });
 test('Studio service bindings exist only in Pages production configuration', () => {
@@ -368,7 +368,8 @@ test('desktop operations reuse exactly the authenticated web modules and managed
  const app=read('src/App.svelte'),entry=read('src/components/StudioEntrance.svelte'),desktop=read('src/components/StudioDesktopOperations.svelte'),api=read('src/lib/api.ts');
  assert.match(app,/currentRoute === '\/studio-desktop-operations'/);
  assert.match(desktop,/<StudioEntrance token="desktop-session" desktopSection=/);
- assert.match(entry,/\{@render business\(desktopSection,''\)\}/);
+ assert.match(desktop,/desktopProject=/);
+ assert.match(entry,/\{@render business\(desktopSection,desktopProject\)\}/);
  assert.match(api,/desktop\.request\(path,options\.method/);
  assert.match(read('src/components/StudioTechnicalShare.svelte'),/!isDesktopStudio\(\)/);
  const manifest=JSON.parse(read('public/studio-engineering/source-version.json'));

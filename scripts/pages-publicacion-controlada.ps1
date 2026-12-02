@@ -72,6 +72,8 @@ try{
  }
  & node apps/web/tests/studio-bridge.test.mjs
  MustSucceed 'Puente Studio no paso pruebas.'
+ & node --test apps/web/tests/public-sharing.test.mjs
+ MustSucceed 'Compartir publicaciones no paso pruebas.'
  $env:VITE_API_URL='https://energia-vital-api.astrustrus.workers.dev'
  $env:VITE_QA_MODE='false'
  # Explicit UI activation only; existing server-side authorization remains in force.
