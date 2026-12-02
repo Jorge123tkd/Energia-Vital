@@ -23,3 +23,4 @@ jobs:
           VITE_QA_MODE: 'true'
           VITE_STUDIO_V3_QA: 'true'
           VITE_STUDIO_V3_QA_WRITE: 'true'
+          VITE_STUDIO_V3_QA_CREATE: 'true'

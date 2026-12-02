@@ -5,6 +5,12 @@
  let {token,account,onExit,onLogout}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>}=$props();
  let kind=$state<Kind>('companies'),rows=$state<Entry[]>([]),search=$state(''),appliedSearch=$state(''),parent=$state<Entry|null>(null),next=$state<Cursor|null>(null),cursors=$state<(Cursor|null)[]>([null]),index=$state(0),generation=$state(''),sourceRevision=$state(''),busy=$state(false),detailBusy=$state(false),error=$state(''),detail=$state<Detail|null>(null),fileBusy=$state(''),preview=$state<{url:string;name:string;type:string}|null>(null);
  const editEnabled=import.meta.env.VITE_STUDIO_V3_QA_WRITE==='true';
+ const createEnabled=editEnabled&&import.meta.env.VITE_STUDIO_V3_QA_CREATE==='true';
+ import StudioV3Create from './StudioV3Create.svelte';
+ let creating=$state(false),createLocked=$state(false);
+ function startCreate(){if(!generation||busy||!leaveAllowed())return;clearDetail();creating=true}
+ function finishCreate(){creating=false;createLocked=false;search='';resetList()}
+
  let editName=$state(''),editObjective=$state(''),autoSave=$state(false),saving=$state(false),pending=$state.raw<ProjectEdit|null>(null),conflict=$state(false),saveStatus=$state('');
  let saveTimer:ReturnType<typeof setTimeout>|undefined;
  let pageInvalidated=$state(false);
@@ -20,9 +26,9 @@
  function editMaterial(key:string,value:string){if(value===String(selectedMaterial?.[key]??''))delete materialDraft[key];else materialDraft[key]=value;scheduleSave()}
  let dirty=$derived(!!detail&&kind==='projects'&&(editName.trim()!==detail.record.name||editObjective!==(detail.record.objective||'')||technicalDirty));
  let editingAllowed=$derived(editEnabled&&detail?.canEdit===true&&kind==='projects');
- let locked=$derived(saving||!!pending||dirty);
+ let locked=$derived(saving||!!pending||dirty||createLocked);
  function cancelTimer(){clearTimeout(saveTimer);saveTimer=undefined}
- function leaveAllowed(){if(saving||pending){error='Hay un guardado sin confirmar. Reintenta la misma operación o conserva una copia antes de salir.';return false}if(dirty&&!window.confirm('¿Descartar los cambios sin guardar de este proyecto de prueba?'))return false;cancelTimer();return true}
+ function leaveAllowed(){if(creating){error='Cierra primero el formulario de alta.';return false}if(saving||pending){error='Hay un guardado sin confirmar. Reintenta la misma operación o conserva una copia antes de salir.';return false}if(dirty&&!window.confirm('¿Descartar los cambios sin guardar de este proyecto de prueba?'))return false;cancelTimer();return true}
  function exit(){if(leaveAllowed())onExit()}
  function logout(){if(leaveAllowed())void onLogout()}
  function beforeUnload(e:BeforeUnloadEvent){if(locked){e.preventDefault();e.returnValue=''}}
@@ -98,10 +104,11 @@
  <header class="bg-[#154d48] text-white p-5 flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs tracking-widest uppercase text-teal-100">EV Pro Studio · Pruebas QA</p><h1 class="text-2xl font-extrabold">Espacio de ingeniería</h1></div><div class="flex items-center gap-3 flex-wrap"><span class="text-xs">{account.email}</span><button type="button" onclick={exit} class="border border-white/50 rounded-lg px-3 py-2 text-sm">Volver a Bonaire</button><button type="button" onclick={logout} class="border border-white/50 rounded-lg px-3 py-2 text-sm">Cerrar sesión</button></div></header>
  <main class="max-w-[1500px] mx-auto p-4 sm:p-6 space-y-4">
   <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">{editEnabled?'Modo QA: edición de datos generales y parámetros técnicos seleccionados de proyectos autorizados.':'Modo de prueba de solo lectura.'} Los datos reales y el editor anterior no se modifican.</p>
-  <div class="flex flex-wrap justify-between items-center gap-3"><nav class="flex gap-2" aria-label="Tipo de registro"><button type="button" class="rounded-xl px-4 py-2 font-semibold {kind==='companies'?'bg-teal-800 text-white':'border bg-white'}" onclick={()=>switchKind('companies')}>Expedientes</button><button type="button" class="rounded-xl px-4 py-2 font-semibold {kind==='projects'?'bg-teal-800 text-white':'border bg-white'}" onclick={()=>switchKind('projects')}>Proyectos</button></nav><button type="button" disabled={busy} class="rounded-xl border bg-white px-4 py-2 text-sm font-semibold" onclick={()=>resetList(true)}>Actualizar listado</button></div>
+  <div class="flex flex-wrap justify-between items-center gap-3"><nav class="flex gap-2" aria-label="Tipo de registro"><button type="button" class="rounded-xl px-4 py-2 font-semibold {kind==='companies'?'bg-teal-800 text-white':'border bg-white'}" onclick={()=>switchKind('companies')}>Expedientes</button><button type="button" class="rounded-xl px-4 py-2 font-semibold {kind==='projects'?'bg-teal-800 text-white':'border bg-white'}" onclick={()=>switchKind('projects')}>Proyectos</button></nav><div class="flex gap-2 flex-wrap">{#if createEnabled&&generation&&(kind==='companies'||parent)}<button type="button" class="bg-teal-800 text-white rounded-xl px-4 py-2 font-semibold text-sm disabled:opacity-40" disabled={busy||creating} onclick={startCreate}>{kind==='companies'?'+ Nuevo expediente':'+ Nuevo proyecto'}</button>{/if}<button type="button" disabled={busy} class="rounded-xl border bg-white px-4 py-2 text-sm font-semibold" onclick={()=>resetList(true)}>Actualizar listado</button></div></div>
   {#if parent}<div class="flex items-center flex-wrap gap-2 text-sm"><button type="button" onclick={()=>switchKind('companies')} class="text-teal-800 underline">Expedientes</button><span>›</span><strong>{parent.name}</strong><span>· Proyectos asociados</span></div>{/if}
   <form class="flex gap-2 rounded-xl border bg-white p-3" onsubmit={e=>{e.preventDefault();resetList()}}><input class="flex-1 min-w-0 rounded-lg border p-3" aria-label="Buscar por nombre" placeholder="Buscar por el inicio del nombre…" maxlength="100" bind:value={search}/><button type="submit" class="bg-teal-800 text-white rounded-lg px-4 font-bold">Buscar</button></form>
   {#if busy||detailBusy||fileBusy||saving}<div class="h-1 rounded bg-teal-100 overflow-hidden" role="status" aria-label={busy?'Consultando listado':detailBusy?'Abriendo registro':saving?'Guardando proyecto':'Descargando archivo'}><div class="h-full w-1/3 bg-teal-600 animate-pulse"></div></div>{/if}
+  {#if creating}<StudioV3Create {token} {kind} {generation} companyId={parent?.id||''} companyName={parent?.name||''} onClose={()=>{creating=false;createLocked=false}} onCreated={finishCreate} onLock={v=>createLocked=v}/>{/if}
   {#if error}<p role="alert" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">{error}</p>{/if}
   <div class="grid xl:grid-cols-[minmax(300px,1fr)_minmax(0,1.4fr)] gap-4 items-start">
    <section class="rounded-2xl border bg-white overflow-hidden" aria-label="Listado paginado">
