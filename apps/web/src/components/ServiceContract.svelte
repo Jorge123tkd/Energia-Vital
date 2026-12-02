@@ -9,10 +9,10 @@
  ];
  const fields=groups.flatMap(g=>g.fields);
  const money=(v:number)=>new Intl.NumberFormat('es-CU',{style:'currency',currency:'USD'}).format(v/100);
+ let data=$state<any>(null),busy=$state(false),error=$state(''),notice=$state(''),opened=$state(false),reference=$state(''),terms=$state<Record<string,string>>({}),signedOn=$state(''),evidence=$state(''),reviewed=$state(false),reviewNote=$state(''),legalReviewed=$state(false),editing=$state(false),fileInput=$state<HTMLInputElement>();
  let completed=$derived([reference,terms.subject,terms.document_date,...fields.map(([k])=>terms[k])].filter(v=>typeof v==='string'&&v.trim().length>=3).length);
  const requiredCount=13;
  let contractStatus=$derived(data?.signed?'Firmado':data?.issued?'Entregado al cliente':data?.approved?'Aprobado para firma':data?.draft?'Borrador guardado':'Sin guardar');
- let data=$state<any>(null),busy=$state(false),error=$state(''),notice=$state(''),opened=$state(false),reference=$state(''),terms=$state<Record<string,string>>({}),signedOn=$state(''),evidence=$state(''),reviewed=$state(false),reviewNote=$state(''),legalReviewed=$state(false),editing=$state(false),fileInput=$state<HTMLInputElement>();
  $effect(()=>{if(initiallyOpen){opened=true;void load()}});
  $effect(()=>{if(data&&onStateChange)onStateChange({quoteId,draft:!!data.draft,approved:!!data.approved,signed:!!data.signed,issued:!!data.issued})});
  const base=()=>'/api/quotes/contracts/'+encodeURIComponent(quoteId);
