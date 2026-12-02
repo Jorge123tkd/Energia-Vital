@@ -40,6 +40,7 @@
     Math.min(productPage,productPages)*productPageSize));
   let modal = $state<'category' | 'product' | 'service' | 'gallery' | 'gallery-edit' | null>(null);
   let notice = $state('');
+  let recentShare=$state<{kind:'producto'|'servicio'|'galeria';id:string;title:string}|null>(null);
   let error = $state('');
   let categoryName = $state('');
   let categoryDescription = $state('');
@@ -103,7 +104,7 @@
   }
 
   async function execute(task: () => Promise<void>) {
-    busy = true; error = ''; notice = '';
+    busy = true; error = ''; notice = ''; recentShare=null;
     try { await task(); }
     catch (e) { error = e instanceof Error ? e.message : 'No se pudo guardar. Revisa la conexión.'; }
     finally { busy = false; }
@@ -143,7 +144,7 @@
       if (productPhotos.length) {
         for (const photo of productPhotos) await api.uploadProductImage(token, id, photo, product.name);
       } else if (productImageUrl.trim()) await api.setProductImageUrl(token, id, productImageUrl.trim());
-      await onRefresh(); resetProduct(); modal = null; notice = 'Producto guardado y visible según su estado de publicación.';
+      await onRefresh(); if(product.is_active&&id)recentShare={kind:'producto',id,title:product.name}; resetProduct(); modal = null; notice = 'Producto guardado y visible según su estado de publicación.';
     });
   }
   async function saveService(event: SubmitEvent) {
@@ -160,7 +161,7 @@
       if (servicePhotos.length) {
         for (const photo of servicePhotos) await api.uploadAdminServiceImage(token, id, photo);
       } else if (serviceImageUrl.trim()) await api.setServiceImageUrl(token, id, serviceImageUrl.trim());
-      await onRefresh(); resetService(); modal = null; notice = 'Servicio guardado correctamente.';
+      await onRefresh(); if(service.is_active&&id)recentShare={kind:'servicio',id,title:service.name}; resetService(); modal = null; notice = 'Servicio guardado correctamente.';
     });
   }
 
@@ -402,6 +403,7 @@
         try { await api.uploadAdminGalleryImage(token, created.id, file); saved += 1; }
         catch (e) { partialError = e instanceof Error ? e.message : 'Error de almacenamiento'; break; }
       }
+      recentShare={kind:'galeria',id:created.id,title:galleryTitle.trim()};
       galleryTitle = ''; galleryDescription = ''; galleryCategory = ''; galleryUrl = '';
       galleryFile = null; galleryPhotos = [];
       gallery = (await api.getAdminGallery(token)).gallery ?? [];
@@ -452,7 +454,7 @@
 
 <div class="space-y-6">
   {#if error}<div role="alert" class="rounded-xl border border-red-200 bg-red-50 text-red-800 p-4">{error}</div>{/if}
-  {#if notice}<div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 p-4">{notice}</div>{/if}
+  {#if notice}<div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 p-4 flex items-center justify-between gap-3"><span>{notice}</span>{#if recentShare}<div class="flex items-center gap-2 text-sm font-semibold">Compartir ahora <SharePublication {...recentShare} /></div>{/if}</div>{/if}
 
   {#if tab === 'products'}
     <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">

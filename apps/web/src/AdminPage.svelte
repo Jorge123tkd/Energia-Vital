@@ -3,6 +3,9 @@
   import { api, apiRequest, ADMIN_TOKEN_KEY, clearAdminSession, logoutCurrentSession, onAdminTokenUpdated, loginAdminBrowser, restoreAdminBrowserAccess, browserAdminAvailable } from './lib/api';
   import {adminPaths,studioGatedTabForPath,type AdminTab} from './lib/admin-navigation';
   import AdminContent from './components/AdminContent.svelte';
+  import CatalogPage from './CatalogPage.svelte';
+  import ServicesPage from './ServicesPage.svelte';
+  import GalleryPage from './GalleryPage.svelte';
   import Pagination from './components/Pagination.svelte';
   import AdminCustomers from './components/AdminCustomers.svelte';
   import AdminAssistantUsage from './components/AdminAssistantUsage.svelte';
@@ -253,6 +256,7 @@
       { id: 'site', title: 'Mi sitio web' },
       { id: 'staff', title: 'Personal y permisos' },
     ] : []),
+    ...(staffRole === 'operator' ? [{id:'products',title:'Productos publicados'},{id:'services',title:'Servicios publicados'},{id:'gallery',title:'Galería publicada'}] : []),
     ...(staffRole === 'admin' ? [{ id: 'notifications', title: 'Notificaciones a clientes' }] : [])
   ]);
   const menuGroups=[{title:'Operaciones',ids:['requests','appointments','brigades','customers']},{title:'Contenido y ventas',ids:['products','services','gallery','site']},{title:'Gestión',ids:['assistant-usage','staff','notifications']}];
@@ -766,6 +770,9 @@
       </section>
     {:else if staffRole === 'admin' && tab === 'assistant-usage'}
       <AdminAssistantUsage {token} onCustomer={id=>openDossier(id)} />
+    {:else if staffRole === 'operator' && ['products','services','gallery'].includes(tab)}
+      <p class="rounded-xl bg-teal-50 border border-teal-100 p-3 mb-4 text-sm text-teal-900">Contenido público para compartir. La edición y publicación siguen reservadas a los administradores.</p>
+      {#if tab==='products'}<CatalogPage />{:else if tab==='services'}<ServicesPage />{:else}<GalleryPage />{/if}
     {:else if staffRole === 'admin' && (tab === 'products' || tab === 'services' || tab === 'gallery' || tab === 'site')}
       <AdminContent {token} {tab} {products} {services} {categories} onRefresh={async () => { await reload(); }} />
       {#if tab==='services'}<details class="rounded-2xl border bg-white p-4 mt-4"><summary class="font-bold cursor-pointer">Tarifas y precios de instalación</summary><div class="mt-3"><StudioTariffs {token}/></div></details>{/if}

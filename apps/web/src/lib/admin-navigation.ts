@@ -8,7 +8,7 @@ export function isAdminPath(path:string){return path==='/admin'||path.startsWith
 export function adminTabForPath(path:string,role:'admin'|'operator'='admin'):AdminTab{
  const normalized=path.replace(/\/+$/,'');
  const found=(Object.keys(adminPaths) as AdminTab[]).find(key=>adminPaths[key]===normalized)||'requests';
- return role==='operator'&&!['requests','appointments','brigades','customers','studio'].includes(found)?'requests':found;
+ return role==='operator'&&!['requests','appointments','brigades','customers','studio','products','services','gallery'].includes(found)?'requests':found;
 }
 
 /** The Studio admin screen must stay hidden until a release explicitly enables it.

@@ -12,6 +12,8 @@ assert.equal(adminTabForPath('/admin'),'requests');
 assert.equal(adminTabForPath('/admin/invalid'),'requests');
 assert.equal(adminTabForPath('/admin/citas','operator'),'appointments');
 assert.equal(adminTabForPath('/admin/personal','operator'),'requests');
+for(const [url,tab] of [['/admin/productos','products'],['/admin/servicios','services'],['/admin/galeria','gallery']])assert.equal(adminTabForPath(url,'operator'),tab);
+assert.equal(adminTabForPath('/admin/mi-sitio-web','operator'),'requests');
 assert.equal(isAdminPath('/administracion'),false);
 assert.equal(studioGatedTabForPath('/admin/ev-pro-studio'),'requests');
 assert.equal(studioGatedTabForPath('/admin/ev-pro-studio','admin',false),'requests');

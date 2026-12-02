@@ -36,3 +36,11 @@ test('public cards and admin use the same icon, hidden content has no admin acti
  const admin=read('components/AdminContent.svelte');for(const [x,k] of [['p','producto'],['s','servicio'],['g','galeria']])assert.ok(admin.includes('{#if '+x+'.is_active}<SharePublication kind="'+k+'"'));
  const component=read('components/SharePublication.svelte');assert.match(component,/navigator\.canShare\?\.\(\{files\}\)/);assert.match(component,/navigator\.share\(\{files/);assert.match(component,/credentials:'omit'/);
 });
+
+test('moderators share public content without opening administrative mutations',()=>{
+ const read=p=>readFileSync(new URL('../src/'+p,import.meta.url),'utf8');
+ const admin=read('AdminPage.svelte');assert.match(admin,/staffRole === 'operator' && \['products','services','gallery'\]\.includes\(tab\)/);
+ assert.match(admin,/staffRole === 'admin' && \(tab === 'products'/);
+ assert.match(admin,/staffRole==='admin'&&\['products','services','gallery','site'\]\.includes\(selected\)/);
+ const content=read('components/AdminContent.svelte');assert.match(content,/Compartir ahora <SharePublication/);
+});
