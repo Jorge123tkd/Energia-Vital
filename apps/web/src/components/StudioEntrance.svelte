@@ -5,6 +5,8 @@
   import StudioContracts from './StudioContracts.svelte';
   import StudioOperations from './StudioOperations.svelte';
   import StudioEngineeringFrame from './StudioEngineeringFrame.svelte';
+  import StudioV3Reader from './StudioV3Reader.svelte';
+  const v3QA=import.meta.env.VITE_QA_MODE==='true'&&import.meta.env.VITE_STUDIO_V3_QA==='true';
   import StudioManagement from './StudioManagement.svelte';
   import StudioTechnicalShare from './StudioTechnicalShare.svelte';
   import StudioProjectReader from './StudioProjectReader.svelte';
@@ -168,6 +170,8 @@
       {:else}<p role="status">Verificando sesión de Bonaire…</p>{/if}
     </main>
   </section>
+{:else if ready&&isAdministrator&&v3QA}
+  <StudioV3Reader {token} {account} {onExit} {onLogout}/>
 {:else if ready&&isAdministrator}
   <StudioEngineeringFrame {token} {business} {onExit} {onLogout} {account} onBusinessOpen={refreshBusiness}/>
 {:else if ready}

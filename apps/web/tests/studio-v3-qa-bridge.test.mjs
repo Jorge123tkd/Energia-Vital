@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {v3QaRequest} from '../lib/studio-v3-qa-bridge.js';
+const qa='https://qa.example.invalid',calls=[];
+const env={STUDIO_V3_QA_ENABLED:'true',STUDIO_V3_QA_ORIGIN:qa,STUDIO_V3_QA_AUTH:{fetch:async r=>{calls.push(r.url);return Response.json({user:{role:'admin'}})}},STUDIO_V3_QA_API:{fetch:async r=>{calls.push(r.url);return Response.json({mode:'qa-read-only'})}}};
+const req=(origin=qa,method='GET',auth=true)=>new Request(origin+'/api/studio/v1/engineering/v3/projects?limit=20',{method,headers:auth?{Authorization:'Bearer a.b.c'}:{}});
+test('only explicit QA nonproduction origin, admin identity and read-only requests',async()=>{
+ calls.length=0;
+ assert.equal((await v3QaRequest(req('https://bnergiv.com'),{...env,STUDIO_V3_QA_ORIGIN:'https://bnergiv.com'})).status,403);
+ assert.equal((await v3QaRequest(req(qa,'PUT'),env)).status,405);
+ assert.equal((await v3QaRequest(req(qa,'GET',false),env)).status,401);
+ assert.equal((await v3QaRequest(req(),{...env,STUDIO_V3_QA_API:null})).status,503);
+ assert.equal(calls.length,0);
+ assert.equal((await v3QaRequest(req(),env)).status,200);
+ assert.deepEqual(calls,['https://bonaire.internal/api/auth/admin/me','https://studio.internal/v1/engineering/v3/projects?limit=20']);
+});

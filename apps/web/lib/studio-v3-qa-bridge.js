@@ -1,0 +1,23 @@
+// Deliberately isolated from the production Pages service bindings.
+const fail=(status,error)=>Response.json({error},{status,headers:{'Cache-Control':'private, no-store'}});
+const production=new Set(['https://bnergiv.com','https://www.bnergiv.com','https://energia-vital-web.pages.dev']);
+export async function v3QaRequest(request,env){
+ const url=new URL(request.url),origin=request.headers.get('Origin'),site=request.headers.get('Sec-Fetch-Site');
+ if(env?.STUDIO_V3_QA_ENABLED!=='true'||production.has(url.origin)||env.STUDIO_V3_QA_ORIGIN!==url.origin||url.protocol!=='https:')return fail(403,'Canal QA no autorizado');
+ if((origin&&origin!==url.origin)||(site&&site!=='same-origin'&&site!=='none'))return fail(403,'Origen no autorizado');
+ if(request.method!=='GET')return fail(405,'Lectura únicamente');
+ const path=url.pathname.slice('/api/studio'.length);
+ if(!/^\/v1\/engineering\/v3\/(?:companies|projects)(?:\/[A-Za-z0-9_-]{1,100}(?:\/assets\/[a-f0-9]{64})?)?$/.test(path)||url.search.length>2048)return fail(404,'Ruta no disponible');
+ const auth=request.headers.get('Authorization')||'';
+ if(auth.length>4103||!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(auth))return fail(401,'Debes iniciar sesión');
+ const central=env.STUDIO_V3_QA_AUTH,studio=env.STUDIO_V3_QA_API;
+ if(!central||!studio||central===env.ADMIN_SESSION_API||studio===env.STUDIO_API)return fail(503,'Servicios QA aislados no configurados');
+ try{
+  const identity=await central.fetch(new Request('https://bonaire.internal/api/auth/admin/me',{headers:{Authorization:auth},redirect:'manual'}));
+  if(!identity.ok)return fail([401,403].includes(identity.status)?identity.status:503,'Sesión QA no confirmada');
+  if((await identity.json()).user?.role!=='admin')return fail(403,'Solo administrador');
+  const result=await studio.fetch(new Request('https://studio.internal'+path+url.search,{headers:{Authorization:auth,Accept:'application/json'},redirect:'manual'}));
+  if(result.status>=300&&result.status<400||!result.headers.get('content-type')?.includes('application/json'))return fail(502,'Respuesta QA inválida');
+  return new Response(result.body,{status:result.status,headers:{'Content-Type':'application/json','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+ }catch{return fail(503,'Servicio QA no disponible')}
+}

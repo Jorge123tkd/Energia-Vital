@@ -1,3 +1,4 @@
+import {v3QaRequest} from '../../../lib/studio-v3-qa-bridge.js';
 import {pdfEnabled,renderStudioPdf} from '../../../lib/studio-private-pdf.js';
 // Read-only initial bridge. Production binding is never available to preview environments.
 // Authentication is rechecked using the existing staff session; Studio independently checks membership.
@@ -100,6 +101,7 @@ async function nativeRequest(request,env,url,path){
 
 export async function onRequest({request,env}){
   const url=new URL(request.url);
+  if(url.pathname.startsWith('/api/studio/v1/engineering/v3/'))return v3QaRequest(request,env);
   if(!allowedHosts.has(url.origin))return fail(403,'Origen no autorizado');
   if(url.pathname.startsWith('/api/studio/native/'))return nativeRequest(request,env,url,url.pathname.slice('/api/studio/native'.length));
   const site=request.headers.get('Sec-Fetch-Site');

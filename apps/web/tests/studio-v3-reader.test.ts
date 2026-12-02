@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult} from '../src/lib/studio-v3-reader.ts';
+import {createHash} from 'node:crypto';
+const generation='g-'+'a'.repeat(64),meta={mode:'qa-read-only',generation,sourceRevision:'test'};
+const raw='data:image/png;base64,YQ==',hash=createHash('sha256').update(raw).digest('hex');
+test('bounded pages and direct individual routes are encoded; no legacy workspace path',()=>{
+ assert.equal(listPath('companies'),'/api/studio/v1/engineering/v3/companies?limit=20');
+ const p=new URL('https://test.invalid'+listPath('projects','Ál & x','c1',{name:'alamo',id:'p1'}));
+ assert.equal(p.searchParams.get('q'),'Ál & x');assert.equal(p.searchParams.get('parent'),'c1');assert.equal(p.searchParams.get('afterId'),'p1');
+ assert.equal(detailPath('projects','p1',hash),'/api/studio/v1/engineering/v3/projects/p1/assets/'+hash);
+ assert.throws(()=>detailPath('projects','../x'));assert.throws(()=>detailPath('companies','c1',hash));
+});
+test('generation, identity, pagination and strict metadata validation',()=>{
+ const row={id:'p1',name:'Project',parent_id:'c1',revision:'r1',object_key:'private'};
+ const p=pageResult({...meta,records:[row],next:{name:'project',id:'p1'}});
+ assert.equal('object_key' in p.records[0],false);
+ assert.throws(()=>pageResult({...meta,records:[row,row],next:null}));
+ assert.throws(()=>pageResult({...meta,records:[row],next:null},'g-'+'b'.repeat(64)));
+ const d=detailResult({...meta,record:{id:'p1',companyId:'c1',name:'Project',sites:[]},revision:'r1',attachmentCount:0},'projects','p1',generation);
+ assert.equal(d.record.id,'p1');
+ assert.throws(()=>detailResult({...d,record:{...d.record,id:'p2'}},'projects','p1',generation));
+});
+test('find attachment references without downloading; decode only a verified requested file',async()=>{
+ const project={sites:[{name:'Sede',images:[{name:'foto.png',data:{__evAsset:hash}}],files:[{name:'duplicate',data:{__evAsset:hash}}]}]};
+ const result=attachments(project);assert.deepEqual(result,[{hash,name:'foto.png',site:'Sede',kind:'image'}]);
+ const b=await attachmentResult({...meta,hash,data:raw},hash,generation);assert.equal(b.type,'image/png');assert.equal(await b.text(),'a');
+ await assert.rejects(()=>attachmentResult({...meta,hash,data:'data:image/png;base64,Yg=='},hash,generation));
+ const html='data:text/html;base64,PGgxPng8L2gxPg==',h=createHash('sha256').update(html).digest('hex');
+ assert.equal((await attachmentResult({...meta,hash:h,data:html},h,generation)).type,'application/octet-stream');
+});
