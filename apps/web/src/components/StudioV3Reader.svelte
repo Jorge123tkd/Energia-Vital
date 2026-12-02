@@ -7,6 +7,7 @@
  const editEnabled=import.meta.env.VITE_STUDIO_V3_QA_WRITE==='true';
  let editName=$state(''),editObjective=$state(''),autoSave=$state(false),saving=$state(false),pending=$state.raw<ProjectEdit|null>(null),conflict=$state(false),saveStatus=$state('');
  let saveTimer:ReturnType<typeof setTimeout>|undefined;
+ let pageInvalidated=$state(false);
  let dirty=$derived(!!detail&&kind==='projects'&&(editName.trim()!==detail.record.name||editObjective!==(detail.record.objective||'')));
  let editingAllowed=$derived(editEnabled&&detail?.canEdit===true&&kind==='projects');
  let locked=$derived(saving||!!pending||dirty);
@@ -27,7 +28,7 @@
   try{
    const result=pageResult(await request(listPath(kind,appliedSearch,parent?.id||null,after),listAbort.signal),generation||undefined);
    if(run!==seq)return;
-   generation=result.generation;sourceRevision=result.sourceRevision;rows=result.records;next=result.next;index=target;cursors=[...cursors.slice(0,target),after];
+   generation=result.generation;sourceRevision=result.sourceRevision;rows=result.records;next=result.next;index=target;pageInvalidated=false;cursors=[...cursors.slice(0,target),after];
   }catch(e){if(run===seq)error=(e as Error).message||'No se pudo consultar el listado.'}
   finally{if(run===seq)busy=false}
  }
@@ -51,7 +52,7 @@
   }catch(e){if(run===fileSeq)error=(e as Error).message}
   finally{if(run===fileSeq)fileBusy=''}
  }
- function scheduleSave(){cancelTimer();if(autoSave&&dirty&&!saving&&!pending&&!conflict&&editingAllowed)saveTimer=setTimeout(()=>void saveEdit(),1200)}
+ function scheduleSave(){cancelTimer();if(!saving&&!pending&&!conflict&&editingAllowed)saveTimer=setTimeout(()=>{if(autoSave&&dirty&&!saving&&!pending&&!conflict&&editingAllowed)void saveEdit()},1200)}
  async function saveEdit(){
   cancelTimer();if(!editingAllowed||!detail||saving||conflict)return;
   const id=detail.record.id;
@@ -66,10 +67,10 @@
    detail=fresh;editName=fresh.record.name;editObjective=fresh.record.objective||'';pending=null;saveStatus='Guardado confirmado';
    rows=rows.map(row=>row.id===id?{...row,name:fresh.record.name,revision}:row);
    // Name ordering may have changed: invalidate page cursors until a fresh search.
-   if(patch.changes.name){next=null;cursors=[null];index=0;saveStatus+=' · Actualiza el listado para ordenar por el nuevo nombre.'}
+   if(patch.changes.name){next=null;pageInvalidated=true;saveStatus+=' · Actualiza el listado para ordenar por el nuevo nombre.'}
   }catch(e){
    const status=(e as Error&{status?:number}).status;
-   if(status===409){conflict=true;pending=null;saveStatus='Conflicto de revisión. No se aplicó esta operación o el servidor requiere una nueva lectura.'}
+   if(status===409){conflict=true;pending=null;pageInvalidated=true;next=null;saveStatus='Conflicto de revisión. No se aplicó esta operación o el servidor requiere una nueva lectura.'}
    else if(status===400||status===403||status===405||status===413){pending=null;saveStatus='Guardado rechazado.'}
    else saveStatus='Guardado sin confirmar. Reintenta con la misma operación.';
    error=(e as Error).message;
@@ -98,7 +99,7 @@
     {#each rows as row (row.id)}
      <article class="p-4 border-b flex flex-wrap justify-between gap-3 items-center"><div class="min-w-0 flex-1"><p class="font-bold break-words">{row.name}</p><p class="text-xs text-slate-500">{kind==='companies'?'Expediente':'Proyecto de ingeniería'}</p></div><div class="flex gap-2"><button type="button" class="rounded-lg border px-3 py-2 text-sm font-semibold" onclick={()=>openDetail(row)}>Ver ficha</button>{#if kind==='companies'}<button type="button" class="rounded-lg bg-teal-800 text-white px-3 py-2 text-sm font-semibold" onclick={()=>openCompany(row)}>Proyectos →</button>{/if}</div></article>
     {:else}{#if !busy}<p class="p-5 text-sm text-slate-500">No hay registros en esta página.</p>{/if}{/each}
-    <footer class="flex items-center justify-between p-4 gap-3 text-sm"><button type="button" disabled={busy||index===0} class="border rounded-lg px-3 py-2 disabled:opacity-40" onclick={()=>{if(leaveAllowed())void fetchPage(index-1,cursors[index-1])}}>Anterior</button><span>Página {index+1}</span><button type="button" disabled={busy||!next} class="border rounded-lg px-3 py-2 disabled:opacity-40" onclick={()=>{if(next&&leaveAllowed())void fetchPage(index+1,next)}}>Siguiente</button></footer>
+    <footer class="flex items-center justify-between p-4 gap-3 text-sm"><button type="button" disabled={busy||pageInvalidated||index===0} class="border rounded-lg px-3 py-2 disabled:opacity-40" onclick={()=>{if(leaveAllowed())void fetchPage(index-1,cursors[index-1])}}>Anterior</button><span>Página {index+1}</span><button type="button" disabled={busy||pageInvalidated||!next} class="border rounded-lg px-3 py-2 disabled:opacity-40" onclick={()=>{if(next&&leaveAllowed())void fetchPage(index+1,next)}}>Siguiente</button></footer>
    </section>
    <section class="rounded-2xl border bg-white p-5 space-y-4 min-w-0" aria-label="Ficha individual">
     {#if detail}
