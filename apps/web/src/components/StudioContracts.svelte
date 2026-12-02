@@ -46,23 +46,62 @@
   }catch(e){error=(e as Error).message}finally{busy=false}
  }
  $effect(()=>{if(projectId&&token)void load()});
+ const money=(v:number)=>new Intl.NumberFormat('es-CU',{style:'currency',currency:'USD'}).format(v/100);
+ const customerTypes:Record<string,string>={persona:'Residencial',estatal:'Empresa estatal',empresa_privada:'Empresa privada'};
  let approved=$derived(versions.filter(v=>v.status==='approved_internal'&&v.customer_decision?.decision==='accept').length?versions.filter(v=>v.status==='approved_internal'&&v.customer_decision?.decision==='accept'):versions.filter(v=>v.status==='approved_internal').slice(0,1).filter(v=>!v.customer_decision));
 </script>
-<section class="space-y-4">
- <div class="rounded-xl border bg-white p-4 space-y-2">
-  <h2 class="font-bold text-lg">Contrato con el cliente</h2>
-  <p class="text-sm">Residencial, empresa privada o estatal. Prepara el presupuesto y contrato desde el proyecto. No necesitas una solicitud web ni una cuenta de cliente. No se incluyen costos internos ni solicitudes a proveedores.</p>
-  <p class="text-xs break-all">Proyecto: {projectName||projectId}</p>
-  <button type="button" class="border rounded px-3 py-2 text-sm" disabled={busy} onclick={load}>{busy?'Consultando…':'Actualizar'}</button>
-  {#if error}<p role="alert" class="bg-amber-50 p-3 rounded">{error}</p>{/if}
-  {#if missingLink&&verified}<div class="border rounded p-3 space-y-3"><h3 class="font-semibold">Preparar presupuesto del proyecto</h3><p class="text-sm">Confirma los datos del expediente. Se creará automáticamente un registro comercial interno, sin registrar al cliente en la web.</p><form class="space-y-2" onsubmit={startDirect}><label class="block text-sm">Cliente<input class="block w-full border rounded p-2" bind:value={directName} required minlength="3" maxlength="120"/></label><label class="block text-sm">Teléfono (opcional)<input class="block w-full border rounded p-2" bind:value={directPhone} maxlength="22"/></label><label class="block text-sm">Ubicación<input class="block w-full border rounded p-2" bind:value={directLocation} maxlength="500"/></label><label class="block text-sm">Tipo de cliente<select class="block w-full border rounded p-2" bind:value={directType} required><option value="">Seleccionar</option><option value="persona">Residencial</option><option value="estatal">Empresa estatal</option><option value="empresa_privada">Empresa privada</option></select></label><button type="submit" class="rounded bg-teal-800 text-white px-4 py-2" disabled={busy}>Crear cotización / presupuesto</button></form><button type="button" class="text-sm underline" disabled={busy} onclick={()=>{showExisting=!showExisting;if(showExisting)void searchRequests(1)}}>{showExisting?'Ocultar solicitudes existentes':'Ya existe una solicitud: vincular opcionalmente'}</button></div>{/if}
-  {#if missingLink&&verified&&showExisting}<div class="border rounded p-3 space-y-2"><h3 class="font-semibold">Vincular solicitud comercial existente</h3><p class="text-sm">Selecciona la solicitud que pertenece al cliente de este proyecto. No se crearán duplicados.</p><form class="flex flex-wrap gap-2" onsubmit={(e)=>{e.preventDefault();void searchRequests(1)}}><input class="border rounded p-2 flex-1" placeholder="Cliente, teléfono, título o referencia" bind:value={search}/><button type="submit" class="border rounded px-3" disabled={busy}>Buscar</button></form>{#each rows as row (row.id)}<div class="border-t py-2"><p class="font-semibold">{row.title}</p><p class="text-xs">{row.customer_name||'Contacto sin cuenta'} · {row.customer_type||'Tipo sin clasificar'} · {row.location||'Sin ubicación'}</p><p class="text-xs break-all">{row.id}</p><button class="border rounded px-3 py-1 text-sm" disabled={busy} onclick={()=>linkRequest(row)}>Vincular esta solicitud</button></div>{:else}<p class="text-sm">No hay solicitudes abiertas en esta página.</p>{/each}<div class="flex items-center gap-2"><button disabled={busy||page<=1} onclick={()=>searchRequests(page-1)} class="border rounded px-2">Anterior</button><span class="text-sm">Página {page}</span><button disabled={busy||page*20>=total} onclick={()=>searchRequests(page+1)} class="border rounded px-2">Siguiente</button></div></div>{/if}
-  {#if link}<p class="font-semibold">{link.title}</p><p class="text-sm">Registro comercial · {link.status}</p>
-   {#if approved.length}<label class="block text-sm">Cotización comercial aprobada<select class="block border rounded p-2 w-full" bind:value={selected}>{#each approved as v}<option value={v.id}>{v.title} · R{v.version_no} · USD {(v.total_cents/100).toFixed(2)}</option>{/each}</select></label>
-   {:else}<p class="rounded bg-amber-50 p-3 text-sm">{versions.length?'Termina la cotización y apruébala internamente para preparar el contrato.':'Este proyecto todavía no tiene presupuesto. Créalo para preparar el contrato.'} No es necesario que el cliente la haya aceptado para elaborar y entregar ambos documentos.</p>{/if}
-   <button type="button" class="border rounded px-3 py-2 text-sm" onclick={async()=>{if(showQuotes){await load();showQuotes=false}else showQuotes=true}}>{showQuotes?'Ocultar cotizaciones':versions.length?'Gestionar cotizaciones':'Crear cotización / presupuesto'}</button>
-  {/if}
- </div>
+<section class="space-y-5 min-w-0 text-slate-900" aria-label="Centro de contratos del proyecto">
+ <header class="rounded-2xl bg-[#154d48] text-white px-5 py-5 sm:px-7">
+  <div class="flex flex-wrap justify-between items-start gap-4">
+   <div class="min-w-0"><p class="text-[11px] font-bold uppercase tracking-widest text-teal-100">Gestión comercial · EV Pro Studio</p><h2 class="text-2xl sm:text-3xl font-extrabold mt-1">Contrato con el cliente</h2><p class="mt-2 text-sm text-teal-100 break-words">{projectName||'Consultando el proyecto…'}</p></div>
+   <button type="button" class="rounded-xl border border-teal-200/50 px-4 py-2 text-sm font-semibold hover:bg-white/10 disabled:opacity-50" disabled={busy} onclick={load}>{busy?'Consultando…':'↻ Actualizar'}</button>
+  </div>
+  <div class="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+   <div class="rounded-xl bg-white/10 px-4 py-3 min-w-0"><p class="text-xs text-teal-100">Cliente</p><p class="font-bold mt-1 break-words">{directName||'Por confirmar'}</p></div>
+   <div class="rounded-xl bg-white/10 px-4 py-3"><p class="text-xs text-teal-100">Tipo de expediente</p><p class="font-bold mt-1">{customerTypes[directType]||'Por confirmar'}</p></div>
+   <div class="rounded-xl bg-white/10 px-4 py-3"><p class="text-xs text-teal-100">Presupuesto seleccionado</p><p class="font-bold text-xl mt-1">{selected?money(approved.find(v=>v.id===selected)?.total_cents||0):'Pendiente'}</p></div>
+  </div>
+ </header>
+ <nav class="grid grid-cols-2 xl:grid-cols-4 gap-2" aria-label="Flujo comercial">
+  {#each [{n:'01',name:'Cliente',hint:link?'Vinculado':'Confirmar datos',done:!!link,active:missingLink},{n:'02',name:'Presupuesto',hint:approved.length?'Aprobado':versions.length?'En preparación':'Por crear',done:approved.length>0,active:!!link&&(showQuotes||!selected)},{n:'03',name:'Contrato',hint:selected?'Preparar y revisar':'Requiere presupuesto',done:false,active:!!selected&&!showQuotes},{n:'04',name:'Entrega y firma',hint:'Tras la aprobación',done:false,active:false}] as step}
+   <div class="rounded-xl border p-3 flex gap-3 items-start min-w-0 {step.active?'border-teal-600 bg-teal-50 ring-1 ring-teal-600':step.done?'border-teal-200 bg-white':'border-slate-200 bg-white'}"><span class="flex items-center justify-center shrink-0 rounded-full w-9 h-9 text-sm font-extrabold {step.done||step.active?'bg-teal-800 text-white':'bg-slate-100 text-slate-600'}">{step.done?'✓':step.n}</span><div><p class="font-bold text-sm">{step.name}</p><p class="text-xs text-slate-600 mt-1">{step.hint}</p></div></div>
+  {/each}
+ </nav>
+ {#if error}<div role="alert" class="rounded-xl border border-red-200 bg-red-50 text-red-900 p-4 text-sm"><strong>No se pudo completar la operación.</strong><p class="mt-1">{error}</p></div>{/if}
+ {#if busy&&!verified}<div role="status" class="rounded-xl border bg-white p-6 text-sm text-slate-600">Consultando los datos del expediente…</div>{/if}
+ {#if missingLink&&verified}
+  <div class="grid lg:grid-cols-[minmax(0,1fr)_minmax(220px,280px)] gap-4 items-start">
+   <section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="p-5 border-b border-slate-100"><p class="text-xs font-bold text-teal-700 uppercase tracking-wide">Paso 1 de 4</p><h3 class="font-extrabold text-xl mt-1">Confirmar datos del cliente</h3><p class="text-sm text-slate-600 mt-1">Estos datos se tomarán como base del presupuesto y el contrato.</p></div>
+    <form class="p-5 space-y-4" onsubmit={startDirect}>
+     <div class="grid sm:grid-cols-2 gap-4">
+      <label class="block text-sm font-semibold sm:col-span-2">Nombre del cliente o entidad<input class="mt-1 block w-full border border-slate-300 rounded-xl p-3 focus:border-teal-600 focus:outline-teal-600" bind:value={directName} required minlength="3" maxlength="120"/></label>
+      <label class="block text-sm font-semibold">Tipo de cliente<select class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directType} required><option value="">Seleccionar</option><option value="persona">Residencial</option><option value="estatal">Empresa estatal</option><option value="empresa_privada">Empresa privada</option></select></label>
+      <label class="block text-sm font-semibold">Teléfono <span class="font-normal text-slate-500">(opcional)</span><input class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directPhone} maxlength="22"/></label>
+      <label class="block text-sm font-semibold sm:col-span-2">Lugar de instalación / dirección<textarea rows="2" class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directLocation} maxlength="500"></textarea></label>
+     </div>
+     <div class="border-t pt-4 flex justify-end"><button type="submit" class="rounded-xl bg-teal-800 text-white font-bold px-5 py-3 disabled:opacity-50" disabled={busy}>Continuar al presupuesto →</button></div>
+    </form>
+   </section>
+   <aside class="rounded-2xl border bg-white p-5 space-y-3"><h3 class="font-extrabold">Cómo empezar</h3><p class="text-sm text-slate-600">No es obligatorio que el cliente tenga cuenta ni solicitud web. Se guardará un registro comercial privado vinculado a este proyecto.</p><div class="border-t pt-3"><p class="text-sm font-semibold">¿Ya existe una solicitud?</p><button type="button" class="mt-2 w-full rounded-xl border border-teal-200 text-teal-800 text-sm font-semibold px-3 py-2" disabled={busy} onclick={()=>{showExisting=!showExisting;if(showExisting)void searchRequests(1)}}>{showExisting?'Ocultar solicitudes':'Buscar y vincular solicitud'}</button></div></aside>
+  </div>
+ {/if}
+ {#if missingLink&&verified&&showExisting}
+  <section class="rounded-2xl border bg-white p-5 space-y-4"><h3 class="font-extrabold text-lg">Vincular solicitud existente</h3><p class="text-sm text-slate-600">Elige exclusivamente la solicitud de este cliente y proyecto.</p><form class="flex flex-wrap gap-2" onsubmit={(e)=>{e.preventDefault();void searchRequests(1)}}><input aria-label="Buscar solicitud" class="border rounded-xl p-3 min-w-0 flex-1" placeholder="Cliente, teléfono, título o referencia" bind:value={search}/><button type="submit" class="bg-teal-800 text-white rounded-xl px-4 font-semibold" disabled={busy}>Buscar</button></form>
+   {#each rows as row (row.id)}<div class="rounded-xl border p-3 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><p class="font-bold">{row.title}</p><p class="text-xs text-slate-600">{row.customer_name||'Contacto sin cuenta'} · {customerTypes[row.customer_type||'']||row.customer_type||'Sin clasificar'} · {row.location||'Sin ubicación'}</p><p class="text-xs text-slate-500 break-all">{row.id}</p></div><button type="button" class="border border-teal-200 rounded-lg text-teal-800 px-3 py-2 text-sm font-semibold" disabled={busy} onclick={()=>linkRequest(row)}>Vincular</button></div>{:else}{#if !busy}<p class="text-sm text-slate-500">No hay solicitudes abiertas en esta página.</p>{/if}{/each}
+   <div class="flex items-center justify-between gap-2 text-sm"><button type="button" disabled={busy||page<=1} onclick={()=>searchRequests(page-1)} class="border rounded-lg px-3 py-2 disabled:opacity-40">Anterior</button><span>Página {page}</span><button type="button" disabled={busy||page*20>=total} onclick={()=>searchRequests(page+1)} class="border rounded-lg px-3 py-2 disabled:opacity-40">Siguiente</button></div>
+  </section>
+ {/if}
+ {#if link}
+  <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4 shadow-sm">
+   <div class="flex flex-wrap gap-3 justify-between items-start"><div><p class="text-xs font-bold uppercase tracking-wide text-teal-700">Registro comercial vinculado</p><h3 class="font-extrabold text-lg mt-1">{link.title}</h3><p class="text-sm text-slate-600">Presupuesto y contrato pertenecen al mismo expediente.</p></div><span class="rounded-full px-3 py-1.5 text-xs font-semibold bg-teal-50 text-teal-900 border border-teal-100">✓ Cliente vinculado</span></div>
+   {#if approved.length}
+    <div class="flex flex-wrap items-end gap-3"><label class="block min-w-0 flex-1 text-sm font-semibold">Presupuesto aprobado<select class="block mt-1 border border-slate-300 rounded-xl p-3 w-full" bind:value={selected}>{#each approved as v}<option value={v.id}>{v.title} · R{v.version_no} · {money(v.total_cents)}</option>{/each}</select></label><button type="button" class="rounded-xl border border-teal-300 text-teal-800 font-semibold px-4 py-3 text-sm" disabled={busy} onclick={async()=>{if(showQuotes){await load();showQuotes=false}else showQuotes=true}}>{showQuotes?'Volver al contrato':'Gestionar presupuesto'}</button></div>
+   {:else}
+    <div class="rounded-xl bg-slate-50 border p-4 flex flex-wrap justify-between items-center gap-4"><div class="flex-1 min-w-[180px]"><p class="font-bold">{versions.length?'Completa y aprueba el presupuesto':'Crea el presupuesto del proyecto'}</p><p class="text-sm text-slate-600 mt-1">La aprobación interna permite preparar el contrato. No necesitas esperar a la aceptación del cliente.</p></div><button type="button" class="rounded-xl bg-teal-800 text-white px-4 py-3 font-bold text-sm disabled:opacity-50" disabled={busy} onclick={()=>showQuotes=true}>{versions.length?'Continuar presupuesto →':'+ Crear presupuesto'}</button></div>
+   {/if}
+  </section>
+ {/if}
  {#if selected&&!showQuotes}{#key selected}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} projectTitle={projectName}/>{/key}{/if}
- {#if showQuotes&&link}{#key link.request_id}<QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length} showContracts={false}/> <button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={async()=>{await load();showQuotes=false}}>Volver al contrato y actualizar cotización</button>{/key}{/if}
+ {#if showQuotes&&link}{#key link.request_id}<div class="flex justify-between items-center gap-2 flex-wrap"><h3 class="font-extrabold text-lg">Paso 2 · Preparar presupuesto</h3><button type="button" class="border border-teal-200 rounded-xl bg-white text-teal-800 font-semibold px-4 py-2 text-sm" disabled={busy} onclick={async()=>{await load();showQuotes=false}}>← Volver al contrato</button></div><QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length} showContracts={false}/>{/key}{/if}
 </section>

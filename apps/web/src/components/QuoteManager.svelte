@@ -169,8 +169,8 @@
 <section class="rounded-2xl border border-slate-200 bg-white p-4 space-y-4" aria-label="Cotizaciones privadas">
   <div class="flex flex-wrap justify-between items-start gap-3">
     <div>
-      <h3 class="font-extrabold text-lg text-slate-900">Cotizaciones comerciales · Versiones</h3>
-      <p class="text-xs text-slate-600 mt-1">Gestión privada y en USD; importes y condiciones requieren comprobación humana.</p>
+      <h3 class="font-extrabold text-lg text-slate-900">Presupuestos del cliente</h3>
+      <p class="text-xs text-slate-600 mt-1">Crea, revisa y aprueba el presupuesto que utilizarás en el contrato. Importes en USD.</p>
     </div>
     <div class="flex gap-2 flex-wrap">
       <button type="button" onclick={reload} disabled={busy||loading}
@@ -189,7 +189,7 @@
   {#if loading}<p role="status" class="text-sm text-slate-600">Cargando cotizaciones…</p>{/if}
   {#if truncated}<p class="text-xs text-amber-900">Hay más de 100 versiones; este resumen solo muestra las recientes.</p>{/if}
   {#each versions as v (v.id)}
-    <article class="rounded-xl border border-slate-200 p-3 space-y-3">
+    <article class="rounded-xl border border-slate-200 p-4 space-y-3 shadow-sm">
       <div class="flex flex-wrap justify-between gap-3">
         <div>
           <h4 class="font-extrabold">Versión {v.version_no} · {v.title}</h4>
@@ -264,7 +264,7 @@
 {#if editorOpen}
   <div class="fixed inset-0 z-[255] bg-slate-950/80 flex justify-center items-center p-2 sm:p-4">
     <dialog open aria-label="Borrador interno de cotización"
-      class="m-0 w-full max-w-3xl max-h-[94dvh] overflow-y-auto rounded-2xl bg-white p-4 sm:p-6 space-y-4">
+      class="m-0 w-full max-w-5xl max-h-[94dvh] overflow-y-auto rounded-2xl bg-white p-4 sm:p-6 space-y-4">
       <div class="flex flex-wrap justify-between gap-3 items-start">
         <div>
           <h3 class="font-extrabold text-lg">{editingDraft?'Editar borrador '+editingDraft.version_no:'Nueva versión '+(versions.length?versions[0].version_no+1:1)}</h3>
@@ -323,7 +323,7 @@
             <input type="number" min="0" step="0.01" bind:value={discountUsd} required class="mt-1 w-full border rounded-lg p-2"/>
           </label>
         </div>
-        <p class="rounded-lg bg-teal-50 p-3 font-extrabold text-teal-950">Total estimado: {Number.isFinite(estimated)?amount(estimated):'Revisar importes'}</p>
+        <div class="rounded-xl bg-teal-50 border border-teal-200 p-4 flex flex-wrap items-center justify-between gap-2"><div><p class="text-xs uppercase font-bold text-teal-700">Total del presupuesto</p><p class="text-xs text-slate-600">Incluye impuestos, transporte y descuento.</p></div><p class="text-2xl font-extrabold text-teal-950">{Number.isFinite(estimated)?amount(estimated):'Revisar importes'}</p></div>
         <div class="grid sm:grid-cols-2 gap-3">
           <label class="block text-xs font-semibold">Vigencia de la propuesta
             <input type="date" bind:value={validUntil} class="block w-full mt-1 border rounded-lg p-2"/>
@@ -353,7 +353,7 @@
         <p class="text-xs text-slate-500">Se permite guardar un borrador incompleto. Para enviarlo a revisión se exige vigencia, entrega, garantía, pago, stock, impuestos, transporte y un total mayor que cero.</p>
         <button type="submit" disabled={busy||!Number.isFinite(estimated)||estimated<0}
           class="w-full rounded-xl bg-teal-700 text-white font-bold p-3 disabled:opacity-50">
-          {busy?'Guardando…':'Guardar borrador INTERNO'}
+          {busy?'Guardando…':'Guardar borrador del presupuesto'}
         </button>
       </form>
     </dialog>
