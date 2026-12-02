@@ -7,7 +7,7 @@ export async function v3QaRequest(request,env){
  if((origin&&origin!==url.origin)||(site&&site!=='same-origin'&&site!=='none'))return fail(403,'Origen no autorizado');
  if(request.method!=='GET')return fail(405,'Lectura únicamente');
  const path=url.pathname.slice('/api/studio'.length);
- if(!/^\/v1\/engineering\/v3\/(?:companies|projects)(?:\/[A-Za-z0-9_-]{1,100}(?:\/assets\/[a-f0-9]{64})?)?$/.test(path)||url.search.length>2048)return fail(404,'Ruta no disponible');
+ if(path!=='/v1/engineering/v3/me'&&!/^\/v1\/engineering\/v3\/(?:companies|projects)(?:\/[A-Za-z0-9_-]{1,100}(?:\/assets\/[a-f0-9]{64})?)?$/.test(path)||url.search.length>2048)return fail(404,'Ruta no disponible');
  const auth=request.headers.get('Authorization')||'';
  if(auth.length>4103||!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(auth))return fail(401,'Debes iniciar sesión');
  const central=env.STUDIO_V3_QA_AUTH,studio=env.STUDIO_V3_QA_API;
@@ -15,7 +15,16 @@ export async function v3QaRequest(request,env){
  try{
   const identity=await central.fetch(new Request('https://bonaire.internal/api/auth/admin/me',{headers:{Authorization:auth},redirect:'manual'}));
   if(!identity.ok)return fail([401,403].includes(identity.status)?identity.status:503,'Sesión QA no confirmada');
-  if((await identity.json()).user?.role!=='admin')return fail(403,'Solo administrador');
+  const staff=(await identity.json()).user;
+  if(staff?.role!=='admin'||typeof staff.id!=='string')return fail(403,'Solo administrador');
+  if(path==='/v1/engineering/v3/me'){
+   if(url.search)return fail(400,'Consulta inválida');
+   const me=await studio.fetch(new Request('https://studio.internal/v1/me',{headers:{Authorization:auth,Accept:'application/json'},redirect:'manual'}));
+   if(!me.ok)return fail(me.status===403?403:503,'Cuenta Studio QA no confirmada');
+   const member=(await me.json()).user;
+   if(member?.id!==staff.id||member.role!=='admin'||typeof member.email!=='string')return fail(403,'Identidad Studio QA inválida');
+   return Response.json({user:{id:member.id,email:member.email,role:member.role}},{headers:{'Cache-Control':'private, no-store'}});
+  }
   const result=await studio.fetch(new Request('https://studio.internal'+path+url.search,{headers:{Authorization:auth,Accept:'application/json'},redirect:'manual'}));
   if(result.status>=300&&result.status<400||!result.headers.get('content-type')?.includes('application/json'))return fail(502,'Respuesta QA inválida');
   return new Response(result.body,{status:result.status,headers:{'Content-Type':'application/json','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});

@@ -80,7 +80,7 @@
   async function load(){
     const run=++generation;busy=true;error='';
     try{
-      const me=await query('me');if(run!==generation)return;
+      const me=await query(v3QA?'engineering/v3/me':'me');if(run!==generation)return;
       if(typeof me.user?.email!=='string'||!['admin','worker'].includes(me.user?.role))throw Error('Identidad de Studio no confirmada');
       account={email:me.user.email,role:me.user.role};isAdministrator=me.user.role==='admin';ready=true;
       // Engineering has priority on web. Only load commercial sections when opened.

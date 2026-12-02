@@ -19,5 +19,6 @@ jobs:
       - run: npm run typecheck --workspace=apps/web
       - run: npm run build --workspace=apps/web
         env:
+          VITE_STUDIO_UI_ENABLED: 'true'
           VITE_QA_MODE: 'true'
           VITE_STUDIO_V3_QA: 'true'

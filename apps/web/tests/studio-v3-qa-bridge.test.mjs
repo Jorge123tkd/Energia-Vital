@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {v3QaRequest} from '../lib/studio-v3-qa-bridge.js';
 const qa='https://qa.example.invalid',calls=[];
-const env={STUDIO_V3_QA_ENABLED:'true',STUDIO_V3_QA_ORIGIN:qa,STUDIO_V3_QA_AUTH:{fetch:async r=>{calls.push(r.url);return Response.json({user:{role:'admin'}})}},STUDIO_V3_QA_API:{fetch:async r=>{calls.push(r.url);return Response.json({mode:'qa-read-only'})}}};
+const env={STUDIO_V3_QA_ENABLED:'true',STUDIO_V3_QA_ORIGIN:qa,STUDIO_V3_QA_AUTH:{fetch:async r=>{calls.push(r.url);return Response.json({user:{id:'qa-admin',role:'admin'}})}},STUDIO_V3_QA_API:{fetch:async r=>{calls.push(r.url);return Response.json(r.url.endsWith('/v1/me')?{user:{id:'qa-admin',email:'qa@example.invalid',role:'admin'}}:{mode:'qa-read-only'})}}};
 const req=(origin=qa,method='GET',auth=true)=>new Request(origin+'/api/studio/v1/engineering/v3/projects?limit=20',{method,headers:auth?{Authorization:'Bearer a.b.c'}:{}});
 test('only explicit QA nonproduction origin, admin identity and read-only requests',async()=>{
  calls.length=0;
@@ -14,3 +14,5 @@ test('only explicit QA nonproduction origin, admin identity and read-only reques
  assert.equal((await v3QaRequest(req(),env)).status,200);
  assert.deepEqual(calls,['https://bonaire.internal/api/auth/admin/me','https://studio.internal/v1/engineering/v3/projects?limit=20']);
 });
+
+test('QA identity does not route through production me endpoint',async()=>{const r=await v3QaRequest(new Request(qa+'/api/studio/v1/engineering/v3/me',{headers:{Authorization:'Bearer a.b.c'}}),env);assert.equal(r.status,200);assert.equal((await r.json()).user.role,'admin');assert.equal(calls.at(-1),'https://studio.internal/v1/me')});
