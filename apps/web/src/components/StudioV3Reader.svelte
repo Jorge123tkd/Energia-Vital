@@ -26,8 +26,8 @@
  function chooseMaterial(id:string){if(Object.keys(materialDraft).length||pending||saving)return;materialId=id;materialDraft={}}
  function editField(key:string,value:string){if(value===String(selectedSite?.[key]??''))delete fieldDraft[key];else fieldDraft[key]=value;scheduleSave()}
  function editMaterial(key:string,value:string){if(value===String(selectedMaterial?.[key]??''))delete materialDraft[key];else materialDraft[key]=value;scheduleSave()}
- let dirty=$derived(!!detail&&editingAllowed&&(editName.trim()!==detail.record.name||(kind==='projects'?(editObjective!==(detail.record.objective||'')||technicalDirty):Object.keys(companyDraft).length>0)));
  let editingAllowed=$derived(editEnabled&&detail?.canEdit===true&&!detail.archived&&(kind==='projects'||lifecycleEnabled));
+ let dirty=$derived(!!detail&&editingAllowed&&(editName.trim()!==detail.record.name||(kind==='projects'?(editObjective!==(detail.record.objective||'')||technicalDirty):Object.keys(companyDraft).length>0)));
  let locked=$derived(saving||!!pending||dirty||createLocked);
  function cancelTimer(){clearTimeout(saveTimer);saveTimer=undefined}
  function leaveAllowed(){if(creating){error='Cierra primero el formulario de alta.';return false}if(saving||pending){error='Hay un guardado sin confirmar. Reintenta la misma operación o conserva una copia antes de salir.';return false}if(dirty&&!window.confirm('¿Descartar los cambios sin guardar de este proyecto de prueba?'))return false;cancelTimer();return true}
@@ -44,7 +44,7 @@
   const run=++seq;listAbort?.abort();listAbort=new AbortController();clearDetail();busy=true;error='';
   if(reset){rows=[];next=null;}
   try{
-   const result=pageResult(await request(listPath(kind,appliedSearch,parent?.id||null,after,archiveFilter),listAbort.signal),generation||undefined);
+   const result=pageResult(await request(listPath(kind,appliedSearch,parent?.id||null,after,lifecycleEnabled?archiveFilter:'all'),listAbort.signal),generation||undefined);
    if(run!==seq)return;
    generation=result.generation;sourceRevision=result.sourceRevision;rows=result.records;next=result.next;index=target;pageInvalidated=false;cursors=[...cursors.slice(0,target),after];
   }catch(e){if(run===seq)error=(e as Error).message||'No se pudo consultar el listado.'}
@@ -85,7 +85,7 @@
    detail=fresh;editName=fresh.record.name;editObjective=fresh.record.objective||'';resetTechnical();companyDraft={};archiveReason='';pending=null;saveStatus='Guardado confirmado';
    rows=rows.map(row=>row.id===id?{...row,name:fresh.record.name,revision,archived:fresh.archived}:row);
    // Name ordering may have changed: invalidate page cursors until a fresh search.
-   if(patch.changes.name||patch.changes.lifecycle){next=null;pageInvalidated=true;saveStatus+=' · Actualiza el listado para ordenar por el nuevo nombre.'}
+   if(patch.changes.name||patch.changes.lifecycle){next=null;pageInvalidated=true;saveStatus+=' · Actualiza el listado para aplicar los nuevos filtros y el orden.'}
   }catch(e){
    const status=(e as Error&{status?:number}).status;
    if(status===409){conflict=true;pending=null;pageInvalidated=true;next=null;saveStatus='Conflicto de revisión. No se aplicó esta operación o el servidor requiere una nueva lectura.'}
@@ -187,7 +187,7 @@
           {/if}
          </div>
         {/if}
-        <div class="flex flex-wrap items-center gap-2"><button type="submit" class="rounded-lg bg-teal-800 text-white px-4 py-2 font-bold disabled:opacity-40" disabled={saving||conflict||(!dirty&&!pending)}>{pending&&!saving?'Reintentar guardado':saving?'Guardando…':'Guardar ahora'}</button><button type="button" onclick={discardEdit} disabled={saving||!!pending||(!dirty&&!conflict)} class="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">Descartar cambios</button>{#if locked||conflict}<button type="button" onclick={recoverEdit} class="rounded-lg border px-3 py-2 text-sm">Descargar cambios</button>{/if}</div>
+        <div class="flex flex-wrap items-center gap-2"><button type="submit" class="rounded-lg bg-teal-800 text-white px-4 py-2 font-bold disabled:opacity-40" disabled={saving||conflict||(!dirty&&!pending)||!!pending?.changes.lifecycle}>{pending&&!saving?'Reintentar guardado':saving?'Guardando…':'Guardar ahora'}</button><button type="button" onclick={discardEdit} disabled={saving||!!pending||(!dirty&&!conflict)} class="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">Descartar cambios</button>{#if locked||conflict}<button type="button" onclick={recoverEdit} class="rounded-lg border px-3 py-2 text-sm">Descargar cambios</button>{/if}</div>
         <p role="status" class="text-sm text-slate-600">{saveStatus|| (dirty?'Cambios sin guardar':'Sin cambios pendientes')}</p>
         {#if conflict}<p class="text-xs text-amber-900">Descarga los cambios antes de descartarlos y vuelve a consultar la revisión actual. No se sobrescribirá automáticamente.</p>{/if}
        </form>
