@@ -47,3 +47,12 @@ test('company PATCH and archival require explicit QA lifecycle flag',async()=>{
  assert.equal((await v3QaRequest(p('companies/c1',{name:'Nuevo'}),e)).status,200);
  assert.equal(calls.length,1);
 });
+
+test('file upload uses isolated flag and streams only exact attachment route with revision',async()=>{
+ const calls=[];const g='g-'+'a'.repeat(64),hash='b'.repeat(64);
+ const e={...env,STUDIO_V3_QA_WRITE_ENABLED:'true',STUDIO_V3_QA_ASSETS_ENABLED:'true',STUDIO_V3_QA_API:{fetch:async r=>{calls.push({url:r.url,method:r.method,body:await r.text(),revision:r.headers.get('X-Studio-Revision')});return Response.json({ok:true})}}};
+ const put=()=>new Request(qa+'/api/studio/v1/engineering/v3/projects/p1/assets/'+hash,{method:'PUT',headers:{Authorization:'Bearer a.b.c','Content-Type':'text/plain;charset=UTF-8','X-Studio-Generation':g,'X-Studio-Revision':'r1'},body:'data:application/pdf;base64,abc='});
+ assert.equal((await v3QaRequest(put(),{...e,STUDIO_V3_QA_ASSETS_ENABLED:'false'})).status,405);
+ assert.equal((await v3QaRequest(put(),e)).status,200);
+ assert.deepEqual(calls,[{url:'https://studio.internal/v1/engineering/v3/projects/p1/assets/'+hash,method:'PUT',body:'data:application/pdf;base64,abc=',revision:'r1'}]);
+});

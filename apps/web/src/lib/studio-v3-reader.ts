@@ -5,7 +5,7 @@ export type Entry={id:string;name:string;parent_id:string|null;revision:string;a
 export type Attachment={hash:string;name:string;site:string;kind:'image'|'document'|'other'};
 type Context={mode:'qa-read-only';generation:string;sourceRevision:string};
 export type Page=Context&{records:Entry[];next:Cursor|null};
-export type Detail=Context&{record:Record<string,any>;revision:string;attachmentCount:number;canEdit:boolean;technical:TechnicalCapability[];archived:boolean;canArchive:boolean};
+export type Detail=Context&{record:Record<string,any>;revision:string;attachmentCount:number;canEdit:boolean;technical:TechnicalCapability[];archived:boolean;canArchive:boolean;canManageAssets:boolean};
 const validId=(x:unknown):x is string=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(x);
 const hashOK=(x:unknown):x is string=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 export function context(value:any,expected?:string):Context{
@@ -33,7 +33,7 @@ export function detailResult(value:any,kind:Kind,id:string,expected:string):Deta
  if(!r||Array.isArray(r)||r.id!==id||typeof r.name!=='string'||typeof value.revision!=='string'||!Number.isSafeInteger(value.attachmentCount)||value.attachmentCount<0||(kind==='projects'&&(!validId(r.companyId)||!Array.isArray(r.sites))))throw Error('Registro no confirmado');
  const canEdit=value.canEdit===true;
  const technical:TechnicalCapability[]=canEdit&&Array.isArray(value.technical)?value.technical.filter((x:any)=>validId(x?.siteId)&&Array.isArray(x.fields)&&x.fields.every((k:unknown)=>typeof k==='string'&&Object.hasOwn(technicalFields,k))&&typeof x.material==='boolean').map((x:any)=>({siteId:x.siteId,fields:[...new Set<string>(x.fields)],material:x.material})):[];
- return {...meta,record:r,revision:value.revision,attachmentCount:value.attachmentCount,canEdit,technical,archived:value.archived===true,canArchive:value.canArchive===true};
+ return {...meta,record:r,revision:value.revision,attachmentCount:value.attachmentCount,canEdit,technical,archived:value.archived===true,canArchive:value.canArchive===true,canManageAssets:kind==='projects'&&value.canManageAssets===true};
 }
 export function attachments(project:Record<string,any>):Attachment[]{
  const result:Attachment[]=[],seen=new Set<string>();
@@ -66,7 +66,7 @@ export async function attachmentResult(value:any,hash:string,expected:string):Pr
 
 export type TechnicalCapability={siteId:string;fields:string[];material:boolean};
 export type SiteEdit={siteId:string;fields?:Record<string,string|number>;material?:{id:string;fields:{qty?:number;note?:string}}};
-export type ProjectEdit={generation:string;expectedRevision:string;operationId:string;changes:{name?:string;objective?:string;site?:SiteEdit;lifecycle?:{archived:boolean;reason:string};phone?:string;email?:string;address?:string;province?:string;municipality?:string;notes?:string}};
+export type ProjectEdit={generation:string;expectedRevision:string;operationId:string;changes:{name?:string;objective?:string;site?:SiteEdit;asset?:AssetAction;lifecycle?:{archived:boolean;reason:string};phone?:string;email?:string;address?:string;province?:string;municipality?:string;notes?:string}};
 export function projectEdit(detail:Detail,name:string,objective:string,operationId:string,site?:SiteEdit):ProjectEdit|null{
  if(!detail.canEdit||!validId(detail.record.id)||!validId(operationId))throw Error('Edición QA no autorizada');
  if(!name.trim()||name.trim().length>200||objective.length>4000)throw Error('Comprueba el nombre y objetivo del proyecto.');
@@ -130,4 +130,32 @@ export function companyEdit(detail:Detail,name:string,draft:Record<string,string
 export function archiveEdit(detail:Detail,reason:string,operationId:string):ProjectEdit{
  if(!detail.canArchive||!validId(operationId)||reason.trim().length<5||reason.length>500)throw Error('Indica el motivo de 5 a 500 caracteres.');
  return {generation:detail.generation,expectedRevision:detail.revision,operationId,changes:{lifecycle:{archived:!detail.archived,reason:reason.trim()}}};
+}
+
+export type AssetAction={action:'attach';siteId:string;kind:'images'|'files';assetId:string;hash:string;name:string;caption:string}|{action:'remove';siteId:string;kind:'images'|'files';assetId:string};
+export function assetEdit(detail:Detail,action:AssetAction,operationId:string):ProjectEdit{
+ if(!detail.canManageAssets||!validId(action.siteId)||!validId(action.assetId)||!validId(operationId)||!detail.record.sites?.some((s:any)=>s.id===action.siteId))throw Error('Gestión de archivo no habilitada');
+ return {generation:detail.generation,expectedRevision:detail.revision,operationId,changes:{asset:action}};
+}
+export async function prepareAsset(file:File){
+ if(!file.size||file.size>15*1024*1024||! /^(image\/(png|jpeg|gif|webp|avif)|application\/pdf)$/.test(file.type)||file.name.length>200)throw Error('Selecciona una imagen o PDF de hasta 15 MiB.');
+ const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(Error('No se pudo leer el archivo'));reader.onerror=()=>reject(Error('No se pudo leer el archivo'));reader.readAsDataURL(file)});
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data))),b=>b.toString(16).padStart(2,'0')).join('');
+ return {data,hash};
+}
+export async function stageAsset(detail:Detail,token:string,data:string,hash:string){
+ const response=await fetch(detailPath('projects',detail.record.id,hash),{method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'text/plain;charset=UTF-8','X-Studio-Generation':detail.generation,'X-Studio-Revision':detail.revision},cache:'no-store',body:data,signal:AbortSignal.timeout(180000)});
+ const value=await response.json().catch(()=>({}));
+ if(!response.ok)throw Error(value.error||'No se confirmó la subida');
+ if(value.ok!==true||value.mode!=='qa-asset-staged'||value.hash!==hash||value.generation!==detail.generation||value.id!==detail.record.id||value.revision!==detail.revision)throw Error('Recibo de archivo inválido');
+}
+export function removableAssets(detail:Detail){
+ const out:{siteId:string;kind:'images'|'files';assetId:string;name:string}[]=[];
+ for(const site of detail.record.sites||[]){
+  for(const kind of ['images','files'] as const){
+   const rows=site[kind];if(!Array.isArray(rows)||!validId(site.id))continue;
+   for(const a of rows)if(validId(a?.assetId)&&rows.filter((b:any)=>b.assetId===a.assetId).length===1&&!a.publish&&!site.images?.some((b:any)=>b.originalId===a.assetId))out.push({siteId:site.id,kind,assetId:a.assetId,name:typeof a.name==='string'?a.name:a.assetId});
+  }
+ }
+ return out;
 }

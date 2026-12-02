@@ -1,10 +1,12 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
  import {apiRequest} from '../lib/api';
- import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,projectEdit,editReceipt,siteEdit,technicalFields,companyEdit,archiveEdit,companyFields,type ProjectEdit,type Kind,type Cursor,type Entry,type Detail,type Attachment} from '../lib/studio-v3-reader';
+ import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,projectEdit,editReceipt,siteEdit,technicalFields,companyEdit,archiveEdit,companyFields,assetEdit,prepareAsset,stageAsset,removableAssets,type ProjectEdit,type Kind,type Cursor,type Entry,type Detail,type Attachment} from '../lib/studio-v3-reader';
  let {token,account,onExit,onLogout}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>}=$props();
  let kind=$state<Kind>('companies'),rows=$state<Entry[]>([]),search=$state(''),appliedSearch=$state(''),parent=$state<Entry|null>(null),next=$state<Cursor|null>(null),cursors=$state<(Cursor|null)[]>([null]),index=$state(0),generation=$state(''),sourceRevision=$state(''),busy=$state(false),detailBusy=$state(false),error=$state(''),detail=$state<Detail|null>(null),fileBusy=$state(''),preview=$state<{url:string;name:string;type:string}|null>(null);
  const editEnabled=import.meta.env.VITE_STUDIO_V3_QA_WRITE==='true';
+ const assetsEnabled=editEnabled&&import.meta.env.VITE_STUDIO_V3_QA_ASSETS==='true';
+ let uploading=$state(false),uploadFile=$state.raw<File|null>(null),uploadSite=$state(''),uploadCaption=$state('');
  const lifecycleEnabled=editEnabled&&import.meta.env.VITE_STUDIO_V3_QA_LIFECYCLE==='true';
  let archiveFilter=$state<'all'|'active'|'archived'>('active'),companyDraft=$state<Record<string,string>>({}),archiveReason=$state('');
  const createEnabled=editEnabled&&import.meta.env.VITE_STUDIO_V3_QA_CREATE==='true';
@@ -28,9 +30,9 @@
  function editMaterial(key:string,value:string){if(value===String(selectedMaterial?.[key]??''))delete materialDraft[key];else materialDraft[key]=value;scheduleSave()}
  let editingAllowed=$derived(editEnabled&&detail?.canEdit===true&&!detail.archived&&(kind==='projects'||lifecycleEnabled));
  let dirty=$derived(!!detail&&editingAllowed&&(editName.trim()!==detail.record.name||(kind==='projects'?(editObjective!==(detail.record.objective||'')||technicalDirty):Object.keys(companyDraft).length>0)));
- let locked=$derived(saving||!!pending||dirty||createLocked);
+ let locked=$derived(saving||!!pending||dirty||createLocked||uploading);
  function cancelTimer(){clearTimeout(saveTimer);saveTimer=undefined}
- function leaveAllowed(){if(creating){error='Cierra primero el formulario de alta.';return false}if(saving||pending){error='Hay un guardado sin confirmar. Reintenta la misma operación o conserva una copia antes de salir.';return false}if(dirty&&!window.confirm('¿Descartar los cambios sin guardar de este proyecto de prueba?'))return false;cancelTimer();return true}
+ function leaveAllowed(){if(uploading){error='Hay una subida en curso.';return false}if(creating){error='Cierra primero el formulario de alta.';return false}if(saving||pending){error='Hay un guardado sin confirmar. Reintenta la misma operación o conserva una copia antes de salir.';return false}if(dirty&&!window.confirm('¿Descartar los cambios sin guardar de este proyecto de prueba?'))return false;cancelTimer();return true}
  function exit(){if(leaveAllowed())onExit()}
  function logout(){if(leaveAllowed())void onLogout()}
  function beforeUnload(e:BeforeUnloadEvent){if(locked){e.preventDefault();e.returnValue=''}}
@@ -39,7 +41,7 @@
  const request=(path:string,signal:AbortSignal)=>apiRequest(path,{headers:auth(),cache:'no-store',signal});
  let files=$derived(detail&&kind==='projects'?attachments(detail.record):[]);
  function closePreview(){if(preview)URL.revokeObjectURL(preview.url);preview=null}
- function clearDetail(){cancelTimer();companyDraft={};archiveReason='';editName='';editObjective='';siteId='';materialId='';resetTechnical();pending=null;conflict=false;saveStatus='';detailSeq++;fileSeq++;detailAbort?.abort();fileAbort?.abort();detailBusy=false;fileBusy='';detail=null;closePreview()}
+ function clearDetail(){cancelTimer();uploadFile=null;uploadSite='';uploadCaption='';companyDraft={};archiveReason='';editName='';editObjective='';siteId='';materialId='';resetTechnical();pending=null;conflict=false;saveStatus='';detailSeq++;fileSeq++;detailAbort?.abort();fileAbort?.abort();detailBusy=false;fileBusy='';detail=null;closePreview()}
  async function fetchPage(target:number,after:Cursor|null,reset=false){
   const run=++seq;listAbort?.abort();listAbort=new AbortController();clearDetail();busy=true;error='';
   if(reset){rows=[];next=null;}
@@ -72,7 +74,7 @@
  }
  function scheduleSave(){cancelTimer();if(!saving&&!pending&&!conflict&&editingAllowed)saveTimer=setTimeout(()=>{if(autoSave&&dirty&&!saving&&!pending&&!conflict&&editingAllowed)void saveEdit()},1200)}
  async function saveEdit(){
-  cancelTimer();if((!editingAllowed&&!pending?.changes.lifecycle)||!detail||saving||conflict)return;
+  cancelTimer();if((!editingAllowed&&!pending?.changes.lifecycle)||!detail||saving||uploading||conflict)return;
   const id=detail.record.id;
   try{
    if(!pending){const patch=kind==='companies'?companyEdit(detail,editName,companyDraft,crypto.randomUUID()):projectEdit(detail,editName,editObjective,crypto.randomUUID(),siteEdit(detail,siteId,fieldDraft,materialId,materialDraft));if(!patch){companyDraft={};resetTechnical();editName=detail.record.name;editObjective=detail.record.objective||'';return;}pending=patch}
@@ -96,7 +98,24 @@
  }
  function changeCompany(k:string,v:string){if(v===String(detail?.record[k]??''))delete companyDraft[k];else companyDraft[k]=v;scheduleSave()}
  function changeFilter(v:'all'|'active'|'archived'){if(!leaveAllowed())return;clearDetail();archiveFilter=v;resetList()}
- function archiveCurrent(){if(!detail||!lifecycleEnabled||dirty||saving||pending||conflict)return;try{const patch=archiveEdit(detail,archiveReason,crypto.randomUUID());if(!window.confirm(detail.archived?'¿Reactivar este registro?':'¿Archivar este registro sin eliminar sus datos?'))return;pending=patch;void saveEdit()}catch(e){error=(e as Error).message}}
+ function archiveCurrent(){if(!detail||!lifecycleEnabled||dirty||saving||uploading||pending||conflict)return;try{const patch=archiveEdit(detail,archiveReason,crypto.randomUUID());if(!window.confirm(detail.archived?'¿Reactivar este registro?':'¿Archivar este registro sin eliminar sus datos?'))return;pending=patch;void saveEdit()}catch(e){error=(e as Error).message}}
+ async function addAttachment(){
+  if(!detail||!detail.canManageAssets||!uploadFile||!uploadSite||dirty||pending||saving||uploading||conflict)return;
+  cancelTimer();uploading=true;error='';saveStatus='Subiendo archivo…';
+  try{
+   const selected=detail,file=uploadFile,{data,hash}=await prepareAsset(file);
+   const patch=assetEdit(selected,{action:'attach',siteId:uploadSite,kind:file.type.startsWith('image/')?'images':'files',assetId:crypto.randomUUID(),hash,name:file.name,caption:uploadCaption},crypto.randomUUID());
+   await stageAsset(selected,token,data,hash);
+   pending=patch;uploadFile=null;uploadCaption='';saveStatus='Archivo verificado; vinculando al proyecto…';
+  }catch(e){error=(e as Error).message;saveStatus='Subida no confirmada; puedes reintentar.'}
+  finally{uploading=false}
+  if(pending?.changes.asset)void saveEdit()
+ }
+ function removeAttachment(file:{siteId:string;kind:'images'|'files';assetId:string;name:string}){
+  if(!detail||dirty||pending||saving||uploading||conflict)return;
+  if(!window.confirm('¿Retirar '+file.name+' del proyecto actual? Las revisiones anteriores conservarán el archivo.'))return;
+  try{pending=assetEdit(detail,{action:'remove',siteId:file.siteId,kind:file.kind,assetId:file.assetId},crypto.randomUUID());void saveEdit()}catch(e){error=(e as Error).message}
+ }
  function recoverEdit(){
   if(!detail)return;
   const value={format:'evpro-v3-qa-unsaved-edit',id:detail.record.id,generation,expectedRevision:detail.revision,name:editName,objective:editObjective,companyDraft,archiveReason,siteId,materialId,fieldDraft,materialDraft,pending};
@@ -113,7 +132,7 @@
   {#if parent}<div class="flex items-center flex-wrap gap-2 text-sm"><button type="button" onclick={()=>switchKind('companies')} class="text-teal-800 underline">Expedientes</button><span>›</span><strong>{parent.name}</strong><span>· Proyectos asociados</span></div>{/if}
   <form class="flex gap-2 rounded-xl border bg-white p-3" onsubmit={e=>{e.preventDefault();resetList()}}><input class="flex-1 min-w-0 rounded-lg border p-3" aria-label="Buscar por nombre" placeholder="Buscar por el inicio del nombre…" maxlength="100" bind:value={search}/><button type="submit" class="bg-teal-800 text-white rounded-lg px-4 font-bold">Buscar</button></form>
   {#if lifecycleEnabled}<label class="flex items-center gap-2 text-sm">Estado<select class="border rounded-lg p-2" value={archiveFilter} onchange={e=>changeFilter(e.currentTarget.value as 'all'|'active'|'archived')}><option value="active">Activos</option><option value="archived">Archivados</option><option value="all">Todos</option></select></label>{/if}
-  {#if busy||detailBusy||fileBusy||saving}<div class="h-1 rounded bg-teal-100 overflow-hidden" role="status" aria-label={busy?'Consultando listado':detailBusy?'Abriendo registro':saving?'Guardando proyecto':'Descargando archivo'}><div class="h-full w-1/3 bg-teal-600 animate-pulse"></div></div>{/if}
+  {#if busy||detailBusy||fileBusy||saving||uploading}<div class="h-1 rounded bg-teal-100 overflow-hidden" role="status" aria-label={busy?'Consultando listado':detailBusy?'Abriendo registro':saving?'Guardando proyecto':'Descargando archivo'}><div class="h-full w-1/3 bg-teal-600 animate-pulse"></div></div>{/if}
   {#if creating}<StudioV3Create {token} {kind} {generation} companyId={parent?.id||''} companyName={parent?.name||''} onClose={()=>{creating=false;createLocked=false}} onCreated={finishCreate} onLock={v=>createLocked=v}/>{/if}
   {#if error}<p role="alert" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">{error}</p>{/if}
   <div class="grid xl:grid-cols-[minmax(300px,1fr)_minmax(0,1.4fr)] gap-4 items-start">
@@ -131,8 +150,8 @@
       <section class="rounded-xl border p-3 space-y-2">
        <p class="font-semibold text-sm">{detail.archived?'Registro archivado':'Registro activo'}</p>
        <p class="text-xs text-slate-600">Archivar conserva todos los datos. Los proyectos asociados no se archivan automáticamente.</p>
-       <label class="block text-sm">Motivo<input class="block w-full border rounded-lg p-2" maxlength="500" bind:value={archiveReason} disabled={saving||!!pending||conflict}/></label>
-       <button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={saving||dirty||conflict||(!!pending&&!pending.changes.lifecycle)} onclick={()=>{if(pending?.changes.lifecycle)void saveEdit();else archiveCurrent()}}>{pending?.changes.lifecycle?'Reintentar operación':detail.archived?'Reactivar':'Archivar'}</button>
+       <label class="block text-sm">Motivo<input class="block w-full border rounded-lg p-2" maxlength="500" bind:value={archiveReason} disabled={uploading||saving||!!pending||conflict}/></label>
+       <button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={uploading||saving||dirty||conflict||(!!pending&&!pending.changes.lifecycle)} onclick={()=>{if(pending?.changes.lifecycle)void saveEdit();else archiveCurrent()}}>{pending?.changes.lifecycle?'Reintentar operación':detail.archived?'Reactivar':'Archivar'}</button>
        {#if pending?.changes.lifecycle}<button type="button" class="text-sm underline ml-2" onclick={recoverEdit}>Descargar cambios</button>{/if}
        <p role="status" class="text-sm">{saveStatus}</p>
       </section>
@@ -141,12 +160,12 @@
      {#if editingAllowed}
       <form class="rounded-xl border p-4 space-y-3" onsubmit={e=>{e.preventDefault();void saveEdit()}}>
        <h3 class="font-bold">Editar expediente</h3>
-       <label class="block text-sm">Nombre<input required maxlength="200" class="block w-full border rounded-lg p-2" bind:value={editName} oninput={scheduleSave} disabled={saving||!!pending||conflict}/></label>
+       <label class="block text-sm">Nombre<input required maxlength="200" class="block w-full border rounded-lg p-2" bind:value={editName} oninput={scheduleSave} disabled={uploading||saving||!!pending||conflict}/></label>
        {#each Object.entries(companyFields) as [k,label]}
-        <label class="block text-sm">{label}{#if k==='notes'}<textarea rows="3" maxlength="4000" class="block w-full border rounded-lg p-2" value={companyDraft[k]??detail.record[k]??''} disabled={saving||!!pending||conflict} oninput={e=>changeCompany(k,e.currentTarget.value)}></textarea>{:else}<input maxlength="500" class="block w-full border rounded-lg p-2" value={companyDraft[k]??detail.record[k]??''} disabled={saving||!!pending||conflict} oninput={e=>changeCompany(k,e.currentTarget.value)}/>{/if}</label>
+        <label class="block text-sm">{label}{#if k==='notes'}<textarea rows="3" maxlength="4000" class="block w-full border rounded-lg p-2" value={companyDraft[k]??detail.record[k]??''} disabled={uploading||saving||!!pending||conflict} oninput={e=>changeCompany(k,e.currentTarget.value)}></textarea>{:else}<input maxlength="500" class="block w-full border rounded-lg p-2" value={companyDraft[k]??detail.record[k]??''} disabled={uploading||saving||!!pending||conflict} oninput={e=>changeCompany(k,e.currentTarget.value)}/>{/if}</label>
        {/each}
-       <label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={autoSave} onchange={scheduleSave} disabled={saving||!!pending||conflict}/> Autoguardado</label>
-       <div class="flex flex-wrap gap-2"><button type="submit" disabled={saving||conflict||(!dirty&&!pending)||!!pending?.changes.lifecycle} class="rounded-lg bg-teal-800 text-white px-3 py-2 disabled:opacity-40">{pending?'Reintentar guardado':'Guardar ahora'}</button><button type="button" onclick={discardEdit} disabled={saving||!!pending||(!dirty&&!conflict)} class="border rounded-lg px-3 py-2 disabled:opacity-40">Descartar cambios</button>{#if locked||conflict}<button type="button" class="border rounded-lg px-3 py-2" onclick={recoverEdit}>Descargar cambios</button>{/if}</div>
+       <label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={autoSave} onchange={scheduleSave} disabled={uploading||saving||!!pending||conflict}/> Autoguardado</label>
+       <div class="flex flex-wrap gap-2"><button type="submit" disabled={uploading||saving||conflict||(!dirty&&!pending)||!!pending?.changes.lifecycle} class="rounded-lg bg-teal-800 text-white px-3 py-2 disabled:opacity-40">{pending?'Reintentar guardado':'Guardar ahora'}</button><button type="button" onclick={discardEdit} disabled={uploading||saving||!!pending||(!dirty&&!conflict)} class="border rounded-lg px-3 py-2 disabled:opacity-40">Descartar cambios</button>{#if locked||conflict}<button type="button" class="border rounded-lg px-3 py-2" onclick={recoverEdit}>Descargar cambios</button>{/if}</div>
        <p role="status" class="text-sm">{saveStatus||(dirty?'Cambios sin guardar':'Sin cambios pendientes')}</p>
       </form>
      {/if}
@@ -154,9 +173,9 @@
       <div class="grid sm:grid-cols-2 gap-3"><div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">Estado</p><p class="font-semibold">{detail.record.status||'Por registrar'}</p></div><div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">Instalaciones</p><p class="font-semibold">{detail.record.sites.length}</p></div></div>
       {#if editingAllowed}
        <form class="rounded-xl border border-teal-200 p-4 space-y-3" onsubmit={e=>{e.preventDefault();void saveEdit()}}>
-        <div class="flex flex-wrap justify-between items-center gap-2"><h3 class="font-bold">Datos del proyecto</h3><label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={autoSave} onchange={scheduleSave} disabled={saving||!!pending||conflict}/> Autoguardado</label></div>
-        <label class="block text-sm font-semibold">Nombre<input class="mt-1 block w-full rounded-lg border p-3" required maxlength="200" bind:value={editName} oninput={scheduleSave} disabled={saving||!!pending||conflict}/></label>
-        <label class="block text-sm font-semibold">Objetivo<textarea class="mt-1 block w-full rounded-lg border p-3" rows="3" maxlength="4000" bind:value={editObjective} oninput={scheduleSave} disabled={saving||!!pending||conflict}></textarea></label>
+        <div class="flex flex-wrap justify-between items-center gap-2"><h3 class="font-bold">Datos del proyecto</h3><label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={autoSave} onchange={scheduleSave} disabled={uploading||saving||!!pending||conflict}/> Autoguardado</label></div>
+        <label class="block text-sm font-semibold">Nombre<input class="mt-1 block w-full rounded-lg border p-3" required maxlength="200" bind:value={editName} oninput={scheduleSave} disabled={uploading||saving||!!pending||conflict}/></label>
+        <label class="block text-sm font-semibold">Objetivo<textarea class="mt-1 block w-full rounded-lg border p-3" rows="3" maxlength="4000" bind:value={editObjective} oninput={scheduleSave} disabled={uploading||saving||!!pending||conflict}></textarea></label>
         {#if detail.technical.length}
          <div class="border-t pt-3 space-y-3">
           <h3 class="font-bold">Instalación · parámetros preliminares</h3>
@@ -168,9 +187,9 @@
              {@const spec=technicalFields[field]}
              <label class="block text-sm">{spec.label}
               {#if spec.min!==undefined}
-               <input class="block w-full border rounded-lg p-2 mt-1" type="number" min={spec.min} max={spec.max} step={spec.integer?1:'any'} value={fieldDraft[field]??selectedSite[field]??''} disabled={saving||!!pending||conflict} oninput={e=>editField(field,e.currentTarget.value)}/>
+               <input class="block w-full border rounded-lg p-2 mt-1" type="number" min={spec.min} max={spec.max} step={spec.integer?1:'any'} value={fieldDraft[field]??selectedSite[field]??''} disabled={uploading||saving||!!pending||conflict} oninput={e=>editField(field,e.currentTarget.value)}/>
               {:else}
-               <textarea class="block w-full border rounded-lg p-2 mt-1" rows="2" maxlength="4000" value={fieldDraft[field]??selectedSite[field]??''} disabled={saving||!!pending||conflict} oninput={e=>editField(field,e.currentTarget.value)}></textarea>
+               <textarea class="block w-full border rounded-lg p-2 mt-1" rows="2" maxlength="4000" value={fieldDraft[field]??selectedSite[field]??''} disabled={uploading||saving||!!pending||conflict} oninput={e=>editField(field,e.currentTarget.value)}></textarea>
               {/if}
              </label>
             {/each}
@@ -179,20 +198,40 @@
             <h4 class="font-semibold">Partida manual existente</h4>
             <label class="block text-sm">Material<select class="block w-full border rounded-lg p-2 mt-1" value={materialId} disabled={Object.keys(materialDraft).length>0||saving||!!pending||conflict} onchange={e=>chooseMaterial(e.currentTarget.value)}><option value="">Selecciona una partida</option>{#each selectedSite.materials.filter((m:any)=>typeof m.id==='string') as m}<option value={m.id}>{m.name||m.id}</option>{/each}</select></label>
             {#if selectedMaterial}
-             <label class="block text-sm">Cantidad ({selectedMaterial.unit||'ud'})<input class="block w-full border rounded-lg p-2 mt-1" type="number" min="0" max="1000000" step="any" value={materialDraft.qty??selectedMaterial.qty??''} disabled={saving||!!pending||conflict||selectedMaterial.installed!=null||selectedMaterial.spare!=null||!!selectedMaterial.designCatalogId} oninput={e=>editMaterial('qty',e.currentTarget.value)}/></label>
-             <label class="block text-sm">Criterio / nota<textarea class="block w-full border rounded-lg p-2 mt-1" rows="2" maxlength="2000" value={materialDraft.note??selectedMaterial.note??''} disabled={saving||!!pending||conflict} oninput={e=>editMaterial('note',e.currentTarget.value)}></textarea></label>
+             <label class="block text-sm">Cantidad ({selectedMaterial.unit||'ud'})<input class="block w-full border rounded-lg p-2 mt-1" type="number" min="0" max="1000000" step="any" value={materialDraft.qty??selectedMaterial.qty??''} disabled={uploading||saving||!!pending||conflict||selectedMaterial.installed!=null||selectedMaterial.spare!=null||!!selectedMaterial.designCatalogId} oninput={e=>editMaterial('qty',e.currentTarget.value)}/></label>
+             <label class="block text-sm">Criterio / nota<textarea class="block w-full border rounded-lg p-2 mt-1" rows="2" maxlength="2000" value={materialDraft.note??selectedMaterial.note??''} disabled={uploading||saving||!!pending||conflict} oninput={e=>editMaterial('note',e.currentTarget.value)}></textarea></label>
              <p class="text-xs text-slate-600">Revisa el presupuesto y las cotizaciones si cambian las cantidades.</p>
             {/if}
            {/if}
           {/if}
          </div>
         {/if}
-        <div class="flex flex-wrap items-center gap-2"><button type="submit" class="rounded-lg bg-teal-800 text-white px-4 py-2 font-bold disabled:opacity-40" disabled={saving||conflict||(!dirty&&!pending)||!!pending?.changes.lifecycle}>{pending&&!saving?'Reintentar guardado':saving?'Guardando…':'Guardar ahora'}</button><button type="button" onclick={discardEdit} disabled={saving||!!pending||(!dirty&&!conflict)} class="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">Descartar cambios</button>{#if locked||conflict}<button type="button" onclick={recoverEdit} class="rounded-lg border px-3 py-2 text-sm">Descargar cambios</button>{/if}</div>
+        <div class="flex flex-wrap items-center gap-2"><button type="submit" class="rounded-lg bg-teal-800 text-white px-4 py-2 font-bold disabled:opacity-40" disabled={uploading||saving||conflict||(!dirty&&!pending)||!!pending?.changes.lifecycle}>{pending&&!saving?'Reintentar guardado':saving?'Guardando…':'Guardar ahora'}</button><button type="button" onclick={discardEdit} disabled={uploading||saving||!!pending||(!dirty&&!conflict)} class="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">Descartar cambios</button>{#if locked||conflict}<button type="button" onclick={recoverEdit} class="rounded-lg border px-3 py-2 text-sm">Descargar cambios</button>{/if}</div>
         <p role="status" class="text-sm text-slate-600">{saveStatus|| (dirty?'Cambios sin guardar':'Sin cambios pendientes')}</p>
         {#if conflict}<p class="text-xs text-amber-900">Descarga los cambios antes de descartarlos y vuelve a consultar la revisión actual. No se sobrescribirá automáticamente.</p>{/if}
        </form>
       {:else}<p class="text-sm whitespace-pre-wrap break-words">{detail.record.objective||'Sin objetivo registrado'}</p>{/if}
       {#each detail.record.sites as site}<div class="rounded-xl border p-3"><p class="font-bold">{site.name||'Instalación'}</p><p class="text-sm text-slate-600 mt-1">{Array.isArray(site.materials)?site.materials.length:0} partidas · {Array.isArray(site.images)?site.images.length:0} imágenes · {Array.isArray(site.files)?site.files.length:0} documentos</p></div>{/each}
+      {#if assetsEnabled&&(detail.canManageAssets||pending?.changes.asset)}
+       <section class="rounded-xl border p-4 space-y-3">
+        <h3 class="font-bold">Añadir fotografía o documento</h3>
+        <p class="text-xs text-slate-600">Imágenes y PDF de hasta 15 MiB. El archivo se verifica y luego se vincula a esta instalación. No se publica automáticamente.</p>
+        <fieldset disabled={uploading||saving||!!pending||dirty||conflict} class="space-y-2">
+         <label class="block text-sm">Instalación<select class="block w-full border rounded-lg p-2" bind:value={uploadSite}><option value="">Selecciona instalación</option>{#each detail.record.sites as site}<option value={site.id}>{site.name}</option>{/each}</select></label>
+         <label class="block text-sm">Archivo<input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,application/pdf" class="block w-full border rounded-lg p-2" onchange={e=>uploadFile=e.currentTarget.files?.[0]||null}/></label>
+         <label class="block text-sm">Descripción<input maxlength="1000" class="block w-full border rounded-lg p-2" bind:value={uploadCaption}/></label>
+        </fieldset>
+        <button type="button" disabled={uploading||saving||dirty||conflict||(pending?!pending.changes.asset:!uploadFile||!uploadSite)} class="rounded-lg bg-teal-800 text-white px-4 py-2 disabled:opacity-40" onclick={()=>{if(pending?.changes.asset)void saveEdit();else void addAttachment()}}>{uploading?'Subiendo…':pending?.changes.asset?'Reintentar vinculación':'Subir y vincular'}</button>
+        {#if pending?.changes.asset}<button type="button" class="text-sm underline ml-2" onclick={recoverEdit}>Descargar operación pendiente</button>{/if}
+        <p role="status" class="text-sm text-slate-600">{saveStatus}</p>
+        {#if detail.canManageAssets}
+         <h4 class="font-semibold text-sm">Retirar referencias actuales</h4>
+         {#each removableAssets(detail) as file}
+          <div class="flex justify-between gap-2 items-center border-t py-2"><span class="text-sm break-all">{file.name}</span><button type="button" disabled={uploading||saving||!!pending||dirty||conflict} class="text-red-800 text-sm border rounded px-2 py-1 disabled:opacity-40" onclick={()=>removeAttachment(file)}>Retirar</button></div>
+         {:else}<p class="text-xs text-slate-500">No hay referencias independientes disponibles para retirar.</p>{/each}
+        {/if}
+       </section>
+      {/if}
       <h3 class="font-bold">Archivos del proyecto ({files.length})</h3><p class="text-xs text-slate-500">Se recuperan exclusivamente al abrirlos o descargarlos.</p>
       {#each files as file (file.hash)}<div class="rounded-lg border p-3 flex flex-wrap justify-between items-center gap-2"><div class="min-w-0"><p class="text-sm font-semibold break-words">{file.name}</p><p class="text-xs text-slate-500">{file.site}</p></div><div class="flex gap-2">{#if file.kind==='image'}<button type="button" class="border rounded-lg px-3 py-2 text-sm" disabled={!!fileBusy} onclick={()=>openFile(file)}>Ver</button>{/if}<button type="button" disabled={!!fileBusy} class="border rounded-lg px-3 py-2 text-sm" onclick={()=>openFile(file,true)}>Descargar</button></div></div>{:else}<p class="text-sm text-slate-500">Sin adjuntos referenciados.</p>{/each}
       {#if preview}<div class="rounded-xl border p-3 space-y-2"><div class="flex justify-between items-center gap-2"><p class="font-semibold text-sm break-all">{preview.name}</p><button type="button" onclick={closePreview} class="text-sm underline">Cerrar archivo</button></div>{#if preview.type.startsWith('image/')}<img src={preview.url} alt={preview.name} class="max-h-[440px] w-full object-contain"/>{:else}<p class="text-sm text-slate-600">Archivo preparado para descarga.</p>{/if}<a href={preview.url} download={preview.name.replace(/[\\/:*?"<>|]/g,'_').slice(0,160)||'adjunto'} class="text-teal-800 font-semibold text-sm underline">Guardar archivo</a></div>{/if}

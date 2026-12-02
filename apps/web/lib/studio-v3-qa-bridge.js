@@ -8,10 +8,13 @@ export async function v3QaRequest(request,env){
  const path=url.pathname.slice('/api/studio'.length);
  const patch=request.method==='PATCH'&&(/^\/v1\/engineering\/v3\/projects\/[A-Za-z0-9_-]{1,100}$/.test(path)||(env.STUDIO_V3_QA_LIFECYCLE_ENABLED==='true'&&/^\/v1\/engineering\/v3\/companies\/[A-Za-z0-9_-]{1,100}$/.test(path)));
  const create=request.method==='POST'&&env.STUDIO_V3_QA_CREATE_ENABLED==='true'&&/^\/v1\/engineering\/v3\/(?:companies|projects)$/.test(path);
+ const upload=request.method==='PUT'&&env.STUDIO_V3_QA_ASSETS_ENABLED==='true'&&/^\/v1\/engineering\/v3\/projects\/[A-Za-z0-9_-]{1,100}\/assets\/[a-f0-9]{64}$/.test(path);
  const writing=patch||create;
- if(request.method!=='GET'&&(!writing||env.STUDIO_V3_QA_WRITE_ENABLED!=='true'||url.search))return fail(405,'Operación no habilitada');
+ if(request.method!=='GET'&&((!writing&&!upload)||env.STUDIO_V3_QA_WRITE_ENABLED!=='true'||url.search))return fail(405,'Operación no habilitada');
+ if(upload&&(!request.body||request.headers.get('Content-Type')!=='text/plain;charset=UTF-8'||Number(request.headers.get('Content-Length')||0)>21*1024*1024||!/^g-[a-f0-9]{64}$/.test(request.headers.get('X-Studio-Generation')||'')||!/^[A-Za-z0-9_:.-]{1,160}$/.test(request.headers.get('X-Studio-Revision')||'')))return fail(400,'Subida QA inválida');
  let payload;
  if(writing){try{if(!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))throw Error();const reader=request.body?.getReader();if(!reader)throw Error();let size=0,raw='';const decoder=new TextDecoder('utf-8',{fatal:true});while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>16384){await reader.cancel();throw Error()}raw+=decoder.decode(part.value,{stream:true})}payload=JSON.parse(raw+decoder.decode());if(!payload||Array.isArray(payload)||typeof payload!=='object')throw Error()}catch{return fail(400,'Solicitud QA inválida')}}
+ if(writing&&payload?.changes?.asset!==undefined&&env.STUDIO_V3_QA_ASSETS_ENABLED!=='true')return fail(405,'Archivos QA no habilitados');
  if(writing&&payload?.changes?.lifecycle!==undefined&&env.STUDIO_V3_QA_LIFECYCLE_ENABLED!=='true')return fail(405,'Archivado QA no habilitado');
  if(path!=='/v1/engineering/v3/me'&&!/^\/v1\/engineering\/v3\/(?:companies|projects)(?:\/[A-Za-z0-9_-]{1,100}(?:\/assets\/[a-f0-9]{64})?)?$/.test(path)||url.search.length>2048)return fail(404,'Ruta no disponible');
  const auth=request.headers.get('Authorization')||'';
@@ -31,7 +34,7 @@ export async function v3QaRequest(request,env){
    if(member?.id!==staff.id||member.role!=='admin'||typeof member.email!=='string')return fail(403,'Identidad Studio QA inválida');
    return Response.json({user:{id:member.id,email:member.email,role:member.role}},{headers:{'Cache-Control':'private, no-store'}});
   }
-  const result=await studio.fetch(new Request('https://studio.internal'+path+url.search,{method:request.method,headers:{Authorization:auth,Accept:'application/json',...(writing?{'Content-Type':'application/json'}:{})},...(writing?{body:JSON.stringify(payload)}:{}),redirect:'manual'}));
+  const result=await studio.fetch(new Request('https://studio.internal'+path+url.search,{method:request.method,headers:{Authorization:auth,Accept:'application/json',...(writing?{'Content-Type':'application/json'}:{}),...(upload?{'Content-Type':'text/plain;charset=UTF-8','X-Studio-Generation':request.headers.get('X-Studio-Generation'),'X-Studio-Revision':request.headers.get('X-Studio-Revision')}:{})},...(writing?{body:JSON.stringify(payload)}:{}),...(upload?{body:request.body,duplex:'half'}:{}),redirect:'manual'}));
   if(result.status>=300&&result.status<400||!result.headers.get('content-type')?.includes('application/json'))return fail(502,'Respuesta QA inválida');
   return new Response(result.body,{status:result.status,headers:{'Content-Type':'application/json','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
  }catch{return fail(503,'Servicio QA no disponible')}
