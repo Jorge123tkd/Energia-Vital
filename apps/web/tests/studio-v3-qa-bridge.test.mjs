@@ -16,3 +16,15 @@ test('only explicit QA nonproduction origin, admin identity and read-only reques
 });
 
 test('QA identity does not route through production me endpoint',async()=>{const r=await v3QaRequest(new Request(qa+'/api/studio/v1/engineering/v3/me',{headers:{Authorization:'Bearer a.b.c'}}),env);assert.equal(r.status,200);assert.equal((await r.json()).user.role,'admin');assert.equal(calls.at(-1),'https://studio.internal/v1/me')});
+
+test('QA PATCH is separately gated and limited to exact project detail route',async()=>{
+ const calls=[];const e={...env,STUDIO_V3_QA_WRITE_ENABLED:'true',STUDIO_V3_QA_API:{fetch:async r=>{calls.push({url:r.url,method:r.method,body:await r.json()});return Response.json({ok:true})}}};
+ const body={generation:'g-'+'a'.repeat(64),expectedRevision:'r1',operationId:'op',changes:{name:'Test'}};
+ const patch=(p)=>new Request(qa+'/api/studio/v1/engineering/v3/'+p,{method:'PATCH',headers:{Authorization:'Bearer a.b.c','Content-Type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await v3QaRequest(patch('projects/p1'),env)).status,405);
+ assert.equal((await v3QaRequest(patch('projects/p1/assets/'+'a'.repeat(64)),e)).status,405);
+ assert.equal((await v3QaRequest(patch('companies/c1'),e)).status,405);
+ assert.equal(calls.length,0);
+ assert.equal((await v3QaRequest(patch('projects/p1'),e)).status,200);
+ assert.deepEqual(calls,[{url:'https://studio.internal/v1/engineering/v3/projects/p1',method:'PATCH',body}]);
+});

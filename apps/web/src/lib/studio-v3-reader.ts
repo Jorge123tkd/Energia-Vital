@@ -1,11 +1,11 @@
-// Explicitly read-only QA client. No legacy snapshot, background downloads or writes.
+// Isolated QA client. No legacy workspace snapshot or background attachment downloads.
 export type Kind='companies'|'projects';
 export type Cursor={name:string;id:string};
 export type Entry={id:string;name:string;parent_id:string|null;revision:string};
 export type Attachment={hash:string;name:string;site:string;kind:'image'|'document'|'other'};
 type Context={mode:'qa-read-only';generation:string;sourceRevision:string};
 export type Page=Context&{records:Entry[];next:Cursor|null};
-export type Detail=Context&{record:Record<string,any>;revision:string;attachmentCount:number};
+export type Detail=Context&{record:Record<string,any>;revision:string;attachmentCount:number;canEdit:boolean};
 const validId=(x:unknown):x is string=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(x);
 const hashOK=(x:unknown):x is string=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 export function context(value:any,expected?:string):Context{
@@ -31,7 +31,7 @@ export function pageResult(value:any,expected?:string):Page{
 export function detailResult(value:any,kind:Kind,id:string,expected:string):Detail{
  const meta=context(value,expected),r=value.record;
  if(!r||Array.isArray(r)||r.id!==id||typeof r.name!=='string'||typeof value.revision!=='string'||!Number.isSafeInteger(value.attachmentCount)||value.attachmentCount<0||(kind==='projects'&&(!validId(r.companyId)||!Array.isArray(r.sites))))throw Error('Registro no confirmado');
- return {...meta,record:r,revision:value.revision,attachmentCount:value.attachmentCount};
+ return {...meta,record:r,revision:value.revision,attachmentCount:value.attachmentCount,canEdit:kind==='projects'&&value.canEdit===true};
 }
 export function attachments(project:Record<string,any>):Attachment[]{
  const result:Attachment[]=[],seen=new Set<string>();
@@ -60,4 +60,18 @@ export async function attachmentResult(value:any,hash:string,expected:string):Pr
  // Never render arbitrary HTML or SVG from private attachments.
  const mime=match[1].toLowerCase();
  return new Blob([bytes],{type:['image/png','image/jpeg','image/webp','image/gif','image/avif','application/pdf'].includes(mime)?mime:'application/octet-stream'});
+}
+
+export type ProjectEdit={generation:string;expectedRevision:string;operationId:string;changes:{name?:string;objective?:string}};
+export function projectEdit(detail:Detail,name:string,objective:string,operationId:string):ProjectEdit|null{
+ if(!detail.canEdit||!validId(detail.record.id)||!validId(operationId))throw Error('Edición QA no autorizada');
+ if(!name.trim()||name.trim().length>200||objective.length>4000)throw Error('Comprueba el nombre y objetivo del proyecto.');
+ const changes:ProjectEdit['changes']={};
+ if(name.trim()!==detail.record.name)changes.name=name.trim();
+ if(objective!==(detail.record.objective||''))changes.objective=objective;
+ return Object.keys(changes).length?{generation:detail.generation,expectedRevision:detail.revision,operationId,changes}:null;
+}
+export function editReceipt(value:any,id:string,patch:ProjectEdit){
+ if(value?.ok!==true||value.mode!=='qa-write'||value.generation!==patch.generation||value.id!==id||value.revision!=='v3-'+patch.operationId||typeof value.replayed!=='boolean')throw Error('Guardado no confirmado. Conserva los cambios.');
+ return value.revision as string;
 }

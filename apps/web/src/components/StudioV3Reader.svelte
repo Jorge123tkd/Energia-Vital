@@ -1,15 +1,26 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
  import {apiRequest} from '../lib/api';
- import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,type Kind,type Cursor,type Entry,type Detail,type Attachment} from '../lib/studio-v3-reader';
+ import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,projectEdit,editReceipt,type ProjectEdit,type Kind,type Cursor,type Entry,type Detail,type Attachment} from '../lib/studio-v3-reader';
  let {token,account,onExit,onLogout}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>}=$props();
  let kind=$state<Kind>('companies'),rows=$state<Entry[]>([]),search=$state(''),appliedSearch=$state(''),parent=$state<Entry|null>(null),next=$state<Cursor|null>(null),cursors=$state<(Cursor|null)[]>([null]),index=$state(0),generation=$state(''),sourceRevision=$state(''),busy=$state(false),detailBusy=$state(false),error=$state(''),detail=$state<Detail|null>(null),fileBusy=$state(''),preview=$state<{url:string;name:string;type:string}|null>(null);
+ const editEnabled=import.meta.env.VITE_STUDIO_V3_QA_WRITE==='true';
+ let editName=$state(''),editObjective=$state(''),autoSave=$state(false),saving=$state(false),pending=$state.raw<ProjectEdit|null>(null),conflict=$state(false),saveStatus=$state('');
+ let saveTimer:ReturnType<typeof setTimeout>|undefined;
+ let dirty=$derived(!!detail&&kind==='projects'&&(editName.trim()!==detail.record.name||editObjective!==(detail.record.objective||'')));
+ let editingAllowed=$derived(editEnabled&&detail?.canEdit===true&&kind==='projects');
+ let locked=$derived(saving||!!pending||dirty);
+ function cancelTimer(){clearTimeout(saveTimer);saveTimer=undefined}
+ function leaveAllowed(){if(saving||pending){error='Hay un guardado sin confirmar. Reintenta la misma operación o conserva una copia antes de salir.';return false}if(dirty&&!window.confirm('¿Descartar los cambios sin guardar de este proyecto de prueba?'))return false;cancelTimer();return true}
+ function exit(){if(leaveAllowed())onExit()}
+ function logout(){if(leaveAllowed())void onLogout()}
+ function beforeUnload(e:BeforeUnloadEvent){if(locked){e.preventDefault();e.returnValue=''}}
  let seq=0,detailSeq=0,fileSeq=0;let listAbort:AbortController|null=null,detailAbort:AbortController|null=null,fileAbort:AbortController|null=null;
  const auth=()=>({Authorization:'Bearer '+token});
  const request=(path:string,signal:AbortSignal)=>apiRequest(path,{headers:auth(),cache:'no-store',signal});
  let files=$derived(detail&&kind==='projects'?attachments(detail.record):[]);
  function closePreview(){if(preview)URL.revokeObjectURL(preview.url);preview=null}
- function clearDetail(){detailSeq++;fileSeq++;detailAbort?.abort();fileAbort?.abort();detailBusy=false;fileBusy='';detail=null;closePreview()}
+ function clearDetail(){cancelTimer();editName='';editObjective='';pending=null;conflict=false;saveStatus='';detailSeq++;fileSeq++;detailAbort?.abort();fileAbort?.abort();detailBusy=false;fileBusy='';detail=null;closePreview()}
  async function fetchPage(target:number,after:Cursor|null,reset=false){
   const run=++seq;listAbort?.abort();listAbort=new AbortController();clearDetail();busy=true;error='';
   if(reset){rows=[];next=null;}
@@ -20,12 +31,12 @@
   }catch(e){if(run===seq)error=(e as Error).message||'No se pudo consultar el listado.'}
   finally{if(run===seq)busy=false}
  }
- function resetList(refreshGeneration=false){if(refreshGeneration)generation='';appliedSearch=search.trim();index=0;cursors=[null];void fetchPage(0,null,true)}
- function switchKind(value:Kind){kind=value;parent=null;search='';resetList()}
- function openCompany(row:Entry){parent=row;kind='projects';search='';resetList()}
+ function resetList(refreshGeneration=false){if(!leaveAllowed())return;if(refreshGeneration)generation='';appliedSearch=search.trim();index=0;cursors=[null];void fetchPage(0,null,true)}
+ function switchKind(value:Kind){if(!leaveAllowed())return;clearDetail();kind=value;parent=null;search='';resetList()}
+ function openCompany(row:Entry){if(!leaveAllowed())return;clearDetail();parent=row;kind='projects';search='';resetList()}
  async function openDetail(row:Entry){
-  clearDetail();const run=++detailSeq;detailAbort=new AbortController();detailBusy=true;error='';
-  try{const result=detailResult(await request(detailPath(kind,row.id),detailAbort.signal),kind,row.id,generation);if(run===detailSeq){if(result.revision!==row.revision)throw Error('La revisión cambió. Actualiza el listado.');detail=result;}}
+  if(!leaveAllowed())return;clearDetail();const run=++detailSeq;detailAbort=new AbortController();detailBusy=true;error='';
+  try{const result=detailResult(await request(detailPath(kind,row.id),detailAbort.signal),kind,row.id,generation);if(run===detailSeq){if(result.revision!==row.revision)throw Error('La revisión cambió. Actualiza el listado.');detail=result;editName=result.record.name;editObjective=typeof result.record.objective==='string'?result.record.objective:'';}}
   catch(e){if(run===detailSeq)error=(e as Error).message}
   finally{if(run===detailSeq)detailBusy=false}
  }
@@ -40,16 +51,46 @@
   }catch(e){if(run===fileSeq)error=(e as Error).message}
   finally{if(run===fileSeq)fileBusy=''}
  }
- onMount(()=>resetList());onDestroy(()=>{seq++;clearDetail();listAbort?.abort()});
+ function scheduleSave(){cancelTimer();if(autoSave&&dirty&&!saving&&!pending&&!conflict&&editingAllowed)saveTimer=setTimeout(()=>void saveEdit(),1200)}
+ async function saveEdit(){
+  cancelTimer();if(!editingAllowed||!detail||saving||conflict)return;
+  const id=detail.record.id;
+  try{
+   if(!pending){const patch=projectEdit(detail,editName,editObjective,crypto.randomUUID());if(!patch)return;pending=patch}
+   const patch=pending;saving=true;error='';saveStatus='Guardando este proyecto…';
+   const result=await apiRequest(detailPath('projects',id),{method:'PATCH',headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify(patch)});
+   const revision=editReceipt(result,id,patch);
+   // A replay may be older than the current server revision. Re-read only this project.
+   const fresh=detailResult(await request(detailPath('projects',id),AbortSignal.timeout(30000)), 'projects',id,patch.generation);
+   if(fresh.revision!==revision){pending=null;conflict=true;saveStatus='Guardado registrado; existe una revisión posterior. Conserva una copia y actualiza.';return}
+   detail=fresh;editName=fresh.record.name;editObjective=fresh.record.objective||'';pending=null;saveStatus='Guardado confirmado';
+   rows=rows.map(row=>row.id===id?{...row,name:fresh.record.name,revision}:row);
+   // Name ordering may have changed: invalidate page cursors until a fresh search.
+   if(patch.changes.name){next=null;cursors=[null];index=0;saveStatus+=' · Actualiza el listado para ordenar por el nuevo nombre.'}
+  }catch(e){
+   const status=(e as Error&{status?:number}).status;
+   if(status===409){conflict=true;pending=null;saveStatus='Conflicto de revisión. No se aplicó esta operación o el servidor requiere una nueva lectura.'}
+   else if(status===400||status===403||status===405||status===413){pending=null;saveStatus='Guardado rechazado.'}
+   else saveStatus='Guardado sin confirmar. Reintenta con la misma operación.';
+   error=(e as Error).message;
+  }finally{saving=false}
+ }
+ function recoverEdit(){
+  if(!detail)return;
+  const value={format:'evpro-v3-qa-unsaved-edit',id:detail.record.id,generation,expectedRevision:detail.revision,name:editName,objective:editObjective,pending};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='EVPro-QA-cambios-'+detail.record.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ function discardEdit(){if(saving||pending||!detail||!window.confirm('¿Descartar estos cambios locales?'))return;cancelTimer();editName=detail.record.name;editObjective=detail.record.objective||'';conflict=false;saveStatus='Cambios descartados. Actualiza el listado si hubo un conflicto.'}
+ onMount(()=>{resetList();window.addEventListener('beforeunload',beforeUnload);return()=>window.removeEventListener('beforeunload',beforeUnload)});onDestroy(()=>{seq++;clearDetail();listAbort?.abort()});
 </script>
 <section class="min-h-screen bg-slate-50 text-slate-900" aria-label="Explorador de expedientes v3">
- <header class="bg-[#154d48] text-white p-5 flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs tracking-widest uppercase text-teal-100">EV Pro Studio · Pruebas QA</p><h1 class="text-2xl font-extrabold">Espacio de ingeniería</h1></div><div class="flex items-center gap-3 flex-wrap"><span class="text-xs">{account.email}</span><button type="button" onclick={onExit} class="border border-white/50 rounded-lg px-3 py-2 text-sm">Volver a Bonaire</button><button type="button" onclick={onLogout} class="border border-white/50 rounded-lg px-3 py-2 text-sm">Cerrar sesión</button></div></header>
+ <header class="bg-[#154d48] text-white p-5 flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs tracking-widest uppercase text-teal-100">EV Pro Studio · Pruebas QA</p><h1 class="text-2xl font-extrabold">Espacio de ingeniería</h1></div><div class="flex items-center gap-3 flex-wrap"><span class="text-xs">{account.email}</span><button type="button" onclick={exit} class="border border-white/50 rounded-lg px-3 py-2 text-sm">Volver a Bonaire</button><button type="button" onclick={logout} class="border border-white/50 rounded-lg px-3 py-2 text-sm">Cerrar sesión</button></div></header>
  <main class="max-w-[1500px] mx-auto p-4 sm:p-6 space-y-4">
-  <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">Modo de prueba de solo lectura. Los datos reales y el editor anterior no se modifican.</p>
+  <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">{editEnabled?'Modo QA: edición limitada a nombre y objetivo de proyectos autorizados.':'Modo de prueba de solo lectura.'} Los datos reales y el editor anterior no se modifican.</p>
   <div class="flex flex-wrap justify-between items-center gap-3"><nav class="flex gap-2" aria-label="Tipo de registro"><button type="button" class="rounded-xl px-4 py-2 font-semibold {kind==='companies'?'bg-teal-800 text-white':'border bg-white'}" onclick={()=>switchKind('companies')}>Expedientes</button><button type="button" class="rounded-xl px-4 py-2 font-semibold {kind==='projects'?'bg-teal-800 text-white':'border bg-white'}" onclick={()=>switchKind('projects')}>Proyectos</button></nav><button type="button" disabled={busy} class="rounded-xl border bg-white px-4 py-2 text-sm font-semibold" onclick={()=>resetList(true)}>Actualizar listado</button></div>
   {#if parent}<div class="flex items-center flex-wrap gap-2 text-sm"><button type="button" onclick={()=>switchKind('companies')} class="text-teal-800 underline">Expedientes</button><span>›</span><strong>{parent.name}</strong><span>· Proyectos asociados</span></div>{/if}
   <form class="flex gap-2 rounded-xl border bg-white p-3" onsubmit={e=>{e.preventDefault();resetList()}}><input class="flex-1 min-w-0 rounded-lg border p-3" aria-label="Buscar por nombre" placeholder="Buscar por el inicio del nombre…" maxlength="100" bind:value={search}/><button type="submit" class="bg-teal-800 text-white rounded-lg px-4 font-bold">Buscar</button></form>
-  {#if busy||detailBusy||fileBusy}<div class="h-1 rounded bg-teal-100 overflow-hidden" role="status" aria-label={busy?'Consultando listado':detailBusy?'Abriendo registro':'Descargando archivo'}><div class="h-full w-1/3 bg-teal-600 animate-pulse"></div></div>{/if}
+  {#if busy||detailBusy||fileBusy||saving}<div class="h-1 rounded bg-teal-100 overflow-hidden" role="status" aria-label={busy?'Consultando listado':detailBusy?'Abriendo registro':saving?'Guardando proyecto':'Descargando archivo'}><div class="h-full w-1/3 bg-teal-600 animate-pulse"></div></div>{/if}
   {#if error}<p role="alert" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">{error}</p>{/if}
   <div class="grid xl:grid-cols-[minmax(300px,1fr)_minmax(0,1.4fr)] gap-4 items-start">
    <section class="rounded-2xl border bg-white overflow-hidden" aria-label="Listado paginado">
@@ -57,15 +98,24 @@
     {#each rows as row (row.id)}
      <article class="p-4 border-b flex flex-wrap justify-between gap-3 items-center"><div class="min-w-0 flex-1"><p class="font-bold break-words">{row.name}</p><p class="text-xs text-slate-500">{kind==='companies'?'Expediente':'Proyecto de ingeniería'}</p></div><div class="flex gap-2"><button type="button" class="rounded-lg border px-3 py-2 text-sm font-semibold" onclick={()=>openDetail(row)}>Ver ficha</button>{#if kind==='companies'}<button type="button" class="rounded-lg bg-teal-800 text-white px-3 py-2 text-sm font-semibold" onclick={()=>openCompany(row)}>Proyectos →</button>{/if}</div></article>
     {:else}{#if !busy}<p class="p-5 text-sm text-slate-500">No hay registros en esta página.</p>{/if}{/each}
-    <footer class="flex items-center justify-between p-4 gap-3 text-sm"><button type="button" disabled={busy||index===0} class="border rounded-lg px-3 py-2 disabled:opacity-40" onclick={()=>fetchPage(index-1,cursors[index-1])}>Anterior</button><span>Página {index+1}</span><button type="button" disabled={busy||!next} class="border rounded-lg px-3 py-2 disabled:opacity-40" onclick={()=>{if(next)void fetchPage(index+1,next)}}>Siguiente</button></footer>
+    <footer class="flex items-center justify-between p-4 gap-3 text-sm"><button type="button" disabled={busy||index===0} class="border rounded-lg px-3 py-2 disabled:opacity-40" onclick={()=>{if(leaveAllowed())void fetchPage(index-1,cursors[index-1])}}>Anterior</button><span>Página {index+1}</span><button type="button" disabled={busy||!next} class="border rounded-lg px-3 py-2 disabled:opacity-40" onclick={()=>{if(next&&leaveAllowed())void fetchPage(index+1,next)}}>Siguiente</button></footer>
    </section>
    <section class="rounded-2xl border bg-white p-5 space-y-4 min-w-0" aria-label="Ficha individual">
     {#if detail}
-     <div class="flex justify-between gap-3 items-start"><div><p class="text-xs uppercase tracking-wide text-teal-700 font-bold">Ficha individual</p><h2 class="text-xl font-extrabold break-words mt-1">{detail.record.name}</h2></div><button type="button" onclick={clearDetail} class="rounded-lg border px-3 py-2 text-sm">Cerrar</button></div>
+     <div class="flex justify-between gap-3 items-start"><div><p class="text-xs uppercase tracking-wide text-teal-700 font-bold">Ficha individual</p><h2 class="text-xl font-extrabold break-words mt-1">{detail.record.name}</h2></div><button type="button" onclick={()=>{if(leaveAllowed())clearDetail()}} class="rounded-lg border px-3 py-2 text-sm">Cerrar</button></div>
      {#if kind==='companies'}<div class="grid sm:grid-cols-2 gap-3">{#each [['Tipo',detail.record.type],['Teléfono',detail.record.phone],['Correo',detail.record.email],['Municipio',detail.record.municipality],['Provincia',detail.record.province],['Dirección',detail.record.address]] as [label,value]}<div class="rounded-lg bg-slate-50 p-3"><p class="text-xs text-slate-500">{label}</p><p class="text-sm font-semibold break-words">{typeof value==='string'&&value?value:'Por registrar'}</p></div>{/each}</div>
      {:else}
       <div class="grid sm:grid-cols-2 gap-3"><div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">Estado</p><p class="font-semibold">{detail.record.status||'Por registrar'}</p></div><div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">Instalaciones</p><p class="font-semibold">{detail.record.sites.length}</p></div></div>
-      <p class="text-sm whitespace-pre-wrap break-words">{detail.record.objective||'Sin objetivo registrado'}</p>
+      {#if editingAllowed}
+       <form class="rounded-xl border border-teal-200 p-4 space-y-3" onsubmit={e=>{e.preventDefault();void saveEdit()}}>
+        <div class="flex flex-wrap justify-between items-center gap-2"><h3 class="font-bold">Datos del proyecto</h3><label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={autoSave} onchange={scheduleSave} disabled={saving||!!pending||conflict}/> Autoguardado</label></div>
+        <label class="block text-sm font-semibold">Nombre<input class="mt-1 block w-full rounded-lg border p-3" required maxlength="200" bind:value={editName} oninput={scheduleSave} disabled={saving||!!pending||conflict}/></label>
+        <label class="block text-sm font-semibold">Objetivo<textarea class="mt-1 block w-full rounded-lg border p-3" rows="3" maxlength="4000" bind:value={editObjective} oninput={scheduleSave} disabled={saving||!!pending||conflict}></textarea></label>
+        <div class="flex flex-wrap items-center gap-2"><button type="submit" class="rounded-lg bg-teal-800 text-white px-4 py-2 font-bold disabled:opacity-40" disabled={saving||conflict||(!dirty&&!pending)}>{pending&&!saving?'Reintentar guardado':saving?'Guardando…':'Guardar ahora'}</button><button type="button" onclick={discardEdit} disabled={saving||!!pending||(!dirty&&!conflict)} class="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">Descartar cambios</button>{#if locked||conflict}<button type="button" onclick={recoverEdit} class="rounded-lg border px-3 py-2 text-sm">Descargar cambios</button>{/if}</div>
+        <p role="status" class="text-sm text-slate-600">{saveStatus|| (dirty?'Cambios sin guardar':'Sin cambios pendientes')}</p>
+        {#if conflict}<p class="text-xs text-amber-900">Descarga los cambios antes de descartarlos y vuelve a consultar la revisión actual. No se sobrescribirá automáticamente.</p>{/if}
+       </form>
+      {:else}<p class="text-sm whitespace-pre-wrap break-words">{detail.record.objective||'Sin objetivo registrado'}</p>{/if}
       {#each detail.record.sites as site}<div class="rounded-xl border p-3"><p class="font-bold">{site.name||'Instalación'}</p><p class="text-sm text-slate-600 mt-1">{Array.isArray(site.materials)?site.materials.length:0} partidas · {Array.isArray(site.images)?site.images.length:0} imágenes · {Array.isArray(site.files)?site.files.length:0} documentos</p></div>{/each}
       <h3 class="font-bold">Archivos del proyecto ({files.length})</h3><p class="text-xs text-slate-500">Se recuperan exclusivamente al abrirlos o descargarlos.</p>
       {#each files as file (file.hash)}<div class="rounded-lg border p-3 flex flex-wrap justify-between items-center gap-2"><div class="min-w-0"><p class="text-sm font-semibold break-words">{file.name}</p><p class="text-xs text-slate-500">{file.site}</p></div><div class="flex gap-2">{#if file.kind==='image'}<button type="button" class="border rounded-lg px-3 py-2 text-sm" disabled={!!fileBusy} onclick={()=>openFile(file)}>Ver</button>{/if}<button type="button" disabled={!!fileBusy} class="border rounded-lg px-3 py-2 text-sm" onclick={()=>openFile(file,true)}>Descargar</button></div></div>{:else}<p class="text-sm text-slate-500">Sin adjuntos referenciados.</p>{/each}

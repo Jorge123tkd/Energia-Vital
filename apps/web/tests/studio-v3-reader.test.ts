@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult} from '../src/lib/studio-v3-reader.ts';
+import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,projectEdit,editReceipt} from '../src/lib/studio-v3-reader.ts';
 import {createHash} from 'node:crypto';
 const generation='g-'+'a'.repeat(64),meta={mode:'qa-read-only',generation,sourceRevision:'test'};
 const raw='data:image/png;base64,YQ==',hash=createHash('sha256').update(raw).digest('hex');
@@ -28,4 +28,14 @@ test('find attachment references without downloading; decode only a verified req
  await assert.rejects(()=>attachmentResult({...meta,hash,data:'data:image/png;base64,Yg=='},hash,generation));
  const html='data:text/html;base64,PGgxPng8L2gxPg==',h=createHash('sha256').update(html).digest('hex');
  assert.equal((await attachmentResult({...meta,hash:h,data:html},h,generation)).type,'application/octet-stream');
+});
+
+test('minimal project patch and strict receipt; never serialize unseen technical data',()=>{
+ const d=detailResult({...meta,record:{id:'p1',companyId:'c1',name:'Project',objective:'Old',sites:[{images:[{data:{__evAsset:hash}}]}]},revision:'r1',attachmentCount:1,canEdit:true},'projects','p1',generation);
+ assert.equal(projectEdit(d,'Project','Old','op'),null);
+ const patch=projectEdit(d,'Changed','Old','op')!;
+ assert.deepEqual(patch,{generation,expectedRevision:'r1',operationId:'op',changes:{name:'Changed'}});
+ assert.equal(editReceipt({ok:true,mode:'qa-write',generation,id:'p1',revision:'v3-op',replayed:false},'p1',patch),'v3-op');
+ assert.throws(()=>editReceipt({ok:true,mode:'qa-write',generation,id:'p2',revision:'v3-op',replayed:false},'p1',patch));
+ assert.throws(()=>projectEdit({...d,canEdit:false},'Changed','Old','op'));
 });
