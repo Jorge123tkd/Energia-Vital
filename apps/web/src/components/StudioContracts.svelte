@@ -46,6 +46,8 @@
   }catch(e){error=(e as Error).message}finally{busy=false}
  }
  $effect(()=>{if(projectId&&token)void load()});
+ let contractState=$state<{quoteId:string;draft:boolean;approved:boolean;signed:boolean;issued:boolean}|null>(null);
+ let currentContract=$derived(contractState?.quoteId===selected?contractState:null);
  const money=(v:number)=>new Intl.NumberFormat('es-CU',{style:'currency',currency:'USD'}).format(v/100);
  const customerTypes:Record<string,string>={persona:'Residencial',estatal:'Empresa estatal',empresa_privada:'Empresa privada'};
  let approved=$derived(versions.filter(v=>v.status==='approved_internal'&&v.customer_decision?.decision==='accept').length?versions.filter(v=>v.status==='approved_internal'&&v.customer_decision?.decision==='accept'):versions.filter(v=>v.status==='approved_internal').slice(0,1).filter(v=>!v.customer_decision));
@@ -57,13 +59,13 @@
    <button type="button" class="rounded-xl border border-teal-200/50 px-4 py-2 text-sm font-semibold hover:bg-white/10 disabled:opacity-50" disabled={busy} onclick={load}>{busy?'Consultando…':'↻ Actualizar'}</button>
   </div>
   <div class="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
-   <div class="rounded-xl bg-white/10 px-4 py-3 min-w-0"><p class="text-xs text-teal-100">Cliente</p><p class="font-bold mt-1 break-words">{directName||'Por confirmar'}</p></div>
+   <div class="rounded-xl bg-white/10 px-4 py-3 min-w-0"><p class="text-xs text-teal-100">Cliente del expediente</p><p class="font-bold mt-1 break-words">{directName||'Por confirmar'}</p></div>
    <div class="rounded-xl bg-white/10 px-4 py-3"><p class="text-xs text-teal-100">Tipo de expediente</p><p class="font-bold mt-1">{customerTypes[directType]||'Por confirmar'}</p></div>
    <div class="rounded-xl bg-white/10 px-4 py-3"><p class="text-xs text-teal-100">Presupuesto seleccionado</p><p class="font-bold text-xl mt-1">{selected?money(approved.find(v=>v.id===selected)?.total_cents||0):'Pendiente'}</p></div>
   </div>
  </header>
  <nav class="grid grid-cols-2 xl:grid-cols-4 gap-2" aria-label="Flujo comercial">
-  {#each [{n:'01',name:'Cliente',hint:link?'Vinculado':'Confirmar datos',done:!!link,active:missingLink},{n:'02',name:'Presupuesto',hint:approved.length?'Aprobado':versions.length?'En preparación':'Por crear',done:approved.length>0,active:!!link&&(showQuotes||!selected)},{n:'03',name:'Contrato',hint:selected?'Preparar y revisar':'Requiere presupuesto',done:false,active:!!selected&&!showQuotes},{n:'04',name:'Entrega y firma',hint:'Tras la aprobación',done:false,active:false}] as step}
+  {#each [{n:'01',name:'Cliente',hint:link?'Vinculado':'Confirmar datos',done:!!link,active:missingLink},{n:'02',name:'Presupuesto',hint:approved.length?'Aprobado':versions.length?'En preparación':'Por crear',done:approved.length>0,active:!!link&&(showQuotes||!selected)},{n:'03',name:'Contrato',hint:currentContract?.approved?'Aprobado para firma':currentContract?.draft?'Borrador guardado':selected?'Preparar y revisar':'Requiere presupuesto',done:!!currentContract?.approved,active:!!selected&&!showQuotes&&!currentContract?.approved},{n:'04',name:'Entrega y firma',hint:currentContract?.signed?'Firma registrada':currentContract?.issued?'Entregado al cliente':currentContract?.approved?'Pendiente de firma':'Tras la aprobación',done:!!currentContract?.signed,active:!!currentContract?.approved&&!currentContract?.signed&&!showQuotes}] as step}
    <div class="rounded-xl border p-3 flex gap-3 items-start min-w-0 {step.active?'border-teal-600 bg-teal-50 ring-1 ring-teal-600':step.done?'border-teal-200 bg-white':'border-slate-200 bg-white'}"><span class="flex items-center justify-center shrink-0 rounded-full w-9 h-9 text-sm font-extrabold {step.done||step.active?'bg-teal-800 text-white':'bg-slate-100 text-slate-600'}">{step.done?'✓':step.n}</span><div><p class="font-bold text-sm">{step.name}</p><p class="text-xs text-slate-600 mt-1">{step.hint}</p></div></div>
   {/each}
  </nav>
@@ -102,6 +104,6 @@
    {/if}
   </section>
  {/if}
- {#if selected&&!showQuotes}{#key selected}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} projectTitle={projectName}/>{/key}{/if}
+ {#if selected&&!showQuotes}{#key selected}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} projectTitle={projectName} onStateChange={value=>contractState=value}/>{/key}{/if}
  {#if showQuotes&&link}{#key link.request_id}<div class="flex justify-between items-center gap-2 flex-wrap"><h3 class="font-extrabold text-lg">Paso 2 · Preparar presupuesto</h3><button type="button" class="border border-teal-200 rounded-xl bg-white text-teal-800 font-semibold px-4 py-2 text-sm" disabled={busy} onclick={async()=>{await load();showQuotes=false}}>← Volver al contrato</button></div><QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length} showContracts={false}/>{/key}{/if}
 </section>

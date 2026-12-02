@@ -1,7 +1,7 @@
 <script lang="ts">
  import {apiRequest,desktopStudioBridge} from '../lib/api';
  import ServiceExecution from './ServiceExecution.svelte';
- let {token,quoteId,initiallyOpen=false,customerName='',projectTitle=''}:{token:string;quoteId:string;initiallyOpen?:boolean;customerName?:string;projectTitle?:string}=$props();
+ let {token,quoteId,initiallyOpen=false,customerName='',projectTitle='',onStateChange}:{token:string;quoteId:string;initiallyOpen?:boolean;customerName?:string;projectTitle?:string;onStateChange?:(value:{quoteId:string;draft:boolean;approved:boolean;signed:boolean;issued:boolean})=>void}=$props();
  const groups=[
   {n:'01',title:'Identificación y objeto',description:'Identifica a las partes y el lugar de ejecución.',fields:[['supplier','Identificación legal de Bonaire','Razón social, representación y datos legales aplicables.'],['customer','Identificación legal del cliente o representante','Nombre legal y datos de identificación acordados.'],['site','Lugar de ejecución','Dirección del inmueble o instalación.']]},
   {n:'02',title:'Términos y condiciones',description:'Define qué se realizará y cómo se gestionará la ejecución.',fields:[['scope','Alcance y exclusiones','Equipos, trabajos incluidos y trabajos no incluidos.'],['schedule','Plazos y programación','Fechas, duración y condiciones para comenzar.'],['obligations','Obligaciones de las partes','Responsabilidades del cliente y de Bonaire.'],['changes','Cambios, cancelaciones e incumplimientos','Procedimiento para cambios y situaciones de incumplimiento.'],['delivery','Entrega y conformidad','Pruebas, acta de entrega y criterios de aceptación.']]},
@@ -14,6 +14,7 @@
  let contractStatus=$derived(data?.signed?'Firmado':data?.issued?'Entregado al cliente':data?.approved?'Aprobado para firma':data?.draft?'Borrador guardado':'Sin guardar');
  let data=$state<any>(null),busy=$state(false),error=$state(''),notice=$state(''),opened=$state(false),reference=$state(''),terms=$state<Record<string,string>>({}),signedOn=$state(''),evidence=$state(''),reviewed=$state(false),reviewNote=$state(''),legalReviewed=$state(false),editing=$state(false),fileInput=$state<HTMLInputElement>();
  $effect(()=>{if(initiallyOpen){opened=true;void load()}});
+ $effect(()=>{if(data&&onStateChange)onStateChange({quoteId,draft:!!data.draft,approved:!!data.approved,signed:!!data.signed,issued:!!data.issued})});
  const base=()=>'/api/quotes/contracts/'+encodeURIComponent(quoteId);
  const call=(suffix='',body?:unknown)=>apiRequest(base()+suffix,{headers:{Authorization:'Bearer '+token},...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})});
  async function load(){busy=true;error='';try{data=await call();legalReviewed=false;sendReviewed=false;preparedPdf=null;reviewed=false;editing=!data.draft;if(data.draft){reference=data.draft.reference;terms={subject:data.quote.request_title||projectTitle||data.quote.title,document_date:String(data.draft.created_at).slice(0,10),...data.draft.terms}}else{reference='CTR-'+quoteId.slice(0,24);terms={subject:data.quote.request_title||projectTitle||data.quote.title,document_date:data.today,supplier:'',customer:data.quote.customer_name||customerName||'',site:data.quote.location||'',scope:data.quote.title,payment:data.quote.payment_terms||'',schedule:data.quote.delivery_terms||'',warranty:data.quote.warranty_terms||'',obligations:'',changes:'',delivery:''}}}catch(e){error=(e as Error).message}finally{busy=false}}
@@ -76,7 +77,7 @@
    {#if busy}<p role="status" class="text-sm text-slate-600">Procesando la operación…</p>{/if}
    {#if data}
     <div class="grid xl:grid-cols-[minmax(0,1fr)_minmax(240px,300px)] gap-4 items-start">
-     <main class="min-w-0 space-y-4">
+     <div class="min-w-0 space-y-4">
       {#if editing&&!data.approved}
        <form class="space-y-4" onsubmit={create}>
         <fieldset class="rounded-xl border border-slate-200 p-4 sm:p-5 min-w-0"><legend class="px-2 font-extrabold">Datos del documento</legend><div class="grid sm:grid-cols-2 gap-3">
@@ -117,7 +118,7 @@
         </section>
        {/if}
       {/if}
-     </main>
+     </div>
      <aside class="space-y-3 xl:sticky xl:top-4">
       <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"><p class="text-xs uppercase tracking-wide font-bold text-teal-700">Resumen del contrato</p><p class="text-2xl font-extrabold text-teal-900">{money(data.quote.total_cents)}</p><p class="text-xs text-slate-600">Total del presupuesto aprobado · R{data.quote.version_no}</p><div class="border-t border-slate-200 pt-3 space-y-2 text-sm"><div class="flex justify-between gap-2"><span>Subtotal</span><strong>{money(data.quote.subtotal_cents)}</strong></div><div class="flex justify-between gap-2"><span>Impuestos</span><strong>{money(data.quote.taxes_cents)}</strong></div><div class="flex justify-between gap-2"><span>Transporte</span><strong>{money(data.quote.freight_cents)}</strong></div><div class="flex justify-between gap-2"><span>Descuento</span><strong>{money(data.quote.discount_cents)}</strong></div></div><details class="border-t pt-3"><summary class="cursor-pointer text-sm font-semibold">Ver partidas ({data.quote.items?.length||0})</summary><div class="mt-3 space-y-2 max-h-64 overflow-auto">{#each data.quote.items||[] as item}<div class="border-b pb-2 text-xs"><p class="break-words font-semibold">{item.description}</p><p>{item.quantity} × {money(item.unit_price_usd_cents)} · {money(item.line_total_usd_cents)}</p></div>{/each}</div></details></div>
       <div class="rounded-xl border p-4 bg-white space-y-2"><h4 class="font-bold">Estado del documento</h4>{#each [{label:'Borrador guardado',done:!!data.draft},{label:'Revisión aprobada',done:!!data.approved},{label:'Copia firmada registrada',done:!!data.signed}] as step}<div class="flex gap-2 items-center text-sm"><span class="flex items-center justify-center rounded-full w-6 h-6 text-xs font-bold {step.done?'bg-teal-100 text-teal-800':'bg-slate-100 text-slate-500'}">{step.done?'✓':'○'}</span><span>{step.label}</span></div>{/each}</div>
