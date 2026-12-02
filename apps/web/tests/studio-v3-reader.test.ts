@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,projectEdit,editReceipt,siteEdit} from '../src/lib/studio-v3-reader.ts';
+import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,projectEdit,editReceipt,siteEdit,companyEdit,archiveEdit} from '../src/lib/studio-v3-reader.ts';
 import {createHash} from 'node:crypto';
 const generation='g-'+'a'.repeat(64),meta={mode:'qa-read-only',generation,sourceRevision:'test'};
 const raw='data:image/png;base64,YQ==',hash=createHash('sha256').update(raw).digest('hex');
@@ -49,4 +49,12 @@ test('technical patch contains only permitted changed fields of one installation
  assert.throws(()=>siteEdit(detail,'s1',{panels:'1.5'},'',{}));
  assert.throws(()=>siteEdit(detail,'s1',{battery:'20'},'',{}));
  assert.throws(()=>siteEdit(detail,'s1',{},'m1',{cost:'0'}));
+});
+
+test('archive and company metadata are independent revision-bound changes',()=>{
+ const d=detailResult({...meta,record:{id:'c1',name:'Cliente',phone:'123'},revision:'r1',attachmentCount:0,canEdit:true,canArchive:true,archived:false},'companies','c1',generation);
+ assert.deepEqual(companyEdit(d,'Cliente',{phone:'456'},'op')?.changes,{phone:'456'});
+ assert.deepEqual(archiveEdit(d,'Trabajo concluido','op2').changes,{lifecycle:{archived:true,reason:'Trabajo concluido'}});
+ assert.throws(()=>archiveEdit(d,'','op3'));
+ assert.equal(new URL('https://qa.invalid'+listPath('companies','',null,null,'archived')).searchParams.get('state'),'archived');
 });

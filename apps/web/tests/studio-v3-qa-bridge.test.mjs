@@ -37,3 +37,13 @@ test('creation POST needs its own QA flag and exact collection route',async()=>{
  assert.equal((await v3QaRequest(post('companies'),e)).status,200);
  assert.deepEqual(calls,[{url:'https://studio.internal/v1/engineering/v3/companies',method:'POST'}]);
 });
+
+test('company PATCH and archival require explicit QA lifecycle flag',async()=>{
+ const calls=[];const e={...env,STUDIO_V3_QA_WRITE_ENABLED:'true',STUDIO_V3_QA_LIFECYCLE_ENABLED:'true',STUDIO_V3_QA_API:{fetch:async r=>{calls.push(r.url);return Response.json({ok:true})}}};
+ const p=(path,changes)=>new Request(qa+'/api/studio/v1/engineering/v3/'+path,{method:'PATCH',headers:{Authorization:'Bearer a.b.c','Content-Type':'application/json'},body:JSON.stringify({changes})});
+ const disabled={...e,STUDIO_V3_QA_LIFECYCLE_ENABLED:'false'};
+ assert.equal((await v3QaRequest(p('companies/c1',{name:'Nuevo'}),disabled)).status,405);
+ assert.equal((await v3QaRequest(p('projects/p1',{lifecycle:{archived:true,reason:'Terminado'}}),disabled)).status,405);
+ assert.equal((await v3QaRequest(p('companies/c1',{name:'Nuevo'}),e)).status,200);
+ assert.equal(calls.length,1);
+});

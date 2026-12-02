@@ -1,20 +1,20 @@
 // Isolated QA client. No legacy workspace snapshot or background attachment downloads.
 export type Kind='companies'|'projects';
 export type Cursor={name:string;id:string};
-export type Entry={id:string;name:string;parent_id:string|null;revision:string};
+export type Entry={id:string;name:string;parent_id:string|null;revision:string;archived?:boolean};
 export type Attachment={hash:string;name:string;site:string;kind:'image'|'document'|'other'};
 type Context={mode:'qa-read-only';generation:string;sourceRevision:string};
 export type Page=Context&{records:Entry[];next:Cursor|null};
-export type Detail=Context&{record:Record<string,any>;revision:string;attachmentCount:number;canEdit:boolean;technical:TechnicalCapability[]};
+export type Detail=Context&{record:Record<string,any>;revision:string;attachmentCount:number;canEdit:boolean;technical:TechnicalCapability[];archived:boolean;canArchive:boolean};
 const validId=(x:unknown):x is string=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(x);
 const hashOK=(x:unknown):x is string=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 export function context(value:any,expected?:string):Context{
  if(value?.mode!=='qa-read-only'||typeof value.generation!=='string'||!/^g-[a-f0-9]{64}$/.test(value.generation)||typeof value.sourceRevision!=='string'||(expected&&value.generation!==expected))throw Error('La generación de prueba cambió. Actualiza el listado.');
  return {mode:value.mode,generation:value.generation,sourceRevision:value.sourceRevision};
 }
-export function listPath(kind:Kind,search='',parent:string|null=null,after:Cursor|null=null){
+export function listPath(kind:Kind,search='',parent:string|null=null,after:Cursor|null=null,state:'all'|'active'|'archived'='all'){
  if(!['companies','projects'].includes(kind)||search.length>100||(parent!==null&&(kind!=='projects'||!validId(parent)))||(after&&(!validId(after.id)||typeof after.name!=='string'||after.name.length>200)))throw Error('Consulta inválida');
- const q=new URLSearchParams({limit:'20'});if(search.trim())q.set('q',search.trim());if(parent)q.set('parent',parent);if(after){q.set('afterName',after.name);q.set('afterId',after.id)}
+ const q=new URLSearchParams({limit:'20'});if(state!=='all')q.set('state',state);if(search.trim())q.set('q',search.trim());if(parent)q.set('parent',parent);if(after){q.set('afterName',after.name);q.set('afterId',after.id)}
  return '/api/studio/v1/engineering/v3/'+kind+'?'+q;
 }
 export function detailPath(kind:Kind,id:string,hash?:string){
@@ -26,14 +26,14 @@ export function pageResult(value:any,expected?:string):Page{
  if(!Array.isArray(rows)||rows.length>20||new Set(rows.map(r=>r?.id)).size!==rows.length||rows.some(r=>!validId(r?.id)||typeof r.name!=='string'||typeof r.revision!=='string'||!(r.parent_id===null||validId(r.parent_id))))throw Error('Página de expedientes inválida');
  const next=value.next;
  if(next!==null&&(!validId(next?.id)||typeof next.name!=='string'||next.name.length>200||!rows.length||next.id!==rows.at(-1).id))throw Error('Paginación inválida');
- return {...meta,records:rows.map(({id,name,parent_id,revision})=>({id,name,parent_id,revision})),next};
+ return {...meta,records:rows.map(({id,name,parent_id,revision,archived})=>({id,name,parent_id,revision,archived:archived===true})),next};
 }
 export function detailResult(value:any,kind:Kind,id:string,expected:string):Detail{
  const meta=context(value,expected),r=value.record;
  if(!r||Array.isArray(r)||r.id!==id||typeof r.name!=='string'||typeof value.revision!=='string'||!Number.isSafeInteger(value.attachmentCount)||value.attachmentCount<0||(kind==='projects'&&(!validId(r.companyId)||!Array.isArray(r.sites))))throw Error('Registro no confirmado');
- const canEdit=kind==='projects'&&value.canEdit===true;
+ const canEdit=value.canEdit===true;
  const technical:TechnicalCapability[]=canEdit&&Array.isArray(value.technical)?value.technical.filter((x:any)=>validId(x?.siteId)&&Array.isArray(x.fields)&&x.fields.every((k:unknown)=>typeof k==='string'&&Object.hasOwn(technicalFields,k))&&typeof x.material==='boolean').map((x:any)=>({siteId:x.siteId,fields:[...new Set<string>(x.fields)],material:x.material})):[];
- return {...meta,record:r,revision:value.revision,attachmentCount:value.attachmentCount,canEdit,technical};
+ return {...meta,record:r,revision:value.revision,attachmentCount:value.attachmentCount,canEdit,technical,archived:value.archived===true,canArchive:value.canArchive===true};
 }
 export function attachments(project:Record<string,any>):Attachment[]{
  const result:Attachment[]=[],seen=new Set<string>();
@@ -66,7 +66,7 @@ export async function attachmentResult(value:any,hash:string,expected:string):Pr
 
 export type TechnicalCapability={siteId:string;fields:string[];material:boolean};
 export type SiteEdit={siteId:string;fields?:Record<string,string|number>;material?:{id:string;fields:{qty?:number;note?:string}}};
-export type ProjectEdit={generation:string;expectedRevision:string;operationId:string;changes:{name?:string;objective?:string;site?:SiteEdit}};
+export type ProjectEdit={generation:string;expectedRevision:string;operationId:string;changes:{name?:string;objective?:string;site?:SiteEdit;lifecycle?:{archived:boolean;reason:string};phone?:string;email?:string;address?:string;province?:string;municipality?:string;notes?:string}};
 export function projectEdit(detail:Detail,name:string,objective:string,operationId:string,site?:SiteEdit):ProjectEdit|null{
  if(!detail.canEdit||!validId(detail.record.id)||!validId(operationId))throw Error('Edición QA no autorizada');
  if(!name.trim()||name.trim().length>200||objective.length>4000)throw Error('Comprueba el nombre y objetivo del proyecto.');
@@ -114,4 +114,20 @@ export function siteEdit(detail:Detail,siteId:string,fieldDraft:Record<string,st
   if(Object.keys(fields).length)result.material={id:materialId,fields};
  }
  return result.fields||result.material?result:undefined;
+}
+
+export const companyFields={phone:'Teléfono',email:'Correo',address:'Dirección',province:'Provincia',municipality:'Municipio',notes:'Observaciones internas'} as const;
+export function companyEdit(detail:Detail,name:string,draft:Record<string,string>,operationId:string):ProjectEdit|null{
+ if(!detail.canEdit||detail.archived||!validId(operationId)||!name.trim()||name.trim().length>200)throw Error('Edición de expediente no válida');
+ const changes:ProjectEdit['changes']={};
+ if(name.trim()!==detail.record.name)changes.name=name.trim();
+ for(const [key,raw] of Object.entries(draft)){
+  if(!Object.hasOwn(companyFields,key)||raw.length>(key==='notes'?4000:500))throw Error('Campo de expediente inválido');
+  if(raw.trim()!==(detail.record[key]||''))(changes as Record<string,unknown>)[key]=raw.trim();
+ }
+ return Object.keys(changes).length?{generation:detail.generation,expectedRevision:detail.revision,operationId,changes}:null;
+}
+export function archiveEdit(detail:Detail,reason:string,operationId:string):ProjectEdit{
+ if(!detail.canArchive||!validId(operationId)||reason.trim().length<5||reason.length>500)throw Error('Indica el motivo de 5 a 500 caracteres.');
+ return {generation:detail.generation,expectedRevision:detail.revision,operationId,changes:{lifecycle:{archived:!detail.archived,reason:reason.trim()}}};
 }

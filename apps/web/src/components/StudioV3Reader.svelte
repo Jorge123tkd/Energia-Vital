@@ -1,10 +1,12 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
  import {apiRequest} from '../lib/api';
- import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,projectEdit,editReceipt,siteEdit,technicalFields,type ProjectEdit,type Kind,type Cursor,type Entry,type Detail,type Attachment} from '../lib/studio-v3-reader';
+ import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,projectEdit,editReceipt,siteEdit,technicalFields,companyEdit,archiveEdit,companyFields,type ProjectEdit,type Kind,type Cursor,type Entry,type Detail,type Attachment} from '../lib/studio-v3-reader';
  let {token,account,onExit,onLogout}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>}=$props();
  let kind=$state<Kind>('companies'),rows=$state<Entry[]>([]),search=$state(''),appliedSearch=$state(''),parent=$state<Entry|null>(null),next=$state<Cursor|null>(null),cursors=$state<(Cursor|null)[]>([null]),index=$state(0),generation=$state(''),sourceRevision=$state(''),busy=$state(false),detailBusy=$state(false),error=$state(''),detail=$state<Detail|null>(null),fileBusy=$state(''),preview=$state<{url:string;name:string;type:string}|null>(null);
  const editEnabled=import.meta.env.VITE_STUDIO_V3_QA_WRITE==='true';
+ const lifecycleEnabled=editEnabled&&import.meta.env.VITE_STUDIO_V3_QA_LIFECYCLE==='true';
+ let archiveFilter=$state<'all'|'active'|'archived'>('active'),companyDraft=$state<Record<string,string>>({}),archiveReason=$state('');
  const createEnabled=editEnabled&&import.meta.env.VITE_STUDIO_V3_QA_CREATE==='true';
  import StudioV3Create from './StudioV3Create.svelte';
  let creating=$state(false),createLocked=$state(false);
@@ -24,8 +26,8 @@
  function chooseMaterial(id:string){if(Object.keys(materialDraft).length||pending||saving)return;materialId=id;materialDraft={}}
  function editField(key:string,value:string){if(value===String(selectedSite?.[key]??''))delete fieldDraft[key];else fieldDraft[key]=value;scheduleSave()}
  function editMaterial(key:string,value:string){if(value===String(selectedMaterial?.[key]??''))delete materialDraft[key];else materialDraft[key]=value;scheduleSave()}
- let dirty=$derived(!!detail&&kind==='projects'&&(editName.trim()!==detail.record.name||editObjective!==(detail.record.objective||'')||technicalDirty));
- let editingAllowed=$derived(editEnabled&&detail?.canEdit===true&&kind==='projects');
+ let dirty=$derived(!!detail&&editingAllowed&&(editName.trim()!==detail.record.name||(kind==='projects'?(editObjective!==(detail.record.objective||'')||technicalDirty):Object.keys(companyDraft).length>0)));
+ let editingAllowed=$derived(editEnabled&&detail?.canEdit===true&&!detail.archived&&(kind==='projects'||lifecycleEnabled));
  let locked=$derived(saving||!!pending||dirty||createLocked);
  function cancelTimer(){clearTimeout(saveTimer);saveTimer=undefined}
  function leaveAllowed(){if(creating){error='Cierra primero el formulario de alta.';return false}if(saving||pending){error='Hay un guardado sin confirmar. Reintenta la misma operación o conserva una copia antes de salir.';return false}if(dirty&&!window.confirm('¿Descartar los cambios sin guardar de este proyecto de prueba?'))return false;cancelTimer();return true}
@@ -37,12 +39,12 @@
  const request=(path:string,signal:AbortSignal)=>apiRequest(path,{headers:auth(),cache:'no-store',signal});
  let files=$derived(detail&&kind==='projects'?attachments(detail.record):[]);
  function closePreview(){if(preview)URL.revokeObjectURL(preview.url);preview=null}
- function clearDetail(){cancelTimer();editName='';editObjective='';siteId='';materialId='';resetTechnical();pending=null;conflict=false;saveStatus='';detailSeq++;fileSeq++;detailAbort?.abort();fileAbort?.abort();detailBusy=false;fileBusy='';detail=null;closePreview()}
+ function clearDetail(){cancelTimer();companyDraft={};archiveReason='';editName='';editObjective='';siteId='';materialId='';resetTechnical();pending=null;conflict=false;saveStatus='';detailSeq++;fileSeq++;detailAbort?.abort();fileAbort?.abort();detailBusy=false;fileBusy='';detail=null;closePreview()}
  async function fetchPage(target:number,after:Cursor|null,reset=false){
   const run=++seq;listAbort?.abort();listAbort=new AbortController();clearDetail();busy=true;error='';
   if(reset){rows=[];next=null;}
   try{
-   const result=pageResult(await request(listPath(kind,appliedSearch,parent?.id||null,after),listAbort.signal),generation||undefined);
+   const result=pageResult(await request(listPath(kind,appliedSearch,parent?.id||null,after,archiveFilter),listAbort.signal),generation||undefined);
    if(run!==seq)return;
    generation=result.generation;sourceRevision=result.sourceRevision;rows=result.records;next=result.next;index=target;pageInvalidated=false;cursors=[...cursors.slice(0,target),after];
   }catch(e){if(run===seq)error=(e as Error).message||'No se pudo consultar el listado.'}
@@ -70,20 +72,20 @@
  }
  function scheduleSave(){cancelTimer();if(!saving&&!pending&&!conflict&&editingAllowed)saveTimer=setTimeout(()=>{if(autoSave&&dirty&&!saving&&!pending&&!conflict&&editingAllowed)void saveEdit()},1200)}
  async function saveEdit(){
-  cancelTimer();if(!editingAllowed||!detail||saving||conflict)return;
+  cancelTimer();if((!editingAllowed&&!pending?.changes.lifecycle)||!detail||saving||conflict)return;
   const id=detail.record.id;
   try{
-   if(!pending){const technical=siteEdit(detail,siteId,fieldDraft,materialId,materialDraft);const patch=projectEdit(detail,editName,editObjective,crypto.randomUUID(),technical);if(!patch){resetTechnical();editName=detail.record.name;editObjective=detail.record.objective||'';return;}pending=patch}
+   if(!pending){const patch=kind==='companies'?companyEdit(detail,editName,companyDraft,crypto.randomUUID()):projectEdit(detail,editName,editObjective,crypto.randomUUID(),siteEdit(detail,siteId,fieldDraft,materialId,materialDraft));if(!patch){companyDraft={};resetTechnical();editName=detail.record.name;editObjective=detail.record.objective||'';return;}pending=patch}
    const patch=pending;saving=true;error='';saveStatus='Guardando este proyecto…';
-   const result=await apiRequest(detailPath('projects',id),{method:'PATCH',headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify(patch)});
+   const result=await apiRequest(detailPath(kind,id),{method:'PATCH',headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify(patch)});
    const revision=editReceipt(result,id,patch);
    // A replay may be older than the current server revision. Re-read only this project.
-   const fresh=detailResult(await request(detailPath('projects',id),AbortSignal.timeout(30000)), 'projects',id,patch.generation);
+   const fresh=detailResult(await request(detailPath(kind,id),AbortSignal.timeout(30000)),kind,id,patch.generation);
    if(fresh.revision!==revision){pending=null;conflict=true;saveStatus='Guardado registrado; existe una revisión posterior. Conserva una copia y actualiza.';return}
-   detail=fresh;editName=fresh.record.name;editObjective=fresh.record.objective||'';resetTechnical();pending=null;saveStatus='Guardado confirmado';
-   rows=rows.map(row=>row.id===id?{...row,name:fresh.record.name,revision}:row);
+   detail=fresh;editName=fresh.record.name;editObjective=fresh.record.objective||'';resetTechnical();companyDraft={};archiveReason='';pending=null;saveStatus='Guardado confirmado';
+   rows=rows.map(row=>row.id===id?{...row,name:fresh.record.name,revision,archived:fresh.archived}:row);
    // Name ordering may have changed: invalidate page cursors until a fresh search.
-   if(patch.changes.name){next=null;pageInvalidated=true;saveStatus+=' · Actualiza el listado para ordenar por el nuevo nombre.'}
+   if(patch.changes.name||patch.changes.lifecycle){next=null;pageInvalidated=true;saveStatus+=' · Actualiza el listado para ordenar por el nuevo nombre.'}
   }catch(e){
    const status=(e as Error&{status?:number}).status;
    if(status===409){conflict=true;pending=null;pageInvalidated=true;next=null;saveStatus='Conflicto de revisión. No se aplicó esta operación o el servidor requiere una nueva lectura.'}
@@ -92,21 +94,25 @@
    error=(e as Error).message;
   }finally{saving=false}
  }
+ function changeCompany(k:string,v:string){if(v===String(detail?.record[k]??''))delete companyDraft[k];else companyDraft[k]=v;scheduleSave()}
+ function changeFilter(v:'all'|'active'|'archived'){if(!leaveAllowed())return;clearDetail();archiveFilter=v;resetList()}
+ function archiveCurrent(){if(!detail||!lifecycleEnabled||dirty||saving||pending||conflict)return;try{const patch=archiveEdit(detail,archiveReason,crypto.randomUUID());if(!window.confirm(detail.archived?'¿Reactivar este registro?':'¿Archivar este registro sin eliminar sus datos?'))return;pending=patch;void saveEdit()}catch(e){error=(e as Error).message}}
  function recoverEdit(){
   if(!detail)return;
-  const value={format:'evpro-v3-qa-unsaved-edit',id:detail.record.id,generation,expectedRevision:detail.revision,name:editName,objective:editObjective,siteId,materialId,fieldDraft,materialDraft,pending};
+  const value={format:'evpro-v3-qa-unsaved-edit',id:detail.record.id,generation,expectedRevision:detail.revision,name:editName,objective:editObjective,companyDraft,archiveReason,siteId,materialId,fieldDraft,materialDraft,pending};
   const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='EVPro-QA-cambios-'+detail.record.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- function discardEdit(){if(saving||pending||!detail||!window.confirm('¿Descartar estos cambios locales?'))return;cancelTimer();editName=detail.record.name;editObjective=detail.record.objective||'';resetTechnical();conflict=false;saveStatus='Cambios descartados. Actualiza el listado si hubo un conflicto.'}
+ function discardEdit(){if(saving||pending||!detail||!window.confirm('¿Descartar estos cambios locales?'))return;cancelTimer();editName=detail.record.name;editObjective=detail.record.objective||'';resetTechnical();companyDraft={};conflict=false;saveStatus='Cambios descartados. Actualiza el listado si hubo un conflicto.'}
  onMount(()=>{resetList();window.addEventListener('beforeunload',beforeUnload);return()=>window.removeEventListener('beforeunload',beforeUnload)});onDestroy(()=>{seq++;clearDetail();listAbort?.abort()});
 </script>
 <section class="min-h-screen bg-slate-50 text-slate-900" aria-label="Explorador de expedientes v3">
  <header class="bg-[#154d48] text-white p-5 flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs tracking-widest uppercase text-teal-100">EV Pro Studio · Pruebas QA</p><h1 class="text-2xl font-extrabold">Espacio de ingeniería</h1></div><div class="flex items-center gap-3 flex-wrap"><span class="text-xs">{account.email}</span><button type="button" onclick={exit} class="border border-white/50 rounded-lg px-3 py-2 text-sm">Volver a Bonaire</button><button type="button" onclick={logout} class="border border-white/50 rounded-lg px-3 py-2 text-sm">Cerrar sesión</button></div></header>
  <main class="max-w-[1500px] mx-auto p-4 sm:p-6 space-y-4">
   <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">{editEnabled?'Modo QA: edición de datos generales y parámetros técnicos seleccionados de proyectos autorizados.':'Modo de prueba de solo lectura.'} Los datos reales y el editor anterior no se modifican.</p>
-  <div class="flex flex-wrap justify-between items-center gap-3"><nav class="flex gap-2" aria-label="Tipo de registro"><button type="button" class="rounded-xl px-4 py-2 font-semibold {kind==='companies'?'bg-teal-800 text-white':'border bg-white'}" onclick={()=>switchKind('companies')}>Expedientes</button><button type="button" class="rounded-xl px-4 py-2 font-semibold {kind==='projects'?'bg-teal-800 text-white':'border bg-white'}" onclick={()=>switchKind('projects')}>Proyectos</button></nav><div class="flex gap-2 flex-wrap">{#if createEnabled&&generation&&(kind==='companies'||parent)}<button type="button" class="bg-teal-800 text-white rounded-xl px-4 py-2 font-semibold text-sm disabled:opacity-40" disabled={busy||creating} onclick={startCreate}>{kind==='companies'?'+ Nuevo expediente':'+ Nuevo proyecto'}</button>{/if}<button type="button" disabled={busy} class="rounded-xl border bg-white px-4 py-2 text-sm font-semibold" onclick={()=>resetList(true)}>Actualizar listado</button></div></div>
+  <div class="flex flex-wrap justify-between items-center gap-3"><nav class="flex gap-2" aria-label="Tipo de registro"><button type="button" class="rounded-xl px-4 py-2 font-semibold {kind==='companies'?'bg-teal-800 text-white':'border bg-white'}" onclick={()=>switchKind('companies')}>Expedientes</button><button type="button" class="rounded-xl px-4 py-2 font-semibold {kind==='projects'?'bg-teal-800 text-white':'border bg-white'}" onclick={()=>switchKind('projects')}>Proyectos</button></nav><div class="flex gap-2 flex-wrap">{#if createEnabled&&generation&&(kind==='companies'||(parent&&!parent.archived))}<button type="button" class="bg-teal-800 text-white rounded-xl px-4 py-2 font-semibold text-sm disabled:opacity-40" disabled={busy||creating} onclick={startCreate}>{kind==='companies'?'+ Nuevo expediente':'+ Nuevo proyecto'}</button>{/if}<button type="button" disabled={busy} class="rounded-xl border bg-white px-4 py-2 text-sm font-semibold" onclick={()=>resetList(true)}>Actualizar listado</button></div></div>
   {#if parent}<div class="flex items-center flex-wrap gap-2 text-sm"><button type="button" onclick={()=>switchKind('companies')} class="text-teal-800 underline">Expedientes</button><span>›</span><strong>{parent.name}</strong><span>· Proyectos asociados</span></div>{/if}
   <form class="flex gap-2 rounded-xl border bg-white p-3" onsubmit={e=>{e.preventDefault();resetList()}}><input class="flex-1 min-w-0 rounded-lg border p-3" aria-label="Buscar por nombre" placeholder="Buscar por el inicio del nombre…" maxlength="100" bind:value={search}/><button type="submit" class="bg-teal-800 text-white rounded-lg px-4 font-bold">Buscar</button></form>
+  {#if lifecycleEnabled}<label class="flex items-center gap-2 text-sm">Estado<select class="border rounded-lg p-2" value={archiveFilter} onchange={e=>changeFilter(e.currentTarget.value as 'all'|'active'|'archived')}><option value="active">Activos</option><option value="archived">Archivados</option><option value="all">Todos</option></select></label>{/if}
   {#if busy||detailBusy||fileBusy||saving}<div class="h-1 rounded bg-teal-100 overflow-hidden" role="status" aria-label={busy?'Consultando listado':detailBusy?'Abriendo registro':saving?'Guardando proyecto':'Descargando archivo'}><div class="h-full w-1/3 bg-teal-600 animate-pulse"></div></div>{/if}
   {#if creating}<StudioV3Create {token} {kind} {generation} companyId={parent?.id||''} companyName={parent?.name||''} onClose={()=>{creating=false;createLocked=false}} onCreated={finishCreate} onLock={v=>createLocked=v}/>{/if}
   {#if error}<p role="alert" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900">{error}</p>{/if}
@@ -114,14 +120,36 @@
    <section class="rounded-2xl border bg-white overflow-hidden" aria-label="Listado paginado">
     <div class="p-4 border-b flex justify-between items-center gap-2"><h2 class="font-extrabold">{kind==='companies'?'Expedientes':'Proyectos'}</h2><span class="text-xs text-slate-500">Hasta 20 por página</span></div>
     {#each rows as row (row.id)}
-     <article class="p-4 border-b flex flex-wrap justify-between gap-3 items-center"><div class="min-w-0 flex-1"><p class="font-bold break-words">{row.name}</p><p class="text-xs text-slate-500">{kind==='companies'?'Expediente':'Proyecto de ingeniería'}</p></div><div class="flex gap-2"><button type="button" class="rounded-lg border px-3 py-2 text-sm font-semibold" onclick={()=>openDetail(row)}>Ver ficha</button>{#if kind==='companies'}<button type="button" class="rounded-lg bg-teal-800 text-white px-3 py-2 text-sm font-semibold" onclick={()=>openCompany(row)}>Proyectos →</button>{/if}</div></article>
+     <article class="p-4 border-b flex flex-wrap justify-between gap-3 items-center"><div class="min-w-0 flex-1"><p class="font-bold break-words">{row.name}{#if row.archived} <span class="text-xs text-slate-500">· Archivado</span>{/if}</p><p class="text-xs text-slate-500">{kind==='companies'?'Expediente':'Proyecto de ingeniería'}</p></div><div class="flex gap-2"><button type="button" class="rounded-lg border px-3 py-2 text-sm font-semibold" onclick={()=>openDetail(row)}>Ver ficha</button>{#if kind==='companies'}<button type="button" class="rounded-lg bg-teal-800 text-white px-3 py-2 text-sm font-semibold" onclick={()=>openCompany(row)}>Proyectos →</button>{/if}</div></article>
     {:else}{#if !busy}<p class="p-5 text-sm text-slate-500">No hay registros en esta página.</p>{/if}{/each}
     <footer class="flex items-center justify-between p-4 gap-3 text-sm"><button type="button" disabled={busy||pageInvalidated||index===0} class="border rounded-lg px-3 py-2 disabled:opacity-40" onclick={()=>{if(leaveAllowed())void fetchPage(index-1,cursors[index-1])}}>Anterior</button><span>Página {index+1}</span><button type="button" disabled={busy||pageInvalidated||!next} class="border rounded-lg px-3 py-2 disabled:opacity-40" onclick={()=>{if(next&&leaveAllowed())void fetchPage(index+1,next)}}>Siguiente</button></footer>
    </section>
    <section class="rounded-2xl border bg-white p-5 space-y-4 min-w-0" aria-label="Ficha individual">
     {#if detail}
      <div class="flex justify-between gap-3 items-start"><div><p class="text-xs uppercase tracking-wide text-teal-700 font-bold">Ficha individual</p><h2 class="text-xl font-extrabold break-words mt-1">{detail.record.name}</h2></div><button type="button" onclick={()=>{if(leaveAllowed())clearDetail()}} class="rounded-lg border px-3 py-2 text-sm">Cerrar</button></div>
+     {#if lifecycleEnabled&&(detail.canArchive||pending?.changes.lifecycle)}
+      <section class="rounded-xl border p-3 space-y-2">
+       <p class="font-semibold text-sm">{detail.archived?'Registro archivado':'Registro activo'}</p>
+       <p class="text-xs text-slate-600">Archivar conserva todos los datos. Los proyectos asociados no se archivan automáticamente.</p>
+       <label class="block text-sm">Motivo<input class="block w-full border rounded-lg p-2" maxlength="500" bind:value={archiveReason} disabled={saving||!!pending||conflict}/></label>
+       <button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={saving||dirty||conflict||(!!pending&&!pending.changes.lifecycle)} onclick={()=>{if(pending?.changes.lifecycle)void saveEdit();else archiveCurrent()}}>{pending?.changes.lifecycle?'Reintentar operación':detail.archived?'Reactivar':'Archivar'}</button>
+       {#if pending?.changes.lifecycle}<button type="button" class="text-sm underline ml-2" onclick={recoverEdit}>Descargar cambios</button>{/if}
+       <p role="status" class="text-sm">{saveStatus}</p>
+      </section>
+     {/if}
      {#if kind==='companies'}<div class="grid sm:grid-cols-2 gap-3">{#each [['Tipo',detail.record.type],['Teléfono',detail.record.phone],['Correo',detail.record.email],['Municipio',detail.record.municipality],['Provincia',detail.record.province],['Dirección',detail.record.address]] as [label,value]}<div class="rounded-lg bg-slate-50 p-3"><p class="text-xs text-slate-500">{label}</p><p class="text-sm font-semibold break-words">{typeof value==='string'&&value?value:'Por registrar'}</p></div>{/each}</div>
+     {#if editingAllowed}
+      <form class="rounded-xl border p-4 space-y-3" onsubmit={e=>{e.preventDefault();void saveEdit()}}>
+       <h3 class="font-bold">Editar expediente</h3>
+       <label class="block text-sm">Nombre<input required maxlength="200" class="block w-full border rounded-lg p-2" bind:value={editName} oninput={scheduleSave} disabled={saving||!!pending||conflict}/></label>
+       {#each Object.entries(companyFields) as [k,label]}
+        <label class="block text-sm">{label}{#if k==='notes'}<textarea rows="3" maxlength="4000" class="block w-full border rounded-lg p-2" value={companyDraft[k]??detail.record[k]??''} disabled={saving||!!pending||conflict} oninput={e=>changeCompany(k,e.currentTarget.value)}></textarea>{:else}<input maxlength="500" class="block w-full border rounded-lg p-2" value={companyDraft[k]??detail.record[k]??''} disabled={saving||!!pending||conflict} oninput={e=>changeCompany(k,e.currentTarget.value)}/>{/if}</label>
+       {/each}
+       <label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={autoSave} onchange={scheduleSave} disabled={saving||!!pending||conflict}/> Autoguardado</label>
+       <div class="flex flex-wrap gap-2"><button type="submit" disabled={saving||conflict||(!dirty&&!pending)||!!pending?.changes.lifecycle} class="rounded-lg bg-teal-800 text-white px-3 py-2 disabled:opacity-40">{pending?'Reintentar guardado':'Guardar ahora'}</button><button type="button" onclick={discardEdit} disabled={saving||!!pending||(!dirty&&!conflict)} class="border rounded-lg px-3 py-2 disabled:opacity-40">Descartar cambios</button>{#if locked||conflict}<button type="button" class="border rounded-lg px-3 py-2" onclick={recoverEdit}>Descargar cambios</button>{/if}</div>
+       <p role="status" class="text-sm">{saveStatus||(dirty?'Cambios sin guardar':'Sin cambios pendientes')}</p>
+      </form>
+     {/if}
      {:else}
       <div class="grid sm:grid-cols-2 gap-3"><div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">Estado</p><p class="font-semibold">{detail.record.status||'Por registrar'}</p></div><div class="rounded-xl bg-slate-50 p-3"><p class="text-xs text-slate-500">Instalaciones</p><p class="font-semibold">{detail.record.sites.length}</p></div></div>
       {#if editingAllowed}
