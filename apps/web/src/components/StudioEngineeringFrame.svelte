@@ -7,7 +7,7 @@
  import StudioReportOutput from './StudioReportOutput.svelte';
  import {outputRequest,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
  let {token,business,onExit,onLogout,account,onBusinessOpen}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>}=$props();
- let frame:HTMLIFrameElement|undefined=$state(),opened=$state(false),busy=$state(false),error=$state(''),workspaceError=$state(''),startupProgress=$state({done:0,total:0});
+ let frame:HTMLIFrameElement|undefined=$state(),opened=$state(false),busy=$state(false),error=$state(''),workspaceError=$state(''),startupProgress=$state({done:0,total:0}),startupElapsed=$state(0);
  let port:MessagePort|null=null,epoch=0,loads=0,operations=$state(0),firstRead:any=null,connected=false,closePending=$state(false);
  let section=$state('engineering'),commercialProject=$state('');
  let reportOutput=$state.raw<OutputRequest|null>(null),finishOutput:((result:OutputResult)=>void)|null=null;
@@ -57,7 +57,8 @@
   };
  }
  async function open(){
-  if(busy||opened)return;busy=true;error='';workspaceError='';startupProgress={done:0,total:0};const run=++epoch;
+  if(busy||opened)return;busy=true;error='';workspaceError='';startupProgress={done:0,total:0};startupElapsed=0;const run=++epoch;const started=performance.now();
+  const timer=setInterval(()=>{if(run===epoch)startupElapsed=Math.floor((performance.now()-started)/1000);else clearInterval(timer)},1000);
   try{
    // Resolve the real manifest and attachments before opening the renderer.
    // Failure is shown in Bonaire, not disguised as damaged local encryption.
@@ -67,7 +68,7 @@
    firstRead=result;loads=0;connected=false;opened=true;
 
   }catch(e){if(run===epoch){opened=false;error=(e as Error).message||'Ingeniería online todavía no disponible.'}}
-  finally{if(run===epoch)busy=false}
+  finally{clearInterval(timer);if(run===epoch)busy=false}
  }
  function loaded(){
   if(!opened)return;
@@ -141,7 +142,7 @@
   {#if workspaceError}<div role="alert" class="ev-error bg-amber-50 text-amber-900 px-4 py-2 text-sm flex items-center gap-3"><span class="flex-1">{workspaceError}</span><button type="button" onclick={()=>workspaceError=''}>Cerrar aviso</button></div>{/if}
   {#if closePending}<div role="status" class="ev-error bg-white p-3">Verificando guardado…</div>{/if}
  {:else}
-  <div class="grid h-full place-items-center p-5"><section class="w-full max-w-lg border rounded-xl bg-white p-6 space-y-4"><h1 class="text-2xl font-bold">EV Pro Studio</h1>{#if error}<p role="alert" class="text-amber-900">{error}</p><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={open}>Reintentar conexión</button>{:else}<p role="status">{startupProgress.total?'Recuperando adjuntos de ingeniería…':'Consultando tu espacio de ingeniería…'}</p>{#if startupProgress.total}<progress class="w-full" max={startupProgress.total} value={startupProgress.done}></progress><p class="text-sm text-slate-600">{startupProgress.done} de {startupProgress.total} adjuntos verificados</p>{/if}{/if}<button type="button" class="border rounded-lg px-3 py-2" onclick={()=>requestClose('exit')}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" onclick={()=>requestClose('logout')}>Cerrar sesión</button></section></div>
+  <div class="grid h-full place-items-center p-5"><section class="w-full max-w-lg border rounded-xl bg-white p-6 space-y-4"><h1 class="text-2xl font-bold">EV Pro Studio</h1>{#if error}<p role="alert" class="text-amber-900">{error}</p><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={open}>Reintentar conexión</button>{:else}<p role="status">{startupProgress.total?'Recuperando adjuntos de ingeniería…':'Consultando tu espacio de ingeniería…'}</p>{#if startupProgress.total}<progress class="w-full" max={startupProgress.total} value={startupProgress.done}></progress><p class="text-sm text-slate-600">{startupProgress.done} de {startupProgress.total} adjuntos verificados</p>{/if}{#if startupElapsed>=5}<p class="text-xs text-slate-500">Tiempo de carga: {startupElapsed} s. {startupProgress.total?'Verificando los archivos del espacio.':'Esperando la estructura de los expedientes.'} Los datos no se modifican durante esta consulta.</p>{/if}{/if}<button type="button" class="border rounded-lg px-3 py-2" onclick={()=>requestClose('exit')}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" onclick={()=>requestClose('logout')}>Cerrar sesión</button></section></div>
  {/if}
 </div>
 <style>

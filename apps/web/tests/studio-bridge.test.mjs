@@ -532,8 +532,34 @@ test('engineering startup downloads bounded parallel groups and reports verified
   return {data:packed.assets.get(path.split('/').at(-1))};
  },{cache,onProgress:(done,total)=>progress.push([done,total])});
  assert.deepEqual((await sync('GET')).snapshot,source);
- assert.equal(peak,4);assert.equal(calls,9);assert.deepEqual(progress,[[0,9],[4,9],[8,9],[9,9]]);
+ assert.equal(peak,4);assert.equal(calls,9);assert.deepEqual(progress,Array.from({length:10},(_,i)=>[i,9]));
  assert.deepEqual((await sync('GET')).snapshot,source);assert.equal(calls,9);
  const bad=transport(async(method,path)=>path==='/manifest'?{snapshot:packed.snapshot,rev:'one'}:{data:'data:image/png;base64,QQ=='});
  await assert.rejects(()=>bad('GET'),/Integridad/);
+});
+
+test('web engineering starts without optional business calls; assigned staff retain their catalog',()=>{
+ const entry=readFileSync(new URL('../src/components/StudioEntrance.svelte',import.meta.url),'utf8');
+ const load=entry.slice(entry.indexOf('async function load(){'),entry.indexOf('async function find('));
+ assert.doesNotMatch(load,/desktopSection\|\|'all'/);
+ assert.match(load,/else if\(!isAdministrator\)void refreshBusiness\('assigned'\)/);
+ assert.match(entry,/wantCatalog=\['all','catalog','assigned'\]/);
+ assert.match(entry,/onBusinessOpen=\{refreshBusiness\}/);
+});
+test('rolling download slots advance while a slow first attachment remains pending',async()=>{
+ const {pack,transport,createCache}=await import('../src/lib/engineering-assets.js');
+ const snapshot={photos:Array.from({length:7},(_,i)=>'data:image/png;base64,'+Buffer.from('rolling-'+i).toString('base64'))};
+ const packed=await pack(snapshot),hashes=[...packed.assets.keys()],calls=[];let release;
+ const gate=new Promise(r=>release=r);const cache=createCache();
+ const sync=transport(async(method,path)=>{
+  if(path==='/manifest')return {snapshot:packed.snapshot,rev:'test'};
+  const hash=path.split('/').at(-1);calls.push(hash);if(hash===hashes[0])await gate;
+  return {data:packed.assets.get(hash)};
+ },{cache});
+ const pending=sync('GET');
+ try{
+  for(let i=0;i<100&&calls.length<7;i++)await new Promise(r=>setTimeout(r,5));
+  assert.equal(calls.length,7);assert.equal(cache.values.size,0,'Do not cache a partly verified workspace');
+ }finally{release();}
+ assert.deepEqual((await pending).snapshot,snapshot);assert.equal(cache.values.size,7);
 });

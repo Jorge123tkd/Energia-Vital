@@ -25,7 +25,7 @@
   }
   return {snapshot:await walk(snapshot),assets};
  }
- async function unpack(snapshot,load,onProgress=(done,total)=>{}){
+ async function unpack(snapshot,load,onProgress=(done,total)=>{},onVerified=()=>{}){
   const counts=new Map(),cache=new Map();let total=0,expanded=0;
   function collect(v,depth=0){
    if(depth>20)throw Error('Expediente demasiado profundo');
@@ -42,23 +42,26 @@
   collect(snapshot);
   const hashes=[...counts.keys()];
   onProgress(0,hashes.length);
-  // Four concurrent reads at most, shared by web and Windows. Never expose a
-  // partially reconstructed workspace: all bytes and bounds are verified first.
-  for(let i=0;i<hashes.length;i+=4){
-   const batch=hashes.slice(i,i+4);
-   const results=await Promise.allSettled(batch.map(async hash=>{
-    const data=await load(hash);
-    if(!dataURL(data)||data.length>MAX_ASSET||await digest(data)!==hash)throw Error('Integridad del adjunto no confirmada');
-    return [hash,data];
-   }));
-   const failed=results.find(r=>r.status==='rejected');if(failed)throw failed.reason;
-   for(const result of results){
-    const [hash,data]=result.value;total+=data.length;expanded+=data.length*counts.get(hash);
-    if(total>MAX_TOTAL||expanded>MAX_TOTAL)throw Error('Adjuntos exceden el límite');
-    cache.set(hash,data);
+  // Four rolling slots: one slow photo does not stall the next group.
+  // No partial snapshot escapes; all hashes, counts and total limits are checked.
+  let next=0,failed=false,firstError;
+  async function worker(){
+   while(!failed&&next<hashes.length){
+    const hash=hashes[next++];
+    try{
+     const data=await load(hash);
+     if(!dataURL(data)||data.length>MAX_ASSET||await digest(data)!==hash)throw Error('Integridad del adjunto no confirmada');
+     if(failed)return;
+     total+=data.length;expanded+=data.length*counts.get(hash);
+     if(total>MAX_TOTAL||expanded>MAX_TOTAL)throw Error('Adjuntos exceden el límite');
+     cache.set(hash,data);onProgress(cache.size,hashes.length);
+    }catch(e){if(!failed){failed=true;firstError=e;}return;}
    }
-   onProgress(cache.size,hashes.length);
   }
+  await Promise.all(Array.from({length:Math.min(4,hashes.length)},()=>worker()));
+  if(failed)throw firstError;
+  // Populate the optional memory cache only after the whole workspace verifies.
+  for(const [hash,data] of cache)onVerified(hash,data);
   function restore(v){
    if(ref(v))return cache.get(v.__evAsset);
    if(Array.isArray(v))return v.map(restore);
@@ -77,10 +80,8 @@
     if(result.snapshot===null)return result;
     const snapshot=await unpack(result.snapshot,async hash=>{
      if(cache?.values.has(hash))return cache.values.get(hash);
-     const data=(await request('GET','/assets/'+hash)).data;
-     if(dataURL(data)&&data.length<=MAX_ASSET&&await digest(data)===hash)remember(cache,hash,data);
-     return data;
-    },onProgress);
+     return (await request('GET','/assets/'+hash)).data;
+    },onProgress,(hash,data)=>remember(cache,hash,data));
     return {...result,snapshot};
    }
    if(method!=='PUT')throw Error('Operación inválida');

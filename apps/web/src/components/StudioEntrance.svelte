@@ -26,8 +26,8 @@
   const query=(path:string)=>apiRequest('/api/studio/v1/'+path,{headers:{Authorization:'Bearer '+token}});
   async function refreshBusiness(section='all'){
     const run=++businessRun;businessLoading=true;
-    const wantCatalog=section==='all'||section==='catalog';
-    const wantProjects=section!=='catalog';
+    const wantCatalog=['all','catalog','assigned'].includes(section);
+    const wantProjects=['all','assigned','team','inventory','finance','backup','publication'].includes(section);
     const jobs:Promise<void>[]=[];
     if(wantProjects){
       businessError='';engineeringError='';
@@ -37,7 +37,7 @@
         for(let n=1;cursor&&n<20;n++){const prior=cursor;page=await query('projects?'+new URLSearchParams({after:cursor}));all=[...all,...(page.projects??[])];cursor=page.next||null;if(cursor===prior)throw Error('Paginación de proyectos inválida');}
         if(run===businessRun){projects=all;nextProject=cursor;if(selectedProject&&!all.some(p=>p.id===selectedProject?.id))selectedProject=null;if(cursor)businessError=partialProjectsMessage}
       }catch(e){if(run===businessRun)businessError=(e as Error).message||'No se pudo consultar el registro de colaboración.'}})());
-      if(isAdministrator)jobs.push((async()=>{try{const manifest=await query('engineering/manifest');const list=savedProjects(manifest.snapshot);if(run===businessRun)engineeringProjects=list}catch(e){if(run===businessRun)engineeringError=(e as Error).message||'No se pudo consultar ingeniería guardada.'}})());
+      if(isAdministrator&&['all','team','inventory','finance','backup','publication'].includes(section))jobs.push((async()=>{try{const manifest=await query('engineering/manifest');const list=savedProjects(manifest.snapshot);if(run===businessRun)engineeringProjects=list}catch(e){if(run===businessRun)engineeringError=(e as Error).message||'No se pudo consultar ingeniería guardada.'}})());
     }
     if(wantCatalog)jobs.push((async()=>{catalogError='';try{
       const c=await query('catalog?'+new URLSearchParams({page:'1',search:search.trim()}));if(run===businessRun){products=Array.isArray(c.products)?c.products:[];catalogPage=1;catalogMore=!!c.hasMore;catalogLoaded=true}
@@ -81,8 +81,10 @@
       const me=await query('me');if(run!==generation)return;
       if(typeof me.user?.email!=='string'||!['admin','worker'].includes(me.user?.role))throw Error('Identidad de Studio no confirmada');
       account={email:me.user.email,role:me.user.role};isAdministrator=me.user.role==='admin';ready=true;
-      // The original engineering program must not wait for optional commercial APIs.
-      if(desktopSection!=='contracts')void refreshBusiness(desktopSection||'all');
+      // Engineering has priority on web. Only load commercial sections when opened.
+      // Assigned staff and hosted desktop sections have no engineering startup frame.
+      if(desktopSection){if(!['contracts','residential'].includes(desktopSection))void refreshBusiness(desktopSection);}
+      else if(!isAdministrator)void refreshBusiness('assigned');
     }catch(e){if(run===generation){const code=(e as Error&{status?:number}).status;error=code===403?'Tu cuenta no tiene acceso a Studio.':(e as Error).message||'No se pudo verificar Studio.'}}
     finally{if(run===generation)busy=false}
   }
