@@ -58,7 +58,11 @@ jobs:
       - name: Verificar artefacto Pages generado y rutas protegidas
         run: |
           node apps/web/tests/pages-build-output.mjs
-          node --test apps/web/tests/studio-bridge.test.mjs apps/web/tests/public-sharing.test.mjs
+          node --test apps/web/tests/studio-bridge.test.mjs apps/web/tests/studio-action-audit.test.mjs apps/web/tests/studio-technical-share.test.mjs apps/web/tests/public-sharing.test.mjs
+          node apps/web/tests/admin-browser-session.cjs
+      - name: Compilar Functions de Pages sin publicar
+        working-directory: apps/web
+        run: npx wrangler pages functions build functions --outfile "$RUNNER_TEMP/bonaire-pages-check.js" --output-routes-path "$RUNNER_TEMP/bonaire-pages-check-routes.json"
       - name: Probar renovación y cierre de sesiones en navegador simulado
         run: node apps/web/tests/auth-session.cjs
       - name: Ensayo de preservación de datos históricos ficticios (sin Cloudflare real)
@@ -135,7 +139,7 @@ jobs:
         run: |
           set -euo pipefail
           npx wrangler d1 execute energia-vital-db --remote --json \
-            --command "SELECT (SELECT COUNT(*) FROM d1_migrations) AS migrations, (SELECT COALESCE(MAX(id),0) FROM d1_migrations) AS last_migration, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('brigades','brigade_members','brigade_work','request_activities','commercial_quote_versions','request_financial_declarations','request_payment_reports','technical_work_reports','service_followup_cases','service_case_notes','brigade_chief_accounts','brigade_chief_sessions','brigade_chief_reports','brigade_evidence_images','chief_completion_reviews','commercial_tariff_versions','residential_survey_versions','commercial_quote_decisions','service_contract_drafts','service_contract_approvals','service_contract_signatures','service_work_orders','service_work_assignments','service_deliveries')) AS present, (SELECT COUNT(*) FROM sqlite_master WHERE type='view' AND name='commercial_tariffs') AS tariffs_view" \
+            --command "SELECT (SELECT COUNT(*) FROM d1_migrations) AS migrations, (SELECT COALESCE(MAX(id),0) FROM d1_migrations) AS last_migration, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('brigades','brigade_members','brigade_work','request_activities','commercial_quote_versions','request_financial_declarations','request_payment_reports','technical_work_reports','service_followup_cases','service_case_notes','brigade_chief_accounts','brigade_chief_sessions','brigade_chief_reports','brigade_evidence_images','chief_completion_reviews','commercial_tariff_versions','residential_survey_versions','commercial_quote_decisions','service_contract_drafts','service_contract_approvals','service_contract_signatures','service_work_orders','service_work_assignments','service_deliveries')) AS present, (SELECT COUNT(*) FROM sqlite_master WHERE type='view' AND name='commercial_tariffs') AS tariffs_view, (SELECT COUNT(*) FROM pragma_table_info('service_contract_drafts') WHERE name='updated_at') AS editable_column, (SELECT COUNT(*) FROM d1_migrations WHERE id=35 AND name='035_editable_commercial_drafts.sql') AS migration35" \
             > "$RUNNER_TEMP/bonaire-schema-count.json"
           node -e '
             const fs = require("fs");
@@ -143,11 +147,11 @@ jobs:
             const result = Array.isArray(raw) ? raw[0] : raw;
             const row = result?.results?.[0];
             const count = Number(row?.present);
-            if (Number(row?.migrations) !== 34 || Number(row?.last_migration) !== 34 || count !== 24 || Number(row?.tariffs_view) !== 1) {
-              console.error("D1 remota NO cumple 34/34 o faltan tablas de tarifas, contratos, ejecucion y entrega. Detenido antes de deploy.");
+            if (Number(row?.migrations) !== 35 || Number(row?.last_migration) !== 35 || count !== 24 || Number(row?.tariffs_view) !== 1 || Number(row?.editable_column) !== 1 || Number(row?.migration35) !== 1) {
+              console.error("D1 remota NO cumple 35/35 o faltan tablas de tarifas, contratos, ejecucion y entrega. Detenido antes de deploy.");
               process.exit(1);
             }
-            console.log("Verificación de estructura D1 remota correcta: 34/34, 24 tablas y vista de tarifas.");
+            console.log("Verificación de estructura D1 remota correcta: 35/35, 24 tablas y vista de tarifas.");
           ' "$RUNNER_TEMP/bonaire-schema-count.json"
       - name: Bloquear publicación si falta la columna de rotación en D1 remota (solo SELECT)
         working-directory: apps/api

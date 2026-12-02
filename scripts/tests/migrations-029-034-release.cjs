@@ -26,12 +26,12 @@ assert.match(prod,/prod\.total -ne 28/);
 assert.match(prod,/BusType/);
 assert.doesNotMatch(prod,/wrangler deploy|pages deploy|r2 object put/);
 const worker=read('scripts/publicar-solo-worker-bonaire.ps1');
-assert.match(worker,/r\.total -ne 34/);
+assert.match(worker,/r\.total -ne 35/);
 assert.match(worker,/r\.residential_flow -ne 9/);
 const pages=read('scripts/pages-publicacion-controlada.ps1');
-assert.match(pages,/\$total -ne 34 -or \$last -ne 34/);
+assert.match(pages,/\$total -ne 35 -or \$last -ne 35/);
 const deploy=read('.github/workflows/deploy.yml');
-assert.match(deploy,/Number\(row\?\.migrations\) !== 34/);
+assert.match(deploy,/Number\(row\?\.migrations\) !== 35/);
 assert.match(deploy,/count !== 24/);
 assert.match(prod,/\[switch\]\$SoloRespaldoLocal/);
 assert.match(prod,/MIGRAR_BONAIRE_029_034_CON_RESPALDO_LOCAL/);
@@ -39,4 +39,9 @@ assert.match(prod,/\$age -gt 24/);
 assert.match(prod,/--verificar-28 \$source\.FullName/);
 assert.match(prod,/if\(\$SoloRespaldoLocal\)\{\s*Verify-LocalBackup/);
 assert.match(prod,/if\(\$confirm -cne \$requiredConfirmation\)/);
-console.log('PASS release 029-034: QA first, encrypted restore test required (USB or explicitly local), schema gates 34/34, no implicit deploy.');
+console.log('PASS release 029-034: QA first, encrypted restore test required (USB or explicitly local), schema gates 35/35, no implicit deploy.');
+
+const qa35=read('scripts/migrar-bonaire-qa-035.ps1'),prod35=read('scripts/migrar-bonaire-035.ps1'),backup35=read('scripts/respaldo-d1-035.ps1');
+for(const v of [qa35,prod35]){assert.match(v,/035_editable_commercial_drafts\.sql/);assert.match(v,/editable_column/);assert.match(v,/Is-35/);assert.doesNotMatch(v,/wrangler deploy|pages deploy|r2 object put/);}
+assert.match(qa35,/MIGRAR_SOLO_QA_035/);assert.match(prod35,/MIGRAR_BONAIRE_035_CON_RESPALDO_LOCAL/);assert.match(prod35,/--verificar-34/);assert.match(backup35,/--crear-34/);
+assert.match(worker,/editable_column -ne 1/);assert.match(pages,/editable_column -ne 1/);assert.match(deploy,/Number\(row\?\.editable_column\) !== 1/);

@@ -77,7 +77,7 @@
     {#if data.images.length}
       <section class="border-t mt-4 pt-4 space-y-2">
         <h3 class="font-bold">Compartir fotografías ({chosen.length}/{data.images.length})</h3>
-        <p class="text-xs text-slate-600">Para Instagram, estados de WhatsApp y otras aplicaciones, prepara las fotos y utiliza el menú del dispositivo. La aplicación elegida decide qué formatos admite.</p>
+        <p class="text-xs text-slate-600">Para Instagram, estados de WhatsApp y otras aplicaciones, prepara las fotos y utiliza el menú del dispositivo. La aplicación elegida decide qué formatos admite. Si no admite compartir archivos, descárgalos y adjúntalos manualmente.</p>
         <div class="grid grid-cols-3 gap-2">
           {#each data.images as url,i (url)}
             <div class="rounded-lg border p-1 min-w-0"><label class="block text-xs"><img src={url} alt={'Foto '+(i+1)} loading="lazy" class="w-full h-16 object-cover rounded"/><input type="checkbox" checked={chosen.includes(url)} disabled={preparing} onchange={e=>toggle(url,e.currentTarget.checked)}/> Foto {i+1}</label><a href={url} target="_blank" rel="noopener noreferrer" class="text-xs underline text-teal-800">Abrir foto</a></div>

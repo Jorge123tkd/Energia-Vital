@@ -23,6 +23,7 @@ $expected='029_commercial_tariffs.sql,030_residential_survey.sql,031_quote_decis
 $files=@(Get-ChildItem (Join-Path $root 'apps/api/migrations') -File -Filter '*.sql' |
  Where-Object {$_.Name -match '^0(2[9]|3[0-4])_'} | Sort-Object Name | ForEach-Object {$_.Name})
 if(($files -join ',') -cne $expected){throw 'El conjunto de migraciones no coincide exactamente con 029-034'}
+if(@(Get-ChildItem (Join-Path $root 'apps/api/migrations') -File -Filter '*.sql').Count -ne 34){throw 'Este script historico no puede aplicar migraciones posteriores a 034. Usa el script 035.'}
 function Read-State([string]$name,[string]$configFile){
  $sql="SELECT (SELECT COUNT(*) FROM d1_migrations) AS total,(SELECT COALESCE(MAX(id),0) FROM d1_migrations) AS last_id,(SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('commercial_tariff_versions','residential_survey_versions','commercial_quote_decisions','service_contract_drafts','service_contract_approvals','service_contract_signatures','service_work_orders','service_work_assignments','service_deliveries')) AS required_tables,(SELECT COUNT(*) FROM sqlite_master WHERE type='view' AND name='commercial_tariffs') AS tariffs_view"
  $raw=& npx.cmd --yes wrangler@4.151.2 d1 execute $name --remote --config $configFile --json --command $sql
