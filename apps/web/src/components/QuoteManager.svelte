@@ -14,7 +14,7 @@
     internal_notes:string|null;status:string;created_by_email:string;
     issued_at?:string|null;reviewed_by_email?:string|null;review_reason?:string|null;created_at:string;updated_at:string};
   type ItemEdit={key:number;description:string;quantity:number;price_usd:number};
-  let {token,requestId,canReview=false,residentialProposal=null,startEditor=false,showContracts=true}:{token:string;requestId:string;canReview?:boolean;startEditor?:boolean;showContracts?:boolean;residentialProposal?:{revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];stockNotes:string;planningNotes:string;canImport:boolean}|null}=$props();
+  let {token,requestId,canReview=false,residentialProposal=null,startEditor=false,showContracts=true,manageContractHistory=false}:{token:string;requestId:string;canReview?:boolean;startEditor?:boolean;showContracts?:boolean;manageContractHistory?:boolean;residentialProposal?:{revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];stockNotes:string;planningNotes:string;canImport:boolean}|null}=$props();
   let versions:Version[]=$state([]),loading=$state(false),busy=$state(false),
     editorOpen=$state(false),error=$state(''),success=$state(''),truncated=$state(false);
   let title=$state(''),items:ItemEdit[]=$state([]),validUntil=$state('');
@@ -62,10 +62,12 @@
     }catch(e){error=e instanceof Error?e.message:'No se pudieron consultar las cotizaciones.';}
     finally{loading=false;}
   }
-  function begin(){
+  function begin(source?:Version){
     if(versions[0]?.status==='in_review')return;
-    const last=versions[0];
-    expectedLatest=last?.id||null;editingDraft=last?.status==='draft'?{id:last.id,updated_at:last.updated_at,version_no:last.version_no}:null;
+    const latest=versions[0];
+    if(source&&latest?.status==='draft'&&latest.id!==source.id&&!window.confirm('¿Copiar los datos de la versión '+source.version_no+' al borrador actual? Los cambios solo se aplicarán al guardar.'))return;
+    const last=source||latest;
+    expectedLatest=latest?.id||null;editingDraft=latest?.status==='draft'?{id:latest.id,updated_at:latest.updated_at,version_no:latest.version_no}:null;
     title=last?.title||'Propuesta comercial';
     items=last?.items?.length?last.items.map(i=>({
       key:++nextKey,description:i.description,quantity:i.quantity,
@@ -152,11 +154,11 @@
     catch(e){error=e instanceof Error?e.message:'No se pudo emitir.';}
     finally{busy=false;}
   }
-  async function draftAction(v:Version,action:'delete-draft'|'withdraw-review'){
+  async function draftAction(v:Version,action:'delete-draft'|'withdraw-review',openEditor=true){
     if(busy||!canReview)return;
     if(!window.confirm(action==='delete-draft'?'¿Eliminar este borrador sin enviar? Se conserva el historial aprobado.':'¿Retirar esta revisión para editar el mismo borrador?'))return;
     busy=true;error='';success='';
-    try{const r=await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/'+action,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({expected_updated_at:v.updated_at})});await reload();success=r.message;if(action==='withdraw-review'&&!error)begin();}
+    try{const r=await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/'+action,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({expected_updated_at:v.updated_at})});await reload();success=r.message;if(action==='withdraw-review'&&!error&&openEditor)begin();}
     catch(e){error=(e as Error).message}finally{busy=false}
   }
   async function outputQuote(v:Version,kind:'print'|'html'){
@@ -175,9 +177,9 @@
     <div class="flex gap-2 flex-wrap">
       <button type="button" onclick={reload} disabled={busy||loading}
         class="text-xs font-bold rounded-lg border border-slate-300 px-3 py-2">Actualizar</button>
-      <button type="button" onclick={begin} disabled={busy||loading||versions[0]?.status==='in_review'}
+      <button type="button" onclick={()=>begin()} disabled={busy||loading||versions[0]?.status==='in_review'}
         class="text-xs font-bold rounded-lg bg-teal-700 text-white px-3 py-2">
-        {versions[0]?.status==='draft'?'Editar presupuesto':versions.length?'+ Crear nueva versión':'+ Primer borrador'}
+        {versions[0]?.status==='draft'?'Editar presupuesto':versions.length?'+ Crear copia editable':'+ Primer borrador'}
       </button>
     </div>
   </div>
@@ -224,7 +226,8 @@
       {:else if canReview&&decisionsAvailable&&v.status==='approved_internal'}<button type="button" disabled={busy} onclick={()=>{decisionId=v.id;decisionValue='changes';decisionNote='';decisionEvidence=''}} class="border rounded px-3 py-2 text-xs">Registrar respuesta documentada</button>
       {#if decisionId===v.id}<form class="space-y-2 border rounded p-3" onsubmit={e=>{e.preventDefault();void recordDecision(v)}}><label class="block text-sm">Decisión<select class="block w-full border rounded p-2" bind:value={decisionValue}><option value="accept">Acepta</option><option value="changes">Solicita modificaciones</option><option value="reject">No acepta</option></select></label><label class="block text-sm">Observaciones<textarea class="block w-full border rounded p-2" bind:value={decisionNote} required={decisionValue==='changes'} minlength={decisionValue==='changes'?3:0} maxlength="1000"></textarea></label><label class="block text-sm">Evidencia de la respuesta (referencia al documento o comunicación real)<textarea class="block w-full border rounded p-2" required minlength="12" maxlength="1000" bind:value={decisionEvidence}></textarea></label><button type="submit" disabled={busy} class="bg-teal-800 text-white rounded px-3 py-2">Registrar</button><button type="button" disabled={busy} onclick={()=>decisionId=''} class="ml-2">Cancelar</button></form>{/if}
       {/if}
-      {#if showContracts&&canReview&&v.status==='approved_internal'&&(!v.customer_decision||v.customer_decision.decision==='accept')}<ServiceContract {token} quoteId={v.id}/>{/if}
+      {#if manageContractHistory&&canReview&&v.status==='approved_internal'}<ServiceContract {token} quoteId={v.id} historyOnly={true}/>{:else if showContracts&&canReview&&v.status==='approved_internal'&&(!v.customer_decision||v.customer_decision.decision==='accept')}<ServiceContract {token} quoteId={v.id}/>{/if}
+      {#if v.status!=='draft'&&v.status!=='in_review'&&canReview}<div class="rounded-xl border bg-slate-50 p-3 space-y-2"><p class="text-xs text-slate-700">{v.issued_at||v.customer_decision?'Documento con historial comercial: se conserva el original.':'Esta versión está cerrada para edición directa.'}</p><button type="button" disabled={busy||loading||versions[0]?.status==='in_review'} onclick={()=>begin(v)} class="rounded-lg border border-teal-200 bg-white text-teal-900 px-3 py-2 text-sm font-semibold">Corregir mediante copia editable</button></div>{/if}
       {#if v.reviewed_by_email}
         <p class="text-xs text-slate-600">Revisó: {v.reviewed_by_email}{v.review_reason?' · '+v.review_reason:''}</p>
       {/if}
@@ -236,11 +239,11 @@
       {#if v.status==='draft'}
         <button type="button" disabled={busy} onclick={()=>submit(v)}
           class="rounded-lg bg-teal-700 text-white font-semibold text-xs px-3 py-2">Enviar a revisión interna</button>
-        {#if v.id===versions[0]?.id}<div class="flex flex-wrap gap-2"><button type="button" disabled={busy} onclick={begin} class="border rounded px-3 py-2 text-xs">Editar borrador</button>{#if canReview}<button type="button" disabled={busy} onclick={()=>draftAction(v,'delete-draft')} class="border border-red-300 text-red-800 rounded px-3 py-2 text-xs">Eliminar borrador</button>{/if}</div>{/if}<p class="text-xs text-slate-500">Corrige el mismo borrador sin acumular revisiones.</p>
+        {#if v.id===versions[0]?.id}<div class="flex flex-wrap gap-2"><button type="button" disabled={busy} onclick={()=>begin()} class="border rounded px-3 py-2 text-xs">Editar borrador</button>{#if canReview}<button type="button" disabled={busy} onclick={()=>draftAction(v,'delete-draft')} class="border border-red-300 text-red-800 rounded px-3 py-2 text-xs">Eliminar borrador</button>{/if}</div>{/if}<p class="text-xs text-slate-500">Corrige el mismo borrador sin acumular revisiones.</p>
       {/if}
       {#if v.status==='in_review'}
         {#if canReview}
-          <button type="button" disabled={busy} onclick={()=>draftAction(v,'withdraw-review')} class="border rounded px-3 py-2 text-xs">Retirar revisión y editar</button>
+          <div class="flex flex-wrap gap-2"><button type="button" disabled={busy} onclick={()=>draftAction(v,'withdraw-review')} class="border rounded-lg px-3 py-2 text-sm font-semibold">Retirar revisión y editar</button><button type="button" disabled={busy} onclick={()=>draftAction(v,'withdraw-review',false)} class="border rounded-lg px-3 py-2 text-sm">Volver a borrador (para eliminarlo)</button></div>
           <label class="block text-xs font-semibold">Observaciones del administrador (obligatorias al rechazar)
             <textarea rows="2" maxlength="500" bind:value={reviewReason}
               class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm"></textarea>

@@ -574,3 +574,16 @@ test('contract center presents a staged workflow and keeps the exact protected a
  assert.match(editor,/!data\.approved/);
  assert.match(editor,/data\.quote\.customer_decision!=='accept'/);
 });
+
+test('commercial correction keeps editable drafts and exposes historical contracts without mutation',()=>{
+ const read=p=>readFileSync(new URL('../src/components/'+p,import.meta.url),'utf8');
+ const center=read('StudioContracts.svelte'),quote=read('QuoteManager.svelte'),contract=read('ServiceContract.svelte');
+ assert.match(center,/manageContractHistory=\{true\}/);
+ assert.match(quote,/function begin\(source\?:Version\)/);
+ assert.match(quote,/expectedLatest=latest\?\.id/);
+ assert.match(quote,/historyOnly=\{true\}/);
+ assert.match(quote,/draftAction\(v,'withdraw-review',false\)/);
+ assert.match(contract,/data\.draft&&!data\.approved\}<div class="rounded-xl border border-red-200/);
+ assert.match(contract,/if\(historyOnly\|\|busy\|\|!legalReviewed/);
+ assert.match(contract,/if\(historyOnly\|\|busy\|\|!data\?\.approved/);
+});
