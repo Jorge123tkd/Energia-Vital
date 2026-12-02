@@ -99,12 +99,12 @@ jobs:
           if ($parseErrors.Count -ne 0) { throw "Error de sintaxis en publicador Pages" }
           $src=Get-Content scripts/pages-publicacion-controlada.ps1 -Raw
           if ($src -match '[^\x00-\x7F]') { throw "El publicador para Windows PowerShell 5.1 debe usar solo caracteres ASCII" }
-          foreach($expected in @('PUBLICAR_SOLO_PAGES_BONAIRE','$total -ne 34 -or $last -ne 34','migrations','pages deploy dist','--branch main','/api/studio/v1/me','/api/studio/native/v1/me','--environment production --json', 'ConvertFrom-Json','VITE_STUDIO_UI_ENABLED')){
+          foreach($expected in @('PUBLICAR_SOLO_PAGES_BONAIRE','$total -ne 35 -or $last -ne 35','migrations','pages deploy dist','--branch main','/api/studio/v1/me','/api/studio/native/v1/me','--environment production --json', 'ConvertFrom-Json','VITE_STUDIO_UI_ENABLED')){
             if (!$src.Contains($expected)) { throw "Falta control del release Pages: $expected" }
           }
           if ($src -match 'wrangler deploy|d1 migrations apply|r2 object put|r2 object delete'){ throw 'Script Pages no debe mutar Worker, D1 o R2' }
           Write-Host '[OK] PowerShell Pages listo, publicacion bloqueada por defecto.'
-      - name: Probar politica de release Pages aislado con D1 034
+      - name: Probar politica de release Pages aislado con D1 035
         run: node scripts/tests/pages-only-policy.cjs
       - name: Ensayar migraciones en memoria con registros ficticios
         run: python3 apps/api/tests/migration-preservation.py
@@ -197,19 +197,19 @@ jobs:
           if ($err.Count -ne 0) { throw "Error de sintaxis publicador Worker" }
           $src=Get-Content scripts/publicar-solo-worker-bonaire.ps1 -Raw
           if ($src -match '[^\x00-\x7F]') { throw "Script PowerShell 5.1 debe usar ASCII" }
-          foreach($required in @('param([switch]$Publicar,[switch]$HabilitarAlmacen)','PUBLICAR_SOLO_WORKER_BONAIRE','HABILITAR_ALMACEN_BONAIRE','Read-WarehouseGate','WAREHOUSE_ENABLED:true','BONAIRE_EXPECT_WAREHOUSE_ENABLED',"'wrangler@4.151.2','deploy','--config','wrangler.toml','--keep-vars'",'r.total -ne 34','r.last_id -ne 34','r.residential_flow -ne 9','/health')){
+          foreach($required in @('param([switch]$Publicar,[switch]$HabilitarAlmacen)','PUBLICAR_SOLO_WORKER_BONAIRE','HABILITAR_ALMACEN_BONAIRE','Read-WarehouseGate','WAREHOUSE_ENABLED:true','BONAIRE_EXPECT_WAREHOUSE_ENABLED',"'wrangler@4.151.2','deploy','--config','wrangler.toml','--keep-vars'",'r.total -ne 35','r.last_id -ne 35','r.residential_flow -ne 9','/health')){
             if (!$src.Contains($required)) { throw "Falta control de release Worker: $required" }
           }
           if ($src -match 'pages deploy|d1 migrations apply|d1 export|r2 object put') { throw "Worker-only no debe publicar Pages ni modificar D1" }
           Write-Host '[OK] Publicador Worker sin mutaciones automaticas.'
-      - name: Impedir publicar versión empresarial con esquema anterior a 034
+      - name: Impedir publicar versión empresarial con esquema anterior a 035
         shell: pwsh
         run: |
           $src=Get-Content scripts/publicar-produccion.ps1 -Raw
-          foreach($required in @('row.total -ne 34','row.ultimo -ne 34','row.residential_flow','row.tariffs_view','row.warehouse_items','row.warehouse_links','row.procurement_orders','row.business_obligations')){
+          foreach($required in @('row.total -ne 35','row.ultimo -ne 35','row.residential_flow','row.tariffs_view','row.warehouse_items','row.warehouse_links','row.procurement_orders','row.business_obligations')){
             if (!$src.Contains($required)) { throw "Falta el control de migraciones: $required" }
           }
-          Write-Host '[OK] Release exige esquema comercial 034, sin aplicar D1.'
+          Write-Host '[OK] Release exige esquema comercial 035, sin aplicar D1.'
 
       - name: Revisar sintaxis del comprobador de Pages publicada sin ejecutarlo
         shell: pwsh
