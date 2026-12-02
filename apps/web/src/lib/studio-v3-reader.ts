@@ -5,7 +5,7 @@ export type Entry={id:string;name:string;parent_id:string|null;revision:string};
 export type Attachment={hash:string;name:string;site:string;kind:'image'|'document'|'other'};
 type Context={mode:'qa-read-only';generation:string;sourceRevision:string};
 export type Page=Context&{records:Entry[];next:Cursor|null};
-export type Detail=Context&{record:Record<string,any>;revision:string;attachmentCount:number;canEdit:boolean};
+export type Detail=Context&{record:Record<string,any>;revision:string;attachmentCount:number;canEdit:boolean;technical:TechnicalCapability[]};
 const validId=(x:unknown):x is string=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(x);
 const hashOK=(x:unknown):x is string=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 export function context(value:any,expected?:string):Context{
@@ -31,7 +31,9 @@ export function pageResult(value:any,expected?:string):Page{
 export function detailResult(value:any,kind:Kind,id:string,expected:string):Detail{
  const meta=context(value,expected),r=value.record;
  if(!r||Array.isArray(r)||r.id!==id||typeof r.name!=='string'||typeof value.revision!=='string'||!Number.isSafeInteger(value.attachmentCount)||value.attachmentCount<0||(kind==='projects'&&(!validId(r.companyId)||!Array.isArray(r.sites))))throw Error('Registro no confirmado');
- return {...meta,record:r,revision:value.revision,attachmentCount:value.attachmentCount,canEdit:kind==='projects'&&value.canEdit===true};
+ const canEdit=kind==='projects'&&value.canEdit===true;
+ const technical:TechnicalCapability[]=canEdit&&Array.isArray(value.technical)?value.technical.filter((x:any)=>validId(x?.siteId)&&Array.isArray(x.fields)&&x.fields.every((k:unknown)=>typeof k==='string'&&Object.hasOwn(technicalFields,k))&&typeof x.material==='boolean').map((x:any)=>({siteId:x.siteId,fields:[...new Set<string>(x.fields)],material:x.material})):[];
+ return {...meta,record:r,revision:value.revision,attachmentCount:value.attachmentCount,canEdit,technical};
 }
 export function attachments(project:Record<string,any>):Attachment[]{
  const result:Attachment[]=[],seen=new Set<string>();
@@ -62,16 +64,54 @@ export async function attachmentResult(value:any,hash:string,expected:string):Pr
  return new Blob([bytes],{type:['image/png','image/jpeg','image/webp','image/gif','image/avif','application/pdf'].includes(mime)?mime:'application/octet-stream'});
 }
 
-export type ProjectEdit={generation:string;expectedRevision:string;operationId:string;changes:{name?:string;objective?:string}};
-export function projectEdit(detail:Detail,name:string,objective:string,operationId:string):ProjectEdit|null{
+export type TechnicalCapability={siteId:string;fields:string[];material:boolean};
+export type SiteEdit={siteId:string;fields?:Record<string,string|number>;material?:{id:string;fields:{qty?:number;note?:string}}};
+export type ProjectEdit={generation:string;expectedRevision:string;operationId:string;changes:{name?:string;objective?:string;site?:SiteEdit}};
+export function projectEdit(detail:Detail,name:string,objective:string,operationId:string,site?:SiteEdit):ProjectEdit|null{
  if(!detail.canEdit||!validId(detail.record.id)||!validId(operationId))throw Error('Edición QA no autorizada');
  if(!name.trim()||name.trim().length>200||objective.length>4000)throw Error('Comprueba el nombre y objetivo del proyecto.');
  const changes:ProjectEdit['changes']={};
  if(name.trim()!==detail.record.name)changes.name=name.trim();
  if(objective!==(detail.record.objective||''))changes.objective=objective;
+ if(site)changes.site=site;
  return Object.keys(changes).length?{generation:detail.generation,expectedRevision:detail.revision,operationId,changes}:null;
 }
 export function editReceipt(value:any,id:string,patch:ProjectEdit){
  if(value?.ok!==true||value.mode!=='qa-write'||value.generation!==patch.generation||value.id!==id||value.revision!=='v3-'+patch.operationId||typeof value.replayed!=='boolean')throw Error('Guardado no confirmado. Conserva los cambios.');
  return value.revision as string;
+}
+
+export const technicalFields:Record<string,{label:string;min?:number;max?:number;integer?:boolean}> = {
+ hours:{label:'Jornada laboral (h)',min:0,max:24,integer:true},start:{label:'Inicio laboral (h)',min:0,max:23,integer:true},work:{label:'Carga laboral (kW)',min:0,max:1000},rest:{label:'Carga fuera de jornada (kW)',min:0,max:1000},
+ panels:{label:'Paneles (ud)',min:0,max:12000,integer:true},watts:{label:'Potencia por panel (W)',min:100,max:1000},sun:{label:'Horas solares pico',min:0,max:10},pr:{label:'Rendimiento FV (%)',min:0,max:100},battery:{label:'Batería nominal (kWh)',min:0,max:5000},inverter:{label:'Inversores (kW)',min:0,max:1500},soc:{label:'SOC inicial (%)',min:0,max:100},outStart:{label:'Inicio del apagón (h)',min:0,max:23,integer:true},outHours:{label:'Duración del apagón (h)',min:0,max:24,integer:true},
+ notes:{label:'Observaciones'},gridNotes:{label:'Red eléctrica'},roof:{label:'Cubierta'},risks:{label:'Riesgos'},compatibility:{label:'Compatibilidad'}
+};
+export function siteEdit(detail:Detail,siteId:string,fieldDraft:Record<string,string>,materialId:string,materialDraft:Record<string,string>):SiteEdit|undefined{
+ if(!Object.keys(fieldDraft).length&&!Object.keys(materialDraft).length)return;
+ const cap=detail.technical.find(x=>x.siteId===siteId);
+ const site=detail.record.sites?.find((x:any)=>x.id===siteId);
+ if(!cap||!site||!validId(siteId))throw Error('Instalación no habilitada');
+ const result:SiteEdit={siteId};
+ for(const [key,raw] of Object.entries(fieldDraft)){
+  const spec=technicalFields[key];
+  if(!cap.fields.includes(key)||!spec)throw Error('Campo no habilitado');
+  let value:string|number=raw;
+  if(spec.min!==undefined){
+   value=Number(raw);
+   if(!raw.trim()||!Number.isFinite(value)||value<spec.min||value>spec.max!||(spec.integer&&!Number.isInteger(value)))throw Error('Comprueba '+spec.label);
+  }else if(raw.length>4000)throw Error('Texto demasiado largo');
+  if(value!==site[key]){result.fields??={};result.fields[key]=value}
+ }
+ if(Object.keys(materialDraft).length){
+  const m=site.materials?.find((x:any)=>x.id===materialId);
+  if(!cap.material||!m||!validId(materialId))throw Error('Partida no habilitada');
+  const fields:NonNullable<SiteEdit['material']>['fields']={};
+  for(const [key,raw] of Object.entries(materialDraft)){
+   if(key==='qty'){const n=Number(raw);if(!raw.trim()||!Number.isFinite(n)||n<0||n>1000000||m.installed!=null||m.spare!=null||m.designCatalogId)throw Error('Cantidad no editable');if(n!==m.qty)fields.qty=n}
+   else if(key==='note'){if(raw.length>2000)throw Error('Nota demasiado larga');if(raw!==(m.note||''))fields.note=raw}
+   else throw Error('Campo de partida no habilitado');
+  }
+  if(Object.keys(fields).length)result.material={id:materialId,fields};
+ }
+ return result.fields||result.material?result:undefined;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,projectEdit,editReceipt} from '../src/lib/studio-v3-reader.ts';
+import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,projectEdit,editReceipt,siteEdit} from '../src/lib/studio-v3-reader.ts';
 import {createHash} from 'node:crypto';
 const generation='g-'+'a'.repeat(64),meta={mode:'qa-read-only',generation,sourceRevision:'test'};
 const raw='data:image/png;base64,YQ==',hash=createHash('sha256').update(raw).digest('hex');
@@ -38,4 +38,15 @@ test('minimal project patch and strict receipt; never serialize unseen technical
  assert.equal(editReceipt({ok:true,mode:'qa-write',generation,id:'p1',revision:'v3-op',replayed:false},'p1',patch),'v3-op');
  assert.throws(()=>editReceipt({ok:true,mode:'qa-write',generation,id:'p2',revision:'v3-op',replayed:false},'p1',patch));
  assert.throws(()=>projectEdit({...d,canEdit:false},'Changed','Old','op'));
+});
+
+test('technical patch contains only permitted changed fields of one installation and material',()=>{
+ const record={id:'p1',companyId:'c1',name:'Project',objective:'Old',sites:[{id:'s1',panels:10,materials:[{id:'m1',qty:1,note:'Old',cost:20}],images:[{data:{__evAsset:hash}}]}]};
+ const detail=detailResult({...meta,record,revision:'r1',attachmentCount:1,canEdit:true,technical:[{siteId:'s1',fields:['panels','notes'],material:true}]},'projects','p1',generation);
+ const site=siteEdit(detail,'s1',{panels:'120'},'m1',{qty:'4'});
+ assert.deepEqual(site,{siteId:'s1',fields:{panels:120},material:{id:'m1',fields:{qty:4}}});
+ assert.deepEqual(projectEdit(detail,'Project','Old','op',site)?.changes,{site});
+ assert.throws(()=>siteEdit(detail,'s1',{panels:'1.5'},'',{}));
+ assert.throws(()=>siteEdit(detail,'s1',{battery:'20'},'',{}));
+ assert.throws(()=>siteEdit(detail,'s1',{},'m1',{cost:'0'}));
 });

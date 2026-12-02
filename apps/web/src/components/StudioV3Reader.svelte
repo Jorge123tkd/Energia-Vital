@@ -1,14 +1,24 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
  import {apiRequest} from '../lib/api';
- import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,projectEdit,editReceipt,type ProjectEdit,type Kind,type Cursor,type Entry,type Detail,type Attachment} from '../lib/studio-v3-reader';
+ import {listPath,detailPath,pageResult,detailResult,attachments,attachmentResult,projectEdit,editReceipt,siteEdit,technicalFields,type ProjectEdit,type Kind,type Cursor,type Entry,type Detail,type Attachment} from '../lib/studio-v3-reader';
  let {token,account,onExit,onLogout}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>}=$props();
  let kind=$state<Kind>('companies'),rows=$state<Entry[]>([]),search=$state(''),appliedSearch=$state(''),parent=$state<Entry|null>(null),next=$state<Cursor|null>(null),cursors=$state<(Cursor|null)[]>([null]),index=$state(0),generation=$state(''),sourceRevision=$state(''),busy=$state(false),detailBusy=$state(false),error=$state(''),detail=$state<Detail|null>(null),fileBusy=$state(''),preview=$state<{url:string;name:string;type:string}|null>(null);
  const editEnabled=import.meta.env.VITE_STUDIO_V3_QA_WRITE==='true';
  let editName=$state(''),editObjective=$state(''),autoSave=$state(false),saving=$state(false),pending=$state.raw<ProjectEdit|null>(null),conflict=$state(false),saveStatus=$state('');
  let saveTimer:ReturnType<typeof setTimeout>|undefined;
  let pageInvalidated=$state(false);
- let dirty=$derived(!!detail&&kind==='projects'&&(editName.trim()!==detail.record.name||editObjective!==(detail.record.objective||'')));
+ let siteId=$state(''),materialId=$state(''),fieldDraft=$state<Record<string,string>>({}),materialDraft=$state<Record<string,string>>({});
+ let selectedSite=$derived(detail?.record.sites?.find((x:any)=>x.id===siteId));
+ let siteCap=$derived(detail?.technical.find(x=>x.siteId===siteId));
+ let selectedMaterial=$derived(selectedSite?.materials?.find((x:any)=>x.id===materialId));
+ let technicalDirty=$derived(Object.keys(fieldDraft).length>0||Object.keys(materialDraft).length>0);
+ function resetTechnical(){fieldDraft={};materialDraft={}}
+ function chooseSite(id:string){if(technicalDirty||pending||saving)return;siteId=id;materialId='';resetTechnical()}
+ function chooseMaterial(id:string){if(Object.keys(materialDraft).length||pending||saving)return;materialId=id;materialDraft={}}
+ function editField(key:string,value:string){if(value===String(selectedSite?.[key]??''))delete fieldDraft[key];else fieldDraft[key]=value;scheduleSave()}
+ function editMaterial(key:string,value:string){if(value===String(selectedMaterial?.[key]??''))delete materialDraft[key];else materialDraft[key]=value;scheduleSave()}
+ let dirty=$derived(!!detail&&kind==='projects'&&(editName.trim()!==detail.record.name||editObjective!==(detail.record.objective||'')||technicalDirty));
  let editingAllowed=$derived(editEnabled&&detail?.canEdit===true&&kind==='projects');
  let locked=$derived(saving||!!pending||dirty);
  function cancelTimer(){clearTimeout(saveTimer);saveTimer=undefined}
@@ -21,7 +31,7 @@
  const request=(path:string,signal:AbortSignal)=>apiRequest(path,{headers:auth(),cache:'no-store',signal});
  let files=$derived(detail&&kind==='projects'?attachments(detail.record):[]);
  function closePreview(){if(preview)URL.revokeObjectURL(preview.url);preview=null}
- function clearDetail(){cancelTimer();editName='';editObjective='';pending=null;conflict=false;saveStatus='';detailSeq++;fileSeq++;detailAbort?.abort();fileAbort?.abort();detailBusy=false;fileBusy='';detail=null;closePreview()}
+ function clearDetail(){cancelTimer();editName='';editObjective='';siteId='';materialId='';resetTechnical();pending=null;conflict=false;saveStatus='';detailSeq++;fileSeq++;detailAbort?.abort();fileAbort?.abort();detailBusy=false;fileBusy='';detail=null;closePreview()}
  async function fetchPage(target:number,after:Cursor|null,reset=false){
   const run=++seq;listAbort?.abort();listAbort=new AbortController();clearDetail();busy=true;error='';
   if(reset){rows=[];next=null;}
@@ -37,7 +47,7 @@
  function openCompany(row:Entry){if(!leaveAllowed())return;clearDetail();parent=row;kind='projects';search='';resetList()}
  async function openDetail(row:Entry){
   if(!leaveAllowed())return;clearDetail();const run=++detailSeq;detailAbort=new AbortController();detailBusy=true;error='';
-  try{const result=detailResult(await request(detailPath(kind,row.id),detailAbort.signal),kind,row.id,generation);if(run===detailSeq){if(result.revision!==row.revision)throw Error('La revisión cambió. Actualiza el listado.');detail=result;editName=result.record.name;editObjective=typeof result.record.objective==='string'?result.record.objective:'';}}
+  try{const result=detailResult(await request(detailPath(kind,row.id),detailAbort.signal),kind,row.id,generation);if(run===detailSeq){if(result.revision!==row.revision)throw Error('La revisión cambió. Actualiza el listado.');detail=result;editName=result.record.name;editObjective=typeof result.record.objective==='string'?result.record.objective:'';siteId=result.technical[0]?.siteId||'';}}
   catch(e){if(run===detailSeq)error=(e as Error).message}
   finally{if(run===detailSeq)detailBusy=false}
  }
@@ -57,14 +67,14 @@
   cancelTimer();if(!editingAllowed||!detail||saving||conflict)return;
   const id=detail.record.id;
   try{
-   if(!pending){const patch=projectEdit(detail,editName,editObjective,crypto.randomUUID());if(!patch)return;pending=patch}
+   if(!pending){const technical=siteEdit(detail,siteId,fieldDraft,materialId,materialDraft);const patch=projectEdit(detail,editName,editObjective,crypto.randomUUID(),technical);if(!patch){resetTechnical();editName=detail.record.name;editObjective=detail.record.objective||'';return;}pending=patch}
    const patch=pending;saving=true;error='';saveStatus='Guardando este proyecto…';
    const result=await apiRequest(detailPath('projects',id),{method:'PATCH',headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify(patch)});
    const revision=editReceipt(result,id,patch);
    // A replay may be older than the current server revision. Re-read only this project.
    const fresh=detailResult(await request(detailPath('projects',id),AbortSignal.timeout(30000)), 'projects',id,patch.generation);
    if(fresh.revision!==revision){pending=null;conflict=true;saveStatus='Guardado registrado; existe una revisión posterior. Conserva una copia y actualiza.';return}
-   detail=fresh;editName=fresh.record.name;editObjective=fresh.record.objective||'';pending=null;saveStatus='Guardado confirmado';
+   detail=fresh;editName=fresh.record.name;editObjective=fresh.record.objective||'';resetTechnical();pending=null;saveStatus='Guardado confirmado';
    rows=rows.map(row=>row.id===id?{...row,name:fresh.record.name,revision}:row);
    // Name ordering may have changed: invalidate page cursors until a fresh search.
    if(patch.changes.name){next=null;pageInvalidated=true;saveStatus+=' · Actualiza el listado para ordenar por el nuevo nombre.'}
@@ -78,16 +88,16 @@
  }
  function recoverEdit(){
   if(!detail)return;
-  const value={format:'evpro-v3-qa-unsaved-edit',id:detail.record.id,generation,expectedRevision:detail.revision,name:editName,objective:editObjective,pending};
+  const value={format:'evpro-v3-qa-unsaved-edit',id:detail.record.id,generation,expectedRevision:detail.revision,name:editName,objective:editObjective,siteId,materialId,fieldDraft,materialDraft,pending};
   const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='EVPro-QA-cambios-'+detail.record.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- function discardEdit(){if(saving||pending||!detail||!window.confirm('¿Descartar estos cambios locales?'))return;cancelTimer();editName=detail.record.name;editObjective=detail.record.objective||'';conflict=false;saveStatus='Cambios descartados. Actualiza el listado si hubo un conflicto.'}
+ function discardEdit(){if(saving||pending||!detail||!window.confirm('¿Descartar estos cambios locales?'))return;cancelTimer();editName=detail.record.name;editObjective=detail.record.objective||'';resetTechnical();conflict=false;saveStatus='Cambios descartados. Actualiza el listado si hubo un conflicto.'}
  onMount(()=>{resetList();window.addEventListener('beforeunload',beforeUnload);return()=>window.removeEventListener('beforeunload',beforeUnload)});onDestroy(()=>{seq++;clearDetail();listAbort?.abort()});
 </script>
 <section class="min-h-screen bg-slate-50 text-slate-900" aria-label="Explorador de expedientes v3">
  <header class="bg-[#154d48] text-white p-5 flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs tracking-widest uppercase text-teal-100">EV Pro Studio · Pruebas QA</p><h1 class="text-2xl font-extrabold">Espacio de ingeniería</h1></div><div class="flex items-center gap-3 flex-wrap"><span class="text-xs">{account.email}</span><button type="button" onclick={exit} class="border border-white/50 rounded-lg px-3 py-2 text-sm">Volver a Bonaire</button><button type="button" onclick={logout} class="border border-white/50 rounded-lg px-3 py-2 text-sm">Cerrar sesión</button></div></header>
  <main class="max-w-[1500px] mx-auto p-4 sm:p-6 space-y-4">
-  <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">{editEnabled?'Modo QA: edición limitada a nombre y objetivo de proyectos autorizados.':'Modo de prueba de solo lectura.'} Los datos reales y el editor anterior no se modifican.</p>
+  <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">{editEnabled?'Modo QA: edición de datos generales y parámetros técnicos seleccionados de proyectos autorizados.':'Modo de prueba de solo lectura.'} Los datos reales y el editor anterior no se modifican.</p>
   <div class="flex flex-wrap justify-between items-center gap-3"><nav class="flex gap-2" aria-label="Tipo de registro"><button type="button" class="rounded-xl px-4 py-2 font-semibold {kind==='companies'?'bg-teal-800 text-white':'border bg-white'}" onclick={()=>switchKind('companies')}>Expedientes</button><button type="button" class="rounded-xl px-4 py-2 font-semibold {kind==='projects'?'bg-teal-800 text-white':'border bg-white'}" onclick={()=>switchKind('projects')}>Proyectos</button></nav><button type="button" disabled={busy} class="rounded-xl border bg-white px-4 py-2 text-sm font-semibold" onclick={()=>resetList(true)}>Actualizar listado</button></div>
   {#if parent}<div class="flex items-center flex-wrap gap-2 text-sm"><button type="button" onclick={()=>switchKind('companies')} class="text-teal-800 underline">Expedientes</button><span>›</span><strong>{parent.name}</strong><span>· Proyectos asociados</span></div>{/if}
   <form class="flex gap-2 rounded-xl border bg-white p-3" onsubmit={e=>{e.preventDefault();resetList()}}><input class="flex-1 min-w-0 rounded-lg border p-3" aria-label="Buscar por nombre" placeholder="Buscar por el inicio del nombre…" maxlength="100" bind:value={search}/><button type="submit" class="bg-teal-800 text-white rounded-lg px-4 font-bold">Buscar</button></form>
@@ -112,6 +122,36 @@
         <div class="flex flex-wrap justify-between items-center gap-2"><h3 class="font-bold">Datos del proyecto</h3><label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={autoSave} onchange={scheduleSave} disabled={saving||!!pending||conflict}/> Autoguardado</label></div>
         <label class="block text-sm font-semibold">Nombre<input class="mt-1 block w-full rounded-lg border p-3" required maxlength="200" bind:value={editName} oninput={scheduleSave} disabled={saving||!!pending||conflict}/></label>
         <label class="block text-sm font-semibold">Objetivo<textarea class="mt-1 block w-full rounded-lg border p-3" rows="3" maxlength="4000" bind:value={editObjective} oninput={scheduleSave} disabled={saving||!!pending||conflict}></textarea></label>
+        {#if detail.technical.length}
+         <div class="border-t pt-3 space-y-3">
+          <h3 class="font-bold">Instalación · parámetros preliminares</h3>
+          <label class="block text-sm">Instalación activa<select class="block w-full border rounded-lg p-2 mt-1" value={siteId} disabled={technicalDirty||saving||!!pending||conflict} onchange={e=>chooseSite(e.currentTarget.value)}>{#each detail.technical as cap (cap.siteId)}<option value={cap.siteId}>{detail.record.sites.find((x:any)=>x.id===cap.siteId)?.name||cap.siteId}</option>{/each}</select></label>
+          {#if siteCap&&selectedSite}
+           <p class="text-xs text-slate-600">Los cambios se guardan solo en esta instalación. Esta ficha no ejecuta el simulador ni valida el diseño. Las configuraciones avanzadas requieren el editor completo.</p>
+           <div class="grid sm:grid-cols-2 gap-3">
+            {#each siteCap.fields as field (field)}
+             {@const spec=technicalFields[field]}
+             <label class="block text-sm">{spec.label}
+              {#if spec.min!==undefined}
+               <input class="block w-full border rounded-lg p-2 mt-1" type="number" min={spec.min} max={spec.max} step={spec.integer?1:'any'} value={fieldDraft[field]??selectedSite[field]??''} disabled={saving||!!pending||conflict} oninput={e=>editField(field,e.currentTarget.value)}/>
+              {:else}
+               <textarea class="block w-full border rounded-lg p-2 mt-1" rows="2" maxlength="4000" value={fieldDraft[field]??selectedSite[field]??''} disabled={saving||!!pending||conflict} oninput={e=>editField(field,e.currentTarget.value)}></textarea>
+              {/if}
+             </label>
+            {/each}
+           </div>
+           {#if siteCap.material&&Array.isArray(selectedSite.materials)&&selectedSite.materials.length}
+            <h4 class="font-semibold">Partida manual existente</h4>
+            <label class="block text-sm">Material<select class="block w-full border rounded-lg p-2 mt-1" value={materialId} disabled={Object.keys(materialDraft).length>0||saving||!!pending||conflict} onchange={e=>chooseMaterial(e.currentTarget.value)}><option value="">Selecciona una partida</option>{#each selectedSite.materials.filter((m:any)=>typeof m.id==='string') as m}<option value={m.id}>{m.name||m.id}</option>{/each}</select></label>
+            {#if selectedMaterial}
+             <label class="block text-sm">Cantidad ({selectedMaterial.unit||'ud'})<input class="block w-full border rounded-lg p-2 mt-1" type="number" min="0" max="1000000" step="any" value={materialDraft.qty??selectedMaterial.qty??''} disabled={saving||!!pending||conflict||selectedMaterial.installed!=null||selectedMaterial.spare!=null||!!selectedMaterial.designCatalogId} oninput={e=>editMaterial('qty',e.currentTarget.value)}/></label>
+             <label class="block text-sm">Criterio / nota<textarea class="block w-full border rounded-lg p-2 mt-1" rows="2" maxlength="2000" value={materialDraft.note??selectedMaterial.note??''} disabled={saving||!!pending||conflict} oninput={e=>editMaterial('note',e.currentTarget.value)}></textarea></label>
+             <p class="text-xs text-slate-600">Revisa el presupuesto y las cotizaciones si cambian las cantidades.</p>
+            {/if}
+           {/if}
+          {/if}
+         </div>
+        {/if}
         <div class="flex flex-wrap items-center gap-2"><button type="submit" class="rounded-lg bg-teal-800 text-white px-4 py-2 font-bold disabled:opacity-40" disabled={saving||conflict||(!dirty&&!pending)}>{pending&&!saving?'Reintentar guardado':saving?'Guardando…':'Guardar ahora'}</button><button type="button" onclick={discardEdit} disabled={saving||!!pending||(!dirty&&!conflict)} class="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">Descartar cambios</button>{#if locked||conflict}<button type="button" onclick={recoverEdit} class="rounded-lg border px-3 py-2 text-sm">Descargar cambios</button>{/if}</div>
         <p role="status" class="text-sm text-slate-600">{saveStatus|| (dirty?'Cambios sin guardar':'Sin cambios pendientes')}</p>
         {#if conflict}<p class="text-xs text-amber-900">Descarga los cambios antes de descartarlos y vuelve a consultar la revisión actual. No se sobrescribirá automáticamente.</p>{/if}
