@@ -116,6 +116,8 @@ try{
   MustSucceed 'Pruebas de colaboracion no superadas.'
   & node --test apps/web/tests/studio-action-audit.test.mjs
   MustSucceed 'Auditoria de acciones de Studio no superada.'
+  & node --test apps/web/tests/studio-project-deletion.test.mjs
+  MustSucceed 'Eliminacion multiple de Studio no paso pruebas.'
   $bundles=Get-ChildItem (Join-Path $root 'apps/web/dist/assets') -Filter '*.js' -File
   if(!($bundles | Select-String -SimpleMatch 'Volver a Bonaire' -List)){throw 'El build no contiene la interfaz Studio habilitada.'}
   if(!(Test-Path (Join-Path $root 'apps/web/dist/studio-engineering/index.html'))){throw 'Falta la interfaz original de ingenieria.'}

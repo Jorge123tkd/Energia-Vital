@@ -184,6 +184,29 @@ try{
  await page.getByTestId('business-section').filter({hasText:'residential'}).waitFor();
  await page.getByRole('button',{name:'Volver a ingeniería',exact:true}).click();
  console.log('PASS universal dossier: adaptive fields, original IDs, associated project and commercial navigation');
+ // Destructive operations are exercised only against the synthetic manifest.
+ await fresh.evaluate(async()=>{const c={...newCompany(),name:'Eliminación QA'};state.companies.push(c);for(let i=0;i<14;i++)state.projects.push(newProject(c.id,'Eliminar QA '+i,'','Personalizado',['Fotovoltaica'],['Sede QA']));touch();await manualSaveNow();showCompany(c.id)});
+ await fresh.getByRole('button',{name:'Seleccionar proyectos',exact:true}).click();
+ await fresh.getByRole('button',{name:'Seleccionar todos (14)',exact:true}).click();
+ await fresh.getByRole('button',{name:'Eliminar seleccionados (14)',exact:true}).click();
+ await fresh.locator('#modalForm').getByRole('button',{name:'Cancelar',exact:true}).click();
+ assert.equal(await fresh.evaluate(()=>state.projects.filter(p=>p.companyId===companyId).length),14);
+ await fresh.getByRole('button',{name:'Eliminar seleccionados (14)',exact:true}).click();
+ await fresh.locator('#modalForm input[name=confirmed]').check();
+ await fresh.locator('#modalForm button[type=submit]').click();
+ await fresh.waitForFunction(()=>!pendingSave()&&!document.getElementById('dialog').open,{},{timeout:30000});
+ assert.equal(await fresh.evaluate(()=>state.projects.filter(p=>p.companyId===companyId).length),0);
+ await fresh.evaluate(async()=>{const c=company(companyId);state.projects.push(newProject(c.id,'Eliminar expediente QA','','Personalizado',['Fotovoltaica'],['Sede QA']));touch();await manualSaveNow();render()});
+ const deleted=await fresh.evaluate(()=>companyId);
+ await fresh.evaluate(()=>deleteCompany(companyId));
+ await fresh.locator('#modalForm input[name=confirmed]').check();
+ await fresh.locator('#modalForm button[type=submit]').click();
+ await fresh.waitForFunction(()=>!pendingSave()&&!document.getElementById('dialog').open,{},{timeout:30000});
+ assert.ok(!manifest.snapshot.companies.some(c=>c.id===deleted));
+ assert.ok(!manifest.snapshot.projects.some(p=>p.companyId===deleted));
+ assert.ok(manifest.snapshot.projects.some(p=>p.id===original.project));
+ console.log('PASS confirmed bulk deletion across pages, cancellation, dossier cascade and persisted unrelated project');
+
  assert.deepEqual(errors,[]);console.log('PASS Chromium: approval, print dispatch, real HTML download, persisted report and company backup; simulated API only');
 
  // Run the actual commercial component against isolated fixtures. Verify every
