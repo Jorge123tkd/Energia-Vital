@@ -2,7 +2,7 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "d1a23a7b8ac7f79ed88900f7efb906885146460d",
+    "app.js": "98646bc9d5ab7aafad20377027623ea4df3c7631",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "1ca06ce8954659765112b9a1d5409366e55e0adf",
@@ -16,6 +16,6 @@
     "repository": "Jorge123tkd/Energia-Vital",
     "baseCommit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
     "appCommit": "05442ab255a807a4934c02acedf533454d4b5e26",
-    "scope": "Expedientes universales, gestión residencial, contratos y cierre global de menús de acciones; cambios web pendientes de portar a Windows"
+    "scope": "Expedientes universales, contratos y selección múltiple con eliminación confirmada de proyectos y expediente completo; portado de Windows pendiente"
   }
 }
