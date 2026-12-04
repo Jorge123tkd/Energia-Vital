@@ -118,3 +118,40 @@ input,select,textarea{scroll-margin-top:110px}button.open{border-color:var(--lin
 @media (prefers-reduced-motion:reduce) {
   #nav,button {transition:none!important;}
 }
+
+/* Auditoría visual EV · Fase 02: panel, expedientes y proyectos. */
+@media screen {
+  .ev-directory-toolbar{display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:14px 16px;background:var(--white);border:1px solid var(--line);border-radius:14px;margin:0 0 16px}
+  .ev-directory-toolbar .field{margin:0;min-width:0;flex:1 1 180px;max-width:260px}
+  .ev-directory-toolbar .ev-search{flex:2 1 250px;max-width:520px}
+  .ev-directory-toolbar input,.ev-directory-toolbar select{width:100%;min-width:0}
+  .ev-directory-list{margin-top:16px;align-items:stretch}
+  .ev-directory-count{grid-column:1/-1;color:var(--muted);font-size:13px;padding:2px 0}
+  .ev-record-card{display:flex;flex-direction:column;gap:9px;min-width:0;height:100%;padding:18px}
+  .ev-record-card>.glyph{align-self:flex-start}
+  .ev-record-card h3{font-size:17px;line-height:1.35;padding-right:26px;overflow-wrap:anywhere;margin:0}
+  .ev-record-card .ev-card-context{display:block;overflow-wrap:anywhere;line-height:1.4;color:var(--muted)}
+  .ev-record-card .ev-card-tags{display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap}
+  .ev-record-card .chip{white-space:normal;overflow-wrap:anywhere}
+  .ev-record-card .ev-card-detail{margin:0;line-height:1.55;overflow-wrap:anywhere;color:var(--muted);font-size:13px}
+  .ev-record-card .open{margin-top:auto;min-height:40px;text-align:center}
+  .ev-home-metrics{margin-bottom:18px}
+  .ev-home-distribution{display:grid;gap:10px}
+  .ev-home-distribution .row{margin-bottom:4px}
+  .ev-home-distribution .progress{margin:0}
+  .ev-selection-bar,.ev-directory-list .list-pagination{grid-column:1/-1}
+  .ev-selection-bar{margin:0}
+  .ev-selection-bar .actions{margin-top:8px}
+  .ev-selected-record{display:flex;flex-direction:column;padding:8px!important;margin:0;min-width:0}
+  .ev-selected-record>label{padding:8px;gap:8px}
+  .ev-selected-record .ev-record-card{height:auto;flex:1}
+  .ev-contact-field{min-width:0;overflow-wrap:anywhere;padding:8px 0}
+  .ev-contact-field p{font-weight:600;margin-top:3px}
+  .ev-directory-list>.empty,.projectgrid>.empty{grid-column:1/-1}
+}
+@media screen and (max-width:480px){
+ .ev-directory-toolbar{padding:12px}
+ .ev-directory-toolbar .field{flex-basis:100%;max-width:100%}
+ .ev-record-card .open{min-height:44px}
+ .ev-home-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

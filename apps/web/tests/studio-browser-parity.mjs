@@ -40,9 +40,11 @@ try{
     await frame.evaluate(({kind,key,project})=>kind==='main'?nav(key):openProject(project,key),{kind,key,project:routes.project});
     await page.screenshot({path:dir+'/'+width+'x'+height+'-'+kind+'-'+key+'.png',animations:'disabled'});
    }
+   await frame.evaluate(()=>showCompany(state.companies[0].id));
+   await page.screenshot({path:dir+'/'+width+'x'+height+'-company-detail.png',animations:'disabled'});
   }
   if(original)await page.setViewportSize(original);
-  console.log('EVIDENCE: 88 captures requested; human visual review required.');
+  console.log('EVIDENCE: 92 captures requested; human visual review required.');
  }
  // All commercial navigation destinations reach the real authenticated parent.
  for(const section of ['team','catalog','backup','inventory','finance','publication']){

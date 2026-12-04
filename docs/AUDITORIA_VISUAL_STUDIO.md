@@ -24,3 +24,6 @@ Estados: PENDIENTE / EN REVISIÓN / RECHAZADA / APROBADA. Solo el último requie
 
 ## Fase 01
 CSS compartido para cabecera y navegación, estado de guardado legible, menú accesible y explorador local coherente. No cambia autorización, cálculos, persistencia ni contratos. Capturas automáticas web de las 22 vistas principales a cuatro resoluciones; no constituyen aprobación visual. Sin publicación automática de Bonaire.
+
+## Fase 02 · Directorios
+Panel principal, expedientes, ficha de expediente y proyectos: filtros rotulados, tarjetas coherentes, estado y cantidad de resultados, selección múltiple y acciones preservadas. Las capacidades de las tarjetas corresponden a la primera instalación (se identifica cuando hay varias). La terminología y el filtro residencial difieren todavía entre la web y la versión Windows; no se ha modificado su lógica de negocio. Pendiente de inspección visual. Fase 01: Chromium y eliminación múltiple aprobados automáticamente en la ejecución 47258368617/47258368551; evidencias disponibles en el artefacto 15805544548 (no inspeccionado visualmente).
