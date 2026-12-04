@@ -31,4 +31,14 @@ jobs:
           PID=$!
           trap 'kill "$PID" 2>/dev/null || true' EXIT
           for n in $(seq 1 40); do if curl -fsS http://127.0.0.1:5173/tests/fixtures/studio-parity.html >/dev/null; then break; fi; sleep 1; done
-          EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/evpro-browser/node_modules/playwright/index.mjs" node apps/web/tests/studio-browser-parity.mjs
+          EV_VISUAL_EVIDENCE="$RUNNER_TEMP/studio-visual" EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/evpro-browser/node_modules/playwright/index.mjs" node apps/web/tests/studio-browser-parity.mjs
+
+      - name: Conservar evidencias visuales (sin aprobación automática)
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-visual-fase-01
+          path: ${{ runner.temp }}/studio-visual/
+          if-no-files-found: warn
+          retention-days: 7

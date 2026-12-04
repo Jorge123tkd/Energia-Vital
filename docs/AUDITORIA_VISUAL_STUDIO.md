@@ -1,0 +1,26 @@
+# EV Pro Studio · Registro de supervisión visual
+
+Estado inicial: **pendiente de inspección humana**. No se aprueba una vista por compilar ni por producir capturas automáticas.
+
+## Evidencia exigida
+Registrar revisión de código, entorno/versión, tamaño de ventana, captura real, observaciones, correcciones, nueva captura, revisión funcional y resultado. Resoluciones web: 1920×1080, 1366×768, 768×1024, 390×844. Windows: escritorio, escalado DPI y ventana reducida. Las imágenes/PDF deben usar datos ficticios; nunca publicar datos privados. Los documentos se revisan página por página, con tablas largas, logos, gráficos, pies y saltos de página. Incluir estados vacíos, carga, error, guardado pendiente, offline y permisos limitados. 
+Estados: PENDIENTE / EN REVISIÓN / RECHAZADA / APROBADA. Solo el último requiere inspección visual humana documentada y pruebas funcionales satisfactorias.
+
+## Registro inicial
+| Área | Pantallas / salidas | Estado |
+| --- | --- | --- |
+| Estructura común | Menú, cabecera, usuario, sesión, autoguardado, guardado manual, sincronización | EN REVISIÓN |
+| General | Inicio, expedientes, ficha expediente, proyectos, biblioteca, calculadoras, plantillas, respaldos, configuración | PENDIENTE |
+| Diagnóstico | Expediente técnico, levantamiento, cargas, galería original | PENDIENTE |
+| Diseño | Simulación, ingeniería, inventario, propuesta visual | PENDIENTE |
+| Planificación | Cronograma, presupuesto privado, alternativas y revisiones | PENDIENTE |
+| Entrega | Documentación, presentación y ZIP, respaldo del proyecto | PENDIENTE |
+| Comercial | Colaboración, catálogo, copias compartidas, almacén y compras, finanzas, publicaciones, tarifas, presupuestos, contratos, residencial | PENDIENTE |
+| Operaciones | Brigadas, orden de trabajo, entrega, garantía | PENDIENTE |
+| Flujos | Alta/edición de cliente, expediente, proyecto, instalación, material, equipo, catálogo, oferta, contrato, compra, citas, asignación, entrega; confirmaciones, errores y modales | PENDIENTE |
+| Impresión | Resumen ejecutivo, informe técnico, resumen expediente, alternativas, oferta, contrato, RFQ, materiales, memorias, acta, garantía | PENDIENTE |
+| Exportaciones | HTML, ZIP interactivo, RFQ Excel, respaldos privados, revisiones archivadas | PENDIENTE |
+| Windows | Inicio, carga, explorador rápido, configuración, desconectado, sincronización, impresión, actualización, errores y cierre | PENDIENTE |
+
+## Fase 01
+CSS compartido para cabecera y navegación, estado de guardado legible, menú accesible y explorador local coherente. No cambia autorización, cálculos, persistencia ni contratos. Capturas automáticas web de las 22 vistas principales a cuatro resoluciones; no constituyen aprobación visual. Sin publicación automática de Bonaire.

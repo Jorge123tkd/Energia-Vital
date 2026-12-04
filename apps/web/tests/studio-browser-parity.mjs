@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).href);
 const browser=await chromium.launch({headless:true});
@@ -29,6 +29,21 @@ try{
  const audit=await frame.evaluate(()=>{const result=[],p=state.projects[0];const inspect=()=>{const root=document.getElementById('main');const handlers=[];const unresolved=[];for(const el of root.querySelectorAll('[onclick],[onchange],[oninput],[onsubmit]'))for(const attr of ['onclick','onchange','oninput','onsubmit']){const code=el.getAttribute(attr);if(!code)continue;handlers.push(code);const first=code.match(/^([A-Za-z_$][\w$]*)\s*\(/);if(first&&first[1]!=='void'&&typeof ({$: $,site:site}[first[1]]??globalThis[first[1]])!=='function')unresolved.push(first[1])}return {page,controls:root.querySelectorAll('button,input,select,textarea').length,handlers,unresolved}};for(const [key] of MAIN){nav(key);result.push(inspect())}for(const [key] of SUB){openProject(p.id,key);result.push(inspect())}return result});
  console.log('Engineering audit: '+JSON.stringify(audit.map(({page,controls,unresolved})=>({page,controls,unresolved}))));assert.equal(audit.length,22);assert.deepEqual(audit.flatMap(x=>x.unresolved),[]);for(const row of audit){assert.ok(row.controls>0,row.page);for(const code of row.handlers)new Function('event',code)}
  console.log('PASS 22 engineering views in real Chromium: '+JSON.stringify(audit.map(x=>[x.page,x.controls])));
+ // Evidence only: screenshots do not constitute visual approval.
+ if(process.env.EV_VISUAL_EVIDENCE){
+  const dir=process.env.EV_VISUAL_EVIDENCE;await mkdir(dir,{recursive:true});
+  const routes=await frame.evaluate(()=>({main:MAIN.map(x=>x[0]),sub:SUB.map(x=>x[0]),project:state.projects[0].id}));
+  const original=page.viewportSize();
+  for(const [width,height] of [[1920,1080],[1366,768],[768,1024],[390,844]]){
+   await page.setViewportSize({width,height});
+   for(const [kind,keys] of [['main',routes.main],['sub',routes.sub]])for(const key of keys){
+    await frame.evaluate(({kind,key,project})=>kind==='main'?nav(key):openProject(project,key),{kind,key,project:routes.project});
+    await page.screenshot({path:dir+'/'+width+'x'+height+'-'+kind+'-'+key+'.png',animations:'disabled'});
+   }
+  }
+  if(original)await page.setViewportSize(original);
+  console.log('EVIDENCE: 88 captures requested; human visual review required.');
+ }
  // All commercial navigation destinations reach the real authenticated parent.
  for(const section of ['team','catalog','backup','inventory','finance','publication']){
   await frame.locator('[data-studio-section="'+section+'"]').click();await page.getByTestId('business-section').filter({hasText:section}).waitFor();await page.getByRole('button',{name:'Volver a ingeniería',exact:true}).click();

@@ -78,3 +78,43 @@ input,select,textarea{scroll-margin-top:110px}button.open{border-color:var(--lin
 
 /* Anchor action popovers in page headers; card positioning remains unchanged. */
 .pagehead .actions>.dots{position:relative}.pagehead .actions>.dots .dropdown{z-index:20;max-width:min(320px,90vw)}
+
+/* Auditoría visual EV · Fase 01: estructura común de navegación y sesión.
+   Solo pantalla; las plantillas de impresión tienen su propia revisión. */
+@media screen {
+  #top {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 24px;}
+  #top>.row {display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-width:0;}
+  #top>.row:last-child {justify-content:flex-start;}
+  #top .crumb {display:block;min-width:0;flex:1;font-size:13px;font-weight:600;overflow-wrap:anywhere;}
+  #top .field {min-width:0;max-width:100%;margin:0;}
+  #top .field select {max-width:min(280px,100%);}
+  #top .session-tools {margin-left:auto;flex-wrap:wrap;max-width:100%;min-width:0;}
+  #top .session-account {max-width:220px;min-width:0;}
+  #top #saveStatus {flex:1 1 150px;inline-size:auto;max-width:320px;white-space:normal;overflow-wrap:anywhere;overflow:visible;}
+  #top .save-controls {align-items:center;}
+  #nav .brand {padding-bottom:18px;}
+  #nav .workspace-label {line-height:1.45;}
+  #nav .navitem {min-height:38px;}
+  #nav .navitem:focus-visible {outline-offset:-2px;}
+  #nativeIndexPanel {display:grid;gap:14px;}
+  #nativeIndexPanel>.row {flex-wrap:wrap;}
+  #nativeIndexPanel form input {flex:1;min-width:0;}
+  #nativeIndexPanel>div>.row.between {padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:10px;}
+  #nativeIndexPanel>div>.row.between>span {min-width:0;flex:1;overflow-wrap:anywhere;}
+}
+@media screen and (max-width:850px) {
+  #top {padding:10px 14px;}
+  #top .session-tools {margin-left:0;}
+  #top .field select {max-width:100%;}
+}
+@media screen and (max-width:480px) {
+  #top {position:relative;}
+  #top .session-tools {width:100%;border-left:0;border-top:1px solid var(--line);padding:8px 0 0;justify-content:flex-start;}
+  #top .session-account {flex:1 1 130px;max-width:100%;}
+  #top #saveStatus {flex:1 1 100%;max-width:100%;}
+  #top button,#top .autosave-check {min-height:44px;}
+  #nativeIndexPanel>div>.row.between>span {flex-basis:100%;}
+}
+@media (prefers-reduced-motion:reduce) {
+  #nav,button {transition:none!important;}
+}
