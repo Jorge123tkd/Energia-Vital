@@ -40,7 +40,7 @@ try{
    if(![1366,390].includes(width))return;
    const max=Math.max(0,root.height-root.viewport),step=Math.max(100,Math.floor(root.viewport*.8)),positions=[];
    for(let y=step;y<max;y+=step)positions.push(y);if(max)positions.push(max);
-   const chosen=positions.length<=8?positions:[...positions.slice(0,7),max];
+   const chosen=positions.length<=32?positions:[...positions.slice(0,31),max];
    const actual=[];for(let i=0;i<chosen.length;i++){const at=await frame.evaluate(y=>{window.scrollTo(0,y);return window.scrollY},chosen[i]);actual.push(at);await page.screenshot({path:dir+'/'+name+'-scroll-'+(i+1)+'.png',animations:'disabled'});}
    scrollCoverage.push({name,...root,planned:positions.length,captured:actual,complete:chosen.length===positions.length});await frame.evaluate(()=>window.scrollTo(0,0));
   };
@@ -74,6 +74,10 @@ try{
     assert.ok(d.width>0&&d.height>0&&d.x>=-2&&d.x+d.width<=d.viewportWidth+2,JSON.stringify({name,d}));
     await page.screenshot({path:dir+'/'+width+'x'+height+'-modal-'+name+'.png',animations:'disabled'});
     if(d.scrollHeight>d.clientHeight+2){await frame.locator('#dialog').evaluate(el=>el.scrollTop=el.scrollHeight);await page.screenshot({path:dir+'/'+width+'x'+height+'-modal-'+name+'-end.png',animations:'disabled'});}
+    if(name==='load-equipment'){
+     const picker=frame.locator('#equipmentPicker');assert.ok(await picker.locator('.ev-equipment-result').count()<=12);
+     const next=picker.getByRole('button',{name:'Siguiente',exact:true});if(await next.count()&&await next.isEnabled()){await next.click();assert.match(await picker.getByRole('status').textContent(),/página 2 de/);await frame.locator('#equipmentSearch').fill('QA-no-existe-123456');assert.equal(await picker.locator('.ev-equipment-result').count(),0);await frame.locator('#equipmentSearch').fill('');assert.match(await picker.getByRole('status').textContent(),/página 1 de/);}
+    }
     modalCoverage.push({name,width,height,...d});
     await frame.locator('#dialog').getByRole('button',{name:'Cerrar ventana',exact:true}).click();assert.equal(await frame.locator('#dialog[open]').count(),0);
    }
@@ -264,6 +268,7 @@ try{
 
  assert.deepEqual(errors,[]);console.log('PASS Chromium: approval, print dispatch, real HTML download, persisted report and company backup; simulated API only');
 
+ const captureCommercial=async(p,name)=>{if(!process.env.EV_VISUAL_EVIDENCE)return;const old=p.viewportSize();for(const [width,height] of [[1366,768],[390,844]]){await p.setViewportSize({width,height});await p.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/'+width+'x'+height+'-commercial-'+name+'.png',animations:'disabled',fullPage:true});}if(old)await p.setViewportSize(old);};
  // Run the actual commercial component against isolated fixtures. Verify every
  // posted body in the same browser used for the engineering tests.
  const commercial=await context.newPage();commercial.on('dialog',d=>d.accept());
@@ -282,18 +287,18 @@ try{
  const go=mode=>commercial.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?commercial='+mode);
  const field=name=>commercial.locator('[name="'+name+'"]');
  const submit=async()=>{await commercial.getByRole('button',{name:'Confirmar registro',exact:true}).click();await commercial.getByText('Operación confirmada por el servidor.',{exact:true}).waitFor()};
- await go('inventory');await commercial.getByRole('button',{name:'Registrar movimiento',exact:true}).click();await field('kind').waitFor();
+ await go('inventory');await commercial.getByRole('button',{name:'Registrar movimiento',exact:true}).click();await field('kind').waitFor();await captureCommercial(commercial,'warehouse-movement');
  assert.equal(await field('projectId').count(),0);await field('kind').selectOption('issue');assert.ok(await field('workId').isVisible());await field('kind').selectOption('receive');assert.equal(await field('workId').count(),0);
  await field('itemId').selectOption('item1');await field('quantity').fill('2.5');await field('reference').fill('Entrada QA');await submit();
  assert.equal(posts.at(-1).body.quantityMilli,2500);assert.equal(posts.at(-1).body.projectId,null);assert.equal(posts.at(-1).body.workId,null);
- await go('orders');await commercial.getByRole('button',{name:'Gestionar pedido y recepción',exact:true}).click();await commercial.locator('select').filter({has:commercial.locator('option[value="order1"]')}).selectOption('order1');await field('decision').waitFor();
+ await go('orders');await commercial.getByRole('button',{name:'Gestionar pedido y recepción',exact:true}).click();await commercial.locator('select').filter({has:commercial.locator('option[value="order1"]')}).selectOption('order1');await field('decision').waitFor();await captureCommercial(commercial,'purchase-receipt');
  assert.deepEqual(await field('decision').locator('option').evaluateAll(o=>o.map(x=>x.value)),['','receive']);
  await field('lineId').selectOption('line1');await field('quantity').fill('2');await field('reference').fill('Recepción QA');await submit();assert.equal(posts.at(-1).path,'/api/warehouse/procurement/receipts');assert.equal(posts.at(-1).body.quantityMilli,2000);
- await go('finance');await commercial.getByRole('button',{name:'Registrar obligación documentada',exact:true}).click();await field('purchaseOrderId').waitFor();
+ await go('finance');await commercial.getByRole('button',{name:'Registrar obligación documentada',exact:true}).click();await field('purchaseOrderId').waitFor();await captureCommercial(commercial,'obligation');
  assert.deepEqual(await field('purchaseOrderId').locator('option').evaluateAll(o=>o.map(x=>x.value)),['','order1']);await field('purchaseOrderId').selectOption('order1');assert.equal(await field('currency').count(),0);assert.equal(await field('supplierId').count(),0);
  await field('amount').fill('40.50');await field('reference').fill('Factura QA');await field('date').fill('2025-01-01');await field('evidence').fill('Evidencia ficticia de una factura QA');await submit();assert.deepEqual({supplier:posts.at(-1).body.supplierId,currency:posts.at(-1).body.currency,order:posts.at(-1).body.purchaseOrderId,amount:posts.at(-1).body.amountMinor},{supplier:'supplier1',currency:'USD',order:'order1',amount:4050});
  await commercial.getByRole('button',{name:'Registrar pago a proveedor',exact:true}).click();await field('obligationId').waitFor();assert.deepEqual(await field('obligationId').locator('option').evaluateAll(o=>o.map(x=>x.value)),['','pay1']);
- await field('obligationId').selectOption('pay1');await field('amount').fill('51');await field('reference').fill('Pago QA');await field('date').fill('2025-01-01');await field('evidence').fill('Evidencia ficticia de pago QA');await commercial.getByRole('button',{name:'Confirmar registro',exact:true}).click();await commercial.getByText('El pago supera el saldo pendiente.',{exact:true}).waitFor();assert.equal(posts.length,3);
+ await field('obligationId').selectOption('pay1');await field('amount').fill('51');await field('reference').fill('Pago QA');await field('date').fill('2025-01-01');await field('evidence').fill('Evidencia ficticia de pago QA');await commercial.getByRole('button',{name:'Confirmar registro',exact:true}).click();await commercial.getByText('El pago supera el saldo pendiente.',{exact:true}).waitFor();assert.equal(posts.length,3);await captureCommercial(commercial,'payment-error');
  await field('amount').fill('25');await submit();assert.equal(posts.at(-1).body.obligationId,'pay1');assert.equal(posts.at(-1).body.amountMinor,2500);
  console.log('PASS commercial browser: stock receipt, procurement receipt, project obligation and payment, invalid overpayment rejected');
  // Verify the real commercial component, not merely navigation to a placeholder.
@@ -329,7 +334,7 @@ try{
  await residentialPage.getByText('Materiales y disponibilidad del proyecto',{exact:true}).waitFor();
  await residentialPage.getByText('Necesidad: 3 · Reservado: 1 · Faltante: 2',{exact:true}).waitFor();
  await residentialPage.getByRole('button',{name:'Gestionar reserva y materiales',exact:true}).click();
- await residentialPage.locator('select[name=kind]').waitFor();
+ await residentialPage.locator('select[name=kind]').waitFor();await captureCommercial(residentialPage,'residential-reservation');
  assert.equal(await residentialPage.locator('select[name=kind]').inputValue(),'reserve');
  assert.equal(await residentialPage.locator('select[name=kind] option[value=receive]').count(),0);
  assert.equal(await residentialPage.locator('input[name=projectId]').inputValue(),'p1');
@@ -362,14 +367,14 @@ try{
  };
  const readDownload=async(name)=>{const d=docPage.waitForEvent('download');await docPage.getByRole('button',{name,exact:true}).click();return readFile(await (await d).path(),'utf8')};
  await docPage.goto(docUrl+'document-contract');
- await docPage.getByRole('button',{name:'Descargar HTML imprimible',exact:true}).waitFor();
+ await docPage.getByRole('button',{name:'Descargar HTML imprimible',exact:true}).waitFor();await captureCommercial(docPage,'contract');
  await evidence('commercial-contract',await readDownload('Descargar HTML imprimible'));
  await docPage.goto(docUrl+'document-offer');await evidence('commercial-offer',await readDownload('Oferta QA'));
  const interceptPrint=()=>docPage.evaluate(()=>{window.__qaPrinted='';window.open=()=>({document:{open(){},write(html){window.__qaPrinted=html},close(){}},focus(){},print(){},opener:null})});
  await docPage.goto(docUrl+'document-delivery');await docPage.getByRole('button',{name:'Entrega y garantía',exact:true}).click();
- await docPage.getByLabel('Fecha de entrega',{exact:true}).fill('2026-01-01');await interceptPrint();
+ await docPage.getByLabel('Fecha de entrega',{exact:true}).fill('2026-01-01');await captureCommercial(docPage,'delivery');await interceptPrint();
  await docPage.getByRole('button',{name:'Imprimir / guardar acta como PDF',exact:true}).click();await evidence('commercial-delivery',await docPage.evaluate(()=>window.__qaPrinted));
- delivered=true;await docPage.reload();await docPage.getByRole('button',{name:'Entrega y garantía',exact:true}).click();await docPage.getByRole('button',{name:'Imprimir / guardar garantía como PDF',exact:true}).waitFor();await interceptPrint();
+ delivered=true;await docPage.reload();await docPage.getByRole('button',{name:'Entrega y garantía',exact:true}).click();await docPage.getByRole('button',{name:'Imprimir / guardar garantía como PDF',exact:true}).waitFor();await captureCommercial(docPage,'warranty');await interceptPrint();
  await docPage.getByRole('button',{name:'Imprimir / guardar garantía como PDF',exact:true}).click();await evidence('commercial-warranty',await docPage.evaluate(()=>window.__qaPrinted));
  console.log('PASS real commercial document rendering: 60-line contract and offer, delivery, warranty; PDF evidence requires visual review');
  await rendered.close();await docPage.close();

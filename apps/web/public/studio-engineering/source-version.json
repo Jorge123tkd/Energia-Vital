@@ -2,10 +2,10 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "5dcdf95ec43a47f7ba62f13c1b00705aa14d795a",
+    "app.js": "cbb962a955b6a97d1ae8bb946700a5d1ea707024",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
-    "style.css": "6c14569a96d0610f1605ee769691f5a4bf1b5068",
+    "style.css": "f15af770557a6e96c454473b432bc5e51029d8e1",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
     "index.html": "52ba41b63254c03c15e306204a15c6252e7bc8ba",
@@ -18,6 +18,6 @@
     "appCommit": "05442ab255a807a4934c02acedf533454d4b5e26",
     "scope": "Expedientes universales, contratos y selección múltiple con eliminación confirmada de proyectos y expediente completo; portado de Windows pendiente",
     "visualAuditCommit": "59d85968e67fb9c6cba2f94227b0e357d68d1e62",
-    "visualAuditScope": "Fases 01–10: RFQ y cobertura de formularios; revisión integral pendiente."
+    "visualAuditScope": "Fases 01–11: modales, paginación y evidencia comercial; aprobación integral pendiente."
   }
 }

@@ -245,3 +245,15 @@ input,select,textarea{scroll-margin-top:110px}button.open{border-color:var(--lin
  .ev-delivery-steps button span{font-size:12px}
  .ev-delivery-output button{flex:1 1 145px;white-space:normal}
 }
+
+/* Auditoría visual 11: conservar el título y las acciones en formularios largos. */
+@media screen {
+ #dialog .ev-dialog-heading{position:sticky;top:-25px;z-index:3;background:var(--white);padding-top:10px;box-shadow:0 3px 5px #163a3908}
+ #dialog .ev-dialog-footer{position:sticky;bottom:-25px;z-index:2;background:var(--white);padding-bottom:10px;box-shadow:0 -3px 5px #163a3908}
+ #dialog .ev-dialog-heading button{flex:none;min-width:38px;min-height:38px}
+ #equipmentPicker .ev-equipment-result{gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+ #equipmentPicker .ev-equipment-result span{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+ #equipmentPicker .ev-equipment-pager{justify-content:space-between;padding-top:12px}
+ .ev-data-sources-scroll table{min-width:650px}.ev-data-sources-scroll select{min-width:165px}.ev-data-sources-scroll td:first-child{min-width:125px;word-break:normal;overflow-wrap:normal}
+}
+@media screen and (max-width:570px){#dialog .ev-dialog-heading{top:-17px}#dialog .ev-dialog-footer{bottom:-17px}#dialog .ev-dialog-heading button{min-width:44px;min-height:44px}}
