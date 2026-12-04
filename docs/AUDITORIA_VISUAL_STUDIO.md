@@ -30,3 +30,6 @@ Panel principal, expedientes, ficha de expediente y proyectos: filtros rotulados
 
 ## Fases 03–05 · Revisión de capturas y componentes técnicos
 Inspección directa de las 23 vistas en las hojas de contacto de 1366×768 y 390×844 del artefacto 15805734025: cabecera móvil demasiado alta; tarjetas estrechas en directorios; formularios técnicos largos; observaciones de inventario dominantes; entrega plana sin jerarquía. Se corrigen cabecera, tamaños mínimos, controles, navegación por apartados, diálogos y diseño de entrega. Se conservan cálculos, permisos y mecanismos de autorización de la exportación. No equivale a aprobación: faltan nuevas capturas, revisión completa del contenido desplazable, estados alternativos, impresión y Windows.
+
+## Fase 06A · Módulos comerciales
+Estilos compartidos acotados a Studio, identidad visible, cabeceras y controles coherentes, ajustes de vista de informes. Sin cambios en permisos ni transacciones. Pendiente de validación y evidencia visual de los módulos reales.

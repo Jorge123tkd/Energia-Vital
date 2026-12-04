@@ -61,12 +61,12 @@
  .output-overlay{position:absolute;inset:0;z-index:20;background:#f1f6f5;display:flex;flex-direction:column;overflow:hidden;color:#173840}
  header,.output-actions{padding:12px 20px;background:white;border-bottom:1px solid #d9e5e4}
  header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
- header p,.output-actions p{margin:3px 0;font-size:13px;color:#526d75}
+ header{background:#102f36;color:white}header strong{overflow-wrap:anywhere}header p{color:#cce5df}header p,.output-actions p{margin:3px 0;font-size:13px}.output-actions p{color:#526d75}
  .output-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
  .output-actions label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
  .buttons{display:flex;gap:8px;flex-wrap:wrap}
  button{border:1px solid #c3d4d3;background:white;color:#173840;border-radius:7px;padding:8px 12px;font-weight:600;font-size:14px}
- button.primary{background:#08685c;color:white;border-color:#08685c}
+ button.primary{background:#087e67;color:white;border-color:#087e67}button:focus-visible{outline:3px solid #79c6b5;outline-offset:2px}
  button:disabled{opacity:.45;cursor:not-allowed}
  iframe{flex:1;min-height:0;width:100%;border:0;background:white}
  .file-confirm{max-width:620px;margin:auto;padding:26px;background:white;border:1px solid #d9e5e4;border-radius:12px;overflow-wrap:anywhere}
