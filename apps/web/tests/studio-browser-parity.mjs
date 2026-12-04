@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-import {readFile,mkdir} from 'node:fs/promises';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).href);
 const browser=await chromium.launch({headless:true});
@@ -76,6 +76,7 @@ try{
   const pdf=await corporatePage.pdf({printBackground:true,preferCSSPageSize:true});
   assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
   assert.ok(pdf.length>1000);if(n===0)pdfFixture=pdf;
+  if(process.env.EV_VISUAL_EVIDENCE)await writeFile(process.env.EV_VISUAL_EVIDENCE+'/engineering-document-'+n+'.pdf',pdf);
  }
  await corporatePage.close();
  console.log('PASS corporate PDF layout: summary, RFQ, coverless report and long brand name; bounded original SVG and complete identity');
@@ -298,5 +299,41 @@ try{
  assert.match(await residentialPage.locator('select[name=itemId] option[value=item1]').textContent(),/Libre: 1/);
  console.log('PASS residential material browser: forecasts separated from actual requirements and fixed project reservation');
  console.log('PASS residential commercial browser: original request, retry without duplication, persistent link');
+ // Commercial output from the actual Svelte components; no private credentials or production data.
+ const docPage=await context.newPage();
+ const qaItems=Array.from({length:60},(_,i)=>({description:'Material y servicio QA '+(i+1)+' · referencia técnica de prueba',quantity:2,unit_price_usd_cents:1000,line_total_usd_cents:2000}));
+ const qaQuote={id:'q1',request_id:'r1',title:'Instalación QA',request_title:'Instalación QA',customer_name:'Cliente ficticio QA',version_no:1,total_cents:120000,subtotal_cents:120000,taxes_cents:0,freight_cents:0,discount_cents:0,items:qaItems};
+ const terms=Object.fromEntries(['subject','supplier','customer','site','scope','schedule','obligations','changes','delivery','warranty','payment'].map(k=>[k,'Texto de prueba QA para '+k+'. '.repeat(4)]));terms.document_date='2026-01-01';
+ let delivered=false;
+ await docPage.route('**/api/**',async route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path==='/api/quotes/contracts/q1')return route.fulfill({json:{quote:qaQuote,draft:{reference:'CTR-QA',revision:1,created_at:'2026-01-01',terms},today:'2026-01-01'}});
+  if(path==='/api/quotes/contracts/execution/delivery/q1')return route.fulfill({json:{context:{customer_name:'Cliente ficticio QA',contract_reference:'CTR-QA',work_reference:'OT-QA',scope:'Instalación y comprobaciones de prueba QA',warranty_terms:'Garantía ficticia para la prueba visual'},checks:{completed:1,pending:0,outstanding:0},delivery:delivered?{reference:'ENT-QA',customer_name:'Cliente ficticio QA',delivered_on:'2026-01-01',summary:'Instalación y comprobaciones de prueba QA',warranty_terms:'Garantía ficticia para la prueba visual',warranty_end:'2027-01-01',sha256:'a'.repeat(64)}:null}});
+  return route.fulfill({status:404,json:{error:'Ruta QA no simulada'}});
+ });
+ const docUrl='http://127.0.0.1:5173/tests/fixtures/studio-parity.html?commercial=';
+ const rendered=await context.newPage();await rendered.route('**/*',r=>r.abort());
+ const evidence=async(name,html)=>{
+  assert.match(html,/class="ev-doc-header"/);assert.match(html,/class="ev-doc-logo"/);
+  await rendered.setViewportSize({width:794,height:1123});await rendered.emulateMedia({media:'print'});await rendered.setContent(html);
+  const geometry=await rendered.locator('.ev-doc-header').evaluate(h=>{const logo=h.querySelector('.ev-doc-logo').getBoundingClientRect(),r=h.getBoundingClientRect();return {logo:logo.width,inside:logo.left>=r.left&&logo.right<=r.right}});
+  assert.ok(geometry.inside&&geometry.logo>=40&&geometry.logo<=50,JSON.stringify(geometry));
+  const bytes=await rendered.pdf({printBackground:true,preferCSSPageSize:true});assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert.ok(bytes.length>1000);
+  if(process.env.EV_VISUAL_EVIDENCE)await writeFile(process.env.EV_VISUAL_EVIDENCE+'/'+name+'.pdf',bytes);
+ };
+ const readDownload=async(name)=>{const d=docPage.waitForEvent('download');await docPage.getByRole('button',{name,exact:true}).click();return readFile(await (await d).path(),'utf8')};
+ await docPage.goto(docUrl+'document-contract');
+ await docPage.getByRole('button',{name:'Descargar HTML imprimible',exact:true}).waitFor();
+ await evidence('commercial-contract',await readDownload('Descargar HTML imprimible'));
+ await docPage.goto(docUrl+'document-offer');await evidence('commercial-offer',await readDownload('Oferta QA'));
+ const interceptPrint=()=>docPage.evaluate(()=>{window.__qaPrinted='';window.open=()=>({document:{open(){},write(html){window.__qaPrinted=html},close(){}},focus(){},print(){},opener:null})});
+ await docPage.goto(docUrl+'document-delivery');await docPage.getByRole('button',{name:'Entrega y garantía',exact:true}).click();
+ await docPage.getByLabel('Fecha de entrega',{exact:true}).fill('2026-01-01');await interceptPrint();
+ await docPage.getByRole('button',{name:'Imprimir / guardar acta como PDF',exact:true}).click();await evidence('commercial-delivery',await docPage.evaluate(()=>window.__qaPrinted));
+ delivered=true;await docPage.reload();await docPage.getByRole('button',{name:'Entrega y garantía',exact:true}).click();await docPage.getByRole('button',{name:'Imprimir / guardar garantía como PDF',exact:true}).waitFor();await interceptPrint();
+ await docPage.getByRole('button',{name:'Imprimir / guardar garantía como PDF',exact:true}).click();await evidence('commercial-warranty',await docPage.evaluate(()=>window.__qaPrinted));
+ console.log('PASS real commercial document rendering: 60-line contract and offer, delivery, warranty; PDF evidence requires visual review');
+ await rendered.close();await docPage.close();
+
 }finally{await browser.close()}
 

@@ -36,3 +36,6 @@ Estilos compartidos acotados a Studio, identidad visible, cabeceras y controles 
 
 ## Fase 06B · Documentos comerciales
 Oferta, contrato, acta y garantía comparten una cabecera corporativa, logo existente, estilos de impresión A4 y pie de página. Se conservan las plantillas de ingeniería/RFQ y los documentos históricos. Pendiente de generar PDF y revisar cada página; sin cambios en acuerdos, cifras, firma ni datos.
+
+## Fase 08 · Cierre de cobertura
+Artefacto 15807165923: 92 capturas verificadas (23 vistas × 4 resoluciones). Inspección de hojas de contacto 390×844, 768×1024 y 1366×768: diseño general coherente, pero solo primera vista de cada página; faltan inspección del contenido desplazable, modales y estados alternativos. Validaciones web 47261295310, 47261295254 y 47261295280 correctas. Se añade generación de PDF real desde contrato, oferta de 60 partidas, acta y garantía, además de conservar los cuatro PDF técnicos existentes. Se adapta entrega/garantía a los mecanismos nativos de vista previa y guardado de Windows, sin alterar autorización ni firma. Pendiente confirmar nueva ejecución y examinar PDF página por página. No se autoriza producción.
