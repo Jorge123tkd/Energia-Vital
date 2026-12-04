@@ -42,7 +42,7 @@ try{
    for(let y=step;y<max;y+=step)positions.push(y);if(max)positions.push(max);
    const chosen=positions.length<=32?positions:[...positions.slice(0,31),max];
    const actual=[];for(let i=0;i<chosen.length;i++){const at=await frame.evaluate(y=>{window.scrollTo(0,y);return window.scrollY},chosen[i]);actual.push(at);await page.screenshot({path:dir+'/'+name+'-scroll-'+(i+1)+'.png',animations:'disabled'});}
-   scrollCoverage.push({name,...root,planned:positions.length,captured:actual,complete:chosen.length===positions.length});await frame.evaluate(()=>window.scrollTo(0,0));
+   scrollCoverage.push({name,...root,planned:positions.length,captured:actual,complete:chosen.length===positions.length&&(!max||Math.abs((actual.at(-1)??0)-max)<=2)&&actual.every((y,i)=>y>(actual[i-1]??0)&&y-(actual[i-1]??0)<=root.viewport+2)});await frame.evaluate(()=>window.scrollTo(0,0));
   };
   for(const [width,height] of [[1920,1080],[1366,768],[768,1024],[390,844]]){
    await page.setViewportSize({width,height});
@@ -71,14 +71,15 @@ try{
     },name);
     await frame.locator('#dialog[open]').waitFor();
     const d=await frame.locator('#dialog').evaluate(el=>{const r=el.getBoundingClientRect();return {width:r.width,height:r.height,x:r.x,y:r.y,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,title:el.querySelector('h2')?.textContent,viewportWidth:innerWidth,viewportHeight:innerHeight}});
-    assert.ok(d.width>0&&d.height>0&&d.x>=-2&&d.x+d.width<=d.viewportWidth+2,JSON.stringify({name,d}));
+    assert.ok(d.width>0&&d.height>0&&d.x>=-2&&d.x+d.width<=d.viewportWidth+2&&d.y>=-2&&d.y+d.height<=d.viewportHeight+2,JSON.stringify({name,d}));
+    const initialScroll=await frame.locator('#dialog').evaluate(el=>el.scrollTop);assert.ok(initialScroll<=2,JSON.stringify({name,initialScroll}));
     await page.screenshot({path:dir+'/'+width+'x'+height+'-modal-'+name+'.png',animations:'disabled'});
-    if(d.scrollHeight>d.clientHeight+2){await frame.locator('#dialog').evaluate(el=>el.scrollTop=el.scrollHeight);await page.screenshot({path:dir+'/'+width+'x'+height+'-modal-'+name+'-end.png',animations:'disabled'});}
+    const dialog=frame.locator('#dialog');const usable=await dialog.evaluate(el=>Math.max(60,el.clientHeight-(el.querySelector('.ev-dialog-heading')?.getBoundingClientRect().height||0)-(el.querySelector('.ev-dialog-footer')?.getBoundingClientRect().height||0)));const maxScroll=Math.max(0,d.scrollHeight-d.clientHeight),modalStep=Math.max(40,Math.floor(usable*.75)),modalPositions=[];for(let y=modalStep;y<maxScroll;y+=modalStep)modalPositions.push(y);if(maxScroll)modalPositions.push(maxScroll);const modalActual=[];for(const [i,y] of modalPositions.entries()){const actualY=await dialog.evaluate((el,y)=>{el.scrollTop=y;return el.scrollTop},y);modalActual.push(actualY);await page.screenshot({path:dir+'/'+width+'x'+height+'-modal-'+name+(i===modalPositions.length-1?'-end':'-scroll-'+(i+1))+'.png',animations:'disabled'});}const modalComplete=(!maxScroll||Math.abs((modalActual.at(-1)??0)-maxScroll)<=2)&&modalActual.every((y,i)=>y>(modalActual[i-1]??0)&&y-(modalActual[i-1]??0)<=usable+2);
     if(name==='load-equipment'){
      const picker=frame.locator('#equipmentPicker');assert.ok(await picker.locator('.ev-equipment-result').count()<=12);
      const next=picker.getByRole('button',{name:'Siguiente',exact:true});if(await next.count()&&await next.isEnabled()){await next.click();assert.match(await picker.getByRole('status').textContent(),/página 2 de/);await frame.locator('#equipmentSearch').fill('QA-no-existe-123456');assert.equal(await picker.locator('.ev-equipment-result').count(),0);await frame.locator('#equipmentSearch').fill('');assert.match(await picker.getByRole('status').textContent(),/página 1 de/);}
     }
-    modalCoverage.push({name,width,height,...d});
+    modalCoverage.push({name,width,height,...d,initialScroll,usable,captured:modalActual,complete:modalComplete});
     await frame.locator('#dialog').getByRole('button',{name:'Cerrar ventana',exact:true}).click();assert.equal(await frame.locator('#dialog[open]').count(),0);
    }
   }
@@ -268,7 +269,8 @@ try{
 
  assert.deepEqual(errors,[]);console.log('PASS Chromium: approval, print dispatch, real HTML download, persisted report and company backup; simulated API only');
 
- const captureCommercial=async(p,name)=>{if(!process.env.EV_VISUAL_EVIDENCE)return;const old=p.viewportSize();for(const [width,height] of [[1366,768],[390,844]]){await p.setViewportSize({width,height});await p.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/'+width+'x'+height+'-commercial-'+name+'.png',animations:'disabled',fullPage:true});}if(old)await p.setViewportSize(old);};
+ const commercialVisual=[];
+ const captureCommercial=async(p,name)=>{if(!process.env.EV_VISUAL_EVIDENCE)return;const old=p.viewportSize();try{for(const [width,height] of [[1366,768],[390,844]]){await p.setViewportSize({width,height});const scope=p.getByTestId('commercial-visual-scope');await scope.waitFor();const geometry=await scope.evaluate(el=>{const s=getComputedStyle(el);return {padding:parseFloat(s.paddingLeft),theme:s.getPropertyValue('--ev-ink').trim(),viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,scopeWidth:el.getBoundingClientRect().width}});assert.equal(geometry.padding,width>=640?20:16,JSON.stringify({name,geometry}));assert.equal(geometry.theme,'#18323a',JSON.stringify({name,geometry}));commercialVisual.push({name,width,height,...geometry,horizontalOverflow:geometry.documentWidth>width+2});await p.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/'+width+'x'+height+'-commercial-'+name+'.png',animations:'disabled',fullPage:true});}}finally{if(old)await p.setViewportSize(old);}};
  // Run the actual commercial component against isolated fixtures. Verify every
  // posted body in the same browser used for the engineering tests.
  const commercial=await context.newPage();commercial.on('dialog',d=>d.accept());
@@ -376,6 +378,7 @@ try{
  await docPage.getByRole('button',{name:'Imprimir / guardar acta como PDF',exact:true}).click();await evidence('commercial-delivery',await docPage.evaluate(()=>window.__qaPrinted));
  delivered=true;await docPage.reload();await docPage.getByRole('button',{name:'Entrega y garantía',exact:true}).click();await docPage.getByRole('button',{name:'Imprimir / guardar garantía como PDF',exact:true}).waitFor();await captureCommercial(docPage,'warranty');await interceptPrint();
  await docPage.getByRole('button',{name:'Imprimir / guardar garantía como PDF',exact:true}).click();await evidence('commercial-warranty',await docPage.evaluate(()=>window.__qaPrinted));
+ if(process.env.EV_VISUAL_EVIDENCE)await writeFile(process.env.EV_VISUAL_EVIDENCE+'/commercial-visual-coverage.json',JSON.stringify(commercialVisual,null,2));
  console.log('PASS real commercial document rendering: 60-line contract and offer, delivery, warranty; PDF evidence requires visual review');
  await rendered.close();await docPage.close();
 

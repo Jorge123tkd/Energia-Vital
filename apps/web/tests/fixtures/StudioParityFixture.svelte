@@ -15,11 +15,13 @@
  const projects=[{id:'p1',name:'Proyecto QA'},{id:'p2',name:'Otro proyecto QA'}];
 </script>
 {#snippet business(section:string)}<p data-testid="business-section">{section}</p>{/snippet}
+{#if mode}<section class="ev-studio-business min-h-screen p-4 sm:p-5" data-testid="commercial-visual-scope">
 {#if mode==='document-contract'}<ServiceContract {token} quoteId="q1" initiallyOpen={true}/>
 {:else if mode==='document-delivery'}<ServiceDelivery {token} quoteId="q1"/>
 {:else if mode==='document-offer'}<button onclick={()=>{const url=URL.createObjectURL(new Blob([commercialQuoteHtml(qaQuote,true)],{type:'text/html'}));const a=document.createElement('a');a.href=url;a.download='offer-qa.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}}>Oferta QA</button>
 {:else if mode==='residential'}<StudioResidential {token} projectId="p1"/>
-{:else if mode}<StudioCommercialActions {token} {mode} project="p1" {projects} onSaved={async()=>{}}/>
+{:else}<StudioCommercialActions {token} {mode} project="p1" {projects} onSaved={async()=>{}}/>
+{/if}</section>
 {:else if closed}<p>{closed}</p>{:else}
 <StudioEngineeringFrame {token} {business} account={{email:'qa@example.invalid',role:'admin'}} onExit={()=>closed='exit'} onLogout={async()=>{closed='logout'}}/>
 {/if}
