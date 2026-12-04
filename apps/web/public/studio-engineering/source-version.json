@@ -2,7 +2,7 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "1b3a84cec2bf58a456d0e07dc98d30cb4bd01f13",
+    "app.js": "5dcdf95ec43a47f7ba62f13c1b00705aa14d795a",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "6c14569a96d0610f1605ee769691f5a4bf1b5068",
@@ -18,6 +18,6 @@
     "appCommit": "05442ab255a807a4934c02acedf533454d4b5e26",
     "scope": "Expedientes universales, contratos y selección múltiple con eliminación confirmada de proyectos y expediente completo; portado de Windows pendiente",
     "visualAuditCommit": "59d85968e67fb9c6cba2f94227b0e357d68d1e62",
-    "visualAuditScope": "Fases 01–09, corrección de tablas y evidencias PDF; aprobación integral pendiente."
+    "visualAuditScope": "Fases 01–10: RFQ y cobertura de formularios; revisión integral pendiente."
   }
 }

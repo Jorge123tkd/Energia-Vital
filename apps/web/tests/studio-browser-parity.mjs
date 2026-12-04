@@ -33,18 +33,55 @@ try{
  if(process.env.EV_VISUAL_EVIDENCE){
   const dir=process.env.EV_VISUAL_EVIDENCE;await mkdir(dir,{recursive:true});
   const routes=await frame.evaluate(()=>({main:MAIN.map(x=>x[0]),sub:SUB.map(x=>x[0]),project:state.projects[0].id}));
-  const original=page.viewportSize();
+  const original=page.viewportSize();const scrollCoverage=[];const modalCoverage=[];
+  const captureView=async(name,width)=>{
+   const root=await frame.evaluate(()=>{window.scrollTo(0,0);const e=document.scrollingElement;return {height:e.scrollHeight,viewport:e.clientHeight}});
+   await page.screenshot({path:dir+'/'+name+'.png',animations:'disabled'});
+   if(![1366,390].includes(width))return;
+   const max=Math.max(0,root.height-root.viewport),step=Math.max(100,Math.floor(root.viewport*.8)),positions=[];
+   for(let y=step;y<max;y+=step)positions.push(y);if(max)positions.push(max);
+   const chosen=positions.length<=8?positions:[...positions.slice(0,7),max];
+   const actual=[];for(let i=0;i<chosen.length;i++){const at=await frame.evaluate(y=>{window.scrollTo(0,y);return window.scrollY},chosen[i]);actual.push(at);await page.screenshot({path:dir+'/'+name+'-scroll-'+(i+1)+'.png',animations:'disabled'});}
+   scrollCoverage.push({name,...root,planned:positions.length,captured:actual,complete:chosen.length===positions.length});await frame.evaluate(()=>window.scrollTo(0,0));
+  };
   for(const [width,height] of [[1920,1080],[1366,768],[768,1024],[390,844]]){
    await page.setViewportSize({width,height});
    for(const [kind,keys] of [['main',routes.main],['sub',routes.sub]])for(const key of keys){
     await frame.evaluate(({kind,key,project})=>kind==='main'?nav(key):openProject(project,key),{kind,key,project:routes.project});
-    await page.screenshot({path:dir+'/'+width+'x'+height+'-'+kind+'-'+key+'.png',animations:'disabled'});
+    await captureView(width+'x'+height+'-'+kind+'-'+key,width);
    }
    await frame.evaluate(()=>showCompany(state.companies[0].id));
-   await page.screenshot({path:dir+'/'+width+'x'+height+'-company-detail.png',animations:'disabled'});
+   await captureView(width+'x'+height+'-company-detail',width);
   }
+  const cases=['dossier','project','project-edit','library-material','load-equipment','survey-source','gallery','supplier','template','encrypted-backup'];
+  for(const [width,height] of [[1366,768],[390,844]]){
+   await page.setViewportSize({width,height});
+   for(const name of cases){
+    await frame.evaluate(name=>{const p=state.projects[0];
+     if(name==='dossier'){nav('companies');companyDialog()}
+     else if(name==='project'){nav('projects');projectDialog(p.companyId)}
+     else if(name==='project-edit'){openProject(p.id,'overview');editProject(p.id)}
+     else if(name==='library-material'){nav('library');libDialog()}
+     else if(name==='load-equipment'){openProject(p.id,'loads');addEquipmentDialog()}
+     else if(name==='survey-source'){openProject(p.id,'survey');dataSourcesDialog(false,true)}
+     else if(name==='gallery'){openProject(p.id,'originals');imageDialog(false)}
+     else if(name==='supplier'){openProject(p.id,'export');supplierDialog()}
+     else if(name==='template'){nav('templates');templateDialog()}
+     else if(name==='encrypted-backup'){nav('backups');backupPasswordDialog()}
+    },name);
+    await frame.locator('#dialog[open]').waitFor();
+    const d=await frame.locator('#dialog').evaluate(el=>{const r=el.getBoundingClientRect();return {width:r.width,height:r.height,x:r.x,y:r.y,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,title:el.querySelector('h2')?.textContent,viewportWidth:innerWidth,viewportHeight:innerHeight}});
+    assert.ok(d.width>0&&d.height>0&&d.x>=-2&&d.x+d.width<=d.viewportWidth+2,JSON.stringify({name,d}));
+    await page.screenshot({path:dir+'/'+width+'x'+height+'-modal-'+name+'.png',animations:'disabled'});
+    if(d.scrollHeight>d.clientHeight+2){await frame.locator('#dialog').evaluate(el=>el.scrollTop=el.scrollHeight);await page.screenshot({path:dir+'/'+width+'x'+height+'-modal-'+name+'-end.png',animations:'disabled'});}
+    modalCoverage.push({name,width,height,...d});
+    await frame.locator('#dialog').getByRole('button',{name:'Cerrar ventana',exact:true}).click();assert.equal(await frame.locator('#dialog[open]').count(),0);
+   }
+  }
+  await writeFile(dir+'/visual-coverage.json',JSON.stringify({scrollCoverage,modalCoverage,notes:'Automatic captures only. complete=false identifies gaps, and additional states still need visual inspection.'},null,2));
   if(original)await page.setViewportSize(original);
-  console.log('EVIDENCE: 92 captures requested; human visual review required.');
+  console.log('EVIDENCE: 92 initial views, scroll samples and 20 modal instances; inspect coverage JSON; no automatic approval.');
+
  }
  // All commercial navigation destinations reach the real authenticated parent.
  for(const section of ['team','catalog','backup','inventory','finance','publication']){
