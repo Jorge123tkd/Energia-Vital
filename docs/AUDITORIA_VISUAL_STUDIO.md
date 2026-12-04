@@ -33,3 +33,6 @@ Inspección directa de las 23 vistas en las hojas de contacto de 1366×768 y 390
 
 ## Fase 06A · Módulos comerciales
 Estilos compartidos acotados a Studio, identidad visible, cabeceras y controles coherentes, ajustes de vista de informes. Sin cambios en permisos ni transacciones. Pendiente de validación y evidencia visual de los módulos reales.
+
+## Fase 06B · Documentos comerciales
+Oferta, contrato, acta y garantía comparten una cabecera corporativa, logo existente, estilos de impresión A4 y pie de página. Se conservan las plantillas de ingeniería/RFQ y los documentos históricos. Pendiente de generar PDF y revisar cada página; sin cambios en acuerdos, cifras, firma ni datos.
