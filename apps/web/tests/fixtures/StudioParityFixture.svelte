@@ -5,17 +5,20 @@
  import StudioResidential from '../../src/components/StudioResidential.svelte';
  import StudioCommercialActions from '../../src/components/StudioCommercialActions.svelte';
  import StudioEngineeringFrame from '../../src/components/StudioEngineeringFrame.svelte';
+ import StudioEntrance from '../../src/components/StudioEntrance.svelte';
  import {ADMIN_TOKEN_KEY} from '../../src/lib/api';
  const token='qa-fixture-no-real-credentials';
  sessionStorage.setItem(ADMIN_TOKEN_KEY,token);
  let closed=$state('');
- const mode=new URLSearchParams(location.search).get('commercial');
+ const params=new URLSearchParams(location.search);
+ const mode=params.get('commercial');const entrance=params.has('entrance');
  const qaItems=Array.from({length:60},(_,i)=>({description:'Material y servicio QA '+(i+1)+' · referencia técnica de prueba',quantity:2,unit_price_usd_cents:1000,line_total_usd_cents:2000}));
  const qaQuote={id:'q1',request_id:'r1',title:'Instalación QA',version_no:1,total_cents:120000,subtotal_cents:120000,taxes_cents:0,freight_cents:0,discount_cents:0,items:qaItems};
  const projects=[{id:'p1',name:'Proyecto QA'},{id:'p2',name:'Otro proyecto QA'}];
 </script>
 {#snippet business(section:string)}<p data-testid="business-section">{section}</p>{/snippet}
-{#if mode}<section class="ev-studio-business min-h-screen p-4 sm:p-5" data-testid="commercial-visual-scope">
+{#if entrance}<StudioEntrance {token} desktopSection={params.get('section')||''} desktopProject={params.get('project')||''} onExit={()=>closed='exit'} onLogout={async()=>{closed='logout'}}/>
+{:else if mode}<section class="ev-studio-business min-h-screen p-4 sm:p-5" data-testid="commercial-visual-scope">
 {#if mode==='document-contract'}<ServiceContract {token} quoteId="q1" initiallyOpen={true}/>
 {:else if mode==='document-delivery'}<ServiceDelivery {token} quoteId="q1"/>
 {:else if mode==='document-offer'}<button onclick={()=>{const url=URL.createObjectURL(new Blob([commercialQuoteHtml(qaQuote,true)],{type:'text/html'}));const a=document.createElement('a');a.href=url;a.download='offer-qa.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}}>Oferta QA</button>

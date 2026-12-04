@@ -382,5 +382,29 @@ try{
  console.log('PASS real commercial document rendering: 60-line contract and offer, delivery, warranty; PDF evidence requires visual review');
  await rendered.close();await docPage.close();
 
+ // Full StudioEntrance; intercept all requests using fictional accounts.
+ const entrancePage=await context.newPage();let identity='worker',catalogState='success',sessionDenied=false;let entranceCalls=[];
+ await entrancePage.route('**/api/**',async route=>{
+  const req=route.request(),u=new URL(req.url()),path=u.pathname;entranceCalls.push({method:req.method(),path});
+  const reply=(json,status=200)=>route.fulfill({status,json});
+  if(req.method()!=='GET')return reply({error:'Escritura no autorizada en QA'},405);
+  if(path.endsWith('/studio/v1/me'))return sessionDenied?reply({error:'Acceso denegado QA'},403):reply({user:{email:'personal@example.invalid',role:identity}});
+  if(path.endsWith('/studio/v1/projects'))return reply({projects:[{id:'assigned-qa',name:'Expediente asignado QA'}],next:null});
+  if(path.endsWith('/studio/v1/catalog'))return catalogState==='error'?reply({error:'Catálogo temporalmente no disponible QA'},503):reply({products:catalogState==='empty'?[]:[{id:'catalog-qa',name:'Panel QA visible',brand:'QA',model:'PV',publishedStock:2}],hasMore:false});
+  return reply({error:'Ruta no simulada QA'},404);
+ });
+ const enter=section=>entrancePage.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?entrance=1'+(section?'&section='+section:''));
+ const captureEntrance=async name=>{if(!process.env.EV_VISUAL_EVIDENCE)return;const old=entrancePage.viewportSize();try{for(const [width,height] of [[1366,768],[390,844]]){await entrancePage.setViewportSize({width,height});await entrancePage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/'+width+'x'+height+'-entrance-'+name+'.png',animations:'disabled',fullPage:true});}}finally{if(old)await entrancePage.setViewportSize(old);}};
+ await enter('inventory');await entrancePage.getByText('Acceso de administrador requerido.',{exact:true}).waitFor();
+ assert.deepEqual(entranceCalls.map(c=>c.path),['/api/studio/v1/me']);assert.equal(await entrancePage.locator('iframe').count(),0);await captureEntrance('worker-denied');
+ entranceCalls=[];await enter('');await entrancePage.getByText('Expediente asignado QA',{exact:true}).waitFor();await entrancePage.getByText('Panel QA visible',{exact:true}).waitFor();
+ assert.equal(await entrancePage.locator('iframe').count(),0);assert.equal(await entrancePage.getByRole('button',{name:'Vincular expediente',exact:true}).count(),0);assert.ok(entranceCalls.every(c=>['/api/studio/v1/me','/api/studio/v1/projects','/api/studio/v1/catalog'].includes(c.path)));await captureEntrance('worker-assigned');
+ identity='admin';entranceCalls=[];await enter('catalog');await entrancePage.getByText('Panel QA visible',{exact:true}).waitFor();await captureEntrance('admin-catalog');
+ catalogState='error';await entrancePage.getByRole('button',{name:'Buscar',exact:true}).click();await entrancePage.getByText('Catálogo temporalmente no disponible QA',{exact:true}).waitFor();assert.equal(await entrancePage.getByText('Panel QA visible',{exact:true}).count(),0);await captureEntrance('catalog-error');
+ catalogState='empty';await entrancePage.getByRole('button',{name:'Buscar',exact:true}).click();await entrancePage.getByText('No hay productos activos publicados en el catálogo de Bonaire.',{exact:true}).waitFor();await captureEntrance('catalog-empty');
+ sessionDenied=true;entranceCalls=[];await enter('finance');await entrancePage.getByText('Tu cuenta no tiene acceso a Studio.',{exact:true}).waitFor();assert.deepEqual(entranceCalls.map(c=>c.path),['/api/studio/v1/me']);await captureEntrance('session-denied');
+ await entrancePage.close();console.log('PASS StudioEntrance real: worker limited to assigned projects, hosted admin module denied before queries, catalogue error clears stale products, empty and session denied states');
+
+
 }finally{await browser.close()}
 
