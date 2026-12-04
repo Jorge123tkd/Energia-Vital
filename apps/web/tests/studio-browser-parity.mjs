@@ -56,7 +56,7 @@ try{
  const brandedDocuments=await frame.evaluate(()=>{
   const c=state.companies[0],p=state.projects[0];
   const cfg=reportConfig(p);cfg.sections=['summary'];cfg.scenarios=['active'];
-  return [companyExportSummaryHTML(c,[p]),clientPage('Solicitud técnica de cotización','<section><h2>Materiales QA</h2></section>',false),reportHTML(p,cfg),clientPage('Identidad larga','<section>QA</section>',false,'',{name:'Bonaire Energía Vital · '+ 'Nombre empresarial muy largo '.repeat(3),division:'División de ingeniería y proyectos',footer:'Bonaire'})];
+  return [companyExportSummaryHTML(c,[p]),supplierPrintable(p,p.sites,{code:'RFQ-QA',recipient:'Proveedor ficticio QA',group:false}),reportHTML(p,cfg),clientPage('Identidad larga','<section>QA</section>',false,'',{name:'Bonaire Energía Vital · '+ 'Nombre empresarial muy largo '.repeat(3),division:'División de ingeniería y proyectos',footer:'Bonaire'})];
  });
  const corporatePage=await context.newPage();
  await corporatePage.route('**/*',r=>r.abort());
@@ -318,6 +318,8 @@ try{
   await rendered.setViewportSize({width:794,height:1123});await rendered.emulateMedia({media:'print'});await rendered.setContent(html);
   const geometry=await rendered.locator('.ev-doc-header').evaluate(h=>{const logo=h.querySelector('.ev-doc-logo').getBoundingClientRect(),r=h.getBoundingClientRect();return {logo:logo.width,inside:logo.left>=r.left&&logo.right<=r.right}});
   assert.ok(geometry.inside&&geometry.logo>=40&&geometry.logo<=50,JSON.stringify(geometry));
+  if(name==='commercial-offer'){const gaps=await rendered.locator('dl.terms dt').evaluateAll(nodes=>nodes.map(el=>{const range=document.createRange();range.selectNodeContents(el);return el.nextElementSibling.getBoundingClientRect().left-range.getBoundingClientRect().right}));assert.ok(gaps.length===7&&gaps.every(g=>g>=5),JSON.stringify(gaps));}
+  if(name==='commercial-contract'||name==='commercial-offer')assert.equal(await rendered.locator('tbody tr').count(),60);
   const bytes=await rendered.pdf({printBackground:true,preferCSSPageSize:true});assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert.ok(bytes.length>1000);
   if(process.env.EV_VISUAL_EVIDENCE)await writeFile(process.env.EV_VISUAL_EVIDENCE+'/'+name+'.pdf',bytes);
  };
