@@ -155,3 +155,93 @@ input,select,textarea{scroll-margin-top:110px}button.open{border-color:var(--lin
  .ev-record-card .open{min-height:44px}
  .ev-home-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Auditoría visual EV · Fases 03–05. Componentes comunes y centro de entrega. */
+@media screen {
+ .grid.projectgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));align-items:stretch}
+ .ev-record-card .chip{align-self:flex-start}
+ .pagehead{padding:16px 18px;background:var(--white);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:14px}
+ .pagehead>div:first-child{flex:1 1 260px;min-width:0}
+ .pagehead h1{overflow-wrap:anywhere}
+ .pagehead .actions{max-width:100%}
+ .panel>h2{font-size:18px;line-height:1.35;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:14px}
+ .panel>p,.panel>details,.panel>.notice,.panel>.warn{margin-bottom:12px}
+ .panel>.fields+.fields,.panel>.fields+.actions,.panel>.scroll+.actions{margin-top:12px}
+ .panel .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:start}
+ .field{min-width:0}
+ .field input,.field select,.field textarea{max-width:100%;min-width:0}
+ .panel .check{line-height:1.5}
+ .panel .check input{flex:none}
+ .scroll{max-width:100%;overflow:auto;overscroll-behavior-x:contain}
+ .scroll table{min-width:100%}
+ .scroll th{position:static}
+ .scroll td input:not([type=checkbox]):not([type=range]){min-width:90px}
+ .scroll td:first-child input:not([type=number]){min-width:150px}
+ .ev-section-links{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#f8fbfa;margin-bottom:16px}
+ .ev-section-links>strong{font-size:12px;color:var(--muted);padding:0 4px}
+ .ev-section-links button{font-size:12px;padding:7px 9px;white-space:normal;text-align:left}
+ .ev-section-target{scroll-margin-top:130px}
+ .ev-section-target:focus{outline:2px solid var(--accent);outline-offset:3px}
+ .ev-dialog-heading{display:flex;align-items:start;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:16px}
+ .ev-dialog-heading h2{margin:0;overflow-wrap:anywhere;min-width:0}
+ .ev-dialog-footer{border-top:1px solid var(--line);padding-top:14px;justify-content:flex-end}
+ #dialog form>.fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ev-library-tabs{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--white)}
+ .ev-doc-tabs{background:var(--white);padding:12px;border:1px solid var(--line);border-radius:12px}
+ .ev-doc-tabs button{font-size:13px;text-align:left}
+ .ev-gallery-grid .tile{display:flex;flex-direction:column;gap:10px}
+ .ev-gallery-grid .asset{width:100%;height:200px;object-fit:contain;background:var(--bg);border-radius:8px}
+ .ev-gallery-grid .tile h3{overflow-wrap:anywhere}
+ .ev-private-notice{border-left:4px solid #b78a36}
+ .ev-delivery-hero{display:block}
+ .ev-delivery-hero h1{margin-bottom:9px;overflow-wrap:anywhere}
+ .ev-delivery-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px;margin-top:18px}
+ .ev-delivery-meta>div{padding:10px 12px;background:#ffffff17;border:1px solid #ffffff30;border-radius:10px;min-width:0;overflow-wrap:anywhere}
+ .ev-delivery-meta small{display:block;margin-bottom:3px}
+ .ev-delivery-meta strong{font-size:16px;display:block}
+ .ev-delivery-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:18px}
+ .ev-delivery-steps button{display:flex;gap:10px;align-items:center;text-align:left;min-width:0;white-space:normal;background:white;color:var(--ink);border:1px solid var(--line);border-radius:12px;min-height:58px}
+ .ev-delivery-steps button b{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:var(--dark);color:white}
+ .ev-delivery-steps button span{font-size:13px;line-height:1.35}
+ .ev-delivery-profiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:12px 0}
+ .ev-delivery-profile{border:1px solid var(--line);border-radius:12px;padding:14px;background:#f9fbfa;display:flex;flex-direction:column;gap:8px;min-width:0}
+ .ev-delivery-profile p{font-size:13px;color:var(--muted);flex:1}
+ .ev-delivery-profile button{white-space:normal;text-align:left}
+ .ev-delivery-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:9px;margin:14px 0}
+ .ev-delivery-options label{display:flex;gap:10px;align-items:flex-start;padding:12px;background:#f9fbfa;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+ .ev-delivery-options label:has(input:checked){border-color:#8bbfaf;background:#edf8f3}
+ .ev-delivery-options small{display:block;margin-top:3px}
+ .ev-delivery-review{display:flex;gap:10px;align-items:flex-start;padding:14px;border:1px solid #a9c9bf;border-radius:10px;background:#edf7f3;margin:14px 0}
+ .ev-delivery-review input{flex:none;margin-top:3px}
+ .ev-delivery-output{display:flex;flex-wrap:wrap;gap:8px}
+ .ev-delivery-history{padding:12px 0;border-bottom:1px solid var(--line)}
+}
+@media screen and (max-width:850px){
+ .ev-section-target{scroll-margin-top:20px}
+ .ev-delivery-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media screen and (max-width:480px){
+ #top{gap:6px;padding:8px 10px}
+ #top>.row{gap:6px}
+ #top .session-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;padding-top:6px;align-items:center}
+ #top .session-account{max-width:100%;overflow-wrap:anywhere}
+ #top .session-tools button{font-size:11px;padding:6px;min-height:36px;white-space:normal}
+ #top .session-account small{font-size:9px}
+ #top .session-account strong{font-size:11px}
+ #top .field{flex:1 1 100%;display:flex;flex-direction:row;align-items:center;gap:6px}
+ #top .field select{flex:1;width:auto;min-width:0;max-width:70%}
+ #top #saveStatus{font-size:11px;line-height:1.2}
+ #top .save-controls{gap:5px}
+ #top .save-controls button,#top .autosave-check{min-height:36px;padding:5px 7px}
+ .pagehead{padding:12px;margin-bottom:14px}
+ .pagehead .actions{width:100%;gap:6px}
+ .pagehead .actions button{white-space:normal}
+ .panel .fields{grid-template-columns:1fr}
+ #dialog form>.fields{grid-template-columns:1fr}
+ .ev-section-links{gap:5px;padding:8px}
+ .ev-section-links>strong{flex-basis:100%}
+ .ev-delivery-meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ev-delivery-steps button{gap:6px;padding:8px;min-height:52px}
+ .ev-delivery-steps button span{font-size:12px}
+ .ev-delivery-output button{flex:1 1 145px;white-space:normal}
+}
