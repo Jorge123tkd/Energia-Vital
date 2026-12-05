@@ -6,6 +6,7 @@
  import StudioCommercialActions from '../../src/components/StudioCommercialActions.svelte';
  import StudioEngineeringFrame from '../../src/components/StudioEngineeringFrame.svelte';
  import StudioEntrance from '../../src/components/StudioEntrance.svelte';
+ import StudioOperations from '../../src/components/StudioOperations.svelte';
  import {ADMIN_TOKEN_KEY} from '../../src/lib/api';
  const token='qa-fixture-no-real-credentials';
  sessionStorage.setItem(ADMIN_TOKEN_KEY,token);
@@ -19,7 +20,8 @@
 {#snippet business(section:string)}<p data-testid="business-section">{section}</p>{/snippet}
 {#if entrance}<StudioEntrance {token} desktopSection={params.get('section')||''} desktopProject={params.get('project')||''} onExit={()=>closed='exit'} onLogout={async()=>{closed='logout'}}/>
 {:else if mode}<section class="ev-studio-business min-h-screen p-4 sm:p-5" data-testid="commercial-visual-scope">
-{#if mode==='document-contract'}<ServiceContract {token} quoteId="q1" initiallyOpen={true}/>
+{#if mode==='operations'}<StudioOperations {token} {projects}/>
+{:else if mode==='document-contract'}<ServiceContract {token} quoteId="q1" initiallyOpen={true}/>
 {:else if mode==='document-delivery'}<ServiceDelivery {token} quoteId="q1"/>
 {:else if mode==='document-offer'}<button onclick={()=>{const url=URL.createObjectURL(new Blob([commercialQuoteHtml(qaQuote,true)],{type:'text/html'}));const a=document.createElement('a');a.href=url;a.download='offer-qa.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}}>Oferta QA</button>
 {:else if mode==='residential'}<StudioResidential {token} projectId="p1"/>

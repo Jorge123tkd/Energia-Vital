@@ -30,9 +30,9 @@
     else{data=await query('/api/warehouse/procurement/shortages/'+encodeURIComponent(project)+after);key='requirements'}
    }else return;
    if(run!==generation)return;
-   if(key){const page=Array.isArray(data[key])?data[key]:[];rows=more?[...rows,...page]:page;cursor=data.next==null?null:String(data.next)}
+   if(key){if(!Array.isArray(data[key]))throw Error('Respuesta incompleta del servidor.');const page=data[key],next=data.next==null?null:String(data.next);if(more&&next&&next===cursor)throw Error('Paginación inválida. Reintenta la consulta.');rows=more?[...rows,...page]:page;cursor=next;}
    loaded=true;
-  }catch(e){if(run===generation){if(!more){rows=[];receipt=null;cursor=null;}error=(e as Error&{status?:number}).status===503?((e as Error).message||'Función aún no habilitada en el servidor.')+' · No se han modificado existencias ni datos financieros.':(e as Error).message||'No se pudo consultar.'}}
+  }catch(e){if(run===generation){if(!more||[401,403].includes((e as Error&{status?:number}).status||0)){rows=[];receipt=null;cursor=null;loaded=false;reviewSeq=null;reviewRevision=null;central=null;merged='';}error=(e as Error&{status?:number}).status===503?((e as Error).message||'Función aún no habilitada en el servidor.')+' · No se han modificado existencias ni datos financieros.':(e as Error).message||'No se pudo consultar.'}}
   finally{if(run===generation)busy=false}
  }
  async function inspect(r:any){
@@ -87,7 +87,7 @@
  {/if}
  {#if error}<p role="alert" class="rounded-lg bg-amber-50 text-amber-900 border border-amber-200 p-3 text-sm">{error}</p>{/if}
  {#if busy}<p role="status" class="text-sm text-slate-500">Consultando servidor central…</p>{/if}
- {#if loaded&&!rows.length&&!receipt&&!busy}<p class="text-sm text-slate-500">No hay registros disponibles.</p>{/if}
+ {#if loaded&&!rows.length&&!receipt&&!busy&&!error}<p class="text-sm text-slate-500">No hay registros disponibles.</p>{/if}
  {#each rows as r}
    <article class="border rounded-xl p-3 space-y-1 text-sm break-words">
    {#if mode==='inventory'}<p class="font-bold">{r.name}</p><p>Físico: {qty(r.on_hand_milli)} {r.unit} · Libre: {qty(r.available_milli)} · Reservado: {qty(r.reserved_milli)} · Entregado: {qty(r.issued_milli)}</p>

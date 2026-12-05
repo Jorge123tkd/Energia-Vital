@@ -411,6 +411,46 @@ try{
  sessionDenied=true;entranceCalls=[];await enter('finance');await entrancePage.getByText('Tu cuenta no tiene acceso a Studio.',{exact:true}).waitFor();assert.deepEqual(entranceCalls.map(c=>c.path),['/api/studio/v1/me']);await captureEntrance('session-denied');
  await entrancePage.close();console.log('PASS StudioEntrance real: worker limited to assigned projects, hosted admin module denied before queries, catalogue error clears stale products, empty and session denied states');
 
+ // Full business operation views, with isolated read fixtures and no production writes.
+ const modules=await context.newPage();let moreState='error',proposalState='success',tariffState='success';const modulePosts=[];
+ await modules.route('**/api/**',async route=>{
+  const req=route.request(),u=new URL(req.url()),path=u.pathname;
+  const reply=(json,status=200)=>route.fulfill({status,json});
+  if(req.method()==='POST'){modulePosts.push({path,body:req.postDataJSON()});if(path==='/api/studio/v1/publication-proposals'){proposalState='error';return reply({ok:true})}return reply({error:'Escritura no autorizada en QA'},405);}
+  if(path==='/api/warehouse/items'){
+   if(u.searchParams.has('after'))return moreState==='error'?reply({error:'Paginación temporal QA'},503):moreState==='denied'?reply({error:'Permiso retirado QA'},403):reply({items:[{id:'item2',name:'Batería QA',unit:'unit',on_hand_milli:1000}],next:'tail'});
+   return reply({items:[{id:'item1',name:'Panel inventariado QA',unit:'unit',on_hand_milli:2000}],next:'page2'});
+  }
+  if(path==='/api/warehouse/procurement/suppliers')return reply({suppliers:[{id:'supplier1',name:'Proveedor completo QA',country:'China',active:1}],next:null});
+  if(path==='/api/warehouse/procurement/orders')return reply({orders:[{id:'order1',reference:'Pedido completo QA',supplier_name:'Proveedor QA',status:'ordered',incoterm:'FOB',total_minor:15000,currency:'USD'}],next:null});
+  if(path==='/api/warehouse/catalog')return reply({products:[],next:null});
+  if(path==='/api/warehouse/procurement/shortages/p1')return reply({requirements:[],next:null});
+  if(path==='/api/business-finance/projects/p1')return reply({receivable:null,obligations:[],uninvoicedCommitments:[]});
+  if(path==='/api/quotes/tariffs/manage')return tariffState==='error'?reply({error:'Tarifario no disponible QA'},503):reply({tariffs:tariffState==='empty'?[]:[{code:'qa_tariff',revision:1,name:'Tarifa completa QA',unit:'unit',sale_cents:500,cost_cents:300,active:1}],next:null});
+  if(path==='/api/quotes/tariffs/manage/services')return reply({services:[],next:null});
+  if(path==='/api/studio/v1/publication-proposals')return proposalState==='error'?reply({error:'Listado no disponible QA'},503):reply({proposals:[],next:null});
+  return reply({error:'Ruta no simulada QA'},404);
+ });
+ await modules.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?commercial=operations');
+ const tab=name=>modules.getByRole('button',{name,exact:true}).click();
+ await modules.getByText('Panel inventariado QA',{exact:true}).waitFor();await captureCommercial(modules,'full-inventory');
+ await tab('Cargar más');await modules.getByText('Paginación temporal QA',{exact:false}).waitFor();assert.ok(await modules.getByRole('button',{name:'Cargar más',exact:true}).isEnabled());await captureCommercial(modules,'inventory-page-error');
+ moreState='success';await tab('Cargar más');await modules.getByText('Batería QA',{exact:true}).waitFor();assert.equal(await modules.getByText('Panel inventariado QA',{exact:true}).count(),1);
+ moreState='denied';await tab('Cargar más');await modules.getByText('Permiso retirado QA',{exact:true}).waitFor();assert.equal(await modules.getByText('Panel inventariado QA',{exact:true}).count(),0);assert.equal(await modules.getByText('Batería QA',{exact:true}).count(),0);await captureCommercial(modules,'inventory-revoked');
+ await tab('Proveedores');await modules.getByText('Proveedor completo QA',{exact:true}).waitFor();await captureCommercial(modules,'full-suppliers');await tab('Registrar proveedor');await modules.getByRole('textbox',{name:'País',exact:true}).waitFor();await captureCommercial(modules,'supplier-form');
+ await tab('Compras');await modules.getByText('Pedido completo QA · Proveedor QA',{exact:true}).waitFor();await captureCommercial(modules,'full-orders');
+ await tab('Catálogo Bonaire');await modules.getByText('No hay registros disponibles.',{exact:true}).waitFor();await captureCommercial(modules,'warehouse-catalog-empty');
+ await tab('Faltantes');await modules.getByLabel('Proyecto',{exact:true}).selectOption('p1');await modules.getByText('No hay registros disponibles.',{exact:true}).waitFor();await captureCommercial(modules,'shortages-empty');
+ await tab('Economía');await modules.getByLabel('Proyecto',{exact:true}).selectOption('p1');await modules.getByText('No consta contrato aceptado.',{exact:true}).waitFor();await captureCommercial(modules,'full-finance');
+ await tab('Tarifas y precios');await modules.getByText('Tarifa completa QA · unit',{exact:true}).waitFor();await captureCommercial(modules,'full-tariffs');await tab('Nueva tarifa');await modules.getByLabel('Código único',{exact:true}).waitFor();await captureCommercial(modules,'tariff-form');await tab('Cancelar');
+ tariffState='error';await tab('Actualizar');await modules.getByText('Tarifario no disponible QA',{exact:true}).waitFor();assert.equal(await modules.getByText('Tarifa completa QA · unit',{exact:true}).count(),0);await captureCommercial(modules,'tariff-error');
+ tariffState='empty';await tab('Actualizar');await modules.getByText('No hay tarifas definidas.',{exact:false}).waitFor();await captureCommercial(modules,'tariff-empty');
+ await tab('Publicaciones');await modules.getByText('No hay sugerencias registradas.',{exact:true}).waitFor();await captureCommercial(modules,'publication-empty');
+ await modules.getByLabel('Proyecto',{exact:true}).selectOption('p1');await modules.getByLabel('Tipo',{exact:true}).selectOption('gallery');await modules.getByLabel('Título',{exact:true}).fill('Galería ficticia QA');await modules.getByLabel('Referencia del consentimiento documentado',{exact:true}).fill('Consentimiento ficticio QA');await captureCommercial(modules,'publication-form');
+ await tab('Guardar sugerencia interna');await modules.getByText('Sugerencia guardada para revisión interna. No se ha publicado nada.',{exact:true}).waitFor();await modules.getByText('Registro confirmado; no se pudo actualizar el listado.',{exact:false}).waitFor();assert.equal(modulePosts.length,1);await captureCommercial(modules,'publication-confirmed-refresh-error');
+ await modules.close();if(process.env.EV_VISUAL_EVIDENCE)await writeFile(process.env.EV_VISUAL_EVIDENCE+'/commercial-visual-coverage.json',JSON.stringify(commercialVisual,null,2));
+ console.log('PASS full commercial modules: stock pagination retry and denied, suppliers, orders, catalogue, shortages, finance, tariffs, publication confirmation separated from refresh');
+
 
 }finally{await browser.close()}
 

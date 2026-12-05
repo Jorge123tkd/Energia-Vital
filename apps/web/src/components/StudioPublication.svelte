@@ -5,20 +5,22 @@
  type Proposal={id:string;project_id:string;kind:'catalog'|'gallery';title:string;summary:string;source_section_id:string|null;consent_reference:string|null;status:string;created_by:string};
  let proposals=$state<Proposal[]>([]),project=$state(''),kind=$state<'catalog'|'gallery'>('catalog'),title=$state(''),summary=$state(''),source=$state(''),consent=$state(''),reviewId=$state(''),reviewNote=$state(''),next=$state<string|null>(null),pendingId=$state(''),busy=$state(false),error=$state(''),message=$state('');
  let generation=0,materialGeneration=0;
+ let loaded=$state(false);
+ function denied(e:unknown){return [401,403].includes((e as {status?:number})?.status||0)}
+ function acceptPage(r:any,more=false){if(!Array.isArray(r.proposals))throw Error('Respuesta incompleta de sugerencias.');const cursor=r.next==null?null:String(r.next);if(more&&cursor&&cursor===next)throw Error('Paginación inválida. Reintenta la consulta.');proposals=more?[...proposals,...r.proposals]:r.proposals;next=cursor;loaded=true;}
+ async function refreshAfterWrite(){try{const r=await api('publication-proposals'+(project?'?project='+encodeURIComponent(project):''));acceptPage(r)}catch(e){proposals=[];next=null;loaded=false;error='Registro confirmado; no se pudo actualizar el listado. Pulsa Actualizar sugerencias.';}}
  let materials=$state<{id:string;name:string}[]>([]),materialLoading=$state(false),materialError=$state('');
  const api=(path:string,body?:unknown)=>apiRequest('/api/studio/v1/'+path,{headers:{Authorization:'Bearer '+token},...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})});
  async function load(more=false){
-  const run=++generation;busy=true;error='';message='';
+  const run=++generation;busy=true;error='';message='';if(!more){proposals=[];next=null;loaded=false;reviewId='';reviewNote='';}
   try{
    const search=new URLSearchParams();
    if(project)search.set('project',project);
    if(more&&next)search.set('after',next);
    const r=await api('publication-proposals'+(search.size?'?'+search:''));
    if(run!==generation)return;
-   const page=Array.isArray(r.proposals)?r.proposals:[];
-   proposals=more?[...proposals,...page]:page;
-   next=r.next||null;
-  }catch(e){if(run===generation){if(!more)proposals=[];next=null;error=(e as Error&{status?:number}).status===503?'Propuestas todavía no habilitadas.':(e as Error).message||'No se pudo consultar.'}}
+   acceptPage(r,more);
+  }catch(e){if(run===generation){if(!more||denied(e)){proposals=[];next=null;loaded=false;reviewId='';reviewNote='';}error=(e as Error&{status?:number}).status===503?'Propuestas todavía no habilitadas.':(e as Error).message||'No se pudo consultar.'}}
   finally{if(run===generation)busy=false}
  }
  async function loadMaterials(){
@@ -50,8 +52,7 @@
    await api('publication-proposals',{id:pendingId,projectId:project,kind,sourceSectionId:kind==='catalog'?source.trim():null,title:title.trim(),summary:summary.trim(),consentReference:kind==='gallery'?consent.trim():null});
    pendingId='';title='';summary='';source='';consent='';message='Sugerencia guardada para revisión interna. No se ha publicado nada.';
    // Avoid stale older listing if the new entry appeared asynchronously.
-   const r=await api('publication-proposals'+(project?'?project='+encodeURIComponent(project):''));
-   proposals=r.proposals??[];next=r.next||null;
+   await refreshAfterWrite();
   }catch(e){error=(e as Error&{status?:number}).status===503?'El flujo comercial aún no está habilitado.':(e as Error).message||'No se confirmó la propuesta. Reintenta con el mismo formulario.'}
   finally{busy=false}
  }
@@ -62,7 +63,7 @@
    await api('admin/publication-proposals/'+encodeURIComponent(id)+'/decision',{decision,note:reviewNote.trim()});
    reviewId='';reviewNote='';
    message=decision==='accept'?'Aceptada para evaluación comercial; aún no se publica.':'Sugerencia rechazada y conservada en el historial.';
-   const r=await api('publication-proposals'+(project?'?project='+encodeURIComponent(project):''));proposals=r.proposals??[];next=r.next||null;
+   await refreshAfterWrite();
   }catch(e){error=(e as Error&{status?:number}).status===503?'Revisión todavía no habilitada.':(e as Error).message||'Decisión no confirmada.'}
   finally{busy=false}
  }
@@ -88,6 +89,7 @@
  {#if error}<p role="alert" class="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{error}</p>{/if}
  {#if message}<p role="status" class="rounded-lg bg-teal-50 text-teal-900 p-3 text-sm">{message}</p>{/if}
  <button type="button" class="border rounded-lg p-2 text-sm" disabled={busy} onclick={()=>load()}>Actualizar sugerencias</button>
+ {#if busy}<p role="status" class="text-sm text-slate-500">Consultando sugerencias…</p>{:else if loaded&&!proposals.length&&!error}<p class="text-sm text-slate-500">No hay sugerencias registradas.</p>{/if}
  {#each proposals as p (p.id)}
   <article class="border rounded-xl p-3 space-y-2 text-sm break-words">
    <p class="font-bold">{p.title} · {p.kind==='catalog'?'Catálogo':'Galería'}</p>
