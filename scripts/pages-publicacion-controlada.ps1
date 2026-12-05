@@ -62,6 +62,15 @@ $head=(git rev-parse HEAD).Trim()
 $remote=(git rev-parse "origin/$branch").Trim()
 if($head -cne $remote){throw 'Actualiza la rama con git pull --ff-only antes de continuar.'}
 Write-Host "[OK] Git: $($head.Substring(0,8)) en rama $branch"
+if($HabilitarStudio){
+ if($Publicar){
+  & node scripts/studio-release-gate.mjs --require-approved
+  MustSucceed 'Studio no tiene certificacion de produccion. No publicar ni habilitar.'
+ }else{
+  & node scripts/studio-release-gate.mjs
+  MustSucceed 'Registro de certificacion invalido.'
+ }
+}
 CheckCloudflare
 if(!$Publicar){
  Write-Host '[PLAN] Comprobaciones remotas de solo lectura superadas. Nada desplegado.'

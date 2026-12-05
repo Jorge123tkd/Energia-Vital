@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "status": "BLOQUEADO",
+  "candidate": {
+    "web": "a247e5db02cd5675b6bca447cc637917de5ba4ff",
+    "windows": "f184554e3559922076d358a79cf3151d21a7422c"
+  },
+  "validated": {
+    "web": [
+      47485437968,
+      47485438013,
+      47485437970
+    ],
+    "windows": [
+      47485590125,
+      47485590192,
+      47485590159
+    ]
+  },
+  "requirements": [
+    {
+      "id": "scoped-editor",
+      "description": "Edición y guardado por expediente con revisiones y conflictos independientes",
+      "approved": false
+    },
+    {
+      "id": "scale",
+      "description": "Prueba de volumen completo, adjuntos y red lenta",
+      "approved": false
+    },
+    {
+      "id": "visual",
+      "description": "Aprobación visual individual web y Windows",
+      "approved": false
+    },
+    {
+      "id": "recovery",
+      "description": "Respaldo externo actual y restauración ensayada de D1/R2 de ambos servicios",
+      "approved": false
+    },
+    {
+      "id": "rollback",
+      "description": "Versiones productivas actuales, reversión y compatibilidad de esquema verificadas",
+      "approved": false
+    },
+    {
+      "id": "operator",
+      "description": "Aprobación explícita del operador para el candidato exacto",
+      "approved": false
+    }
+  ]
+}
