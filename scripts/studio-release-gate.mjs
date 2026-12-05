@@ -13,6 +13,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const result=assessRelease(JSON.parse(readFileSync(new URL('../docs/STUDIO_RELEASE_GATE.json',import.meta.url),'utf8')));
   console.log(result.ready?'STUDIO: certificación registrada. Aún se requiere aprobación local.':'STUDIO: NO APROBADO. Pendientes: '+result.blockers.join(', '));
+  if(!result.ready){const record=JSON.parse(readFileSync(new URL('../docs/STUDIO_RELEASE_GATE.json',import.meta.url),'utf8'));for(const r of record.requirements)if(result.blockers.includes(r.id)&&typeof r.blocker==='string')console.log('- '+r.id+': '+r.blocker);}
   if(process.argv.includes('--require-approved')&&!result.ready)process.exitCode=1;
  }catch(e){console.error(e.message);process.exitCode=1}
 }

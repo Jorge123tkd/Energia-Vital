@@ -2,51 +2,76 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "a247e5db02cd5675b6bca447cc637917de5ba4ff",
-    "windows": "f184554e3559922076d358a79cf3151d21a7422c"
+    "web": "f96fcd38dc525b2268610ebb2588d8b799d40250",
+    "windows": "3ac469135ff06b74bb3409e806dc19e0fcee6638"
   },
   "validated": {
     "web": [
-      47485437968,
-      47485438013,
-      47485437970
+      47525903355,
+      47525903358,
+      47525903359
     ],
     "windows": [
-      47485590125,
-      47485590192,
-      47485590159
+      47526491738,
+      47526169307
     ]
   },
   "requirements": [
     {
       "id": "scoped-editor",
       "description": "Edición y guardado por expediente con revisiones y conflictos independientes",
-      "approved": false
+      "approved": false,
+      "blocker": "Piloto QA de ocho campos; faltan las 22 pantallas completas, CRUD transaccional, biblioteca/preferencias e IPC/migración local Windows."
     },
     {
       "id": "scale",
       "description": "Prueba de volumen completo, adjuntos y red lenta",
-      "approved": false
+      "approved": false,
+      "blocker": "Prueba sintética aprobada; falta QA remota con adjuntos realistas, red lenta, tráfico y costes."
     },
     {
       "id": "visual",
       "description": "Aprobación visual individual web y Windows",
-      "approved": false
+      "approved": false,
+      "blocker": "Falta revisión visual individual de la integración V2 completa en ambas plataformas."
     },
     {
       "id": "recovery",
       "description": "Respaldo externo actual y restauración ensayada de D1/R2 de ambos servicios",
-      "approved": false
+      "approved": false,
+      "blocker": "No se ha verificado respaldo actual ni restauración de las bases y objetos reales."
     },
     {
       "id": "rollback",
       "description": "Versiones productivas actuales, reversión y compatibilidad de esquema verificadas",
-      "approved": false
+      "approved": false,
+      "blocker": "Falta protocolo durable de transición y conciliación de escrituras posteriores; no se ha verificado estado productivo."
     },
     {
       "id": "operator",
       "description": "Aprobación explícita del operador para el candidato exacto",
-      "approved": false
+      "approved": false,
+      "blocker": "Sin autorización humana para publicar un candidato certificado."
     }
-  ]
+  ],
+  "review": {
+    "date": "2026-12-05",
+    "decision": "NO-GO",
+    "scale": {
+      "job": 145694075544,
+      "dossiers": 300000,
+      "projects": 600000,
+      "sites": 900000,
+      "structuredBytes": 540500000,
+      "peakRssMiB": 108,
+      "environment": "SQLite local + adaptador de objetos simulado; adjuntos sintéticos pequeños"
+    },
+    "installer": {
+      "run": 47526169303,
+      "build": "PASS",
+      "electron": "PASS",
+      "distribution": "HTTP 403 al guardar borrador de Release; no disponible confirmado"
+    },
+    "pendingWorkerValidation": "3ac469135ff06b74bb3409e806dc19e0fcee6638"
+  }
 }
