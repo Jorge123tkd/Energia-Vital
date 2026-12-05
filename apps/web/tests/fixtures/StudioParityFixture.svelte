@@ -4,6 +4,7 @@
  import {commercialQuoteHtml} from '../../src/lib/commercial-quote-print';
  import StudioResidential from '../../src/components/StudioResidential.svelte';
  import StudioCommercialActions from '../../src/components/StudioCommercialActions.svelte';
+ import StudioV2Editor from '../../src/components/StudioV2Editor.svelte';
  import StudioEngineeringFrame from '../../src/components/StudioEngineeringFrame.svelte';
  import StudioEntrance from '../../src/components/StudioEntrance.svelte';
  import StudioOperations from '../../src/components/StudioOperations.svelte';
@@ -29,6 +30,6 @@
 {:else if mode==='residential'}<StudioResidential {token} projectId="p1"/>
 {:else}<StudioCommercialActions {token} {mode} project="p1" {projects} onSaved={async()=>{}}/>
 {/if}</section>
-{:else if closed}<p>{closed}</p>{:else}
+{:else if closed}<p>{closed}</p>{:else if params.has('v2')}<StudioV2Editor {token} account={{email:'qa@example.invalid',role:'admin'}} onExit={()=>closed='exit'} onLogout={async()=>{closed='logout'}}/>{:else}
 <StudioEngineeringFrame {token} {business} quickDirectory={params.has('directory')} account={{email:'qa@example.invalid',role:'admin'}} onExit={()=>closed='exit'} onLogout={async()=>{closed='logout'}}/>
 {/if}

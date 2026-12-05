@@ -1,0 +1,10 @@
+export const fields:Record<string,{label:string;min:number;max:number;integer?:boolean}>;
+export function dossierPath(dossier:string,generation:string):string;
+export function indexPath(options?:{generation?:string;after?:string;q?:string;dossier?:string}):string;
+export function validatePage(result:any,options?:{generation?:string;projects?:boolean}):any;
+export function validateDossier(result:any,dossier:string,generation:string):any;
+export function updateSite(snapshot:any,project:string,site:string,key:string,value:string):any;
+export function attachmentRefs(value:unknown):string[];
+export function loadAttachment(snapshot:any,h:string,request:(path:string)=>Promise<any>):Promise<unknown>;
+export function prepareWrite(snapshot:any,expected:string,uuid?:()=>string):any;
+export function confirmedWrite(receipt:any,payload:any):{revision:string;conflict:boolean};

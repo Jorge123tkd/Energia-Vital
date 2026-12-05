@@ -108,3 +108,7 @@ Fase 24: Cloudflare 47486692949 y QA 47486692960 correctos. Pages permite exclus
 
 ## Fase 26 · Puente de expediente V2
 GET/PUT de expediente individual por generación, con comprobación administrativa y cuerpo limitado por Worker. Las rutas de índice y proyectos siguen siendo GET-only. No se conecta aún al editor ni se activa V2; la lectura/escritura individual exige migración y flags cerrados en producción. Pendiente CI.
+
+
+## Fase 28 · Piloto de edición selectiva V2
+Fase 27: CI 47525275604 correcta. Componente StudioV2Editor accesible exclusivamente desde fixture Chromium, con índice paginado y carga de un expediente, edición de ocho parámetros técnicos por instalación, guardado individual, reintento de payload/operación idénticos, bloqueo ante conflicto, limpieza ante retirada de permisos, descarga bajo demanda de referencia del proyecto validada por SHA-256. No se solicita manifiesto global; se preservan referencias y campos no editados. No sustituye todavía las 22 pantallas originales. Copia JSON privada incluye referencias, no adjuntos ni cifrado; no equivale a respaldo completo. Integración real, metadatos CRUD, biblioteca, informes, roles y paridad restantes pendientes; V2 no se activa en producción. Pendiente CI.
