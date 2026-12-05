@@ -125,7 +125,8 @@
   {:else if section==='catalog'||section==='assigned'||section==='team'}
         <div class="space-y-4">
       {#if section!=='catalog'&&(section!=='team'||teamTab==='projects')}
-      <section class="rounded-2xl border bg-white p-4 space-y-3 min-w-0"><h3 class="font-extrabold">Expedientes compartidos</h3><p class="text-xs text-slate-500">Son las secciones autorizadas del expediente original, no una segunda lista de proyectos de ingeniería.</p>
+      <section class="rounded-2xl border bg-white p-4 space-y-3 min-w-0"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-extrabold">Expedientes compartidos</h3>{#if section==='assigned'}<button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={busy||businessLoading} onclick={()=>refreshBusiness('assigned')}>Actualizar proyectos asignados</button>{/if}</div><p class="text-xs text-slate-500">Son las secciones autorizadas del expediente original, no una segunda lista de proyectos de ingeniería.</p>
+        {#if businessLoading}<p role="status" class="text-sm text-slate-500">Consultando proyectos autorizados…</p>{/if}
         {#if projects.length===0&&!businessLoading&&!businessError}<p class="text-sm text-slate-500">No hay expedientes vinculados a colaboración. Los proyectos de ingeniería se conservan.</p>{/if}
         {#each projects as p (p.id)}<div class="border-t py-3 break-words"><p class="font-semibold">{p.name}</p><p class="text-xs text-slate-500 break-all">Ref. {p.id}</p><button type="button" class="mt-2 rounded-lg border border-teal-200 px-3 py-2 text-sm font-semibold text-teal-800" onclick={()=>selectedProject=p}>Abrir secciones del proyecto</button></div>{/each}
         {#if nextProject&&!isAdministrator}<button type="button" disabled={busy||businessLoading} onclick={moreProjects} class="text-sm text-teal-800 underline">Cargar más proyectos</button>{/if}

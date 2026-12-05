@@ -383,22 +383,28 @@ try{
  await rendered.close();await docPage.close();
 
  // Full StudioEntrance; intercept all requests using fictional accounts.
- const entrancePage=await context.newPage();let identity='worker',catalogState='success',sessionDenied=false;let entranceCalls=[];
+ const entrancePage=await context.newPage();let identity='worker',catalogState='success',sessionDenied=false,projectAccess=true,sectionAccess=true,saveAccess=true;let entranceCalls=[];
  await entrancePage.route('**/api/**',async route=>{
   const req=route.request(),u=new URL(req.url()),path=u.pathname;entranceCalls.push({method:req.method(),path});
   const reply=(json,status=200)=>route.fulfill({status,json});
+  if(path.endsWith('/projects/assigned-qa/sections/task-qa')&&req.method()==='PUT')return saveAccess?reply({revision:2}):reply({error:'Permiso retirado QA'},403);
   if(req.method()!=='GET')return reply({error:'Escritura no autorizada en QA'},405);
   if(path.endsWith('/studio/v1/me'))return sessionDenied?reply({error:'Acceso denegado QA'},403):reply({user:{email:'personal@example.invalid',role:identity}});
-  if(path.endsWith('/studio/v1/projects'))return reply({projects:[{id:'assigned-qa',name:'Expediente asignado QA'}],next:null});
+  if(path.endsWith('/studio/v1/projects'))return reply({projects:projectAccess?[{id:'assigned-qa',name:'Expediente asignado QA'}]:[],next:null});
+  if(path.endsWith('/projects/assigned-qa/sections'))return sectionAccess?reply({sections:[{section_id:'task-qa',audience:'technical',revision:1},{section_id:'task-other',audience:'technical',revision:1}]}):reply({error:'Permiso retirado QA'},403);
+  if(path.endsWith('/projects/assigned-qa/sections/task-qa')||path.endsWith('/projects/assigned-qa/sections/task-other'))return sectionAccess?reply({section_id:path.split('/').at(-1),revision:1,body:{title:'Tarea privada de prueba QA',status:'pending',dueDate:''}}):reply({error:'Permiso retirado QA'},403);
   if(path.endsWith('/studio/v1/catalog'))return catalogState==='error'?reply({error:'Catálogo temporalmente no disponible QA'},503):reply({products:catalogState==='empty'?[]:[{id:'catalog-qa',name:'Panel QA visible',brand:'QA',model:'PV',publishedStock:2}],hasMore:false});
   return reply({error:'Ruta no simulada QA'},404);
  });
  const enter=section=>entrancePage.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?entrance=1'+(section?'&section='+section:''));
  const captureEntrance=async name=>{if(!process.env.EV_VISUAL_EVIDENCE)return;const old=entrancePage.viewportSize();try{for(const [width,height] of [[1366,768],[390,844]]){await entrancePage.setViewportSize({width,height});await entrancePage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/'+width+'x'+height+'-entrance-'+name+'.png',animations:'disabled',fullPage:true});}}finally{if(old)await entrancePage.setViewportSize(old);}};
- await enter('inventory');await entrancePage.getByText('Acceso de administrador requerido.',{exact:true}).waitFor();
- assert.deepEqual(entranceCalls.map(c=>c.path),['/api/studio/v1/me']);assert.equal(await entrancePage.locator('iframe').count(),0);await captureEntrance('worker-denied');
+ for(const restricted of ['inventory','finance','team','backup','publication','contracts','residential','catalog']){entranceCalls=[];await enter(restricted);await entrancePage.getByText('Acceso de administrador requerido.',{exact:true}).waitFor();assert.deepEqual(entranceCalls.map(c=>c.path),['/api/studio/v1/me']);assert.equal(await entrancePage.locator('iframe').count(),0);if(restricted==='inventory')await captureEntrance('worker-denied');}
  entranceCalls=[];await enter('');await entrancePage.getByText('Expediente asignado QA',{exact:true}).waitFor();await entrancePage.getByText('Panel QA visible',{exact:true}).waitFor();
  assert.equal(await entrancePage.locator('iframe').count(),0);assert.equal(await entrancePage.getByRole('button',{name:'Vincular expediente',exact:true}).count(),0);assert.ok(entranceCalls.every(c=>['/api/studio/v1/me','/api/studio/v1/projects','/api/studio/v1/catalog'].includes(c.path)));await captureEntrance('worker-assigned');
+ await entrancePage.getByRole('button',{name:'Abrir secciones del proyecto',exact:true}).click();await entrancePage.getByRole('button',{name:'task-qa · rev. 1',exact:true}).click();await entrancePage.getByLabel('Tarea',{exact:true}).waitFor();assert.equal(await entrancePage.getByLabel('Tarea',{exact:true}).inputValue(),'Tarea privada de prueba QA');await captureEntrance('worker-task');
+ sectionAccess=false;await entrancePage.getByRole('button',{name:'task-other · rev. 1',exact:true}).click();await entrancePage.getByText('El acceso a estas secciones ya no está autorizado.',{exact:false}).waitFor();assert.equal(await entrancePage.getByLabel('Tarea',{exact:true}).count(),0);await captureEntrance('worker-section-revoked');
+ sectionAccess=true;await entrancePage.getByRole('button',{name:'Actualizar secciones',exact:true}).click();await entrancePage.getByRole('button',{name:'task-qa · rev. 1',exact:true}).click();await entrancePage.getByLabel('Tarea',{exact:true}).fill('Cambio ficticio QA');saveAccess=false;await entrancePage.getByRole('button',{name:'Guardar tarea',exact:true}).click();await entrancePage.getByText('El acceso a estas secciones ya no está autorizado.',{exact:false}).waitFor();assert.equal(await entrancePage.getByLabel('Tarea',{exact:true}).count(),0);await captureEntrance('worker-write-revoked');
+ projectAccess=false;await entrancePage.getByRole('button',{name:'Actualizar proyectos asignados',exact:true}).click();await entrancePage.getByText('No hay expedientes vinculados a colaboración.',{exact:false}).waitFor();assert.equal(await entrancePage.getByRole('region',{name:'Proyecto EV Pro Studio'}).count(),0);await captureEntrance('worker-assignment-removed');projectAccess=true;
  identity='admin';entranceCalls=[];await enter('catalog');await entrancePage.getByText('Panel QA visible',{exact:true}).waitFor();await captureEntrance('admin-catalog');
  catalogState='error';await entrancePage.getByRole('button',{name:'Buscar',exact:true}).click();await entrancePage.getByText('Catálogo temporalmente no disponible QA',{exact:true}).waitFor();assert.equal(await entrancePage.getByText('Panel QA visible',{exact:true}).count(),0);await captureEntrance('catalog-error');
  catalogState='empty';await entrancePage.getByRole('button',{name:'Buscar',exact:true}).click();await entrancePage.getByText('No hay productos activos publicados en el catálogo de Bonaire.',{exact:true}).waitFor();await captureEntrance('catalog-empty');

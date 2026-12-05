@@ -6,6 +6,10 @@
  type RecordData={section_id:string;revision:number;body:Record<string,any>;updated_at:string};
  let sections=$state<Section[]>([]),selected=$state<RecordData|null>(null),latest=$state<RecordData|null>(null),title=$state(''),status=$state(''),dueDate=$state(''),name=$state(''),quantity=$state(1),unit=$state('unit'),busy=$state(false),error=$state(''),message=$state(''),pendingOperation=$state('');
  let generation=0,catalogRun=0;
+ let loaded=$state(false);
+ function accessDenied(e:unknown){return [401,403].includes((e as {status?:number})?.status??0)}
+ function clearRecord(){selected=null;latest=null;pendingOperation='';title='';status='';dueDate='';name='';quantity=1;unit='unit';catalogRun++;catalogBusy=false;catalogRows=[];catalogError='';catalogSearch='';catalogPage=1;catalogMore=false;chosenProduct=null;productId=null;}
+ function revoke(){clearRecord();sections=[];loaded=false;error='El acceso a estas secciones ya no está autorizado. Actualiza los permisos o vuelve a iniciar sesión.';}
  type Product={id:string;name:string;brand:string|null;model:string|null;publishedStock:number|null};
  let productId=$state<string|null>(null),catalogSearch=$state(''),catalogRows=$state<Product[]>([]),catalogBusy=$state(false),catalogError=$state(''),catalogPage=$state(1),catalogMore=$state(false),chosenProduct=$state<Product|null>(null);
  async function searchCatalog(page=1){
@@ -31,15 +35,15 @@
    unit=typeof r.body.unit==='string'?r.body.unit:'unit';
  }
  async function load(){
-  const run=++generation;busy=true;error='';message='';sections=[];selected=null;latest=null;
-  try{const r=await query(base());if(run===generation)sections=r.sections||[]}
-  catch(e){if(run===generation)error=(e as Error).message||'No se pudieron cargar las secciones.'}
+  const run=++generation;busy=true;error='';message='';sections=[];loaded=false;clearRecord();
+  try{const r=await query(base());if(run===generation){if(!Array.isArray(r.sections))throw Error('Listado de secciones inválido.');sections=r.sections;loaded=true;}}
+  catch(e){if(run===generation){if(accessDenied(e))revoke();else error=(e as Error).message||'No se pudieron cargar las secciones.'}}
   finally{if(run===generation)busy=false}
  }
  async function open(id:string){
-  const run=++generation;busy=true;error='';message='';
+  const run=++generation;busy=true;error='';message='';clearRecord();
   try{const r=await query(base()+'/'+encodeURIComponent(id));if(run===generation)useRecord(r)}
-  catch(e){if(run===generation)error=(e as Error).message||'Sección no disponible.'}
+  catch(e){if(run===generation){if(accessDenied(e))revoke();else error=(e as Error).message||'Sección no disponible.'}}
   finally{if(run===generation)busy=false}
  }
  async function save(){
@@ -54,9 +58,10 @@
    sections=sections.map(s=>s.section_id===next.section_id?{...s,revision:next.revision}:s);
   }catch(e){
    const code=(e as Error&{status?:number}).status;
-   if(code===409){
+   if(accessDenied(e)){revoke();}
+   else if(code===409){
     error='Existe otra modificación. Tu propuesta permanece en el formulario; compara antes de decidir.';
-    try{const r=await query(base()+'/'+encodeURIComponent(selected.section_id));latest=r}catch{}
+    try{const r=await query(base()+'/'+encodeURIComponent(selected.section_id));latest=r}catch(refreshError){if(accessDenied(refreshError))revoke();}
    }else error=code===503?'Edición todavía no habilitada; el formulario conserva tus cambios.':(e as Error).message||'No se confirmó la modificación.';
   }finally{busy=false}
  }
@@ -78,7 +83,7 @@
    {#each sections as sec (sec.section_id)}
     <button type="button" disabled={busy} class="w-full text-left border rounded-lg px-3 py-2 text-sm break-all hover:bg-teal-50" onclick={()=>open(sec.section_id)}>{sec.section_id} · rev. {sec.revision}</button>
    {/each}
-   {#if sections.length===0}<p class="text-sm text-slate-500">No hay secciones asignadas.</p>{/if}
+   {#if busy&&!loaded}<p role="status" class="text-sm text-slate-500">Consultando secciones autorizadas…</p>{:else if loaded&&sections.length===0&&!error}<p class="text-sm text-slate-500">No hay secciones asignadas.</p>{/if}
   </div>
   <div class="lg:col-span-2 space-y-3">
    {#if selected}

@@ -104,6 +104,8 @@ test('project and member administration uses exact allowed methods and role',asy
  const env={ADMIN_SESSION_API:{fetch:async()=>Response.json({user:{id:'a',role}})},STUDIO_API:{fetch:async req=>{seen.push(req);return Response.json({ok:true})}}};
  const call=(path,method='GET',body)=>onRequest({request:new Request(origin+'/api/studio'+path,{method,headers:{Authorization:auth,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)}),env});
  assert.equal((await call('/v1/projects','POST',{id:'p',name:'Proyecto'})).status,403);
+ for(const [path,method,body] of [['/v1/admin/members','GET'],['/v1/admin/members/a','PUT',{role:'worker',active:true}],['/v1/projects/p/assignments','GET'],['/v1/projects/p/assignments/a','PUT',{}],['/v1/projects/p/assignments/a','DELETE']])assert.equal((await call(path,method,body)).status,403,path);
+ assert.equal(seen.length,0);
  role='admin';
  assert.equal((await call('/v1/projects','POST',{id:'p',name:'Proyecto'})).status,200);
  assert.equal((await call('/v1/admin/members')).status,200);
