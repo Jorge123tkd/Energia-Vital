@@ -607,9 +607,24 @@ test('V2 engineering index is exact GET-only on web/native, forwards cursor and 
   role='operator';assert.equal((await call(prefix,index)).status,403);assert.equal(seen.length,0);
   role='admin';assert.equal((await call(prefix,index,'GET','')).status,401);
   const result=await call(prefix,projects+query);assert.equal(result.status,200);assert.equal(result.headers.get('cache-control'),'private, no-store');assert.equal(result.headers.get('set-cookie'),null);assert.equal(new URL(seen.at(-1).url).pathname,projects);assert.equal(new URL(seen.at(-1).url).search,query);
-  assert.equal((await call(prefix,index+'/c1')).status,404);
+  assert.equal((await call(prefix,index+'/c1?generation=g1')).status,200);
   assert.ok([404,405].includes((await call(prefix,index,'PUT')).status));
   assert.equal((await call(prefix,index+'?q='+'x'.repeat(1025))).status,prefix.endsWith('native')?400:404);
   seen.length=0;
+ }
+});
+
+
+test('V2 dossier relay accepts only GET/PUT with central admin, preserves generation and body',async()=>{
+ let role='operator';const seen=[];
+ const env={ADMIN_SESSION_API:{fetch:async()=>Response.json({user:{id:'a',role}})},STUDIO_API:{fetch:async req=>{seen.push({url:req.url,method:req.method,body:req.method==='PUT'?await req.json():null});return Response.json({ok:true})}}};
+ const route='/v2/engineering/dossiers/c1?generation=g1',payload={expected:'r0',revision:'r1',operationId:'op1',snapshot:{company:{id:'c1'},projects:[]}};
+ for(const prefix of ['/api/studio','/api/studio/native']){
+  const call=(method,path=route)=>onRequest({request:new Request(origin+prefix+path,{method,headers:{Authorization:auth,'Content-Type':'application/json'},...(method==='PUT'?{body:JSON.stringify(payload)}:{})}),env});
+  role='operator';assert.equal((await call('GET')).status,403);assert.equal((await call('PUT')).status,403);
+  role='admin';assert.equal((await call('PUT')).status,200);assert.deepEqual(seen.at(-1),{url:'https://studio.internal'+route,method:'PUT',body:payload});
+  assert.equal((await call('GET')).status,200);
+  assert.ok([404,405].includes((await call('DELETE')).status));
+  assert.ok([404,405].includes((await call('PUT','/v2/engineering/dossiers/c1/projects?generation=g1')).status));
  }
 });

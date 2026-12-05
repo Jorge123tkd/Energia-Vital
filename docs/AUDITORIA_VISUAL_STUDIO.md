@@ -104,3 +104,7 @@ Fase 23: seis ejecuciones correctas, incluidas UI nativa Electron y compilación
 
 ## Fase 25 · Puente de metadatos V2
 Fase 24: Cloudflare 47486692949 y QA 47486692960 correctos. Pages permite exclusivamente GET de `/v2/engineering/dossiers` y `/v2/engineering/dossiers/:id/projects`, con sesión administrativa verificada, consulta/cursor preservados y sin caché pública, en canales web y nativo. Worker independiente valida membresía y ámbito; producción conserva V2 deshabilitado. No se cambia el directorio V1 ni se activa V2 antes de migración verificada. Pendiente CI.
+
+
+## Fase 26 · Puente de expediente V2
+GET/PUT de expediente individual por generación, con comprobación administrativa y cuerpo limitado por Worker. Las rutas de índice y proyectos siguen siendo GET-only. No se conecta aún al editor ni se activa V2; la lectura/escritura individual exige migración y flags cerrados en producción. Pendiente CI.
