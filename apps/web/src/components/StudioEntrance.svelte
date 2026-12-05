@@ -35,7 +35,7 @@
       jobs.push((async()=>{try{
         let page=await query('projects'),all:Project[]=Array.isArray(page.projects)?page.projects:[],cursor=page.next||null;
         // Fetch bounded pages; never infer a missing project from the first page alone.
-        for(let n=1;cursor&&n<20;n++){const prior=cursor;page=await query('projects?'+new URLSearchParams({after:cursor}));all=[...all,...(page.projects??[])];cursor=page.next||null;if(cursor===prior)throw Error('Paginación de proyectos inválida');}
+        for(let n=1;cursor&&n<1;n++){const prior=cursor;page=await query('projects?'+new URLSearchParams({after:cursor}));all=[...all,...(page.projects??[])];cursor=page.next||null;if(cursor===prior)throw Error('Paginación de proyectos inválida');}
         if(run===businessRun){projects=all;nextProject=cursor;if(selectedProject&&!all.some(p=>p.id===selectedProject?.id))selectedProject=null;if(cursor)businessError=partialProjectsMessage}
       }catch(e){if(run===businessRun){projects=[];selectedProject=null;nextProject=null;businessError=(e as Error).message||'No se pudo consultar el registro de colaboración.'}}})());
       if(isAdministrator&&['all','team','inventory','finance','backup','publication'].includes(section))jobs.push((async()=>{try{const manifest=await query('engineering/manifest');const list=savedProjects(manifest.snapshot);if(run===businessRun)engineeringProjects=list}catch(e){if(run===businessRun){engineeringProjects=[];engineeringError=(e as Error).message||'No se pudo consultar ingeniería guardada.'}}})());
@@ -171,7 +171,7 @@
     </main>
   </section>
 {:else if ready&&isAdministrator}
-  <StudioEngineeringFrame {token} {business} {onExit} {onLogout} {account} onBusinessOpen={refreshBusiness}/>
+  <StudioEngineeringFrame {token} {business} {onExit} {onLogout} {account} quickDirectory={true} onBusinessOpen={refreshBusiness}/>
 {:else if ready}
   <main class="ev-studio-business min-h-screen p-4 sm:p-5 space-y-4"><header class="ev-business-header-common p-3 rounded-xl"><h1 class="text-xl font-bold">EV Pro Studio · Proyectos asignados</h1><div class="flex flex-wrap items-center gap-3"><span class="text-sm">{account.email}</span><button type="button" class="border rounded-lg px-3 py-2" onclick={onExit}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" onclick={onLogout}>Cerrar sesión</button></div></header>{@render business('assigned','')}</main>
 {:else}

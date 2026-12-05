@@ -2,13 +2,13 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "b3b78595c8b5541b43bdb1b49506566c816972f1",
+    "app.js": "fe107c2bc52a410db02a493e3be9472dbfcbcfd5",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "f15af770557a6e96c454473b432bc5e51029d8e1",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
-    "index.html": "9d90eedacc634605d347b9764723d41b1ea8c9c1",
+    "index.html": "cec7f8097cb0c4e4d4e8a65ab1295a8e3051574f",
     "business-menu.js": "a0901ab8410b7e9554594164a95b065334e7cc9e"
   },
   "release": "3.9.0-beta.16",
@@ -17,7 +17,7 @@
     "baseCommit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
     "appCommit": "05442ab255a807a4934c02acedf533454d4b5e26",
     "scope": "Expedientes universales, contratos y selección múltiple con eliminación confirmada de proyectos y expediente completo; portado de Windows pendiente",
-    "visualAuditCommit": "97e954d67f9eeeb540920006a35e934eb38ee5b6",
-    "visualAuditScope": "Fases 01–19: importación aislada y recuperación cifrada; aprobación integral pendiente."
+    "visualAuditCommit": "16922db59fdf8a86c7fa455cf26d20c6511d30db",
+    "visualAuditScope": "Fases 01–20: directorio de consulta sin adjuntos e importación aislada; aprobación integral pendiente."
   }
 }

@@ -6,8 +6,10 @@
  import {createCache} from '../lib/engineering-assets.js';
  import {STUDIO_RELEASE} from '../lib/studio-release';
  import StudioReportOutput from './StudioReportOutput.svelte';
+ import StudioQuickDirectory from './StudioQuickDirectory.svelte';
  import {outputRequest,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
- let {token,business,onExit,onLogout,account,onBusinessOpen}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>}=$props();
+ let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean}=$props();
+ let directoryOpen=$state(false);
  let frame:HTMLIFrameElement|undefined=$state(),opened=$state(false),busy=$state(false),error=$state(''),workspaceError=$state(''),startupProgress=$state({done:0,total:0}),startupElapsed=$state(0);
  let port:MessagePort|null=null,epoch=0,loads=0,operations=$state(0),firstRead:any=null,connected=false,closePending=$state(false);
  let section=$state('engineering'),commercialProject=$state('');
@@ -127,12 +129,14 @@
   channel.port1.start();
   frame.contentWindow.postMessage({type:'evpro-engineering-connect-v1',account:{email:account.email,role:account.role}},'*',[channel.port2]);
  }
- onMount(()=>{window.addEventListener('message',connect);void open();return()=>window.removeEventListener('message',connect)});
+ onMount(()=>{window.addEventListener('message',connect);if(quickDirectory)directoryOpen=true;else void open();return()=>window.removeEventListener('message',connect)});
  onDestroy(close);
 </script>
 <div class="ev-workspace" aria-label="EV Pro Studio">
- {#if opened}
-  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-visual-19" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
+ {#if directoryOpen}
+  <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;void open()}}/>
+ {:else if opened}
+  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-visual-20" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
       <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>section='engineering'}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>

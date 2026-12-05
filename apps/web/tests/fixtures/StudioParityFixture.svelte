@@ -30,5 +30,5 @@
 {:else}<StudioCommercialActions {token} {mode} project="p1" {projects} onSaved={async()=>{}}/>
 {/if}</section>
 {:else if closed}<p>{closed}</p>{:else}
-<StudioEngineeringFrame {token} {business} account={{email:'qa@example.invalid',role:'admin'}} onExit={()=>closed='exit'} onLogout={async()=>{closed='logout'}}/>
+<StudioEngineeringFrame {token} {business} quickDirectory={params.has('directory')} account={{email:'qa@example.invalid',role:'admin'}} onExit={()=>closed='exit'} onLogout={async()=>{closed='logout'}}/>
 {/if}

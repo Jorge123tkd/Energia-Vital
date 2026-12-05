@@ -590,3 +590,6 @@ test('commercial correction keeps editable drafts and exposes historical contrac
  assert.match(contract,/if\(historyOnly\|\|busy\|\|!legalReviewed/);
  assert.match(contract,/if\(historyOnly\|\|busy\|\|!data\?\.approved/);
 });
+
+
+test('directory projects 300000 synthetic dossier rows without reading attachments',async()=>{const {buildDirectory,directoryPage}=await import('../src/lib/studio-directory.js');const companies=Array.from({length:300000},(_,i)=>({id:'c'+i,name:'Expediente '+i}));const rows=buildDirectory({companies,projects:[{id:'p1',name:'Proyecto final',companyId:'c299999',files:[{__evAsset:'a'.repeat(64)}]}]});assert.equal(directoryPage(rows,'',299950).items.length,50);assert.equal(directoryPage(rows,'Proyecto final').total,1);assert.equal(rows.at(-1).projects[0].id,'p1');assert.equal(Object.hasOwn(rows.at(-1).projects[0],'files'),false);});
