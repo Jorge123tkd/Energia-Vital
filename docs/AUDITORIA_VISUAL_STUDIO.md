@@ -124,3 +124,7 @@ Se admite exclusivamente POST /v2/engineering/dossiers/:id/mutations en canales 
 
 ## Bloque A2 · Gestión visual V2 en QA
 A1: 172/172 pruebas y Miniflare de gestión PASS. Se añade formulario accesible de alta y modificación de expediente/proyecto, archivado/reactivación, selección múltiple y confirmación de retirada completa; operaciones separadas del guardado técnico, reintento exacto conservado mientras se mantiene la pantalla, copia privada del intento y protección de salida; paginación con indexRevision, refresco tras mutaciones. Los formularios están en fixture V2, no en producción. Pendiente Chromium y QA. Duplicación, restauración y conciliación comercial siguen pendientes.
+
+
+## Bloque A3 · Duplicación técnica y recuperación en QA
+A2: tres CI PASS. Puente GET historial/retirados; UI de copia técnica de proyecto, alternativa vinculada y copia de diseños del expediente con IDs nuevos. Lista permitida de parámetros, no copia documentos, adjuntos, costos, cargas detalladas/materiales, contactos, ofertas ni aprobaciones; no se presenta como clon integral. UI historial paginado, inspección y restauración explícita con reintento exacto y copia del intento. La restauración se construye en servidor y vuelve al directorio para recargar; falta prueba Chromium específica de recuperación y revisión visual individual. Backend A3.1 pendiente CI. No producción.

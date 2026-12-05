@@ -12,3 +12,7 @@ export function mutationPath(dossier:string,generation:string):string;
 export function prepareMutation(options:{action:'create'|'update'|'delete';expected:string;original:any;snapshot:any},uuid?:()=>string):any;
 export function newDossier(name:string,type:string,uuid?:()=>string):any;
 export function newScopedProject(dossier:string,name:string,uuid?:()=>string):any;
+export function copyTechnicalProject(source:any,dossier:string,name:string,alternative?:boolean,uuid?:()=>string):any;
+export function copyTechnicalDossier(source:any,name:string,type:string,uuid?:()=>string):any;
+export function historyPath(dossier:string|null,generation:string,options?:{revision?:string;after?:string;indexRevision?:number}):string;
+export function prepareRestore(expected:string,sourceRevision:string,added:string[],uuid?:()=>string):any;

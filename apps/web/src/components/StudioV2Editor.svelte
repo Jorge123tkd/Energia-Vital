@@ -2,32 +2,33 @@
  import {onMount,tick} from 'svelte';
  import '../lib/studio-visual.css';
  import {apiRequest,ADMIN_TOKEN_KEY} from '../lib/api';
- import {fields,dossierPath,indexPath,validatePage,validateDossier,updateSite,attachmentRefs,loadAttachment,prepareWrite,confirmedWrite,mutationPath,prepareMutation,newDossier,newScopedProject} from '../lib/studio-v2-editor.js';
+ import {fields,dossierPath,indexPath,validatePage,validateDossier,updateSite,attachmentRefs,loadAttachment,prepareWrite,confirmedWrite,mutationPath,prepareMutation,newDossier,newScopedProject,copyTechnicalProject,copyTechnicalDossier,historyPath,prepareRestore} from '../lib/studio-v2-editor.js';
  let {token,account,onExit,onLogout}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>}=$props();
  type Row={id:string;name:string;type:string;archived:number;projectCount:number};
  let rows=$state.raw<Row[]>([]),generation=$state(''),cursor=$state(''),next=$state<string|null>(null),previous=$state<string[]>([]),search=$state(''),query=$state(''),busy=$state(false),error=$state(''),notice=$state(''),denied=$state(false);
  let selected=$state<Row|null>(null),snapshot=$state.raw<any>(null),revision=$state(''),projectId=$state(''),siteId=$state(''),dirty=$state(false),pending=$state.raw<any>(null),conflict=$state(false);
  let indexRevision=$state<number|null>(null),needsRefresh=$state(false),checked=$state<string[]>([]),mutationPending=$state.raw<{dossier:string;payload:any}|null>(null);
- type Mode='create'|'rename'|'archive'|'project-add'|'project-edit'|'project-remove'|'delete';
+ type Mode='create'|'rename'|'archive'|'project-add'|'project-edit'|'project-remove'|'delete'|'project-copy'|'project-variant'|'dossier-copy';
  let modal:HTMLDialogElement,mode=$state<Mode>('create'),formName=$state(''),formType=$state('Residencial'),formStatus=$state('Borrador'),formProject=$state(''),formError=$state('');
+ let historyOpen=$state(false),historyDossier=$state(''),historyList=$state.raw<any>(null),historyDetail=$state.raw<any>(null),historyChecked=$state<string[]>([]),historyError=$state('');
  let active=true;
  let canManage=$derived(indexRevision!==null&&!busy&&!dirty&&!pending&&!conflict&&!mutationPending&&!denied);
- let modalTitle=$derived(({create:'Nuevo expediente',rename:'Editar expediente',archive:'Cambiar archivo del expediente','project-add':'Nuevo proyecto','project-edit':'Editar proyecto','project-remove':'Eliminar proyectos seleccionados',delete:'Eliminar expediente completo'})[mode]);
+ let modalTitle=$derived(({create:'Nuevo expediente',rename:'Editar expediente',archive:'Cambiar archivo del expediente','project-add':'Nuevo proyecto','project-edit':'Editar proyecto','project-remove':'Eliminar proyectos seleccionados',delete:'Eliminar expediente completo','project-copy':'Duplicar diseño técnico','project-variant':'Crear alternativa técnica','dossier-copy':'Duplicar diseños del expediente'})[mode]);
  let project=$derived(snapshot?.projects?.find((p:any)=>p.id===projectId));
  let site=$derived(project?.sites?.find((s:any)=>s.id===siteId));
  let refs=$derived(project?attachmentRefs(project):[]);
  function verify(){if(!active||account.role!=='admin'||!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambiada.'),{status:401})}
  async function request(path:string,method='GET',payload?:unknown){verify();const result=await apiRequest(path,{method,headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(30000),...(payload===undefined?{}:{body:JSON.stringify(payload)})});verify();return result}
  function clearEditor(){selected=null;snapshot=null;revision='';projectId='';siteId='';dirty=false;pending=null;conflict=false;checked=[]}
- function report(e:unknown){if(!active)return;const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){clearEditor();rows=[];generation='';cursor='';next=null;previous=[];indexRevision=null;mutationPending=null;needsRefresh=false;modal?.close();formName='';formError='';denied=true;}error=err.message||'Operación no confirmada.'}
+ function report(e:unknown){if(!active)return;const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){clearEditor();rows=[];generation='';cursor='';next=null;previous=[];indexRevision=null;mutationPending=null;needsRefresh=false;modal?.close();formName='';formError='';denied=true;historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];}error=err.message||'Operación no confirmada.'}
  async function page(after='',expected='',q=query,back:string[]=[]){
-  if(busy||selected)return;busy=true;error='';notice='';rows=[];next=null;
+  if(busy||selected||mutationPending)return;historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];busy=true;error='';notice='';rows=[];next=null;
   try{const r=validatePage(await request(indexPath({after,generation:expected,q,indexRevision:expected?indexRevision:null})),{generation:expected});rows=r.items;generation=r.generation;cursor=after;next=r.next;previous=back;query=q;indexRevision=r.indexRevision??null;needsRefresh=false;denied=false}
   catch(e){report(e)}
   finally{if(active)busy=false}
  }
  async function open(row:Row){
-  if(busy||denied)return;busy=true;error='';notice='';clearEditor();
+  if(busy||denied||mutationPending)return;closeHistory();busy=true;error='';notice='';clearEditor();
   try{const r=validateDossier(await request(dossierPath(row.id,generation)),row.id,generation);selected=row;snapshot=r.snapshot;revision=r.revision;projectId=snapshot.projects[0]?.id||'';siteId=snapshot.projects[0]?.sites[0]?.id||'';attachmentRefs(snapshot)}
   catch(e){clearEditor();report(e)}
   finally{if(active)busy=false}
@@ -42,15 +43,15 @@
  function download(name:string,blob:Blob){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
  async function asset(h:string){if(busy||!snapshot)return;busy=true;error='';try{const data=await loadAttachment(snapshot,h,path=>request(path));if(typeof data!=='string')throw Error('Adjunto inválido');const raw=atob(data.slice(data.indexOf(',')+1));download('adjunto-'+h.slice(0,12)+'.bin',new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:'application/octet-stream'}));notice='Adjunto verificado y descargado.'}catch(e){report(e)}finally{if(active)busy=false}}
  function leave(action:()=>void){if(busy||dirty||pending||mutationPending||modal?.open){error='Hay cambios pendientes. Guarda o conserva una copia antes de salir.';return}action()}
- function discard(){if(busy||!selected||mutationPending)return;if((dirty||pending)&&!window.confirm('¿Salir del expediente sin confirmar los cambios? Conserva primero una copia privada.'))return;clearEditor();error='';notice='';if(needsRefresh)void page('','',query,[])}
+ function discard(){if(busy||!selected||mutationPending)return;closeHistory();if((dirty||pending)&&!window.confirm('¿Salir del expediente sin confirmar los cambios? Conserva primero una copia privada.'))return;clearEditor();error='';notice='';if(needsRefresh)void page('','',query,[])}
  function backup(){if(!snapshot||busy)return;try{verify();download('expediente-v2-'+selected?.id+'.json',new Blob([JSON.stringify({generation,revision,snapshot,pending,mutationPending},null,2)],{type:'application/json'}));notice='Copia de datos y referencias descargada; no incluye archivos adjuntos.'}catch(e){report(e)}}
 
  function toggleProject(id:string,checkedValue:boolean){checked=checkedValue?[...new Set([...checked,id])]:checked.filter(x=>x!==id)}
  async function showManagement(nextMode:Mode,id=''){
   if(!canManage)return;
   verify();mode=nextMode;formError='';formProject=id;
-  formName=nextMode==='rename'?snapshot.company.name:nextMode==='project-edit'?snapshot.projects.find((p:any)=>p.id===id)?.name||'':'';
-  formType=nextMode==='rename'?snapshot.company.type||'Residencial':'Residencial';
+  formName=nextMode==='rename'?snapshot.company.name:nextMode==='dossier-copy'?snapshot.company.name.slice(0,165)+' · copia':['project-edit','project-copy','project-variant'].includes(nextMode)?(snapshot.projects.find((p:any)=>p.id===id)?.name||'').slice(0,165)+(nextMode==='project-copy'?' · copia':nextMode==='project-variant'?' · alternativa':''):'';
+  formType=['rename','dossier-copy'].includes(nextMode)?snapshot.company.type||'Residencial':'Residencial';
   formStatus=nextMode==='project-edit'?snapshot.projects.find((p:any)=>p.id===id)?.status||'Borrador':'Borrador';
   await tick();modal.showModal();
  }
@@ -64,13 +65,14 @@
    verify();
    if(!mutationPending){
     let next:any=null,action:'create'|'update'|'delete'='update',dossier=selected?.id||'';
-    if(mode==='create'){action='create';next=newDossier(formName,formType);dossier=next.company.id}
+    if(mode==='create'||mode==='dossier-copy'){action='create';next=mode==='create'?newDossier(formName,formType):copyTechnicalDossier(snapshot,formName,formType);dossier=next.company.id}
     else{
      if(!snapshot||!selected)throw Error('Expediente no disponible');
      next=structuredClone(snapshot);
      if(mode==='rename'){if(!formName.trim()||formName.trim().length>180||!formType)throw Error('Completa nombre y tipo');next.company.name=formName.trim();next.company.type=formType}
      if(mode==='archive')next.company.archived=!next.company.archived;
      if(mode==='project-add'){if(next.projects.length>=500)throw Error('Límite de proyectos alcanzado');next.projects.push(newScopedProject(dossier,formName))}
+     if(mode==='project-copy'||mode==='project-variant'){if(next.projects.length>=500)throw Error('Límite de proyectos alcanzado');next.projects.push(copyTechnicalProject(snapshot.projects.find((p:any)=>p.id===formProject),dossier,formName,mode==='project-variant'))}
      if(mode==='project-edit'){const p=next.projects.find((p:any)=>p.id===formProject);if(!p||!formName.trim()||formName.trim().length>180||!formStatus.trim()||formStatus.length>100)throw Error('Completa los datos del proyecto');p.name=formName.trim();p.status=formStatus}
      if(mode==='project-remove'){if(!checked.length)throw Error('Selecciona proyectos');next.projects=next.projects.filter((p:any)=>!checked.includes(p.id))}
      if(mode==='delete'){action='delete';next=null}
@@ -97,6 +99,35 @@
    formError=err.message||'Operación no confirmada. Conserva el intento.';
   }finally{if(active)busy=false}
  }
+
+ async function showHistory(dossier='',after=''){
+  if(busy||dirty||pending||mutationPending||denied)return;
+  busy=true;historyError='';historyOpen=true;historyDossier=dossier;historyDetail=null;historyChecked=[];
+  const prior=historyList;historyList=null;
+  try{
+   const r=await request(historyPath(dossier||null,generation,{...(after?{after}:{}),...(!dossier&&after?{indexRevision:prior.indexRevision}:{})}));
+   if(r?.generation!==generation||!Array.isArray(r.items)||r.items.length>50)throw Error('Historial inválido');historyList=r;
+  }catch(e){report(e);historyError=(e as Error).message}
+  finally{if(active)busy=false}
+ }
+ async function inspectHistory(dossier:string,sourceRevision:string){
+  if(busy||mutationPending)return;busy=true;historyError='';historyDetail=null;historyChecked=[];
+  try{const r=await request(historyPath(dossier,generation,{revision:sourceRevision}));if(r?.generation!==generation||r.company?.id!==dossier||r.revision!==sourceRevision||typeof r.currentRevision!=='string'||!Array.isArray(r.projects)||r.projects.length>500)throw Error('Revisión inválida');historyDossier=dossier;historyDetail=r;if(r.deleted)historyChecked=r.projects.map((p:any)=>p.id)}
+  catch(e){report(e);historyError=(e as Error).message}finally{if(active)busy=false}
+ }
+ function closeHistory(){if(busy||mutationPending)return;historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];historyError=''}
+ async function restoreHistory(){
+  if(busy||!historyDetail||(!historyDetail.deleted&&!historyChecked.length)||denied)return;
+  if(!mutationPending&&!window.confirm(historyDetail.deleted?'¿Recuperar el expediente completo?':'¿Recuperar los proyectos seleccionados sin modificar los activos?'))return;
+  busy=true;historyError='';error='';notice='';
+  try{
+   if(!mutationPending)mutationPending={dossier:historyDossier,payload:prepareRestore(historyDetail.currentRevision,historyDetail.revision,historyChecked)};
+   const attempt=mutationPending,r=await request(mutationPath(attempt.dossier,generation),'POST',attempt.payload);
+   const result=confirmedWrite(r,attempt.payload);if(r.deleted!==false)throw Error('Restauración no confirmada');
+   mutationPending=null;clearEditor();closeHistory();busy=false;await page('','',query,[]);notice=result.conflict?'Restauración confirmada; hay una revisión posterior.':'Restauración confirmada correctamente.';
+  }catch(e){const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){report(e);return}if([400,409,413,422].includes(err.status||0)){mutationPending=null;historyDetail=null;historyChecked=[]}historyError=err.message||'Restauración no confirmada'}
+  finally{if(active)busy=false}
+ }
  onMount(()=>{const guard=(e:BeforeUnloadEvent)=>{if(dirty||pending||mutationPending||busy){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);void page();return()=>{active=false;window.removeEventListener('beforeunload',guard);clearEditor()}});
 </script>
 <section class="ev-studio-business h-full min-h-screen overflow-auto" aria-label="Editor selectivo V2">
@@ -106,8 +137,17 @@
  {#if error}<p role="alert" class="bg-amber-50 p-3 rounded-lg break-words">{error}</p>{/if}
  {#if notice}<p role="status" class="bg-teal-50 p-3 rounded-lg">{notice}</p>{/if}
  {#if busy}<p role="status">Consultando o guardando expediente…</p>{/if}
+
+ {#if historyOpen}
+ <section class="bg-white border rounded-xl p-4 space-y-3" aria-label="Historial V2">
+ <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-bold">{historyDossier?'Historial y recuperación':'Expedientes retirados'}</h2><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending} onclick={closeHistory}>Cerrar historial</button></div>
+ {#if historyError}<p role="alert" class="bg-amber-50 p-2 break-words">{historyError}</p>{/if}
+ {#if historyList&&!historyDetail}{#each historyList.items as item}<div class="flex flex-wrap items-center justify-between border-t py-2 gap-2"><span class="break-all">{item.name||item.revision} {item.action?'· '+item.action:''}</span><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={()=>inspectHistory(item.id||historyDossier,item.revision)}>Consultar revisión</button></div>{/each}{#if !historyList.items.length}<p>Sin registros.</p>{/if}{#if historyList.next}<button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={()=>showHistory(historyDossier,historyList.next)}>Más registros</button>{/if}{/if}
+ {#if historyDetail}<p class="font-semibold">{historyDetail.company.name} · revisión {historyDetail.revision}</p>{#each historyDetail.projects as p (p.id)}<label class="flex items-center gap-2 border-t py-2"><input type="checkbox" checked={historyChecked.includes(p.id)} disabled={busy||!!mutationPending||historyDetail.deleted||!p.retired} onchange={e=>historyChecked=e.currentTarget.checked?[...new Set([...historyChecked,p.id])]:historyChecked.filter(x=>x!==p.id)}/>{p.name} · {p.retired?'Retirado':'Activo'}</label>{/each}<p class="text-sm">La restauración se realiza desde una revisión verificada. Los proyectos activos no se sobrescriben.</p><div class="flex flex-wrap gap-2"><button type="button" class="border rounded px-3 py-2" disabled={busy||!!mutationPending} onclick={()=>{historyDetail=null;historyChecked=[];if(!historyList)void showHistory(historyDossier)}}>Volver a revisiones</button><button type="button" class="bg-teal-800 text-white rounded px-3 py-2" disabled={busy||(!historyDetail.deleted&&!historyChecked.length)} onclick={restoreHistory}>{mutationPending?'Reintentar restauración':historyDetail.deleted?'Recuperar expediente completo':'Recuperar selección'}</button>{#if mutationPending}<button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={managementCopy}>Descargar operación pendiente</button>{/if}</div>{/if}
+ </section>
+ {/if}
  {#if !selected}
- {#if indexRevision!==null}<button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={!canManage} onclick={()=>showManagement('create')}>Nuevo expediente</button>{/if}
+ {#if indexRevision!==null}<div class="flex flex-wrap gap-2"><button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={!canManage} onclick={()=>showManagement('create')}>Nuevo expediente</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showHistory()}>Expedientes retirados</button></div>{/if}
  <form class="flex flex-wrap gap-2" onsubmit={e=>{e.preventDefault();void page('','',search,[])}}><input aria-label="Buscar expediente V2" maxlength="80" class="min-w-0 flex-1 border rounded-lg p-2" bind:value={search} disabled={busy}/><button class="border rounded-lg px-3 py-2" type="submit" disabled={busy}>Buscar</button><button class="border rounded-lg px-3 py-2" type="button" disabled={busy} onclick={()=>page('','',query,[])}>Actualizar directorio</button></form>
  <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{#each rows as r (r.id)}<article class="bg-white border rounded-xl p-3 min-w-0 break-words"><h2 class="font-bold">{r.name}</h2><p>{r.type} · {r.projectCount} proyectos {r.archived?'· Archivado':''}</p><button class="border rounded-lg px-3 py-2 mt-2" type="button" disabled={busy||denied} onclick={()=>open(r)}>Abrir expediente</button></article>{/each}</div>
  {#if !rows.length&&!busy&&!error}<p>No hay expedientes en esta página.</p>{/if}
@@ -117,10 +157,10 @@
 
  {#if indexRevision!==null}
  <section class="bg-white border rounded-xl p-4 space-y-3" aria-label="Gestión del expediente">
-  <div class="flex flex-wrap gap-2"><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('rename')}>Editar expediente</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('archive')}>{snapshot.company.archived?'Reactivar expediente':'Archivar expediente'}</button><button type="button" class="border border-red-300 text-red-800 rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('delete')}>Eliminar expediente</button></div>
+  <div class="flex flex-wrap gap-2"><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('rename')}>Editar expediente</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('dossier-copy')}>Duplicar diseños</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showHistory(selected?.id||'')}>Historial y recuperación</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('archive')}>{snapshot.company.archived?'Reactivar expediente':'Archivar expediente'}</button><button type="button" class="border border-red-300 text-red-800 rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('delete')}>Eliminar expediente</button></div>
   <div class="flex flex-wrap justify-between items-center gap-2"><h2 class="font-bold">Proyectos · {snapshot.projects.length}</h2><button type="button" class="bg-teal-800 text-white rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('project-add')}>Nuevo proyecto</button></div>
   <label class="flex items-center gap-2 text-sm"><input type="checkbox" checked={snapshot.projects.length>0&&checked.length===snapshot.projects.length} disabled={!canManage||!snapshot.projects.length} onchange={e=>checked=e.currentTarget.checked?snapshot.projects.map((p:any)=>p.id):[]}/>Seleccionar todos los proyectos</label>
-  {#each snapshot.projects as p (p.id)}<div class="border-t py-2 flex flex-wrap items-center justify-between gap-2"><label class="flex gap-2 items-center min-w-0"><input type="checkbox" aria-label={'Seleccionar '+p.name} checked={checked.includes(p.id)} disabled={!canManage} onchange={e=>toggleProject(p.id,e.currentTarget.checked)}/><span class="break-words">{p.name} <small class="text-slate-600">· {p.status||'Sin estado'}</small></span></label><button type="button" class="border rounded px-3 py-1" disabled={!canManage} aria-label={'Editar proyecto '+p.name} onclick={()=>showManagement('project-edit',p.id)}>Editar</button></div>{/each}
+  {#each snapshot.projects as p (p.id)}<div class="border-t py-2 flex flex-wrap items-center justify-between gap-2"><label class="flex gap-2 items-center min-w-0"><input type="checkbox" aria-label={'Seleccionar '+p.name} checked={checked.includes(p.id)} disabled={!canManage} onchange={e=>toggleProject(p.id,e.currentTarget.checked)}/><span class="break-words">{p.name} <small class="text-slate-600">· {p.status||'Sin estado'}</small></span></label><button type="button" class="border rounded px-3 py-1" disabled={!canManage} aria-label={'Editar proyecto '+p.name} onclick={()=>showManagement('project-edit',p.id)}>Editar</button><button type="button" class="border rounded px-3 py-1" disabled={!canManage} aria-label={'Duplicar '+p.name} onclick={()=>showManagement('project-copy',p.id)}>Duplicar</button><button type="button" class="border rounded px-3 py-1" disabled={!canManage} aria-label={'Alternativa '+p.name} onclick={()=>showManagement('project-variant',p.id)}>Alternativa</button></div>{/each}
   <div class="flex flex-wrap justify-between items-center gap-2"><span class="text-sm">{checked.length} seleccionados</span><button type="button" class="border border-red-300 text-red-800 rounded-lg px-3 py-2" disabled={!canManage||!checked.length} onclick={()=>showManagement('project-remove')}>Eliminar selección</button></div>
  </section>
  {/if}
@@ -134,9 +174,10 @@
  <form class="space-y-4" onsubmit={e=>{e.preventDefault();void applyManagement()}}>
   <h2 id="v2-management-title" class="text-xl font-bold">{modalTitle}</h2>
   {#if formError}<p role="alert" class="bg-amber-50 rounded p-3 break-words">{formError}</p>{/if}
-  {#if mode==='create'||mode==='rename'||mode==='project-add'||mode==='project-edit'}<label class="block text-sm font-semibold">Nombre<input aria-label="Nombre del registro" class="block w-full border rounded-lg p-2" maxlength="180" required bind:value={formName} disabled={busy||!!mutationPending}/></label>{/if}
-  {#if mode==='create'||mode==='rename'}<label class="block text-sm font-semibold">Tipo<select aria-label="Tipo de expediente" class="block w-full border rounded-lg p-2" bind:value={formType} disabled={busy||!!mutationPending}>{#each [...new Set(['Residencial','Empresa privada','Empresa estatal',formType])] as type}<option value={type}>{type}</option>{/each}</select></label>{/if}
+  {#if mode==='create'||mode==='rename'||mode==='project-add'||mode==='project-edit'||mode==='project-copy'||mode==='project-variant'||mode==='dossier-copy'}<label class="block text-sm font-semibold">Nombre<input aria-label="Nombre del registro" class="block w-full border rounded-lg p-2" maxlength="180" required bind:value={formName} disabled={busy||!!mutationPending}/></label>{/if}
+  {#if mode==='create'||mode==='rename'||mode==='dossier-copy'}<label class="block text-sm font-semibold">Tipo<select aria-label="Tipo de expediente" class="block w-full border rounded-lg p-2" bind:value={formType} disabled={busy||!!mutationPending}>{#each [...new Set(['Residencial','Empresa privada','Empresa estatal',formType])] as type}<option value={type}>{type}</option>{/each}</select></label>{/if}
   {#if mode==='project-edit'}<label class="block text-sm font-semibold">Estado<select aria-label="Estado del proyecto" class="block w-full border rounded-lg p-2" bind:value={formStatus} disabled={busy||!!mutationPending}>{#each [...new Set(['Borrador','En revisión','Aprobado','Entregado','Archivado',formStatus])] as status}<option value={status}>{status}</option>{/each}</select></label>{/if}
+  {#if ['project-copy','project-variant','dossier-copy'].includes(mode)}<p class="text-sm">Copia solamente parámetros técnicos compatibles. No incluye documentos, adjuntos, costos, contactos, contratos, aprobaciones ni historial. Revisa cargas y materiales antes de utilizar el nuevo diseño.</p>{/if}
   {#if mode==='archive'}<p>¿Confirmas {snapshot?.company?.archived?'reactivar':'archivar'} el expediente {selected?.name}?</p>{/if}
   {#if mode==='project-remove'||mode==='delete'}<div class="border border-red-200 bg-red-50 rounded-lg p-3 space-y-2"><p class="font-semibold">¿Confirmas retirar {mode==='delete'?'el expediente completo y sus '+(snapshot?.projects?.length||0)+' proyectos':checked.length+' proyectos'}?</p><div class="max-h-44 overflow-auto">{#each (snapshot?.projects||[]).filter((p:any)=>mode==='delete'||checked.includes(p.id)) as p (p.id)}<p class="break-words">{p.name}</p>{/each}</div><p class="text-sm">Los registros dejarán de aparecer en la lista activa. Se conserva el historial; los vínculos comerciales pueden impedir la operación.</p></div>{/if}
   {#if mutationPending}<p class="text-sm">La operación no está confirmada. Reintenta exactamente el mismo envío o descarga una copia privada.</p><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={managementCopy}>Descargar operación pendiente</button>{/if}

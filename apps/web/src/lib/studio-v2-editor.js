@@ -49,3 +49,37 @@ export function newScopedProject(dossier,name,uuid=()=>crypto.randomUUID()){
  if(!id(dossier)||typeof name!=='string'||!name.trim()||name.trim().length>180)throw Error('Nombre de proyecto inválido');
  return {id:uuid(),companyId:dossier,name:name.trim(),objective:'',type:'Personalizado',status:'Borrador',parentId:'',version:'Revisión 1',sites:[{id:uuid(),name:'Instalación principal',work:0,rest:0,hours:8,panels:0,watts:600,inverter:0,battery:0,sun:5,loads:[],materials:[],images:[],files:[],budget:[],tasks:[],scenarios:[],docs:{}}],revisions:[]};
 }
+
+// Safe technical template, not a commercial clone. Never copy issued offers, approvals,
+// documents, contacts, costs, requests, or opaque commercial references.
+const technicalKeys=['voltage','phases','frequency','hours','start','simStart','simHours','startWeekday','workDays','restDay','evOnRest','work','rest','restMode','panels','watts','battery','inverter','bpower','bcharge','bdischarge','designLoad','customLoad','sun','pr','dod','eff','chargeEff','soc','gridCharge','gridLimit','outStart','outHours','generator','genEnabled','genMode','genTarget','genMaxHours','genSocStart','genSocStop','genChargeLimit','genOnlyOutage','ev','evStart','evHours','autonomy','designMargin','unitInverter','unitBattery','reserve','optimize','strings','mppt'];
+export function copyTechnicalProject(source,dossier,name,alternative=false,uuid=()=>crypto.randomUUID()){
+ if(!source||!id(source.id)||!Array.isArray(source.sites)||alternative&&source.companyId!==dossier)throw Error('Proyecto de origen inválido');
+ const out=newScopedProject(dossier,name,uuid);out.parentId=alternative?source.id:'';out.version=alternative?'Alternativa técnica':'Revisión 1';
+ out.sites=source.sites.map(s=>{
+  const site={...out.sites[0],id:uuid(),name:typeof s.name==='string'?s.name:'Instalación'};
+  for(const k of technicalKeys){const v=s[k];if(v===null||typeof v==='boolean'||typeof v==='string'||typeof v==='number'&&Number.isFinite(v)||k==='workDays'&&Array.isArray(v)&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=6))site[k]=structuredClone(v)}
+  if(Array.isArray(s.modules)&&s.modules.every(x=>typeof x==='string'))site.modules=[...s.modules];
+  return site;
+ });
+ return out;
+}
+export function copyTechnicalDossier(source,name,type,uuid=()=>crypto.randomUUID()){
+ if(!source?.company||!Array.isArray(source.projects))throw Error('Expediente inválido');
+ const result=newDossier(name,type,uuid);result.projects=source.projects.map(p=>copyTechnicalProject(p,result.company.id,p.name,false,uuid));
+ const map=new Map(source.projects.map((p,i)=>[p.id,result.projects[i].id]));
+ source.projects.forEach((p,i)=>{if(p.parentId&&map.has(p.parentId))result.projects[i].parentId=map.get(p.parentId)});
+ return result;
+}
+export function historyPath(dossier,generation,options={}){
+ const path=dossier?dossierPath(dossier,generation).replace('?generation=','/history?generation='):base.replace('/dossiers','/retired')+'?generation='+encodeURIComponent(generation);
+ if(!id(generation))throw Error('Generación inválida');
+ const p=new URLSearchParams();if(options.revision){if(!rev(options.revision)||!dossier)throw Error('Revisión inválida');p.set('revision',options.revision)}
+ if(options.after){if(!(dossier?rev(options.after):id(options.after)))throw Error('Cursor inválido');p.set('after',options.after)}
+ if(options.indexRevision!==undefined){if(!Number.isSafeInteger(options.indexRevision)||options.indexRevision<0)throw Error('Índice inválido');p.set('indexRevision',String(options.indexRevision))}
+ return path+(p.size?'&'+p:'');
+}
+export function prepareRestore(expected,sourceRevision,added,uuid=()=>crypto.randomUUID()){
+ if(!rev(expected)||!rev(sourceRevision)||!Array.isArray(added)||added.length>500||added.some(x=>!id(x))||new Set(added).size!==added.length)throw Error('Restauración inválida');
+ return {action:'restore',expected,revision:uuid(),operationId:uuid(),snapshot:null,added:[...added],removed:[],sourceRevision};
+}

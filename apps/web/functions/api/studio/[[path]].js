@@ -29,7 +29,7 @@ async function smallJson(request){
   return value;
 }
 // V2 metadata is explicitly GET-only; the Worker independently validates membership, generation and cursor.
-const engineeringV2Read=(path,method)=>method==='GET'&&(/^\/v2\/engineering\/dossiers(?:\/[A-Za-z0-9_-]{1,100}\/projects)?$/.test(path));
+const engineeringV2Read=(path,method)=>method==='GET'&&(/^\/v2\/engineering\/dossiers(?:\/[A-Za-z0-9_-]{1,100}\/(?:projects|history))?$/.test(path)||path==='/v2/engineering/retired');
 const engineeringV2Dossier=(path,method)=>['GET','PUT'].includes(method)&&/^\/v2\/engineering\/dossiers\/[A-Za-z0-9_-]{1,100}$/.test(path);
 const engineeringV2Mutation=(path,method)=>method==='POST'&&/^\/v2\/engineering\/dossiers\/[A-Za-z0-9_-]{1,100}\/mutations$/.test(path);
 function engineeringRoute(path,method){
