@@ -1,0 +1,39 @@
+// Exercise the actual shared handler with an isolated fake DB and service proof.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
+const src=fs.readFileSync(path.join(__dirname,'../src/routes/warehouse.ts'),'utf8');
+const m={exports:{}};
+const survey={exports:{}};
+new Function('module','exports',ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/residential-survey.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(survey,survey.exports);
+const fakeRequire=name=>name==='../residential-survey'?survey.exports:name==='hono'?{Hono:class{use(){}get(){}post(){}route(){}}}:name==='../middleware'?{requireAdminAuth(){}}:require(name);
+new Function('require','module','exports',ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(fakeRequire,m,m.exports);
+const {linkStudioProject}=m.exports;
+function fixture({kind='persona',proofActor='admin',proofStatus=200,existing=null,status='pending',binding=true}={}){
+ let row=existing,writes=0;
+ const env={DB:{prepare(sql){return {bind(...args){return {
+  async first(){
+   if(sql.startsWith('SELECT request_id FROM request_intake'))return kind==='persona'?{request_id:'r'}:null;
+   if(sql.startsWith('SELECT project_id,request_id,linked_by'))return row;
+   throw Error('Unexpected query: '+sql);
+  },
+  async run(){
+   assert.match(sql,/customer_type='persona'/);assert.match(sql,/r.status<>'completed'/);
+   assert.deepEqual(args,['p','admin','r','admin']);
+   if(status==='completed'||status==='cancelled'||kind!=='persona')return {meta:{changes:0}};
+   writes++;row={project_id:'p',request_id:'r',linked_by:'admin'};return {meta:{changes:1}};
+  }
+ }}}}},...(binding?{STUDIO_API:{async fetch(req){
+  assert.equal(req.headers.get('Authorization'),'Bearer test');
+  assert.equal(new URL(req.url).pathname,'/v1/projects/p/warehouse-link-proof');
+  return Response.json({actor:proofActor,purpose:'warehouse-link-v1',project:{id:'p'}},{status:proofStatus});
+ }}}:{})};
+ const call=(body={requestId:'r'})=>linkStudioProject({env,var:{user:{user_id:'admin'}},req:{param:()=> 'p',header:()=> 'Bearer test',raw:new Request('https://test.invalid',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})},json:(data,code=200)=>({data,code})},true);
+ return {call,writes:()=>writes};
+}
+(async()=>{
+ const valid=fixture();assert.equal((await valid.call()).code,201);assert.equal((await valid.call()).data.replayed,true);assert.equal(valid.writes(),1);
+ for(const [options,code] of [[{kind:'estatal'},409],[{proofActor:'other'},503],[{proofStatus:403},403],[{binding:false},503],[{status:'completed'},409],[{existing:{request_id:'other'}},409]]){
+  const f=fixture(options);assert.equal((await f.call()).code,code);assert.equal(f.writes(),0);
+ }
+ const invalid=fixture();assert.equal((await invalid.call({requestId:'r',extra:true})).code,400);assert.equal(invalid.writes(),0);
+ console.log('PASS residential project link: trusted service proof, residential type, idempotency, closed requests and conflicting links');
+})().catch(e=>{console.error(e);process.exitCode=1});
