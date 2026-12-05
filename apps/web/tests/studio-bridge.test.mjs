@@ -363,7 +363,7 @@ test('web uses same explicit confirmation for large backup downloads and restore
  answer=true;
  assert.equal(ctx.confirmLargeBackup(48*1024*1024,'importar'),true);
  assert.equal(calls,2);
- assert.ok(source.includes("if(!approveImportedWorkspace(next))return false;state=next;"));
+ assert.equal((source.match(/if\(!approveImportedWorkspace\(next\)\)return false;pid=sid=null;state=next;/g)||[]).length,2);
 });
 
 test('desktop operations reuse exactly the authenticated web modules and managed version',()=>{

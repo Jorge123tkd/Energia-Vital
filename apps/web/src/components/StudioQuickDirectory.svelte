@@ -13,6 +13,7 @@
    if(!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token||account.role!=='admin')throw Error('Sesión no autorizada.');
    const response=await apiRequest('/api/studio/v1/engineering/manifest',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(30000)});
    if(run!==revision)return;
+   if(sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Error('La sesión cambió. Vuelve a iniciar sesión.');
    if(typeof response.rev!=='string'||!Object.hasOwn(response,'snapshot'))throw Error('Respuesta de ingeniería inválida.');
    rows=buildDirectory(response.snapshot);loaded=true;
   }catch(e){if(run===revision)error=(e as Error).message||'No se pudo consultar el directorio.'}

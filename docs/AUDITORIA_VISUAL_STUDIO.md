@@ -84,3 +84,7 @@ Fase 18 web: cuatro validaciones correctas (47477351457, 47477351474, 4747735151
 
 ## Fase 20 · Directorio rápido y escalabilidad
 Fase 19: tres validaciones web y piloto oficial Windows correctos; Chromium detectó cambio de marca de actualización del proyecto activo al importar copia. Se separa el contexto de proyecto antes de marcar importación pendiente, sin reducir la aserción. Web abre directorio de solo lectura paginado a 50 sin descargar adjuntos; el usuario abre editor completo explícitamente. Proyección de metadatos y prueba sintética de 300000 expedientes; prueba navegador con 125 expedientes y adjunto no solicitado. Consultas comerciales de registro cargan primera página solamente, mantienen bloqueo de vinculación mientras listado parcial. No se certifica 300000 expedientes completos: servidor aún entrega manifiesto global y editor mantiene lectura/escritura integral. Pendiente particionar datos y validar límites, rendimiento real y edición por expediente. No producción.
+
+
+## Fase 21 · Concordancia de entrada web y Windows
+Fase 20 Chromium 47479119968 correcto; Cloudflare 47479120013 y QA 47479119957 fallaron por aserción textual anterior y declaración de tipos faltante. Se exige la confirmación de importación antes de separar el contexto activo y asignar el estado, en ambas rutas; se añade declaración tipada al directorio y revalidación del token después de leer. Pendiente validación. No producción.
