@@ -41,8 +41,10 @@
  }
  async function decide(choice:'remote'|'local'|'merge'){
   if(busy||reviewSeq==null||reviewRevision==null)return;
+  let data:unknown;try{data=choice==='merge'?JSON.parse(merged):undefined;if(choice==='merge'&&(!data||typeof data!=='object'||Array.isArray(data)))throw Error('La combinación debe ser un objeto JSON.');}catch{error='Contenido combinado inválido. Corrige el JSON antes de confirmar.';return;}
+  if(!window.confirm('¿Confirmar la resolución de este conflicto con la revisión vigente?'))return;
   const run=++generation;busy=true;error='';
-  try{const data=choice==='merge'?JSON.parse(merged):undefined;await query('/api/studio/v1/admin/conflicts/'+reviewSeq+'/resolve',{choice,expectedRevision:reviewRevision,operationId:crypto.randomUUID(),...(data===undefined?{}:{data})});if(run===generation){reviewSeq=null;central=null;reviewRevision=null;await load()}}catch(e){if(run===generation){error=(e as Error).message||'Decisión no confirmada. Vuelve a consultar.';reviewSeq=null;central=null;reviewRevision=null}}finally{if(run===generation)busy=false}
+  try{await query('/api/studio/v1/admin/conflicts/'+reviewSeq+'/resolve',{choice,expectedRevision:reviewRevision,operationId:crypto.randomUUID(),...(data===undefined?{}:{data})});if(run===generation){reviewSeq=null;central=null;reviewRevision=null;await load()}}catch(e){if(run===generation){error=(e as Error).message||'Decisión no confirmada. Vuelve a consultar.';reviewSeq=null;central=null;reviewRevision=null}}finally{if(run===generation)busy=false}
  }
  function select(m:Mode){reviewSeq=null;central=null;reviewRevision=null;generation++;busy=false;mode=m;search='';rows=[];cursor=null;receipt=null;error='';loaded=false;if(!['finance','shortages','backup','publication'].includes(m)||(project&&['finance','shortages'].includes(m)))void load()}
  function selectProject(p:string){generation++;busy=false;project=p;rows=[];receipt=null;cursor=null;loaded=false;error='';backupId='';if(p&&['finance','shortages'].includes(mode))void load()}
@@ -73,7 +75,7 @@
   <StudioPublication {token} {projects}/>
  {:else}
  {#if ['finance','shortages','backup'].includes(mode)}
-  <label class="block text-sm font-bold">Proyecto<select class="mt-2 w-full rounded-lg border p-2 font-normal" value={project} disabled={busy} onchange={e=>selectProject(e.currentTarget.value)}><option value="">Seleccionar proyecto</option>{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
+  <label class="block text-sm font-bold">Proyecto<select aria-label="Proyecto" class="mt-2 w-full rounded-lg border p-2 font-normal" value={project} disabled={busy} onchange={e=>selectProject(e.currentTarget.value)}><option value="">Seleccionar proyecto</option>{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
  {/if}
  {#if mode==='catalog'}<p class="text-sm text-slate-600">Productos activos de Bonaire. Los artículos sin inventariar no tienen existencias confirmadas. Utiliza Almacén → Crear artículo para vincularlos y registrar entradas reales.</p><form class="flex gap-2" onsubmit={e=>{e.preventDefault();void load()}}><input aria-label="Buscar en catálogo Bonaire" placeholder="Nombre, marca o modelo" maxlength="100" class="min-w-0 flex-1 rounded-lg border p-2" bind:value={search} disabled={busy}/><button type="submit" disabled={busy} class="rounded-lg bg-teal-800 text-white px-3 py-2">Buscar</button></form>{/if}
  {#if ['finance','shortages','inventory','orders','suppliers'].includes(mode)}

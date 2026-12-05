@@ -72,12 +72,12 @@
 <section class="space-y-4" aria-label="Sugerencias comerciales">
  <div><h4 class="text-lg font-extrabold">Sugerencias de catálogo y galería</h4><p class="text-sm text-slate-500">Solo propuestas internas. Ni la aprobación ni el consentimiento registrado publican imágenes, productos, precios o datos del cliente.</p></div>
  <label class="text-sm font-semibold block">Proyecto
-  <select class="block w-full border rounded-lg p-2 mt-1" value={project} disabled={busy||materialLoading} onchange={e=>{project=e.currentTarget.value;pendingId='';void load();void loadMaterials()}}>
+  <select aria-label="Proyecto" class="block w-full border rounded-lg p-2 mt-1" value={project} disabled={busy||materialLoading} onchange={e=>{project=e.currentTarget.value;pendingId='';void load();void loadMaterials()}}>
    <option value="">Todos los proyectos / seleccionar para proponer</option>{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
   </select>
  </label>
  <form class="space-y-3 border rounded-xl p-4" onsubmit={e=>{e.preventDefault();void create()}}>
-  <label class="block text-sm font-semibold">Tipo<select class="block w-full border rounded-lg p-2 mt-1" bind:value={kind} disabled={busy} onchange={()=>{pendingId='';void loadMaterials()}}><option value="catalog">Artículo para catálogo</option><option value="gallery">Proyecto para galería</option></select></label>
+  <label class="block text-sm font-semibold">Tipo<select aria-label="Tipo" class="block w-full border rounded-lg p-2 mt-1" bind:value={kind} disabled={busy} onchange={()=>{pendingId='';void loadMaterials()}}><option value="catalog">Artículo para catálogo</option><option value="gallery">Proyecto para galería</option></select></label>
   <label class="block text-sm font-semibold">Título<input required minlength="3" maxlength="160" class="block w-full border rounded-lg p-2 mt-1" bind:value={title}/></label>
   <label class="block text-sm font-semibold">Descripción interna<textarea maxlength="600" rows="3" class="block w-full border rounded-lg p-2 mt-1" bind:value={summary}></textarea></label>
   {#if kind==='catalog'}<label class="block text-sm font-semibold">Material técnico sin producto publicado<select required disabled={busy||materialLoading||!materials.length} class="block w-full border rounded-lg p-2 mt-1" bind:value={source}><option value="">Seleccionar material</option>{#each materials as m (m.id)}<option value={m.id}>{m.name}</option>{/each}</select></label>

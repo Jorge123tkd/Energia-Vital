@@ -451,6 +451,26 @@ try{
  await modules.close();if(process.env.EV_VISUAL_EVIDENCE)await writeFile(process.env.EV_VISUAL_EVIDENCE+'/commercial-visual-coverage.json',JSON.stringify(commercialVisual,null,2));
  console.log('PASS full commercial modules: stock pagination retry and denied, suppliers, orders, catalogue, shortages, finance, tariffs, publication confirmation separated from refresh');
 
+ // Administration: assignment controls fail closed when the list is unavailable.
+ const management=await context.newPage();let assignmentStatus=503,assigned=false;const managementWrites=[];
+ await management.route('**/api/**',async route=>{
+  const req=route.request(),path=new URL(req.url()).pathname,reply=(json,status=200)=>route.fulfill({status,json});
+  if(path==='/api/admin/users')return reply({users:[{id:'staff1',email:'staff-qa@example.invalid',role:'operator',is_active:1}]});
+  if(path==='/api/studio/v1/admin/members')return reply({members:[{user_id:'staff1',role:'worker',active:1}],next:null});
+  if(path==='/api/studio/v1/projects/p1/assignments')return assignmentStatus===200?reply({assignments:assigned?[{user_id:'staff1'}]:[],next:null}):reply({error:'Asignaciones no disponibles QA'},assignmentStatus);
+  if(path==='/api/studio/v1/projects/p1/assignments/staff1'&&['PUT','DELETE'].includes(req.method())){managementWrites.push(req.method());assigned=req.method()==='PUT';return reply({changed:true});}
+  return reply({error:'Ruta no simulada QA'},404);
+ });
+ await management.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?commercial=management');
+ await management.getByLabel('Cuenta central',{exact:true}).selectOption('staff1');
+ await management.getByLabel('Proyecto',{exact:true}).selectOption('p1');
+ await management.getByText('Asignaciones sin verificar.',{exact:false}).waitFor();assert.ok(await management.getByRole('button',{name:'Asignar al proyecto',exact:true}).isDisabled());assert.equal(managementWrites.length,0);await captureCommercial(management,'management-unverified');
+ assignmentStatus=200;await management.getByRole('button',{name:'Consultar personal y asignaciones',exact:true}).click();await management.getByText('Asignaciones consultadas: 0',{exact:true}).waitFor();await captureCommercial(management,'management-ready');
+ await management.getByRole('button',{name:'Asignar al proyecto',exact:true}).click();await management.getByText('Asignación confirmada.',{exact:true}).waitFor();await management.getByText('Asignaciones consultadas: 1',{exact:true}).waitFor();await captureCommercial(management,'management-assigned');
+ await management.getByRole('button',{name:'Retirar asignación',exact:true}).click();await management.getByText('Asignación retirada.',{exact:true}).waitFor();assert.deepEqual(managementWrites,['PUT','DELETE']);
+ await management.close();if(process.env.EV_VISUAL_EVIDENCE)await writeFile(process.env.EV_VISUAL_EVIDENCE+'/commercial-visual-coverage.json',JSON.stringify(commercialVisual,null,2));
+ console.log('PASS management: unverified assignments block writes, verified assignment and removal');
+
 
 }finally{await browser.close()}
 

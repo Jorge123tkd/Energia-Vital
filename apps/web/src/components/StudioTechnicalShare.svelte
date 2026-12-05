@@ -24,19 +24,19 @@
   try{
    const result=await previewTechnicalRows(source,selected);
    rows=result.rows;skipped=result.skipped;
-   try{const central=await call('projects/'+encodeURIComponent(selected)+'/sections');existing=(central.sections||[]).map((s:any)=>s.section_id)}
+   try{const central=await call('projects/'+encodeURIComponent(selected)+'/sections');if(!Array.isArray(central.sections))throw Error('Respuesta incompleta de secciones.');existing=central.sections.map((s:any)=>s.section_id)}
    catch(e){if((e as Error&{status?:number}).status!==404)throw e}
   }catch(e){rows=[];error=(e as Error).message||'No se pudo preparar el proyecto.'}
   finally{busy=false}
  }
  async function readTeam(){
   if(busy||!selected)return;
-  busy=true;error='';message='';changes=[];approved=[];acceptReview=false;
+  busy=true;error='';message='';changes=[];approved=[];acceptReview=false;rows=[];checked=[];reviewed=false;existing=[];skipped=[];
   try{
    const manifest=await call('engineering/manifest');
    source=manifest.snapshot;rev=manifest.rev;available=savedProjects(source);
    const target='projects/'+encodeURIComponent(selected)+'/sections';
-   const result=await call(target);
+   const result=await call(target);if(!Array.isArray(result.sections))throw Error('Respuesta incompleta de secciones.');
    const known=new Set((await previewTechnicalRows(source,selected)).rows.map(r=>r.id));
    const records=[];
    for(const section of result.sections||[])if(known.has(section.section_id))records.push(await call(target+'/'+encodeURIComponent(section.section_id)));
@@ -102,6 +102,7 @@
  <div class="flex flex-wrap gap-2"><button type="button" class="rounded-lg border px-3 py-2" disabled={busy} onclick={load}>{busy?'Procesando…':'Consultar proyectos guardados'}</button><button type="button" class="rounded-lg border px-3 py-2" disabled={busy} onclick={()=>void onRefresh()}>Actualizar panel de asignaciones</button></div>
  {#if error}<p role="alert" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{error}</p>{/if}
  {#if message}<p role="status" class="rounded-lg bg-teal-50 p-3 text-sm text-teal-900">{message}</p>{/if}
+ {#if busy}<p role="status" class="text-sm text-slate-500">Consultando información del expediente…</p>{/if}
  {#if source!==null}
   <label class="block text-sm font-semibold">Expediente de ingeniería<select class="block w-full rounded-lg border p-2 mt-1" bind:value={selected} disabled={busy} onchange={()=>{rows=[];checked=[];reviewed=false;skipped=[];existing=[];changes=[];approved=[];acceptReview=false}}><option value="">Seleccionar</option>{#each available as p}<option value={p.id}>{p.name}{projects.some(x=>x.id===p.id)?' · registrado':''}</option>{/each}</select></label>
   <button type="button" class="rounded-lg border px-3 py-2" disabled={busy||!selected} onclick={preview}>Preparar selección técnica</button>
