@@ -120,3 +120,7 @@ La base V2 pasó 171 pruebas y 300000 expedientes completos sintéticos en SQLit
 
 ## Bloque A1 · Puente de operaciones estructurales V2
 Se admite exclusivamente POST /v2/engineering/dossiers/:id/mutations en canales web y nativo con autorización administrativa y límites del Worker. No hay botones activos en producción. El nuevo backend requiere flags V2 y MANAGEMENT y esquema QA; protege bajas comerciales y conserva historial. UI, restauración, relaciones y migración completa pendientes. No despliegue.
+
+
+## Bloque A2 · Gestión visual V2 en QA
+A1: 172/172 pruebas y Miniflare de gestión PASS. Se añade formulario accesible de alta y modificación de expediente/proyecto, archivado/reactivación, selección múltiple y confirmación de retirada completa; operaciones separadas del guardado técnico, reintento exacto conservado mientras se mantiene la pantalla, copia privada del intento y protección de salida; paginación con indexRevision, refresco tras mutaciones. Los formularios están en fixture V2, no en producción. Pendiente Chromium y QA. Duplicación, restauración y conciliación comercial siguen pendientes.

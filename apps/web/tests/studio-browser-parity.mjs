@@ -468,6 +468,29 @@ try{
  await scoped.getByRole('button',{name:'Reintentar mismo guardado',exact:true}).click();await scoped.getByText('Expediente guardado correctamente.',{exact:true}).waitFor();assert.deepEqual(scopedWrites[0],scopedWrites[1]);assert.equal(scopedWrites[0].snapshot.projects[0].sites[0].work,70);assert.deepEqual(scopedWrites[0].snapshot.projects[0].sites[0].images,scopedSnapshot.projects[0].sites[0].images);
  const assetDownload=scoped.waitForEvent('download');await scoped.getByRole('button',{name:'Descargar adjunto',exact:true}).click();await assetDownload;await scoped.getByText('Adjunto verificado y descargado.',{exact:true}).waitFor();assert.equal(scopedCalls.filter(([,p])=>p.includes('/assets/')).length,1);assert.ok(!scopedCalls.some(([,p])=>p.includes('/manifest')||p.endsWith('/c2')));await scoped.close();
  console.log('PASS V2 scoped editor: one dossier, exact write retry and attachment on demand');
+ // V2 structural management UI; fake server maintains the exact revision and metadata.
+ const manager=await context.newPage();const managementPayloads=[];let epochV2=0,recordsV2=new Map(),loseAck=true;
+ await manager.route('**/api/**',async route=>{
+  const req=route.request(),url=new URL(req.url()),parts=url.pathname.split('/'),id=parts[6],method=req.method();
+  if(!id)return route.fulfill({json:{generation:'g1',indexRevision:epochV2,items:[...recordsV2.values()].map(r=>({id:r.snapshot.company.id,name:r.snapshot.company.name,type:r.snapshot.company.type,archived:Number(r.snapshot.company.archived),projectCount:r.snapshot.projects.length})),next:null}});
+  if(method==='GET'){const r=recordsV2.get(id);return route.fulfill(r?{json:{generation:'g1',...r}}:{status:404,json:{error:'No disponible'}})}
+  const b=req.postDataJSON();managementPayloads.push(b);
+  const existing=recordsV2.get(id);
+  if(b.action==='create'&&existing?.revision===b.revision)return route.fulfill({json:{ok:true,revision:b.revision,currentRevision:b.revision,deleted:false,replayed:true}});
+  if(b.action==='delete')recordsV2.delete(id);else recordsV2.set(id,{revision:b.revision,snapshot:b.snapshot});epochV2++;
+  if(b.action==='create'&&loseAck){loseAck=false;return route.fulfill({status:503,json:{error:'ACK perdido creación QA'}})}
+  return route.fulfill({json:{ok:true,revision:b.revision,currentRevision:b.revision,deleted:b.action==='delete',replayed:false}});
+ });
+ await manager.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?v2=1');
+ const dialog=manager.getByRole('dialog');
+ await manager.getByRole('button',{name:'Nuevo expediente',exact:true}).click();await dialog.getByLabel('Nombre del registro').fill('Expediente gestión QA');await dialog.getByRole('button',{name:'Confirmar',exact:true}).click();
+ await dialog.getByText('ACK perdido creación QA',{exact:true}).waitFor();await dialog.getByRole('button',{name:'Reintentar operación',exact:true}).click();
+ await manager.getByText('Expediente gestión QA',{exact:true}).waitFor();assert.deepEqual(managementPayloads[0],managementPayloads[1]);
+ await manager.getByRole('button',{name:'Abrir expediente',exact:true}).click();
+ for(const name of ['Proyecto uno','Proyecto dos']){await manager.getByRole('button',{name:'Nuevo proyecto',exact:true}).click();await dialog.getByLabel('Nombre del registro').fill(name);await dialog.getByRole('button',{name:'Confirmar',exact:true}).click();await manager.getByRole('checkbox',{name:'Seleccionar '+name,exact:true}).waitFor()}
+ await manager.getByRole('checkbox',{name:'Seleccionar todos los proyectos',exact:true}).check();await manager.getByRole('button',{name:'Eliminar selección',exact:true}).click();await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();assert.equal(managementPayloads.length,4);
+ await manager.getByRole('button',{name:'Eliminar selección',exact:true}).click();await dialog.getByRole('button',{name:'Confirmar eliminación',exact:true}).click();await manager.getByText('Proyectos · 0',{exact:true}).waitFor();assert.equal(managementPayloads.at(-1).removed.length,2);
+ await manager.getByRole('button',{name:'Eliminar expediente',exact:true}).click();await dialog.getByRole('button',{name:'Confirmar eliminación',exact:true}).click();await manager.getByText('No hay expedientes en esta página.',{exact:true}).waitFor();assert.equal(managementPayloads.at(-1).action,'delete');await manager.close();console.log('PASS V2 management UI: exact create retry, multi-selection cancel/confirm and full dossier removal');
  // Full business operation views, with isolated read fixtures and no production writes.
  const modules=await context.newPage();let moreState='error',proposalState='success',tariffState='success';const modulePosts=[];
  await modules.route('**/api/**',async route=>{
