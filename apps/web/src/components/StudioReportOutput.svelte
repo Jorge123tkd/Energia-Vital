@@ -5,47 +5,52 @@
  let approved=$state(false),ready=$state(false),error=$state(''),notice=$state('');
  let reportFrame:HTMLIFrameElement|undefined=$state(),closeButton:HTMLButtonElement|undefined=$state();
  let pdfAvailable=$state(false),pdfBusy=$state(false);let active=true;
+ async function documentLoaded(){
+  ready=false;
+  const doc=reportFrame?.contentDocument;if(!doc)return;
+  try{await Promise.race([Promise.all([...doc.images].map(i=>i.decode().catch(()=>{}))).then(()=>doc.fonts?.ready),new Promise(resolve=>setTimeout(resolve,10000))]);if(active&&reportFrame?.contentDocument===doc)ready=true}catch{if(active)error='No se pudo preparar la vista previa.'}
+ }
  onDestroy(()=>{active=false});
  onMount(()=>{if(request.kind==='preview'){approved=request.approved;void pdfStatus?.().then(value=>{if(active)pdfAvailable=value}).catch(()=>{})}closeButton?.focus()});
  async function savePDF(){
-  if(request.kind!=='preview'||!approved||!pdfAvailable||!pdfRender||pdfBusy)return;
+  if(request.kind!=='preview'||!approved||!ready||!pdfAvailable||!pdfRender||pdfBusy)return;
   pdfBusy=true;error='';notice='';
-  try{const bytes=await pdfRender(request.html);if(!active)return;requestDownload(request.name+'.pdf',bytes,'application/pdf');notice='Descarga PDF solicitada. Comprueba la carpeta de descargas.'}
+  try{const bytes=await pdfRender(request.document);if(!active)return;requestDownload(request.name+'.pdf',bytes,'application/pdf');notice='Descarga PDF solicitada. Comprueba la carpeta de descargas.'}
   catch(e){if(active)error=(e as Error).message||'No se pudo generar el PDF. Puedes imprimir o guardar PDF desde el navegador.'}
   finally{if(active)pdfBusy=false}
  }
  function printReport(){
-  if(request.kind!=='preview'||!approved||!ready)return;
+  if(request.kind!=='preview'||!approved||!ready||pdfBusy)return;
   try{const w=reportFrame?.contentWindow;if(!w)throw Error('La vista previa todavía no está lista.');w.focus();w.print();notice='Diálogo de impresión solicitado. Elige impresora o Guardar como PDF.';error=''}
   catch(e){error=(e as Error).message||'El navegador no pudo abrir la impresión. Descarga el HTML y ábrelo para imprimir.'}
  }
  function saveHTML(){
-  if(request.kind!=='preview'||!approved)return;
-  try{requestDownload(request.name+'.html',new TextEncoder().encode(request.html),'text/html;charset=utf-8');notice='Descarga HTML solicitada. Comprueba la carpeta de descargas.';error=''}catch(e){error=(e as Error).message}
+  if(request.kind!=='preview'||!approved||!ready||pdfBusy)return;
+  try{requestDownload(request.name+'.html',new TextEncoder().encode(request.document),'text/html;charset=utf-8');notice='Descarga HTML solicitada. Comprueba la carpeta de descargas.';error=''}catch(e){error=(e as Error).message}
  }
  function saveFile(){
   if(request.kind!=='download')return;
   try{requestDownload(request.name,request.bytes,request.mime);onFinish({state:'requested'})}catch(e){error=(e as Error).message}
  }
- function close(){onFinish(request.kind==='preview'?{opened:true,approved}:{state:'cancelled'})}
+ function close(){if(pdfBusy)return;onFinish(request.kind==='preview'?{opened:true,approved}:{state:'cancelled'})}
 </script>
 <div class="output-overlay" role="dialog" aria-modal="true" aria-label={request.kind==='preview'?'Vista previa de informe':'Guardar archivo'}>
  <header>
   <div><strong>{request.kind==='preview'?'Vista previa · '+request.name:'Guardar archivo'}</strong><p>{request.kind==='preview'?'Revisa el informe antes de imprimir o entregar.':'Confirma la descarga desde Bonaire.'}</p></div>
-  <button bind:this={closeButton} type="button" onclick={close}>Cerrar / volver</button>
+  <button bind:this={closeButton} type="button" disabled={pdfBusy} onclick={close}>Cerrar / volver</button>
  </header>
  {#if request.kind==='preview'}
   <div class="output-actions">
    <label><input type="checkbox" disabled={pdfBusy} bind:checked={approved}/> He revisado y autorizo los textos e imágenes de esta entrega.</label>
    <div class="buttons">
-    <button type="button" class="primary" disabled={!approved||!ready} onclick={printReport}>Imprimir / guardar PDF</button>
+    <button type="button" class="primary" disabled={!approved||!ready||pdfBusy} onclick={printReport}>Imprimir / guardar PDF</button>
     {#if pdfAvailable}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={savePDF}>{pdfBusy?'Generando PDF…':'Descargar PDF directo'}</button>{/if}
-    <button type="button" disabled={!approved} onclick={saveHTML}>Descargar HTML</button>
-    <button type="button" disabled={!approved} onclick={close}>Confirmar revisión y volver</button>
+    <button type="button" disabled={!approved||!ready||pdfBusy} onclick={saveHTML}>Descargar HTML</button>
+    <button type="button" disabled={!approved||!ready||pdfBusy} onclick={close}>Confirmar revisión y volver</button>
    </div>
    <p>Para obtener el PDF, selecciona «Guardar como PDF» en el diálogo de impresión del navegador.</p>
   </div>
-  <iframe bind:this={reportFrame} title="Documento de informe sin scripts" sandbox="allow-same-origin allow-modals" referrerpolicy="no-referrer" srcdoc={request.document} onload={()=>ready=true}></iframe>
+  <iframe bind:this={reportFrame} title="Documento de informe sin scripts" sandbox="allow-same-origin allow-modals" referrerpolicy="no-referrer" srcdoc={request.document} onload={documentLoaded}></iframe>
  {:else}
   <div class="file-confirm">
    <h2>{request.name}</h2>

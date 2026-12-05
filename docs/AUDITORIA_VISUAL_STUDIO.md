@@ -88,3 +88,7 @@ Fase 19: tres validaciones web y piloto oficial Windows correctos; Chromium dete
 
 ## Fase 21 · Concordancia de entrada web y Windows
 Fase 20 Chromium 47479119968 correcto; Cloudflare 47479120013 y QA 47479119957 fallaron por aserción textual anterior y declaración de tipos faltante. Se exige la confirmación de importación antes de separar el contexto activo y asignar el estado, en ambas rutas; se añade declaración tipada al directorio y revalidación del token después de leer. Pendiente validación. No producción.
+
+
+## Fase 22 · Salidas documentales
+Fase 21: seis validaciones correctas, web y Windows. Evidencia Chromium 15915740439 descargada: ocho PDF y 21 páginas renderizadas e inspeccionadas en planchas de contacto (contrato, oferta, entrega, garantía, resumen, RFQ, informe y nombre largo). No es revisión individual de cada texto ni aprobación de documentos reales. La vista previa web espera imágenes y fuentes con límite de espera; PDF directo y HTML imprimible usan el mismo documento estático saneado que se revisa; los controles de salida/cierre se deshabilitan durante generación PDF. Se amplía prueba de HTML sin scripts ni botones. ZIP de simulador interactivo sigue su propio flujo. No producción.

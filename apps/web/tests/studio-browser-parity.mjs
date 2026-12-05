@@ -147,7 +147,7 @@ try{
  // OS-dependent print dialog to assert the user action reaches window.print().
  const reportFrame=await (await page.waitForSelector('iframe[title="Documento de informe sin scripts"]')).contentFrame();
  assert.ok(reportFrame);await reportFrame.evaluate(()=>{window.print=()=>{window.__qaPrinted=true}});await print.click();assert.equal(await reportFrame.evaluate(()=>window.__qaPrinted),true);
- const htmlDownload=page.waitForEvent('download');await overlay.getByRole('button',{name:'Descargar HTML',exact:true}).click();const html=await htmlDownload;assert.match(html.suggestedFilename(),/\.html$/);assert.match(await readFile(await html.path(),'utf8'),/Proyecto QA/);
+ const htmlDownload=page.waitForEvent('download');await overlay.getByRole('button',{name:'Descargar HTML',exact:true}).click();const html=await htmlDownload;assert.match(html.suggestedFilename(),/\.html$/);const reviewedHtml=await readFile(await html.path(),'utf8');assert.match(reviewedHtml,/Proyecto QA/);assert.match(reviewedHtml,/Content-Security-Policy/);assert.doesNotMatch(reviewedHtml,/<script(?:\s|>)/i);assert.doesNotMatch(reviewedHtml,/<button(?:\s|>)/i);
  await overlay.getByRole('button',{name:'Confirmar revisión y volver'}).click();await frame.waitForFunction(()=>document.getElementById('reviewed').checked);
  await frame.getByRole('button',{name:'Guardar revisión del informe',exact:true}).click();await frame.locator('#modalForm button[type=submit]').click();
  await frame.waitForFunction(()=>!document.getElementById('dialog').open&&!pendingSave(),{},{timeout:30000});
