@@ -33,9 +33,10 @@
     if(wantProjects){
       businessError='';engineeringError='';
       jobs.push((async()=>{try{
-        let page=await query('projects'),all:Project[]=Array.isArray(page.projects)?page.projects:[],cursor=page.next||null;
-        // Fetch bounded pages; never infer a missing project from the first page alone.
-        for(let n=1;cursor&&n<1;n++){const prior=cursor;page=await query('projects?'+new URLSearchParams({after:cursor}));all=[...all,...(page.projects??[])];cursor=page.next||null;if(cursor===prior)throw Error('Paginación de proyectos inválida');}
+        const page=await query('projects');
+        if(!Array.isArray(page.projects))throw Error('Respuesta incompleta de proyectos.');
+        const all:Project[]=page.projects,cursor=page.next||null;
+        // Fetch only the first page; do not infer missing projects while the listing is partial.
         if(run===businessRun){projects=all;nextProject=cursor;if(selectedProject&&!all.some(p=>p.id===selectedProject?.id))selectedProject=null;if(cursor)businessError=partialProjectsMessage}
       }catch(e){if(run===businessRun){projects=[];selectedProject=null;nextProject=null;businessError=(e as Error).message||'No se pudo consultar el registro de colaboración.'}}})());
       if(isAdministrator&&['all','team','inventory','finance','backup','publication'].includes(section))jobs.push((async()=>{try{const manifest=await query('engineering/manifest');const list=savedProjects(manifest.snapshot);if(run===businessRun)engineeringProjects=list}catch(e){if(run===businessRun){engineeringProjects=[];engineeringError=(e as Error).message||'No se pudo consultar ingeniería guardada.'}}})());
