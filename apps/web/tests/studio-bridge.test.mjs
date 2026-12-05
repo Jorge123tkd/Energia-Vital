@@ -596,3 +596,20 @@ test('directory projects 300000 synthetic dossier rows without reading attachmen
 
 
 test('Studio production certification fails closed and cannot be bypassed by green CI alone',async()=>{const {assessRelease}=await import('../../../scripts/studio-release-gate.mjs');const state=JSON.parse(readFileSync(new URL('../../../docs/STUDIO_RELEASE_GATE.json',import.meta.url),'utf8'));assert.equal(assessRelease(state).ready,false);assert.equal(assessRelease(state).blockers.length,6);assert.throws(()=>assessRelease({...state,requirements:[]}));const fake={...state,status:'APROBADO',requirements:state.requirements.map(r=>({...r,approved:true}))};assert.equal(assessRelease(fake).ready,false);const complete={...fake,requirements:fake.requirements.map(r=>({...r,evidence:'QA fixture'}))};assert.equal(assessRelease(complete).ready,true);const script=readFileSync(new URL('../../../scripts/pages-publicacion-controlada.ps1',import.meta.url),'utf8');assert.match(script,/if\(\$HabilitarStudio\)\{\s*if\(\$Publicar\)\{\s*& node scripts\/studio-release-gate.mjs --require-approved/);assert.ok(script.indexOf('--require-approved')<script.indexOf('wrangler@4.151.2 pages deploy dist'));});
+
+
+test('V2 engineering index is exact GET-only on web/native, forwards cursor and requires central admin',async()=>{
+ let role='operator';const seen=[];
+ const env={ADMIN_SESSION_API:{fetch:async()=>Response.json({user:{id:'admin1',role}})},STUDIO_API:{fetch:async req=>{seen.push(req);return Response.json({generation:'g1',items:[],next:null},{headers:{'Cache-Control':'public','Set-Cookie':'must-not-forward=1'}})}}};
+ const call=(prefix,path,method='GET',authorization=auth)=>onRequest({request:new Request(origin+prefix+path,{method,headers:{Authorization:authorization}}),env});
+ const index='/v2/engineering/dossiers',projects=index+'/c1/projects',query='?q=Panel&generation=g1&after=p1&limit=20';
+ for(const prefix of ['/api/studio','/api/studio/native']){
+  role='operator';assert.equal((await call(prefix,index)).status,403);assert.equal(seen.length,0);
+  role='admin';assert.equal((await call(prefix,index,'GET','')).status,401);
+  const result=await call(prefix,projects+query);assert.equal(result.status,200);assert.equal(result.headers.get('cache-control'),'private, no-store');assert.equal(result.headers.get('set-cookie'),null);assert.equal(new URL(seen.at(-1).url).pathname,projects);assert.equal(new URL(seen.at(-1).url).search,query);
+  assert.equal((await call(prefix,index+'/c1')).status,404);
+  assert.ok([404,405].includes((await call(prefix,index,'PUT')).status));
+  assert.equal((await call(prefix,index+'?q='+'x'.repeat(1025))).status,prefix.endsWith('native')?400:404);
+  seen.length=0;
+ }
+});

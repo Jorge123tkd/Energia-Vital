@@ -100,3 +100,7 @@ Fase 22: Chromium 47480393514, Cloudflare 47480474727, QA 47480474752 y tres val
 
 ## Fase 24 · Preparación y NO-GO de producción
 Fase 23: seis ejecuciones correctas, incluidas UI nativa Electron y compilación de instalador piloto sin distribuir. Candidato web a247e5db02cd5675b6bca447cc637917de5ba4ff y Windows f184554e3559922076d358a79cf3151d21a7422c. Se registra estado BLOQUEADO con seis requisitos y evidencias obligatorias en STUDIO_RELEASE_GATE.json; activación local de Studio exige pasar el gate antes de publicar. Se corrige documentación obsoleta de D1 028 y parámetro inexistente. No se consultó el estado actual remoto ni se verificó un respaldo actual. No producción. Siguiente ampliación: diseño de almacenamiento por expediente, migración reversible en QA, lectura/escritura por revisión, carga de adjuntos selectiva, pruebas de conflicto y escala, inspección visual y ensayo de reversión.
+
+
+## Fase 25 · Puente de metadatos V2
+Fase 24: Cloudflare 47486692949 y QA 47486692960 correctos. Pages permite exclusivamente GET de `/v2/engineering/dossiers` y `/v2/engineering/dossiers/:id/projects`, con sesión administrativa verificada, consulta/cursor preservados y sin caché pública, en canales web y nativo. Worker independiente valida membresía y ámbito; producción conserva V2 deshabilitado. No se cambia el directorio V1 ni se activa V2 antes de migración verificada. Pendiente CI.
