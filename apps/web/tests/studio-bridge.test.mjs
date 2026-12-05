@@ -454,7 +454,7 @@ test('managed reports use an explicit user-controlled web output capability with
  const bridge=readFileSync(new URL('../public/studio-engineering/bridge.js',import.meta.url),'utf8');
  assert.match(frame,/outputRequest\(data.action,data.payload\)/);assert.match(frame,/account.role!=='admin'/);
  assert.doesNotMatch(frame,/allow-same-origin/);assert.match(output,/sandbox="allow-same-origin allow-modals"/);
- assert.doesNotMatch(output,/allow-scripts/);assert.match(output,/w.print\(\)/);assert.match(output,/disabled=\{!approved\|\|!ready\}/);
+ assert.doesNotMatch(output,/allow-scripts/);assert.match(output,/w.print\(\)/);assert.match(output,/disabled=\{!approved\|\|!ready\|\|pdfBusy\}/);assert.match(output,/pdfRender\(request.document\)/);assert.match(output,/encode\(request.document\)/);
  assert.match(helper,/createElement\('template'\)/);assert.match(helper,/script-src/);assert.match(helper,/a.click\(\)/);
  assert.match(bridge,/EVEngineeringReports/);assert.match(bridge,/call\('save-file'/);
 });
