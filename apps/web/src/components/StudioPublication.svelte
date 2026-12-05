@@ -5,10 +5,11 @@
  type Proposal={id:string;project_id:string;kind:'catalog'|'gallery';title:string;summary:string;source_section_id:string|null;consent_reference:string|null;status:string;created_by:string};
  let proposals=$state<Proposal[]>([]),project=$state(''),kind=$state<'catalog'|'gallery'>('catalog'),title=$state(''),summary=$state(''),source=$state(''),consent=$state(''),reviewId=$state(''),reviewNote=$state(''),next=$state<string|null>(null),pendingId=$state(''),busy=$state(false),error=$state(''),message=$state('');
  let generation=0,materialGeneration=0;
- let loaded=$state(false);
+ let loaded=$state(false),accessDenied=$state(false);
+ function revoke(){generation++;materialGeneration++;accessDenied=true;proposals=[];next=null;loaded=false;reviewId='';reviewNote='';materials=[];materialLoading=false;project='';title='';summary='';source='';consent='';pendingId='';busy=false;}
  function denied(e:unknown){return [401,403].includes((e as {status?:number})?.status||0)}
- function acceptPage(r:any,more=false){if(!Array.isArray(r.proposals))throw Error('Respuesta incompleta de sugerencias.');const cursor=r.next==null?null:String(r.next);if(more&&cursor&&cursor===next)throw Error('Paginación inválida. Reintenta la consulta.');proposals=more?[...proposals,...r.proposals]:r.proposals;next=cursor;loaded=true;}
- async function refreshAfterWrite(){try{const r=await api('publication-proposals'+(project?'?project='+encodeURIComponent(project):''));acceptPage(r)}catch(e){proposals=[];next=null;loaded=false;error='Registro confirmado; no se pudo actualizar el listado. Pulsa Actualizar sugerencias.';}}
+ function acceptPage(r:any,more=false){if(!Array.isArray(r.proposals))throw Error('Respuesta incompleta de sugerencias.');const cursor=r.next==null?null:String(r.next);if(more&&cursor&&cursor===next)throw Error('Paginación inválida. Reintenta la consulta.');proposals=more?[...proposals,...r.proposals]:r.proposals;next=cursor;loaded=true;accessDenied=false;}
+ async function refreshAfterWrite(){try{const r=await api('publication-proposals'+(project?'?project='+encodeURIComponent(project):''));acceptPage(r)}catch(e){if(denied(e))revoke();proposals=[];next=null;loaded=false;error='Registro confirmado; no se pudo actualizar el listado. Pulsa Actualizar sugerencias.';}}
  let materials=$state<{id:string;name:string}[]>([]),materialLoading=$state(false),materialError=$state('');
  const api=(path:string,body?:unknown)=>apiRequest('/api/studio/v1/'+path,{headers:{Authorization:'Bearer '+token},...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})});
  async function load(more=false){
@@ -20,12 +21,12 @@
    const r=await api('publication-proposals'+(search.size?'?'+search:''));
    if(run!==generation)return;
    acceptPage(r,more);
-  }catch(e){if(run===generation){if(!more||denied(e)){proposals=[];next=null;loaded=false;reviewId='';reviewNote='';}error=(e as Error&{status?:number}).status===503?'Propuestas todavía no habilitadas.':(e as Error).message||'No se pudo consultar.'}}
+  }catch(e){if(run===generation){if(denied(e))revoke();if(!more||denied(e)){proposals=[];next=null;loaded=false;reviewId='';reviewNote='';}error=(e as Error&{status?:number}).status===503?'Propuestas todavía no habilitadas.':(e as Error).message||'No se pudo consultar.'}}
   finally{if(run===generation)busy=false}
  }
  async function loadMaterials(){
   const run=++materialGeneration;materials=[];source='';materialError='';materialLoading=false;
-  if(!project||kind!=='catalog')return;
+  if(accessDenied||!project||kind!=='catalog')return;
   materialLoading=true;
   try{
    const target='projects/'+encodeURIComponent(project)+'/sections';
@@ -39,11 +40,11 @@
     for(const s of batch)if(s.body?.productId===null&&typeof s.body.name==='string')eligible.push({id:s.section_id,name:s.body.name});
    }
    if(run===materialGeneration)materials=eligible.sort((a,b)=>a.name.localeCompare(b.name,'es'));
-  }catch(e){if(run===materialGeneration)materialError=(e as Error).message||'No se pudieron consultar los materiales.'}
+  }catch(e){if(run===materialGeneration){if(denied(e)){revoke();error=(e as Error).message||'Acceso no autorizado.'}else materialError=(e as Error).message||'No se pudieron consultar los materiales.'}}
   finally{if(run===materialGeneration)materialLoading=false}
  }
  async function create(){
-  if(busy)return;busy=true;error='';message='';
+  if(busy||accessDenied)return;busy=true;error='';message='';
   try{
    if(!project)throw Error('Selecciona un proyecto autorizado.');
    if(kind==='catalog'&&!materials.some(m=>m.id===source))throw Error('Selecciona un material compartido sin producto publicado.');
@@ -53,18 +54,18 @@
    pendingId='';title='';summary='';source='';consent='';message='Sugerencia guardada para revisión interna. No se ha publicado nada.';
    // Avoid stale older listing if the new entry appeared asynchronously.
    await refreshAfterWrite();
-  }catch(e){error=(e as Error&{status?:number}).status===503?'El flujo comercial aún no está habilitado.':(e as Error).message||'No se confirmó la propuesta. Reintenta con el mismo formulario.'}
+  }catch(e){if(denied(e))revoke();error=(e as Error&{status?:number}).status===503?'El flujo comercial aún no está habilitado.':(e as Error).message||'No se confirmó la propuesta. Reintenta con el mismo formulario.'}
   finally{busy=false}
  }
  async function decide(id:string,decision:'accept'|'reject'){
-  if(busy)return;busy=true;error='';message='';
+  if(busy||accessDenied)return;busy=true;error='';message='';
   try{
    if(reviewNote.trim().length<8)throw Error('Escribe un motivo de al menos ocho caracteres.');
    await api('admin/publication-proposals/'+encodeURIComponent(id)+'/decision',{decision,note:reviewNote.trim()});
    reviewId='';reviewNote='';
    message=decision==='accept'?'Aceptada para evaluación comercial; aún no se publica.':'Sugerencia rechazada y conservada en el historial.';
    await refreshAfterWrite();
-  }catch(e){error=(e as Error&{status?:number}).status===503?'Revisión todavía no habilitada.':(e as Error).message||'Decisión no confirmada.'}
+  }catch(e){if(denied(e))revoke();error=(e as Error&{status?:number}).status===503?'Revisión todavía no habilitada.':(e as Error).message||'Decisión no confirmada.'}
   finally{busy=false}
  }
  onMount(()=>{void load();return()=>{generation++;materialGeneration++}});
@@ -72,11 +73,11 @@
 <section class="space-y-4" aria-label="Sugerencias comerciales">
  <div><h4 class="text-lg font-extrabold">Sugerencias de catálogo y galería</h4><p class="text-sm text-slate-500">Solo propuestas internas. Ni la aprobación ni el consentimiento registrado publican imágenes, productos, precios o datos del cliente.</p></div>
  <label class="text-sm font-semibold block">Proyecto
-  <select aria-label="Proyecto" class="block w-full border rounded-lg p-2 mt-1" value={project} disabled={busy||materialLoading} onchange={e=>{project=e.currentTarget.value;pendingId='';void load();void loadMaterials()}}>
+  <select aria-label="Proyecto" class="block w-full border rounded-lg p-2 mt-1" value={project} disabled={busy||materialLoading||accessDenied} onchange={e=>{project=e.currentTarget.value;pendingId='';void load();void loadMaterials()}}>
    <option value="">Todos los proyectos / seleccionar para proponer</option>{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
   </select>
  </label>
- <form class="space-y-3 border rounded-xl p-4" onsubmit={e=>{e.preventDefault();void create()}}>
+ {#if !accessDenied}<form class="space-y-3 border rounded-xl p-4" onsubmit={e=>{e.preventDefault();void create()}}>
   <label class="block text-sm font-semibold">Tipo<select aria-label="Tipo" class="block w-full border rounded-lg p-2 mt-1" bind:value={kind} disabled={busy} onchange={()=>{pendingId='';void loadMaterials()}}><option value="catalog">Artículo para catálogo</option><option value="gallery">Proyecto para galería</option></select></label>
   <label class="block text-sm font-semibold">Título<input required minlength="3" maxlength="160" class="block w-full border rounded-lg p-2 mt-1" bind:value={title}/></label>
   <label class="block text-sm font-semibold">Descripción interna<textarea maxlength="600" rows="3" class="block w-full border rounded-lg p-2 mt-1" bind:value={summary}></textarea></label>
@@ -85,7 +86,7 @@
   <button type="button" disabled={!project||busy||materialLoading} class="text-sm underline" onclick={loadMaterials}>Actualizar materiales</button>
   {:else}<label class="block text-sm font-semibold">Referencia del consentimiento documentado<input required minlength="12" maxlength="200" placeholder="Documento firmado o autorización verificable" class="block w-full border rounded-lg p-2 mt-1" bind:value={consent}/></label>{/if}
   <button type="submit" disabled={busy||!project||(kind==='catalog'&&(materialLoading||!source||!!materialError))} class="rounded-lg bg-teal-800 text-white font-semibold px-4 py-2">Guardar sugerencia interna</button>
- </form>
+ </form>{/if}
  {#if error}<p role="alert" class="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{error}</p>{/if}
  {#if message}<p role="status" class="rounded-lg bg-teal-50 text-teal-900 p-3 text-sm">{message}</p>{/if}
  <button type="button" class="border rounded-lg p-2 text-sm" disabled={busy} onclick={()=>load()}>Actualizar sugerencias</button>

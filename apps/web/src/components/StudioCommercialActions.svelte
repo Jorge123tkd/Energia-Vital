@@ -14,6 +14,7 @@
  let selectedLine=$derived(orderDetail?.lines?.find((l:any)=>l.id===receiptLine));
  let availableDecisions=$derived(orderDetail?.order?.status==='draft'?['approve','cancel']:orderDetail?.order?.status==='ordered'?[...(orderDetail.lines||[]).some((l:any)=>l.outstanding_milli>0)?['receive']:['close'],...(!(orderDetail.lines||[]).some((l:any)=>l.received_milli>0)?['cancel']:[])]:[]);
  let pending=$state<{fingerprint:string;id:string;body:any}|null>(null),disposed=false;
+ function revokeIfDenied(e:unknown){if(![401,403].includes((e as {status?:number})?.status||0))return;ready=false;opened=false;action='';items=[];suppliers=[];orders=[];payables=[];catalog=[];orderDetail=null;lines=[];orderId='';purchaseOrder='';receiptLine='';productId='';itemName='';pending=null;}
  const call=(path:string,body?:unknown)=>apiRequest(path,{headers:{Authorization:'Bearer '+token},...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})});
  const base='/api/warehouse',finance='/api/business-finance';
  const actions:Record<string,{id:string;name:string}[]>={inventory:[{id:'item',name:'Crear artículo'},{id:'movement',name:'Registrar movimiento'}],suppliers:[{id:'supplier',name:'Registrar proveedor'}],orders:[{id:'order',name:'Crear pedido'},{id:'decision',name:'Gestionar pedido y recepción'}],shortages:[{id:'link',name:'Vincular solicitud comercial'},{id:'requirement',name:'Registrar necesidad aprobada'}],projectMaterials:[{id:'requirement',name:'Registrar necesidad aprobada'},{id:'movement',name:'Gestionar reserva y materiales'},{id:'order',name:'Crear pedido del proyecto'},{id:'decision',name:'Gestionar pedido y recepción'}],finance:[{id:'link',name:'Vincular solicitud comercial'},{id:'contract',name:'Registrar contrato aceptado'},{id:'obligation',name:'Registrar obligación documentada'},{id:'payment',name:'Registrar pago a proveedor'}]};
@@ -43,13 +44,13 @@
    if(id==='payment')payables=(await collect(finance+'/payables','payables')).filter(p=>p.project_id===project&&Number(p.outstanding_minor)>0);
    if(id==='order')addLine();
    if(!disposed)ready=true;
-  }catch(e){if(!disposed)error=(e as Error).message||'No se pudo preparar la operación.'}
+  }catch(e){if(!disposed){revokeIfDenied(e);error=(e as Error).message||'No se pudo preparar la operación.'}}
   finally{if(!disposed)busy=false}
  }
  async function inspectOrder(id:string){
   if(busy||pending)return;orderId=id;orderDetail=null;decisionKind='';receiptLine='';error='';if(!id)return;busy=true;
   try{const r=await call(base+'/procurement/orders/'+encodeURIComponent(id));if(!disposed){orderDetail=r;decisionKind=r.order?.status==='draft'?'approve':r.order?.status==='ordered'?(r.lines||[]).some((l:any)=>l.outstanding_milli>0)?'receive':'close':''}}
-  catch(e){if(!disposed)error=(e as Error).message}finally{if(!disposed)busy=false}
+  catch(e){if(!disposed){revokeIfDenied(e);error=(e as Error).message}}finally{if(!disposed)busy=false}
  }
  const text=(f:FormData,k:string)=>String(f.get(k)||'').trim();
  function integerAmount(value:string,scale:number,min:number,max:number){
@@ -78,7 +79,7 @@
    const status=(e as Error&{status?:number}).status;
    // A definitive client rejection can be corrected; unknown outcomes retain the exact operation ID.
    if(status&&[400,401,403,404,405,413,422].includes(status))pending=null;
-   if(!disposed)error=((e as Error).message||'Resultado no confirmado.')+(pending?' Conserva este formulario y reintenta el mismo registro.':'');
+   if(!disposed){revokeIfDenied(e);error=((e as Error).message||'Resultado no confirmado.')+(pending?' Conserva este formulario y reintenta el mismo registro.':'');}
   }finally{if(!disposed)busy=false}
  }
  async function submit(e:SubmitEvent){

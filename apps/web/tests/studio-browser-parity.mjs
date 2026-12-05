@@ -455,7 +455,7 @@ try{
  await modules.route('**/api/**',async route=>{
   const req=route.request(),u=new URL(req.url()),path=u.pathname;
   const reply=(json,status=200)=>route.fulfill({status,json});
-  if(req.method()==='POST'){modulePosts.push({path,body:req.postDataJSON()});if(path==='/api/studio/v1/publication-proposals'){proposalState='error';return reply({ok:true})}return reply({error:'Escritura no autorizada en QA'},405);}
+  if(req.method()==='POST'){modulePosts.push({path,body:req.postDataJSON()});if(path==='/api/studio/v1/publication-proposals'){if(proposalState==='denied')return reply({error:'Permiso de publicación retirado QA'},403);proposalState='error';return reply({ok:true})}return reply({error:'Escritura no autorizada en QA'},405);}
   if(path==='/api/warehouse/items'){
    if(u.searchParams.has('after'))return moreState==='error'?reply({error:'Paginación temporal QA'},503):moreState==='denied'?reply({error:'Permiso retirado QA'},403):reply({items:[{id:'item2',name:'Batería QA',unit:'unit',on_hand_milli:1000}],next:'tail'});
    return reply({items:[{id:'item1',name:'Panel inventariado QA',unit:'unit',on_hand_milli:2000}],next:'page2'});
@@ -487,6 +487,7 @@ try{
  await tab('Publicaciones');await modules.getByText('No hay sugerencias registradas.',{exact:true}).waitFor();await captureCommercial(modules,'publication-empty');
  await modules.getByLabel('Proyecto',{exact:true}).selectOption('p1');await modules.getByLabel('Tipo',{exact:true}).selectOption('gallery');await modules.getByLabel('Título',{exact:true}).fill('Galería ficticia QA');await modules.getByLabel('Referencia del consentimiento documentado',{exact:true}).fill('Consentimiento ficticio QA');await captureCommercial(modules,'publication-form');
  await tab('Guardar sugerencia interna');await modules.getByText('Sugerencia guardada para revisión interna. No se ha publicado nada.',{exact:true}).waitFor();await modules.getByText('Registro confirmado; no se pudo actualizar el listado.',{exact:false}).waitFor();assert.equal(modulePosts.length,1);await captureCommercial(modules,'publication-confirmed-refresh-error');
+ proposalState='denied';await tab('Actualizar sugerencias');await modules.getByText('No hay sugerencias registradas.',{exact:true}).waitFor();await modules.getByLabel('Título',{exact:true}).fill('Propuesta revocada QA');await modules.getByLabel('Referencia del consentimiento documentado',{exact:true}).fill('Autorización de prueba QA');await tab('Guardar sugerencia interna');await modules.getByText('Permiso de publicación retirado QA',{exact:true}).waitFor();assert.equal(await modules.getByLabel('Título',{exact:true}).count(),0);assert.equal(await modules.getByLabel('Proyecto',{exact:true}).isEnabled(),false);await captureCommercial(modules,'publication-write-revoked');
  await modules.close();if(process.env.EV_VISUAL_EVIDENCE)await writeFile(process.env.EV_VISUAL_EVIDENCE+'/commercial-visual-coverage.json',JSON.stringify(commercialVisual,null,2));
  console.log('PASS full commercial modules: stock pagination retry and denied, suppliers, orders, catalogue, shortages, finance, tariffs, publication confirmation separated from refresh');
 

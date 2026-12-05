@@ -11,6 +11,7 @@
  let generation=0;let search=$state('');
  let reviewSeq=$state<number|null>(null),reviewRevision=$state<number|null>(null),central=$state<any>(null),merged=$state('');
  const tabs:{key:Mode;name:string}[]=[{key:'inventory',name:'Almacén'},{key:'catalog',name:'Catálogo Bonaire'},{key:'tariffs',name:'Tarifas y precios'},{key:'residential',name:'Residencial'},{key:'orders',name:'Compras'},{key:'suppliers',name:'Proveedores'},{key:'finance',name:'Economía'},{key:'shortages',name:'Faltantes'},{key:'conflicts',name:'Conflictos'},{key:'backup',name:'Respaldos'},{key:'publication',name:'Publicaciones'}];
+ function revokeIfDenied(e:unknown){if(![401,403].includes((e as {status?:number})?.status||0))return;rows=[];receipt=null;cursor=null;loaded=false;reviewSeq=null;reviewRevision=null;central=null;merged='';backupId='';}
  const query=(path:string,body?:unknown)=>apiRequest(path,{headers:{Authorization:'Bearer '+token},...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})});
  const money=(v:unknown,c:string)=>typeof v==='number'?new Intl.NumberFormat('es',{style:'currency',currency:c}).format(v/100):'—';
  const qty=(v:unknown)=>typeof v==='number'?new Intl.NumberFormat('es',{maximumFractionDigits:3}).format(v/1000):'—';
@@ -37,14 +38,14 @@
  }
  async function inspect(r:any){
   const run=++generation;busy=true;error='';reviewSeq=null;central=null;reviewRevision=null;merged='';
-  try{const live=await query('/api/studio/v1/projects/'+encodeURIComponent(r.project_id)+'/sections/'+encodeURIComponent(r.section_id));if(run!==generation)return;reviewSeq=r.seq;reviewRevision=live.revision;central=live.body;merged=JSON.stringify(live.body,null,2)}catch(e){if(run===generation)error=(e as Error).message||'No se pudo consultar la versión vigente.'}finally{if(run===generation)busy=false}
+  try{const live=await query('/api/studio/v1/projects/'+encodeURIComponent(r.project_id)+'/sections/'+encodeURIComponent(r.section_id));if(run!==generation)return;reviewSeq=r.seq;reviewRevision=live.revision;central=live.body;merged=JSON.stringify(live.body,null,2)}catch(e){if(run===generation){revokeIfDenied(e);error=(e as Error).message||'No se pudo consultar la versión vigente.'}}finally{if(run===generation)busy=false}
  }
  async function decide(choice:'remote'|'local'|'merge'){
   if(busy||reviewSeq==null||reviewRevision==null)return;
   let data:unknown;try{data=choice==='merge'?JSON.parse(merged):undefined;if(choice==='merge'&&(!data||typeof data!=='object'||Array.isArray(data)))throw Error('La combinación debe ser un objeto JSON.');}catch{error='Contenido combinado inválido. Corrige el JSON antes de confirmar.';return;}
   if(!window.confirm('¿Confirmar la resolución de este conflicto con la revisión vigente?'))return;
   const run=++generation;busy=true;error='';
-  try{await query('/api/studio/v1/admin/conflicts/'+reviewSeq+'/resolve',{choice,expectedRevision:reviewRevision,operationId:crypto.randomUUID(),...(data===undefined?{}:{data})});if(run===generation){reviewSeq=null;central=null;reviewRevision=null;await load()}}catch(e){if(run===generation){error=(e as Error).message||'Decisión no confirmada. Vuelve a consultar.';reviewSeq=null;central=null;reviewRevision=null}}finally{if(run===generation)busy=false}
+  try{await query('/api/studio/v1/admin/conflicts/'+reviewSeq+'/resolve',{choice,expectedRevision:reviewRevision,operationId:crypto.randomUUID(),...(data===undefined?{}:{data})});if(run===generation){reviewSeq=null;central=null;reviewRevision=null;await load()}}catch(e){if(run===generation){revokeIfDenied(e);error=(e as Error).message||'Decisión no confirmada. Vuelve a consultar.';reviewSeq=null;central=null;reviewRevision=null}}finally{if(run===generation)busy=false}
  }
  function select(m:Mode){reviewSeq=null;central=null;reviewRevision=null;generation++;busy=false;mode=m;search='';rows=[];cursor=null;receipt=null;error='';loaded=false;if(!['finance','shortages','backup','publication'].includes(m)||(project&&['finance','shortages'].includes(m)))void load()}
  function selectProject(p:string){generation++;busy=false;project=p;rows=[];receipt=null;cursor=null;loaded=false;error='';backupId='';if(p&&['finance','shortages'].includes(mode))void load()}
@@ -58,7 +59,7 @@
     const path='/api/studio/v1/admin/projects/'+encodeURIComponent(project)+'/backups/'+encodeURIComponent(chosen);
     const data=await query(path+(create?'':'/preview'),create?{}:undefined);
     if(run===generation)receipt=data;
-  }catch(e){if(run===generation)error=(e as Error&{status?:number}).status===503?'Respaldos aún no habilitados.':(e as Error).message||'No se pudo confirmar el respaldo.'}
+  }catch(e){if(run===generation){revokeIfDenied(e);error=(e as Error&{status?:number}).status===503?'Respaldos aún no habilitados.':(e as Error).message||'No se pudo confirmar el respaldo.'}}
   finally{if(run===generation)busy=false}
  }
  onMount(()=>{void load();return()=>{generation++;};});

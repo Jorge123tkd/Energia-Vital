@@ -8,6 +8,7 @@
  type Skip={site:string;kind:string;reason:string};
  let source=$state<any>(null),available=$state<Project[]>([]),selected=$state(''),rows=$state<Row[]>([]),skipped=$state<Skip[]>([]),checked=$state<string[]>([]),existing=$state<string[]>([]),reviewed=$state(false),busy=$state(false),error=$state(''),message=$state(''),rev=$state('');
  let changes=$state<TeamChange[]>([]),approved=$state<string[]>([]),acceptReview=$state(false);
+ function revokeIfDenied(e:unknown){if(![401,403].includes((e as {status?:number})?.status||0))return;source=null;available=[];selected='';rev='';rows=[];skipped=[];checked=[];existing=[];reviewed=false;changes=[];approved=[];acceptReview=false;}
  function call(path:string,method='GET',body?:unknown){
   if(!token||(!isDesktopStudio()&&sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token))throw Error('Sesión cambiada. Abre Studio nuevamente.');
   return apiRequest('/api/studio/v1/'+path,{method,headers:{Authorization:'Bearer '+token},cache:'no-store',...(body===undefined?{}:{body:JSON.stringify(body)})});
@@ -15,7 +16,7 @@
  async function load(){
   if(busy)return;busy=true;error='';message='';source=null;available=[];selected='';rows=[];checked=[];skipped=[];reviewed=false;existing=[];changes=[];approved=[];acceptReview=false;
   try{const saved=await call('engineering/manifest');source=saved.snapshot;rev=saved.rev;available=savedProjects(source)}
-  catch(e){error=(e as Error).message||'No se pudo consultar ingeniería guardada.'}
+  catch(e){revokeIfDenied(e);error=(e as Error).message||'No se pudo consultar ingeniería guardada.'}
   finally{busy=false}
  }
  onMount(()=>{void load()});
@@ -26,7 +27,7 @@
    rows=result.rows;skipped=result.skipped;
    try{const central=await call('projects/'+encodeURIComponent(selected)+'/sections');if(!Array.isArray(central.sections))throw Error('Respuesta incompleta de secciones.');existing=central.sections.map((s:any)=>s.section_id)}
    catch(e){if((e as Error&{status?:number}).status!==404)throw e}
-  }catch(e){rows=[];error=(e as Error).message||'No se pudo preparar el proyecto.'}
+  }catch(e){revokeIfDenied(e);rows=[];error=(e as Error).message||'No se pudo preparar el proyecto.'}
   finally{busy=false}
  }
  async function readTeam(){
@@ -42,7 +43,7 @@
    for(const section of result.sections||[])if(known.has(section.section_id))records.push(await call(target+'/'+encodeURIComponent(section.section_id)));
    changes=(await reviewTeamChanges(source,selected,records)).changes;
    if(!changes.length)message='No hay diferencias pendientes en las filas vinculadas.';
-  }catch(e){error=(e as Error).message||'No se pudieron revisar los cambios.'}
+  }catch(e){revokeIfDenied(e);error=(e as Error).message||'No se pudieron revisar los cambios.'}
   finally{busy=false}
  }
  async function mergeTeam(){
@@ -65,7 +66,7 @@
    if(receipt.ok!==true||receipt.rev!==next)throw Error('No se confirmó el expediente actualizado');
    source=result.snapshot;rev=next;message='Cambios incorporados al expediente: '+result.applied.length+'. La ingeniería consultará automáticamente la nueva revisión.';
    changes=[];approved=[];acceptReview=false;rows=[];checked=[];reviewed=false;
-  }catch(e){error=(e as Error).message||'No se confirmó la incorporación.'}
+  }catch(e){revokeIfDenied(e);error=(e as Error).message||'No se confirmó la incorporación.'}
   finally{busy=false}
  }
  async function share(){
@@ -93,7 +94,7 @@
    }
    message='Filas nuevas compartidas: '+sent+' · Existentes conservadas: '+already+'. Asigna las cuentas del equipo en Personal y asignaciones.';
    checked=[];reviewed=false;await onRefresh();
-  }catch(e){error=(e as Error).message+' · Confirmadas en esta operación: '+sent+'. No se sobrescribieron filas existentes.'}
+  }catch(e){revokeIfDenied(e);error=(e as Error).message+' · Confirmadas en esta operación: '+sent+'. No se sobrescribieron filas existentes.'}
   finally{busy=false}
  }
 </script>

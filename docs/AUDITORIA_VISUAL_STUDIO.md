@@ -92,3 +92,7 @@ Fase 20 Chromium 47479119968 correcto; Cloudflare 47479120013 y QA 47479119957 f
 
 ## Fase 22 · Salidas documentales
 Fase 21: seis validaciones correctas, web y Windows. Evidencia Chromium 15915740439 descargada: ocho PDF y 21 páginas renderizadas e inspeccionadas en planchas de contacto (contrato, oferta, entrega, garantía, resumen, RFQ, informe y nombre largo). No es revisión individual de cada texto ni aprobación de documentos reales. La vista previa web espera imágenes y fuentes con límite de espera; PDF directo y HTML imprimible usan el mismo documento estático saneado que se revisa; los controles de salida/cierre se deshabilitan durante generación PDF. Se amplía prueba de HTML sin scripts ni botones. ZIP de simulador interactivo sigue su propio flujo. No producción.
+
+
+## Fase 23 · Regresiones y revisión de permisos
+Fase 22: Chromium 47480393514, Cloudflare 47480474727, QA 47480474752 y tres validaciones Windows correctas. Evidencia 15916061233 contiene 447 PNG, 8 PDF y 2 JSON. Revisión por planchas de páginas principales de ingeniería, modales y módulos comerciales; no equivale a aprobación de cada captura ni de cada dato. Se limpian formularios, datos de consulta y selección cuando una escritura o lectura devuelve 401/403 en publicaciones, tarifas, colaboración, operaciones y conflictos. Nueva regresión Chromium de retirada de permiso durante escritura de publicación. Pendiente ejecución; escalabilidad completa y pruebas de producción no certificadas. No despliegue.
