@@ -116,3 +116,7 @@ Fase 27: CI 47525275604 correcta. Componente StudioV2Editor accesible exclusivam
 
 ## Fase 31 · Resultado de certificación NO-GO (05/12/2026)
 La base V2 pasó 171 pruebas y 300000 expedientes completos sintéticos en SQLite local + objetos simulados (47526491738, job 145694075544). Web V2 QA 47525903355/358/359 correcta. Instalador 47526169303 compiló y pasó Electron, pero su subida a borrador falló HTTP 403. Se actualiza STUDIO_RELEASE_GATE.json con candidatos auditados y bloqueos concretos; los seis requisitos permanecen no aprobados. Worker nuevo 3ac469135 pendiente CI. No desplegar. Próximo trabajo prioritario: CRUD de expedientes/proyectos con historial, consistencia índice y control de cursores; después conectar las 22 pantallas y todos los módulos, IPC/migración local, QA remota y certificación final. No considerar las 31 fases abordadas como finalización funcional.
+
+
+## Bloque A1 · Puente de operaciones estructurales V2
+Se admite exclusivamente POST /v2/engineering/dossiers/:id/mutations en canales web y nativo con autorización administrativa y límites del Worker. No hay botones activos en producción. El nuevo backend requiere flags V2 y MANAGEMENT y esquema QA; protege bajas comerciales y conserva historial. UI, restauración, relaciones y migración completa pendientes. No despliegue.

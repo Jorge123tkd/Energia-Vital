@@ -628,3 +628,16 @@ test('V2 dossier relay accepts only GET/PUT with central admin, preserves genera
   assert.ok([404,405].includes((await call('PUT','/v2/engineering/dossiers/c1/projects?generation=g1')).status));
  }
 });
+
+
+test('V2 structural mutation is POST-only with verified central admin in both clients',async()=>{
+ let role='operator';const seen=[];
+ const env={ADMIN_SESSION_API:{fetch:async()=>Response.json({user:{id:'a',role}})},STUDIO_API:{fetch:async req=>{seen.push({url:req.url,method:req.method,body:await req.json()});return Response.json({ok:true})}}};
+ const route='/v2/engineering/dossiers/c1/mutations?generation=g1',payload={action:'delete',expected:'r1',revision:'r2',operationId:'o1',snapshot:null,added:[],removed:['p1','p2']};
+ for(const prefix of ['/api/studio','/api/studio/native']){
+  const call=(method,path=route)=>onRequest({request:new Request(origin+prefix+path,{method,headers:{Authorization:auth,'Content-Type':'application/json'},...(['POST','PUT'].includes(method)?{body:JSON.stringify(payload)}:{})}),env});
+  role='operator';assert.equal((await call('POST')).status,403);
+  role='admin';assert.equal((await call('POST')).status,200);assert.deepEqual(seen.at(-1),{url:'https://studio.internal'+route,method:'POST',body:payload});
+  for(const method of ['GET','PUT','DELETE'])assert.ok([404,405].includes((await call(method)).status));
+ }
+});
