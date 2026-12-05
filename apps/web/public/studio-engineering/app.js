@@ -63,7 +63,8 @@ function setProject(k,v){project()[k]=v;touch()}
 let evLastNavHTML=null,evLastTopHTML=null,centralAccount=null,centralAccountBusy=false;
 var centralDefaults=null;
 function engineeringCanLeave(){commitVisualInput();return !pendingSave()&&!offlineRunning&&!manualSaveBusy&&!syncing&&!collision&&!offlineConflict}
-let managedSyncFlight=null,managedSyncMessage='Pendiente de consultar',managedSyncStarted=0,managedSyncTimer=null,managedSyncNext=0;
+let managedSyncFlight=null,managedSyncMessage='Pendiente de consultar',managedSyncStarted=0,managedSyncEnded=0,managedSyncTimer=null,managedSyncNext=0;
+function engineeringCanClose(){return !managedSyncFlight&&engineeringCanLeave()}
 const MANAGED_SYNC_INTERVAL=15000;
 let managedNetwork={online:navigator.onLine!==false,authenticated:false,pending:false},networkFlight=null;
 function updateNetworkUI(){const dot=$('studioNetwork'),label=$('studioCloudState');if(dot){dot.dataset.online=managedNetwork.online?'yes':'no';dot.textContent=managedNetwork.online?'Red disponible':'Sin conexión';dot.title='Estado de red; no confirma que Bonaire haya recibido los cambios.'}if(label)label.textContent=centralAccount?.platform==='windows'?(managedNetwork.pending?'Cambios locales pendientes de nube':centralAccount.mode==='offline'?'Sesión sin conexión · sincroniza al volver':'Sin cambios locales pendientes'):(managedNetwork.online?'Guardado por revisión online':'Sin red · guardado online no disponible')}
@@ -74,17 +75,17 @@ function syncModal(){
  if(!d){d=document.createElement('dialog');d.id='managedSyncDialog';d.innerHTML='<h2>Sincronización con Bonaire</h2><p class="muted">Windows y web · revisión confirmada</p><p id="managedSyncMessage" role="status" aria-live="polite"></p><progress id="managedSyncProgress" max="100" style="width:100%" aria-label="Estado de sincronización"></progress><p id="managedSyncTime" class="muted"></p><div class="actions"><button type="button" class="secondary" id="managedSyncClose">Cerrar</button></div>';document.body.append(d);$('managedSyncClose').onclick=()=>d.close();d.addEventListener('close',()=>clearInterval(managedSyncTimer))}
  if(!d.open){d.showModal();clearInterval(managedSyncTimer);managedSyncTimer=setInterval(updateSyncModal,500)}updateSyncModal();
 }
-function updateSyncModal(){const d=$('managedSyncDialog');if(!d?.open)return;$('managedSyncMessage').textContent=managedSyncMessage;$('managedSyncTime').textContent=managedSyncStarted?'Tiempo transcurrido: '+Math.floor((Date.now()-managedSyncStarted)/1000)+' s · consulta automática cada 15 s':'';const p=$('managedSyncProgress');if(managedSyncFlight)p.removeAttribute('value');else p.value=100}
+function updateSyncModal(){const d=$('managedSyncDialog');if(!d?.open)return;$('managedSyncMessage').textContent=managedSyncMessage;$('managedSyncTime').textContent=managedSyncStarted?'Tiempo transcurrido: '+Math.floor(((managedSyncEnded||Date.now())-managedSyncStarted)/1000)+' s · consulta automática cada 15 s':'';const p=$('managedSyncProgress');p.hidden=!managedSyncFlight;if(managedSyncFlight)p.removeAttribute('value')}
 function syncPhase(message){managedSyncMessage=String(message);updateSyncModal()}
 function canRefreshManaged(){return !reportOutputBusy&&engineeringCanLeave()&&!$('dialog')?.open&&!document.activeElement?.matches('input:not([type=button]),textarea,select,[contenteditable=true]')}
 // Only the browser can defer installing a downloaded revision without changing
 // the native encrypted store. Never rebuild the web interface over active input.
 function canInstallOnlineRevision(manual,editVersion){
- return offlineEditVersion===editVersion&&engineeringCanLeave()&&(manual||canRefreshManaged()&&document.visibilityState!=='hidden');
+ return offlineEditVersion===editVersion&&canRefreshManaged()&&document.visibilityState!=='hidden';
 }
 function installManagedSnapshot(loaded,editVersion){
  if(!loaded||typeof loaded.rev!=='string'||!loaded.snapshot)throw Error('La revisión recibida no contiene una base válida');
- if(!engineeringCanLeave()||offlineEditVersion!==editVersion)return false;
+ if(!engineeringCanLeave()||offlineEditVersion!==editVersion||$('dialog')?.open||document.activeElement?.matches('input:not([type=button]),textarea,select,[contenteditable=true]'))return false;
  if(loaded.rev===offlineRev)return true;
  const next=normalize(loaded.snapshot);
  state=next;offlineCommitted=loaded.snapshot;offlineRev=loaded.rev;nativeCalculatorSnapshot=loaded.snapshot.__evStudioCalc||null;
@@ -102,7 +103,7 @@ async function syncManaged(manual=false){
  if(manual){await refreshManagedNetwork();if(!managedNetwork.online){managedSyncStarted=0;syncPhase(centralAccount.platform==='windows'?'Sin conexión. Los cambios guardados localmente permanecen pendientes de sincronizar.':'Sin conexión. No se confirmó el guardado online. Conserva un respaldo.');syncModal();return}if(centralAccount.platform==='windows'&&centralAccount.mode!=='online'){if(!engineeringCanLeave())return toast('Guarda primero los cambios locales.');reconnectManaged();return}}
  if(!engineeringCanLeave()){if(manual)toast('Guarda los cambios pendientes o resuelve el conflicto antes de sincronizar.');return}
  if(managedSyncFlight){if(manual)syncModal();return managedSyncFlight}
- managedSyncStarted=Date.now();syncPhase('Comprobando revisiones…');const editVersion=offlineEditVersion;
+ managedSyncStarted=Date.now();managedSyncEnded=0;syncPhase('Comprobando revisiones…');const editVersion=offlineEditVersion;
  managedSyncFlight=(async()=>{
   try{
    let result;
@@ -128,7 +129,7 @@ async function syncManaged(manual=false){
    syncPhase(result.state==='uploaded'?'Cambios enviados a Bonaire.':result.state==='downloaded'?'Cambios de la nube descargados.':'Windows y web tienen la misma revisión.');
    if(!pendingSave()&&!offlineRunning)status('Sincronizado · '+new Date().toLocaleTimeString());
   }catch(e){managedSyncNext=Date.now()+60000;syncPhase('No se confirmó la sincronización. '+String(e.message||e));if(!pendingSave()&&!offlineRunning)status('Sincronización pendiente · datos conservados')}
- })().finally(()=>{managedSyncFlight=null;updateSyncModal();void refreshManagedNetwork()});
+ })().finally(()=>{managedSyncEnded=Date.now();managedSyncFlight=null;updateSyncModal();void refreshManagedNetwork()});
  if(manual)syncModal();return managedSyncFlight;
 }
 function startManagedSync(){

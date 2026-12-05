@@ -11,7 +11,7 @@
   port=event.ports[0];clearInterval(readyTimer);
   window.removeEventListener('message',receive);
   port.onmessage=event=>{
-   const response=event.data;if(response?.type==='check-close'){let pending=true;try{pending=typeof engineeringCanLeave!=='function'||!engineeringCanLeave()}catch{};port.postMessage({type:'close-state',pending});return}const pending=waiting.get(response?.id);if(!pending)return;
+   const response=event.data;if(response?.type==='check-close'){let pending=true;try{pending=typeof engineeringCanClose==='function'?!engineeringCanClose():typeof engineeringCanLeave!=='function'||!engineeringCanLeave()}catch{};port.postMessage({type:'close-state',pending});return}const pending=waiting.get(response?.id);if(!pending)return;
    if(response.progress){clearTimeout(pending.timer);pending.timer=setTimeout(pending.expire,180000);return}
    waiting.delete(response.id);clearTimeout(pending.timer);
    if(response.ok)pending.resolve(response.result);

@@ -8,14 +8,14 @@ try{
  const context=await browser.newContext({acceptDownloads:true});
  const page=await context.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
- let manifest={snapshot:null,rev:''};const assets=new Map();let pdfAvailable=false,pdfFixture=null,pdfRequests=[];
+ let manifest={snapshot:null,rev:''},failEngineeringRead=false,failEngineeringWrite=false;const assets=new Map();let pdfAvailable=false,pdfFixture=null,pdfRequests=[];
  await page.route('**/api/studio/v1/engineering/**',async route=>{
   const req=route.request(),suffix=new URL(req.url()).pathname.split('/engineering/')[1],method=req.method();
   const reply=(json,status=200)=>route.fulfill({status,json});
   if(suffix==='pdf'&&method==='GET')return reply({available:pdfAvailable});
   if(suffix==='pdf'&&method==='POST'){if(!pdfAvailable||!pdfFixture)return reply({error:'PDF no habilitado'},503);const {html}=req.postDataJSON();pdfRequests.push(html);assert.match(html,/<html/);return reply({pdf:pdfFixture.toString('base64')});}
-  if(suffix==='manifest'&&method==='GET')return reply(manifest);
-  if(suffix==='manifest'&&method==='PUT'){const b=req.postDataJSON();if(b.expected!==manifest.rev)return reply({error:'conflicto QA'},409);manifest={snapshot:b.snapshot,rev:b.rev};return reply({ok:true,rev:b.rev})}
+  if(suffix==='manifest'&&method==='GET')return failEngineeringRead?reply({error:'Red simulada no disponible QA'},503):reply(manifest);
+  if(suffix==='manifest'&&method==='PUT'){if(failEngineeringWrite)return reply({error:'Escritura temporalmente no disponible QA'},503);const b=req.postDataJSON();if(b.expected!==manifest.rev)return reply({error:'conflicto QA'},409);manifest={snapshot:b.snapshot,rev:b.rev};return reply({ok:true,rev:b.rev})}
   if(suffix==='assets/check'&&method==='POST')return reply({present:req.postDataJSON().hashes.filter(h=>assets.has(h))});
   if(/^assets\/[a-f0-9]{64}$/.test(suffix)){const hash=suffix.slice(7);if(method==='GET')return reply({data:assets.get(hash)});const {data}=req.postDataJSON();assert.equal(createHash('sha256').update(data).digest('hex'),hash);assets.set(hash,data);return reply({ok:true,hash})}
   return reply({error:'Ruta no simulada'},404);
@@ -26,6 +26,16 @@ try{
  await frame.waitForFunction(()=>typeof offlineReady!=='undefined'&&offlineReady&&!!centralAccount,{},{timeout:30000});
  await frame.evaluate(async()=>{const c={...newCompany(),name:'Empresa QA'};state.companies.push(c);const p=newProject(c.id,'Proyecto QA','Prueba de paridad','Personalizado',['Fotovoltaica','Baterías','ATS y respaldo'],['Sede QA']);p.sites[0].work=66;p.sites[0].panels=120;p.sites[0].watts=600;state.projects.push(p);touch();await manualSaveNow()});
  assert.ok(manifest.snapshot.projects.length===1);
+ // Exercise the actual managed renderer and authenticated parent transport.
+ await frame.evaluate(async()=>{setAutoSave(false);await manualSaveNow()});
+ const previousRevision=manifest.rev;failEngineeringWrite=true;
+ await frame.evaluate(async()=>{state.projects[0].name='Proyecto QA edición pendiente';touch();await manualSaveNow()});
+ assert.equal(manifest.rev,previousRevision);assert.ok(await frame.evaluate(()=>pendingSave()&&!engineeringCanClose()));
+ failEngineeringWrite=false;await frame.evaluate(async()=>{state.projects[0].name='Proyecto QA';touch();await manualSaveNow()});assert.notEqual(manifest.rev,previousRevision);assert.equal(manifest.snapshot.projects[0].name,'Proyecto QA');assert.equal(await frame.evaluate(()=>pendingSave()),false);
+ failEngineeringRead=true;await frame.evaluate(async()=>{await syncManaged(true)});await frame.locator('#managedSyncDialog[open]').waitFor();assert.match(await frame.locator('#managedSyncMessage').textContent(),/No se confirmó la sincronización/);assert.equal(await frame.locator('#managedSyncProgress').isVisible(),false);assert.ok(await frame.evaluate(()=>managedSyncEnded>=managedSyncStarted));
+ await frame.locator('#managedSyncClose').click();failEngineeringRead=false;
+ assert.equal(await frame.evaluate(()=>{const input=document.createElement('input');document.body.append(input);input.focus();const allowed=canInstallOnlineRevision(true,offlineEditVersion);input.remove();return allowed}),false);
+ await frame.evaluate(async()=>{setAutoSave(true);await manualSaveNow()});console.log('PASS managed save and sync: failed write keeps dirty state, retry confirms revision, failed sync does not claim completion, active input protected');
  const audit=await frame.evaluate(()=>{const result=[],p=state.projects[0];const inspect=()=>{const root=document.getElementById('main');const handlers=[];const unresolved=[];for(const el of root.querySelectorAll('[onclick],[onchange],[oninput],[onsubmit]'))for(const attr of ['onclick','onchange','oninput','onsubmit']){const code=el.getAttribute(attr);if(!code)continue;handlers.push(code);const first=code.match(/^([A-Za-z_$][\w$]*)\s*\(/);if(first&&first[1]!=='void'&&typeof ({$: $,site:site}[first[1]]??globalThis[first[1]])!=='function')unresolved.push(first[1])}return {page,controls:root.querySelectorAll('button,input,select,textarea').length,handlers,unresolved}};for(const [key] of MAIN){nav(key);result.push(inspect())}for(const [key] of SUB){openProject(p.id,key);result.push(inspect())}return result});
  console.log('Engineering audit: '+JSON.stringify(audit.map(({page,controls,unresolved})=>({page,controls,unresolved}))));assert.equal(audit.length,22);assert.deepEqual(audit.flatMap(x=>x.unresolved),[]);for(const row of audit){assert.ok(row.controls>0,row.page);for(const code of row.handlers)new Function('event',code)}
  console.log('PASS 22 engineering views in real Chromium: '+JSON.stringify(audit.map(x=>[x.page,x.controls])));
