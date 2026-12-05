@@ -230,6 +230,27 @@ try{
  await fresh.waitForFunction(()=>!document.getElementById('dialog').open);
  console.log('PASS corporate ZIP contains PDF summary, PDF per project and PDF historical revision via real parent bridge (mock service)');
  await fresh.evaluate(()=>backupCompany(state.companies[0].id));await save.waitFor();const backupPromise=page.waitForEvent('download');await save.getByRole('button',{name:'Descargar archivo',exact:true}).click();const backup=await backupPromise;assert.equal(JSON.parse(await readFile(await backup.path(),'utf8')).projects.length,1);
+ // Actual AES-GCM renderer recovery with a fictional attachment; no private data.
+ const recovery=await fresh.evaluate(async()=>{
+  const payload={kind:'project',companies:[],projects:[{id:'backup-fixture',companyId:state.companies[0].id,name:'Recuperado QA',sites:[{...emptySite('Sede recuperada'),files:[{name:'QA.txt',data:'data:text/plain;base64,UUE='}]}]}],library:[],templates:[]};
+  const password='QA respaldo temporal 2026';
+  const encrypted=await encryptBackup(payload,password);
+  const decoded=await decryptBackup(encrypted,password);
+  let wrong=false,tampered=false;
+  try{await decryptBackup(encrypted,'QA contraseña incorrecta')}catch{wrong=true}
+  const bad={...encrypted,cipher:(encrypted.cipher[0]==='A'?'B':'A')+encrypted.cipher.slice(1)};
+  try{await decryptBackup(bad,password)}catch{tampered=true}
+  const original=copy(state),oldAuto=autoSaveEnabled;
+  autoSaveEnabled=false;
+  let result;
+  try{
+   importWorkspace(decoded);const added=state.projects.find(p=>p.name==='Recuperado QA');
+   result={wrong,tampered,attachment:decoded.projects[0].sites[0].files[0].data,originalPreserved:JSON.stringify(state.projects.find(p=>p.id===original.projects[0].id))===JSON.stringify(original.projects[0]),separate:added?.companyId!==original.companies[0].id,copyId:added?.id!=='backup-fixture',count:state.projects.length===original.projects.length+1};
+  }finally{state=original;autoSaveEnabled=oldAuto;touch();await manualSaveNow()}
+  return result;
+ });
+ assert.deepEqual(recovery,{wrong:true,tampered:true,attachment:'data:text/plain;base64,UUE=',originalPreserved:true,separate:true,copyId:true,count:true});
+ console.log('PASS encrypted renderer backup: wrong password and tamper rejected, attachment preserved, import as isolated copy');
  // Universal dossier regression: use the actual form, preserve existing records and IDs.
  const original=await fresh.evaluate(()=>({company:state.companies[0].id,project:state.projects[0].id}));
  await fresh.evaluate(()=>nav('companies'));
