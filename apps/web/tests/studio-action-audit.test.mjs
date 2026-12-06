@@ -161,3 +161,6 @@ test('versioned contract renderer keeps two models, private price data and expli
  assert.match(route,/!modelIds\(classification.customer_type\).includes\(selected\)/);
  assert.match(route,/body.length>16000/);
 });
+
+
+test('enterprise budget accepts numeric cent strings, not a literal backslash',()=>{const route=readFileSync(new URL('../../api/src/routes/contracts.ts',import.meta.url),'utf8');const expr=route.match(/costs\.some\(k=>typeof b\[k\]!=='string'\|\|!([^\n]+?)\.test\(b\[k\]\)/)?.[1];assert.ok(expr);const re=vm.runInNewContext(expr);assert.equal(re.test('125000'),true);assert.equal(re.test('0'),true);assert.equal(re.test('-1'),false);assert.equal(re.test('1.2'),false);assert.equal(re.test('x'),false)});

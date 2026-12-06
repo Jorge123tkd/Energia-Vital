@@ -108,7 +108,7 @@ contractRoutes.post('/:id',async c=>{
   if(required.some(k=>!terms[k]))return c.json({error:'Completa los datos particulares, garantías y contactos del modelo.'},400);
   if(selected==='marco-empresarial-v1'){
    const costs=['cost_materials','cost_labor','cost_fuel','cost_other'];
-   if(costs.some(k=>typeof b[k]!=='string'||!/^\\d{1,12}$/.test(b[k]))||costs.reduce((sum,k)=>sum+Number(b[k]),0)!==classification.total_cents)return c.json({error:'El desglose comercial del anexo 4 debe sumar exactamente el presupuesto aprobado (en centavos USD).'},400);
+   if(costs.some(k=>typeof b[k]!=='string'||!/^\d{1,12}$/.test(b[k]))||costs.reduce((sum,k)=>sum+Number(b[k]),0)!==classification.total_cents)return c.json({error:'El desglose comercial del anexo 4 debe sumar exactamente el presupuesto aprobado (en centavos USD).'},400);
    for(const k of costs)terms[k]=b[k];
   }
  }
