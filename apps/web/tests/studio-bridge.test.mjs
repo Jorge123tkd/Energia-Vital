@@ -601,7 +601,12 @@ test('commercial correction keeps editable drafts and exposes historical contrac
  assert.match(quote,/historyOnly=\{true\}/);
  assert.match(quote,/draftAction\(v,'withdraw-review',false\)/);
  assert.match(contract,/data\.draft&&!data\.approved\}<div class="rounded-xl border border-red-200/);
- assert.match(contract,/if\(historyOnly\|\|busy\|\|!legalReviewed/);
+ assert.match(contract,/if\(historyOnly\|\|busy\|\|!reviewReady/);
+ // The new readiness predicate requires BOTH the original explicit review
+ // confirmation and a meaningful review note before the protected action.
+ assert.match(contract,/reviewReady=\$derived\(reviewNote\.trim\(\)\.length>=15&&legalReviewed\)/);
+ assert.match(contract,/disabled=\{busy\|\|!reviewReady\}/);
+ assert.match(contract,/call\('\/approve',\{revision:data\.draft\.revision,expected_edit_token:data\.draft\.edit_token,review_note:reviewNote,reviewed:true\}\)/);
  assert.match(contract,/if\(historyOnly\|\|busy\|\|!data\?\.approved/);
 });
 
