@@ -2,14 +2,14 @@
  import {onMount,onDestroy,type Snippet} from 'svelte';
  import '../lib/studio-visual.css';
  import {apiRequest,ADMIN_TOKEN_KEY} from '../lib/api';
- import {transport,unpack} from '../lib/engineering-assets.js';
- import {createCache} from '../lib/engineering-assets.js';
+ import {transport} from '../lib/engineering-assets.js';
+ import {createCache,unpack} from '../lib/engineering-assets.js';
  import {STUDIO_RELEASE} from '../lib/studio-release';
  import {dossierPath,validateDossier} from '../lib/studio-v2-editor.js';
  import StudioReportOutput from './StudioReportOutput.svelte';
  import StudioQuickDirectory from './StudioQuickDirectory.svelte';
  import {outputRequest,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
- let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false,inspection}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean;inspection?:{dossier:string;generation:string}}=$props();
+ let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false,inspection}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean;inspection?:{dossier:string;generation:string;globals?:boolean}}=$props();
  let directoryOpen=$state(false);
  let frame:HTMLIFrameElement|undefined=$state(),opened=$state(false),busy=$state(false),error=$state(''),workspaceError=$state(''),startupProgress=$state({done:0,total:0}),startupElapsed=$state(0);
  let port:MessagePort|null=null,epoch=0,loads=0,operations=$state(0),firstRead:any=null,connected=false,closePending=$state(false);
@@ -33,7 +33,21 @@
   if(revisionOnly)return {rev:r.revision};
   const hydrated=await unpack(r.snapshot,async(hash:string)=>{if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Error('Sesión cambió');return (await apiRequest(route+'/assets/'+hash,{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(120000)})).data},(done:number,total:number)=>{if(current===epoch)startupProgress={done,total}});
   if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
-  return {rev:r.revision,snapshot:{companies:[hydrated.company],projects:hydrated.projects,library:[],templates:[]}};
+  const safe=validateDossier({...r,snapshot:hydrated},dossier,generation).snapshot;
+  let globals:any={library:[],templates:[]};
+  if(inspection.globals){
+   const load=async(kind:'catalog'|'preferences')=>{
+    const result=await apiRequest('/api/studio/v2/engineering/globals/'+kind+'?generation='+encodeURIComponent(generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)});
+    if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
+    if(result?.generation!==generation||result.kind!==kind||typeof result.revision!=='string'||!result.value||typeof result.value!=='object'||Array.isArray(result.value))throw Error('Recurso general inválido');
+    const value=result.value;
+    if(kind==='catalog'?(Object.keys(value).sort().join(',')!=='library,templates'||!Array.isArray(value.library)||!Array.isArray(value.templates)):(Object.keys(value).some(k=>!['__evStudioCalc','__evStudioPrefs'].includes(k))))throw Error('Formato de recurso general inválido');
+    return await unpack(value,async(hash:string)=>{if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Error('Sesión cambió');return (await apiRequest(route+'/assets/'+hash,{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(120000)})).data}) as Record<string,unknown>;
+   };
+   const [catalog,preferences]=await Promise.all([load('catalog'),load('preferences')]);globals={...catalog,...preferences};
+  }
+  if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
+  return {rev:r.revision,snapshot:{...globals,companies:[safe.company],projects:safe.projects}};
  }
  function close(){
   closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
@@ -153,7 +167,7 @@
  onDestroy(close);
 </script>
 <div class="ev-workspace" aria-label="EV Pro Studio">
- {#if inspection}<div class="ev-inspection" role="status"><span>QA · Inspección de un expediente · No guarda cambios · Biblioteca y preferencias globales no cargadas.</span><button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
+ {#if inspection}<div class="ev-inspection" role="status"><span>QA · Inspección de un expediente · No guarda cambios · {inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span><button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;void open()}}/>
  {:else if opened}

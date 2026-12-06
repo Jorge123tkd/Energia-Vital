@@ -30,6 +30,7 @@ async function smallJson(request){
 }
 // V2 metadata is explicitly GET-only; the Worker independently validates membership, generation and cursor.
 const engineeringV2Read=(path,method)=>method==='GET'&&(/^\/v2\/engineering\/dossiers(?:\/[A-Za-z0-9_-]{1,100}\/(?:projects|history))?$/.test(path)||path==='/v2/engineering/retired');
+const engineeringV2Globals=(path,method)=>['GET','PUT'].includes(method)&&/^\/v2\/engineering\/globals\/(catalog|preferences)$/.test(path);
 const engineeringV2Dossier=(path,method)=>['GET','PUT'].includes(method)&&/^\/v2\/engineering\/dossiers\/[A-Za-z0-9_-]{1,100}$/.test(path);
 const engineeringV2Mutation=(path,method)=>method==='POST'&&/^\/v2\/engineering\/dossiers\/[A-Za-z0-9_-]{1,100}\/mutations$/.test(path);
 function engineeringRoute(path,method){
@@ -42,7 +43,7 @@ async function nativeRequest(request,env,url,path){
   // authentication of a native binary; central Bearer validation is mandatory.
   if(url.origin!=='https://bnergiv.com'||request.headers.has('Origin')||request.headers.has('Sec-Fetch-Site')||request.headers.has('Cookie'))return fail(403,'Canal no autorizado');
   const method=request.method,auth=request.headers.get('Authorization')||'';
-  const engineering=(!url.search&&engineeringRoute(path,method))||engineeringV2Read(path,method)||engineeringV2Dossier(path,method)||engineeringV2Mutation(path,method);
+  const engineering=(!url.search&&engineeringRoute(path,method))||engineeringV2Read(path,method)||engineeringV2Dossier(path,method)||engineeringV2Mutation(path,method)||engineeringV2Globals(path,method);
   const login=path==='/login',logout=path==='/logout';
   if(login||logout){if(method!=='POST'||url.search)return fail(405,'Método no habilitado')}
   else if(!engineering&&!(method==='GET'&&nativeRead.test(path))&&!(method==='POST'&&(nativeWrite.has(path)||nativeOperation.test(path))&&!url.search))return fail(404,'Ruta no disponible');
@@ -111,7 +112,7 @@ export async function onRequest({request,env}){
   const origin=request.headers.get('Origin');
   if(origin&&origin!==url.origin)return fail(403,'Origen no autorizado');
   const path=url.pathname.slice('/api/studio'.length);
-  const engineeringWorkspace=(!url.search&&engineeringRoute(path,request.method))||engineeringV2Read(path,request.method)||engineeringV2Dossier(path,request.method)||engineeringV2Mutation(path,request.method);
+  const engineeringWorkspace=(!url.search&&engineeringRoute(path,request.method))||engineeringV2Read(path,request.method)||engineeringV2Dossier(path,request.method)||engineeringV2Mutation(path,request.method)||engineeringV2Globals(path,request.method);
   const adminMutation=!url.search&&(request.method==='POST'&&(adminPost.test(path)||path===projectCreate||path===publicationList||path===initialAdmin)||request.method==='PUT'&&adminPut.test(path)||request.method==='DELETE'&&adminDelete.test(path));
   const staffRowMutation=!url.search&&request.method==='PUT'&&typedRowPut.test(path);
   const pdfRoute=!url.search&&path==='/v1/engineering/pdf'&&['GET','POST'].includes(request.method);
