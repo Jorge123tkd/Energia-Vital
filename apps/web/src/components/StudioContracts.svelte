@@ -19,6 +19,11 @@
   versions=result.versions||[];
   const chosen=versions.find(v=>v.status==='approved_internal'&&v.customer_decision?.decision==='accept')||versions.find(v=>v.status==='approved_internal');selected=chosen&&(!chosen.customer_decision||chosen.customer_decision.decision==='accept')?chosen.id:'';
  }catch(e){error=(e as Error).message}finally{busy=false}}
+ async function useContract(id:string){
+  await load();
+  if(error||!approved.some(v=>v.id===id))throw Error('El presupuesto no está disponible para contrato. Actualiza el historial y revisa la versión vigente.');
+  selected=id;showQuotes=false;
+ }
  async function startDirect(e:SubmitEvent){
   e.preventDefault();if(busy||!verified||!missingLink)return;
   busy=true;error='';
@@ -65,7 +70,7 @@
   </div>
  </header>
  <nav class="grid grid-cols-2 xl:grid-cols-4 gap-2" aria-label="Flujo comercial">
-  {#each [{n:'01',name:'Cliente',hint:link?'Vinculado':'Confirmar datos',done:!!link,active:missingLink},{n:'02',name:'Presupuesto',hint:approved.length?'Aprobado':versions.length?'En preparación':'Por crear',done:approved.length>0,active:!!link&&(showQuotes||!selected)},{n:'03',name:'Contrato',hint:currentContract?.approved?'Aprobado para firma':currentContract?.draft?'Borrador guardado':selected?'Preparar y revisar':'Requiere presupuesto',done:!!currentContract?.approved,active:!!selected&&!showQuotes&&!currentContract?.approved},{n:'04',name:'Entrega y firma',hint:currentContract?.signed?'Firma registrada':currentContract?.issued?'Entregado al cliente':currentContract?.approved?'Pendiente de firma':'Tras la aprobación',done:!!currentContract?.signed,active:!!currentContract?.approved&&!currentContract?.signed&&!showQuotes}] as step}
+  {#each [{n:'01',name:'Cliente',hint:link?'Vinculado':'Confirmar datos',done:!!link,active:missingLink},{n:'02',name:'Presupuesto',hint:approved.length?'Aprobado':versions.length?'En preparación':'Por crear',done:approved.length>0,active:!!link&&(showQuotes||!selected)},{n:'03',name:'Contrato',hint:currentContract?.approved?'Aprobado para firma':currentContract?.draft?'Pendiente de aprobar para firma':selected?'Preparar y revisar':'Requiere presupuesto',done:!!currentContract?.approved,active:!!selected&&!showQuotes&&!currentContract?.approved},{n:'04',name:'Entrega y firma',hint:currentContract?.signed?'Firma registrada':currentContract?.issued?'Entregado al cliente':currentContract?.approved?'Pendiente de firma':'Tras la aprobación',done:!!currentContract?.signed,active:!!currentContract?.approved&&!currentContract?.signed&&!showQuotes}] as step}
    <div class="rounded-xl border p-3 flex gap-3 items-start min-w-0 {step.active?'border-teal-600 bg-teal-50 ring-1 ring-teal-600':step.done?'border-teal-200 bg-white':'border-slate-200 bg-white'}"><span class="flex items-center justify-center shrink-0 rounded-full w-9 h-9 text-sm font-extrabold {step.done||step.active?'bg-teal-800 text-white':'bg-slate-100 text-slate-600'}">{step.done?'✓':step.n}</span><div><p class="font-bold text-sm">{step.name}</p><p class="text-xs text-slate-600 mt-1">{step.hint}</p></div></div>
   {/each}
  </nav>
@@ -100,10 +105,10 @@
    {#if approved.length}
     <div class="flex flex-wrap items-end gap-3"><label class="block min-w-0 flex-1 text-sm font-semibold">Presupuesto aprobado<select class="block mt-1 border border-slate-300 rounded-xl p-3 w-full" bind:value={selected}>{#each approved as v}<option value={v.id}>{v.title} · R{v.version_no} · {money(v.total_cents)}</option>{/each}</select></label><button type="button" class="rounded-xl border border-teal-300 text-teal-800 font-semibold px-4 py-3 text-sm" disabled={busy} onclick={async()=>{if(showQuotes){await load();showQuotes=false}else showQuotes=true}}>{showQuotes?'Volver al contrato':'Gestionar presupuesto e historial'}</button></div>
    {:else}
-    <div class="rounded-xl bg-slate-50 border p-4 flex flex-wrap justify-between items-center gap-4"><div class="flex-1 min-w-[180px]"><p class="font-bold">{versions.length?'Completa y aprueba el presupuesto':'Crea el presupuesto del proyecto'}</p><p class="text-sm text-slate-600 mt-1">La aprobación interna permite preparar el contrato. No necesitas esperar a la aceptación del cliente.</p></div><button type="button" class="rounded-xl bg-teal-800 text-white px-4 py-3 font-bold text-sm disabled:opacity-50" disabled={busy} onclick={()=>showQuotes=true}>{versions.length?'Continuar presupuesto →':'+ Crear presupuesto'}</button></div>
+    <div class="rounded-xl bg-slate-50 border p-4 flex flex-wrap justify-between items-center gap-4"><div class="flex-1 min-w-[180px]"><p class="font-bold">{versions.length?'Completa y aprueba el presupuesto':'Crea el presupuesto del proyecto'}</p><p class="text-sm text-slate-600 mt-1">Aprueba el presupuesto aquí mismo con «Revisar y aprobar presupuesto». Después pulsa «Usar presupuesto y preparar contrato». No necesitas emitir la cotización ni esperar la aceptación del cliente para redactar el contrato.</p></div><button type="button" class="rounded-xl bg-teal-800 text-white px-4 py-3 font-bold text-sm disabled:opacity-50" disabled={busy} onclick={()=>showQuotes=true}>{versions.length?'Continuar presupuesto →':'+ Crear presupuesto'}</button></div>
    {/if}
   </section>
  {/if}
  {#if selected&&!showQuotes}{#key selected}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} projectTitle={projectName} onStateChange={value=>contractState=value}/>{/key}{/if}
- {#if showQuotes&&link}{#key link.request_id}<div class="flex justify-between items-center gap-2 flex-wrap"><h3 class="font-extrabold text-lg">Paso 2 · Preparar presupuesto</h3><button type="button" class="border border-teal-200 rounded-xl bg-white text-teal-800 font-semibold px-4 py-2 text-sm" disabled={busy} onclick={async()=>{await load();showQuotes=false}}>← Volver al contrato</button></div><QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length} showContracts={false} manageContractHistory={true}/>{/key}{/if}
+ {#if showQuotes&&link}{#key link.request_id}<div class="flex justify-between items-center gap-2 flex-wrap"><h3 class="font-extrabold text-lg">Paso 2 · Preparar presupuesto</h3><button type="button" class="border border-teal-200 rounded-xl bg-white text-teal-800 font-semibold px-4 py-2 text-sm" disabled={busy} onclick={async()=>{await load();showQuotes=false}}>← Volver al contrato</button></div><QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length} showContracts={false} manageContractHistory={true} onUseContract={useContract}/>{/key}{/if}
 </section>

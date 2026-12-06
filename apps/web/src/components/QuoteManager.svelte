@@ -14,7 +14,7 @@
     internal_notes:string|null;status:string;created_by_email:string;
     issued_at?:string|null;reviewed_by_email?:string|null;review_reason?:string|null;created_at:string;updated_at:string};
   type ItemEdit={key:number;description:string;quantity:number;price_usd:number};
-  let {token,requestId,canReview=false,residentialProposal=null,startEditor=false,showContracts=true,manageContractHistory=false}:{token:string;requestId:string;canReview?:boolean;startEditor?:boolean;showContracts?:boolean;manageContractHistory?:boolean;residentialProposal?:{revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];stockNotes:string;planningNotes:string;canImport:boolean}|null}=$props();
+  let {token,requestId,canReview=false,residentialProposal=null,startEditor=false,showContracts=true,manageContractHistory=false,onUseContract}:{token:string;requestId:string;canReview?:boolean;startEditor?:boolean;showContracts?:boolean;manageContractHistory?:boolean;onUseContract?: (id:string)=>Promise<void>|void;residentialProposal?:{revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];stockNotes:string;planningNotes:string;canImport:boolean}|null}=$props();
   let versions:Version[]=$state([]),loading=$state(false),busy=$state(false),
     editorOpen=$state(false),error=$state(''),success=$state(''),truncated=$state(false);
   let title=$state(''),items:ItemEdit[]=$state([]),validUntil=$state('');
@@ -146,11 +146,34 @@
     }catch(e){error=e instanceof Error?e.message:'No se pudo registrar la revisión.';}
     finally{busy=false;}
   }
+  async function approveDraft(v:Version){
+    if(!canReview||busy||loading||v.status!=='draft'||v.id!==versions[0]?.id)return;
+    if(!window.confirm('¿Revisaste las partidas, importes, vigencia y condiciones? Se registrará la revisión y aprobación interna del presupuesto. No se enviará al cliente ni se marcará como aceptado.'))return;
+    busy=true;error='';success='';
+    try{await api.submitQuoteReview(token,v.id);const r=await api.reviewQuote(token,v.id,'approve',reviewReason.trim());success=r.message;reviewReason='';await reload();}
+    catch(e){const message=e instanceof Error?e.message:'No se confirmó la aprobación.';await reload();error=message+' Consulta el estado actualizado antes de reintentar.';}
+    finally{busy=false;}
+  }
+  async function useContract(v:Version){
+    if(!onUseContract||busy||loading||v.status!=='approved_internal')return;
+    if(v.customer_decision&&v.customer_decision.decision!=='accept'){error='El cliente solicitó cambios o rechazó esta versión. Prepara una copia corregida.';return;}
+    busy=true;error='';try{await onUseContract(v.id)}catch(e){error=(e as Error).message}finally{busy=false}
+  }
   async function issue(v:Version){
     if(!canReview||busy||v.issued_at)return;
     if(!window.confirm('¿Emitir esta cotización al titular del expediente? Será visible en su cuenta y Telegram.'))return;
     busy=true;error='';success='';
-    try{const r=await api.issueQuote(token,v.id);success=r.message;await reload();}
+    try{
+      // Existing authenticated contract read exposes the actual request, not
+      // a guessed customer link. No new endpoint or server deployment needed.
+      const info=await apiRequest('/api/quotes/contracts/'+encodeURIComponent(v.id),{headers:{Authorization:'Bearer '+token}});
+      const linked=info?.quote;
+      if(!linked||linked.id!==v.id||typeof info.today!=='string')throw Error('No se pudo verificar el expediente. Actualiza antes de emitir.');
+      if(!linked.customer_id)throw Error('Este contacto no tiene cuenta web vinculada. El presupuesto ya puede usarse en el contrato; imprime o descarga el PDF para entregarlo directamente.');
+      if(['cancelled','completed'].includes(linked.request_status))throw Error('La solicitud está cerrada. Revisa su estado antes de emitir.');
+      if(!v.valid_until||v.valid_until<info.today)throw Error('El presupuesto está vencido o no tiene vigencia. Crea una copia editable, corrige la fecha y apruébala.');
+      const r=await api.issueQuote(token,v.id);success=r.message;await reload();
+    }
     catch(e){error=e instanceof Error?e.message:'No se pudo emitir.';}
     finally{busy=false;}
   }
@@ -184,7 +207,7 @@
     </div>
   </div>
   <p class="rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs p-3">
-    <strong>La aprobación interna no emite una oferta.</strong> Solo el administrador puede emitir una versión aprobada al titular. La emisión no equivale a un contrato, factura o aceptación del cliente.
+    <strong>Para preparar un contrato basta aprobar internamente el presupuesto.</strong> No es obligatorio emitir primero la cotización al cliente. La emisión en su cuenta web es opcional y requiere una cuenta activa; si no tiene cuenta, entrega el PDF directamente.
   </p>
   {#if error}<p role="alert" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>{/if}
   {#if success}<p role="status" class="rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm text-teal-950">{success}</p>{/if}
@@ -226,6 +249,9 @@
       {:else if canReview&&decisionsAvailable&&v.status==='approved_internal'}<button type="button" disabled={busy} onclick={()=>{decisionId=v.id;decisionValue='changes';decisionNote='';decisionEvidence=''}} class="border rounded px-3 py-2 text-xs">Registrar respuesta documentada</button>
       {#if decisionId===v.id}<form class="space-y-2 border rounded p-3" onsubmit={e=>{e.preventDefault();void recordDecision(v)}}><label class="block text-sm">Decisión<select class="block w-full border rounded p-2" bind:value={decisionValue}><option value="accept">Acepta</option><option value="changes">Solicita modificaciones</option><option value="reject">No acepta</option></select></label><label class="block text-sm">Observaciones<textarea class="block w-full border rounded p-2" bind:value={decisionNote} required={decisionValue==='changes'} minlength={decisionValue==='changes'?3:0} maxlength="1000"></textarea></label><label class="block text-sm">Evidencia de la respuesta (referencia al documento o comunicación real)<textarea class="block w-full border rounded p-2" required minlength="12" maxlength="1000" bind:value={decisionEvidence}></textarea></label><button type="submit" disabled={busy} class="bg-teal-800 text-white rounded px-3 py-2">Registrar</button><button type="button" disabled={busy} onclick={()=>decisionId=''} class="ml-2">Cancelar</button></form>{/if}
       {/if}
+      {#if onUseContract&&canReview&&v.status==='approved_internal'&&(!v.customer_decision||v.customer_decision.decision==='accept')}
+       <div class="rounded-xl border border-teal-200 bg-teal-50 p-3 space-y-2"><p class="text-sm font-bold">Presupuesto aprobado: continúa al contrato.</p><p class="text-xs">No necesitas emitir la cotización al cliente para preparar su contrato.</p><button type="button" disabled={busy||loading} onclick={()=>useContract(v)} class="rounded-lg bg-teal-800 text-white font-bold px-4 py-2 text-sm">Usar presupuesto y preparar contrato →</button></div>
+      {/if}
       {#if manageContractHistory&&canReview&&v.status==='approved_internal'}<ServiceContract {token} quoteId={v.id} historyOnly={true}/>{:else if showContracts&&canReview&&v.status==='approved_internal'&&(!v.customer_decision||v.customer_decision.decision==='accept')}<ServiceContract {token} quoteId={v.id}/>{/if}
       {#if v.status!=='draft'&&v.status!=='in_review'&&canReview}<div class="rounded-xl border bg-slate-50 p-3 space-y-2"><p class="text-xs text-slate-700">{v.issued_at||v.customer_decision?'Documento con historial comercial: se conserva el original.':'Esta versión está cerrada para edición directa.'}</p><button type="button" disabled={busy||loading||versions[0]?.status==='in_review'} onclick={()=>begin(v)} class="rounded-lg border border-teal-200 bg-white text-teal-900 px-3 py-2 text-sm font-semibold">Corregir mediante copia editable</button></div>{/if}
       {#if v.reviewed_by_email}
@@ -234,9 +260,10 @@
       {#if v.issued_at}
         <p class="text-xs text-teal-800">Emitida: {v.issued_at.slice(0,10)}</p>
       {:else if v.status==='approved_internal' && canReview}
-        <button type="button" disabled={busy} onclick={()=>issue(v)} class="rounded-lg bg-teal-700 text-white font-semibold text-xs px-3 py-2">Emitir al cliente</button>
+        <button type="button" disabled={busy} onclick={()=>issue(v)} class="rounded-lg bg-teal-700 text-white font-semibold text-xs px-3 py-2">Emitir cotización al cliente</button>
       {/if}
       {#if v.status==='draft'}
+        {#if canReview&&v.id===versions[0]?.id}<div class="rounded-xl border border-teal-200 bg-teal-50 p-3 space-y-2"><p class="text-sm font-semibold">¿Ya revisaste el presupuesto?</p><p class="text-xs">Como administrador puedes registrar la revisión y aprobarlo en un solo paso. No se envía ni se acepta en nombre del cliente.</p><button type="button" disabled={busy||loading} onclick={()=>approveDraft(v)} class="rounded-lg bg-teal-800 text-white px-4 py-2 text-sm font-bold">Revisar y aprobar presupuesto</button></div>{/if}
         <button type="button" disabled={busy} onclick={()=>submit(v)}
           class="rounded-lg bg-teal-700 text-white font-semibold text-xs px-3 py-2">Enviar a revisión interna</button>
         {#if v.id===versions[0]?.id}<div class="flex flex-wrap gap-2"><button type="button" disabled={busy} onclick={()=>begin()} class="border rounded px-3 py-2 text-xs">Editar borrador</button>{#if canReview}<button type="button" disabled={busy} onclick={()=>draftAction(v,'delete-draft')} class="border border-red-300 text-red-800 rounded px-3 py-2 text-xs">Eliminar borrador</button>{/if}</div>{/if}<p class="text-xs text-slate-500">Corrige el mismo borrador sin acumular revisiones.</p>

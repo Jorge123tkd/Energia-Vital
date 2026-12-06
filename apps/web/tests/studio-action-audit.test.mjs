@@ -94,3 +94,18 @@ test('global action menus close outside, on selection and Escape without touchin
  a.open=true;b.open=true;listeners.pointerdown({target:target(null)});assert.equal(a.open,false);assert.equal(b.open,false);
  a.open=true;listeners.keydown({key:'Escape',defaultPrevented:false});assert.equal(a.open,false);assert.equal(a.focus,true);assert.equal(ordinary.open,true);
 });
+
+
+test('contract center separates quote approval, contractual approval and optional web issue',()=>{
+ const read=p=>readFileSync(new URL('../src/components/'+p,import.meta.url),'utf8');
+ const q=read('QuoteManager.svelte'),c=read('ServiceContract.svelte'),s=read('StudioContracts.svelte');
+ assert.match(q,/async function approveDraft[\s\S]*?await api\.submitQuoteReview\(token,v.id\);const r=await api\.reviewQuote\(token,v.id,'approve'/);
+ assert.match(q,/if\(!linked.customer_id\)throw Error/);
+ assert.match(q,/v.valid_until<info.today/);
+ assert.match(q,/Usar presupuesto y preparar contrato/);
+ assert.match(s,/onUseContract=\{useContract\}/);
+ assert.match(c,/reviewNote.trim\(\).length>=15&&legalReviewed/);
+ assert.match(c,/bind:this=\{reviewPanel\}/);
+ assert.match(c,/Ver \/ imprimir \/ guardar contrato PDF/);
+ assert.match(c,/\['cancelled','completed'\]\.includes\(data.quote.request_status\)/);
+});
