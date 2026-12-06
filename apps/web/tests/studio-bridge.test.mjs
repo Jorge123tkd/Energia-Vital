@@ -518,7 +518,9 @@ test('residential operations open only from a saved engineering project, not a d
  assert.match(app,/dossierTypes=\['Residencial','Empresa estatal','Empresa privada'\]/);
  assert.match(app,/EVResidentialProject\.open/);
  assert.doesNotMatch(read('public/studio-engineering/business-menu.js'),/\['residential',/);
- assert.match(frame,/commercialProject=data\.projectId/);
+ assert.match(frame,/showBusiness\(\{section:data.section,project:data.projectId\}\)/);
+ assert.match(frame,/commercialProject=next.project;section=next.section/);
+ assert.match(frame,/account.role!=='admin'\|\|typeof data.projectId!=='string'/);
  assert.match(component,/p\?\.companyId/);
  assert.match(component,/c\.type!=='Residencial'/);
  assert.match(component,/\/api\/quotes\/residential\/project\//);

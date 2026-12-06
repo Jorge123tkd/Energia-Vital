@@ -51,7 +51,8 @@
   writeRoute(next,'replace');if(!opened)void open();
  }
  function addressChanged(){
-  if(!routing()||!routeInitialized||location.hash===committedHash)return;
+  // Browsers may emit popstate and hashchange for the same history traversal.
+  if(!routing()||!routeInitialized||routePending||location.hash===committedHash)return;
   if(!location.hash){requestRoute(quickDirectory?{kind:'directory'}:{kind:'engineering',route:'#/home'});return}
   const next=parseStudioRoute(location.hash);if(!next){restoreAddress();workspaceError='Ruta de Studio inválida.';return}
   requestRoute(next);
