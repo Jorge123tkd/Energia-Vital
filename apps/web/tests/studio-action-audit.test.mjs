@@ -146,3 +146,18 @@ test('Studio URL codec validates every original main and project module and comm
  assert.deepEqual(parseStudioRoute('#/ingenieria/empresas/c1'),{kind:'engineering',route:'#/empresas/c1'});
  for(const h of ['#/comercial/contracts','#/comercial/contracts/a/b','#/comercial/team/x','#/ingenieria/proyectos/p1/s1/invalid','#/ingenieria/empresas/%2f','#/ingenieria/../../x','#/comercial/logout','#/ingenieria/home?token=x'])assert.equal(parseStudioRoute(h),null);
 });
+
+
+test('versioned contract renderer keeps two models, private price data and explicit blank acceptance annex',async()=>{
+ const {renderModelContract}=await import('../src/lib/contract-model-print.js');
+ const terms={template_id:'marco-empresarial-v1',template_sha256:'qa',supplier:'<script>QA</script>',customer:'Cliente QA',subject:'Proyecto',document_date:'2026-12-06',cost_materials:'100',cost_labor:'50',cost_fuel:'0',cost_other:'0'};
+ const model={id:terms.template_id,digest:'qa',title:'Contrato marco',sections:Array.from({length:16},(_,i)=>({number:i+1,title:'Cláusula '+(i+1),paragraphs:['Texto de prueba']})),annexes:['Equipos','Cronograma','Solicitud','Presupuesto','Acta de conformidad']};
+ const html=renderModelContract(model,{terms,reference:'CTR-QA',revision:1},{items:[{description:'Equipo QA',quantity:1,unit_price_usd_cents:150,line_total_usd_cents:150}],total_cents:150,internal_notes:'COSTO PRIVADO QA'},false,'','');
+ assert.match(html,/Cláusula 16/);assert.match(html,/Anexo 5/);assert.match(html,/FORMULARIO SIN DILIGENCIAR/);assert.match(html,/Mano de obra/);assert.doesNotMatch(html,/<script>QA/);assert.doesNotMatch(html,/COSTO PRIVADO QA/);
+ assert.throws(()=>renderModelContract({...model,digest:'wrong'},{terms}, {},false,'',''));
+ const api=readFileSync(new URL('../../api/src/contract-models.ts',import.meta.url),'utf8');
+ assert.match(api,/type==='persona'\?\['simplificado-v1'\]/);assert.match(api,/type==='empresa_privada'\?\['simplificado-v1','marco-empresarial-v1'\]/);assert.match(api,/type==='estatal'\?\['marco-empresarial-v1'\]/);
+ const route=readFileSync(new URL('../../api/src/routes/contracts.ts',import.meta.url),'utf8');
+ assert.match(route,/!modelIds\(classification.customer_type\).includes\(selected\)/);
+ assert.match(route,/body.length>16000/);
+});

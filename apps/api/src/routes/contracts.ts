@@ -5,6 +5,7 @@ import {cubaToday,validCubanWorkDate} from '../brigade-policy';
 import {documentFormat,maxDocumentBytes,saveRequestDocument} from '../request-documents';
 import {executionRoutes} from './execution';
 import {linkStudioProject} from './warehouse';
+import {modelIds,knownModel,modelDigest,modelCatalog} from '../contract-models';
 export const contractRoutes=new Hono<{Bindings:Env;Variables:{user?:any}}>();
 contractRoutes.route('/execution',executionRoutes);
 contractRoutes.use('*',requireAdminAuth);
@@ -22,7 +23,7 @@ async function readBody(req:Request,limit:number){
  try{let length=0,raw='';const decoder=new TextDecoder();for(;;){const part=await reader.read();if(part.done)break;length+=part.value.byteLength;if(length>limit){await reader.cancel();return null}raw+=decoder.decode(part.value,{stream:true})}const b=JSON.parse(raw+decoder.decode());return b&&typeof b==='object'&&!Array.isArray(b)?b:null}catch{return null}finally{reader.releaseLock()}
 }
 const conflict=(e:unknown)=>/constraint|service_contract_/i.test(String(e));
-const baseQuote="SELECT q.id,q.request_id,q.title,q.version_no,q.currency,q.items_json,q.subtotal_cents,q.taxes_cents,q.freight_cents,q.discount_cents,q.total_cents,q.valid_until,q.stock_notes,q.payment_terms,q.delivery_terms,q.warranty_terms,r.location,r.title AS request_title,r.description AS request_description,r.customer_id,cu.name AS customer_name,r.status AS request_status,d.decided_at,d.decision AS customer_decision FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id LEFT JOIN customers cu ON cu.id=r.customer_id LEFT JOIN commercial_quote_decisions d ON d.quote_id=q.id WHERE q.id=? AND q.status='approved_internal'";
+const baseQuote="SELECT q.id,q.request_id,q.title,q.version_no,q.currency,q.items_json,q.subtotal_cents,q.taxes_cents,q.freight_cents,q.discount_cents,q.total_cents,q.valid_until,q.stock_notes,q.payment_terms,q.delivery_terms,q.warranty_terms,r.location,r.title AS request_title,r.description AS request_description,r.customer_id,cu.name AS customer_name,r.status AS request_status,ri.customer_type,d.decided_at,d.decision AS customer_decision FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id LEFT JOIN request_intake ri ON ri.request_id=r.id LEFT JOIN customers cu ON cu.id=r.customer_id LEFT JOIN commercial_quote_decisions d ON d.quote_id=q.id WHERE q.id=? AND q.status='approved_internal'";
 const read=async(env:Env,id:string)=>{
  const draft=await env.DB.prepare('SELECT quote_id,revision,reference,body_json,created_at,updated_at FROM service_contract_drafts WHERE quote_id=? ORDER BY revision DESC LIMIT 1').bind(id).first<{quote_id:string;revision:number;reference:string;body_json:string;created_at:string;updated_at:string|null}>();
  const approved=await env.DB.prepare('SELECT revision,review_note,approved_at,approved_cuba_date FROM service_contract_approvals WHERE quote_id=?').bind(id).first<{revision:number;review_note:string;approved_at:string;approved_cuba_date:string}>();
@@ -73,18 +74,46 @@ contractRoutes.get('/:id',async c=>{
  if(!q)return c.json({error:'Se requiere una cotización aprobada internamente.'},409);
  const {items_json,request_description,...quote}=q;
  const manualName=typeof request_description==='string'&&/^\[Contacto (?:directo desde EV Pro Studio|por WhatsApp) - sin cuenta\]/.test(request_description)?request_description.match(/^Nombre: ([^\r\n]{1,120})/m)?.[1]:'';
- return c.json({quote:{...quote,customer_name:q.customer_name||manualName||'',items:JSON.parse(items_json)},today:cubaToday(),...await read(c.env,quoteId)});
+ const state=await read(c.env,quoteId),stored=state.draft?.terms?.template_id;
+ if(stored&&c.req.query('contract_models')!=='1')return c.json({error:'Actualiza EV Pro Studio: este documento usa una plantilla contractual versionada.'},409);
+ const catalog=c.req.query('contract_models')==='1'?await modelCatalog(q.customer_type,stored):undefined;
+ if(stored&&(!knownModel(stored)||state.draft?.terms.template_sha256!==await modelDigest(stored)))return c.json({error:'No se pudo verificar la versión contractual guardada. Conserva el documento original.'},409);
+ return c.json({quote:{...quote,customer_name:q.customer_name||manualName||'',items:JSON.parse(items_json)},today:cubaToday(),...state,...(catalog?{model_catalog:catalog}:{})});
 });
 contractRoutes.post('/:id',async c=>{
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
- const b=await readBody(c.req.raw,16000);
- if(!b||Object.keys(b).some(k=>![...fields,'reference','expected_revision','expected_edit_token','subject','document_date'].includes(k as any))||!Number.isSafeInteger(b.expected_revision)||b.expected_revision<0||b.expected_revision>=1000000||!str(b.reference,3,80)||!fields.every(k=>str(b[k],3,k==='supplier'||k==='customer'?500:1200))||(b.subject!==undefined&&!str(b.subject,3,180))||(b.document_date!==undefined&&!validCubanWorkDate(b.document_date)))return c.json({error:'Completa identificación de las partes, asunto, fecha, alcance y condiciones del contrato.'},400);
+ const b=await readBody(c.req.raw,48000);
+ const extraFields=['equipment_customer','technical_conditions','guarantee_installation','guarantee_service','guarantee_equipment','notices_supplier','notices_customer','coordinator_supplier','coordinator_customer','cost_materials','cost_labor','cost_fuel','cost_other'] as const;
+ if(!b||Object.keys(b).some(k=>![...fields,...extraFields,'template_id','template_sha256','reference','expected_revision','expected_edit_token','subject','document_date'].includes(k as any))||!Number.isSafeInteger(b.expected_revision)||b.expected_revision<0||b.expected_revision>=1000000||!str(b.reference,3,80)||!fields.every(k=>str(b[k],3,k==='supplier'||k==='customer'?(b.template_id?2000:500):1200))||(b.subject!==undefined&&!str(b.subject,3,180))||(b.document_date!==undefined&&!validCubanWorkDate(b.document_date)))return c.json({error:'Completa identificación de las partes, asunto, fecha, alcance y condiciones del contrato.'},400);
  const terms=Object.fromEntries(fields.map(k=>[k,b[k].trim()]));
  if(b.subject!==undefined)terms.subject=b.subject.trim();
  if(b.document_date!==undefined)terms.document_date=b.document_date;
- const body=JSON.stringify(terms),reference=b.reference.trim(),actor=c.var.user!.user_id,now=new Date().toISOString();
  const prior=await read(c.env,quoteId);
  if(prior.approved)return c.json({error:'El contrato aprobado se conserva sin cambios.'},409);
+ const selected=b.template_id,previous=prior.draft?.terms?.template_id;
+ const classification=await c.env.DB.prepare('SELECT ri.customer_type,q.total_cents FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id LEFT JOIN request_intake ri ON ri.request_id=r.id WHERE q.id=?').bind(quoteId).first<{customer_type:string|null;total_cents:number}>();
+ if(!classification)return c.json({error:'Cotización no encontrada.'},404);
+ if(!selected){
+  if(!prior.draft||previous||b.template_sha256!==undefined||extraFields.some(k=>b[k]!==undefined))return c.json({error:'Selecciona un modelo contractual permitido. Actualiza EV Pro Studio si no aparece el selector.'},409);
+  if(classification.customer_type==='estatal')return c.json({error:'Para una empresa estatal, convierte el borrador sin aprobar al contrato marco empresarial.'},409);
+ }else{
+  if(!knownModel(selected)||!modelIds(classification.customer_type).includes(selected)||b.template_sha256!==await modelDigest(selected))return c.json({error:'El modelo o la versión no corresponde al tipo de cliente. Actualiza la clasificación o recarga el contrato.'},409);
+  terms.template_id=selected;terms.template_sha256=b.template_sha256;
+  for(const k of extraFields){
+   if(k.startsWith('cost_'))continue;
+   if(b[k]!==undefined){if(!str(b[k],3,800))return c.json({error:'Completa los datos particulares del modelo contractual.'},400);terms[k]=b[k].trim()}
+  }
+  const common=['equipment_customer','technical_conditions','guarantee_equipment','notices_supplier','notices_customer'];
+  const required=selected==='marco-empresarial-v1'?[...common,'coordinator_supplier','coordinator_customer']:[...common,'guarantee_installation','guarantee_service'];
+  if(required.some(k=>!terms[k]))return c.json({error:'Completa los datos particulares, garantías y contactos del modelo.'},400);
+  if(selected==='marco-empresarial-v1'){
+   const costs=['cost_materials','cost_labor','cost_fuel','cost_other'];
+   if(costs.some(k=>typeof b[k]!=='string'||!/^\\d{1,12}$/.test(b[k]))||costs.reduce((sum,k)=>sum+Number(b[k]),0)!==classification.total_cents)return c.json({error:'El desglose comercial del anexo 4 debe sumar exactamente el presupuesto aprobado (en centavos USD).'},400);
+   for(const k of costs)terms[k]=b[k];
+  }
+ }
+ const body=JSON.stringify(terms),reference=b.reference.trim(),actor=c.var.user!.user_id,now=new Date().toISOString();
+ if(body.length>16000)return c.json({error:'Los datos particulares superan el límite del contrato. Reduce el texto sin eliminar condiciones necesarias.'},400);
  if(prior.draft&&prior.draft.reference===reference&&JSON.stringify(prior.draft.terms)===body)return c.json(prior);
  if((prior.draft?.revision||0)!==b.expected_revision||(prior.draft&&prior.draft.edit_token!==b.expected_edit_token))return c.json({error:'Borrador desactualizado. Recarga el contrato antes de guardar.'},409);
  try{
@@ -118,6 +147,9 @@ contractRoutes.post('/:id/approve',async c=>{
  const old=await read(c.env,quoteId);
  if(old.approved)return old.approved.revision===b.revision&&old.approved.review_note===b.review_note.trim()?c.json(old):c.json({error:'Ya existe una aprobación.'},409);
  if(!old.draft||old.draft.revision!==b.revision||(old.draft.updated_at&&old.draft.edit_token!==b.expected_edit_token))return c.json({error:'Revisa la última versión del borrador.'},409);
+ const chosen=old.draft.terms.template_id;
+ const type=await c.env.DB.prepare('SELECT ri.customer_type FROM commercial_quote_versions q LEFT JOIN request_intake ri ON ri.request_id=q.request_id WHERE q.id=?').bind(quoteId).first<{customer_type:string|null}>();
+ if(chosen?(!knownModel(chosen)||!modelIds(type?.customer_type).includes(chosen)||old.draft.terms.template_sha256!==await modelDigest(chosen)):type?.customer_type==='estatal')return c.json({error:'Revisa el modelo contractual y su versión antes de aprobar.'},409);
  try{const result=await c.env.DB.prepare('INSERT INTO service_contract_approvals(quote_id,revision,review_note,approved_by,approved_at,approved_cuba_date) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM service_contract_drafts WHERE quote_id=? AND revision=? AND COALESCE(updated_at,created_at)=?)').bind(quoteId,b.revision,b.review_note.trim(),c.var.user!.user_id,new Date().toISOString(),cubaToday(),quoteId,b.revision,old.draft.edit_token).run();if(!result.meta.changes)return c.json({error:'El borrador cambió antes de aprobar.'},409)}catch(e){if(conflict(e))return c.json({error:'No se pudo aprobar la revisión actual.'},409);throw e}
  return c.json(await read(c.env,quoteId),201);
 });

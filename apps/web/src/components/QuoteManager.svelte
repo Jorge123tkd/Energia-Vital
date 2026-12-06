@@ -166,7 +166,7 @@
     try{
       // Existing authenticated contract read exposes the actual request, not
       // a guessed customer link. No new endpoint or server deployment needed.
-      const info=await apiRequest('/api/quotes/contracts/'+encodeURIComponent(v.id),{headers:{Authorization:'Bearer '+token}});
+      const info=await apiRequest('/api/quotes/contracts/'+encodeURIComponent(v.id)+'?contract_models=1',{headers:{Authorization:'Bearer '+token}});
       const linked=info?.quote;
       if(!linked||linked.id!==v.id||typeof info.today!=='string')throw Error('No se pudo verificar el expediente. Actualiza antes de emitir.');
       if(!linked.customer_id)throw Error('Este contacto no tiene cuenta web vinculada. El presupuesto ya puede usarse en el contrato; imprime o descarga el PDF para entregarlo directamente.');
