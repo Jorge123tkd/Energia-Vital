@@ -363,7 +363,21 @@ test('web uses same explicit confirmation for large backup downloads and restore
  answer=true;
  assert.equal(ctx.confirmLargeBackup(48*1024*1024,'importar'),true);
  assert.equal(calls,2);
- assert.equal((source.match(/if\(!approveImportedWorkspace\(next\)\)return false;pid=sid=null;state=next;/g)||[]).length,2);
+ // Exercise cancellation and acceptance in both modes, rather than counting
+ // identical text sequences that no longer describe selective persistence.
+ const importer=source.slice(source.indexOf('function importWorkspace('),source.indexOf('\n',source.indexOf('function importWorkspace(')));
+ for(const scoped of [false,true]){
+  const initial={companies:[{id:'c1'}],projects:[],library:[{id:'m1',name:'Original'}],templates:[]};
+  let checks=0,mutations=0,touches=0,approved=false;
+  const c={state:structuredClone(initial),pid:'p1',sid:'s1',scopedCatalogRevision:scoped?'r1':'',copy:structuredClone,uid:()=>'m2',commitVisualInput(){},validImportedValue:()=>true,approveImportedWorkspace(next){checks++;assert.equal(next.library.length,2);return approved},catalogEditorChange(kind,fn){mutations++;assert.equal(kind,'library');fn(c.state.library)},touch(){touches++},nav(){}};
+  runInNewContext(importer,c);
+  assert.equal(c.importWorkspace({kind:'library',library:[{name:'Nuevo'}]}),false);
+  assert.deepEqual(c.state,initial);assert.equal(c.pid,'p1');assert.equal(mutations+touches,0);
+  approved=true;assert.equal(c.importWorkspace({kind:'library',library:[{name:'Nuevo'}]}),true);assert.equal(checks,2);assert.equal(c.state.library[1].name,'Nuevo');
+  assert.equal(mutations,scoped?1:0);assert.equal(touches,scoped?0:1);
+  if(scoped)assert.throws(()=>c.importWorkspace({kind:'workspace'}),/solo se admite importar biblioteca/);
+ }
+ assert.match(importer,/if\(!approveImportedWorkspace\(next\)\)return false;pid=sid=null;state=next;touch\(\);nav\('projects'\)/);
 });
 
 test('desktop operations reuse exactly the authenticated web modules and managed version',()=>{
