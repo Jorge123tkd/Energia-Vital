@@ -1324,9 +1324,15 @@ function downloadPendingOffline(){let j=getOfflineJournal();if(j)downloadJSON('E
 // Hash routing works from file:// and authenticated HTTP without server rewrite rules.
 let routeReady=false,routeApplying=false;
 function routeHash(){return '#/'+(project()?['proyectos',pid,site()?.id||'',page]:page==='company'&&companyId?['empresas',companyId]:[page]).map(x=>encodeURIComponent(x)).join('/')}
-function restoreRoute(){let h=location.hash;try{let a=h.replace(/^#\/?/,'').split('/').map(decodeURIComponent);if(a[0]==='proyectos'&&a.length===4&&SUB.some(x=>x[0]===a[3])){let p=state.projects.find(x=>x.id===a[1]);if(p&&p.sites.some(s=>s.id===a[2])){pid=p.id;sid=a[2];page=a[3]}else{pid=sid=null;page='projects'}}else if(a[0]==='empresas'&&company(a[1])){pid=sid=null;companyId=a[1];page='company'}else if(MAIN.some(x=>x[0]===a[0])){pid=sid=null;page=a[0]}else{pid=sid=null;page='home'}}catch{pid=sid=null;page='home'}routeReady=true}
-function updateRoute(){if(!routeReady||routeApplying)return;let h=routeHash();if(location.hash!==h){try{history.pushState(null,'',h)}catch{location.hash=h}}}
-function onRouteChange(){if(!routeReady||(shared&&(!me||locking)))return;routeApplying=true;try{restoreRoute();render();window.scrollTo(0,0)}finally{routeApplying=false}}
+function restoreRoute(h=globalThis.EVStudioRoute?.initial()??location.hash){try{let a=h.replace(/^#\/?/,'').split('/').map(decodeURIComponent);if(a[0]==='proyectos'&&a.length===4&&SUB.some(x=>x[0]===a[3])){let p=state.projects.find(x=>x.id===a[1]);if(p&&p.sites.some(s=>s.id===a[2])){pid=p.id;sid=a[2];page=a[3]}else{pid=sid=null;page='projects'}}else if(a[0]==='empresas'&&company(a[1])){pid=sid=null;companyId=a[1];page='company'}else if(MAIN.some(x=>x[0]===a[0])){pid=sid=null;page=a[0]}else{pid=sid=null;page='home'}}catch{pid=sid=null;page='home'}routeReady=true}
+function updateRoute(){if(!routeReady||routeApplying)return;let h=routeHash();if(globalThis.EVStudioRoute?.initial()!=null){globalThis.EVStudioRoute.publish(h);return}if(location.hash!==h){try{history.pushState(null,'',h)}catch{location.hash=h}}}
+function applyManagedStudioRoute(h){
+ const current=routeHash();if(!routeReady||!engineeringCanClose()||$('dialog')?.open||reportOutputBusy)return {ok:false,route:current};
+ if(h===null)return {ok:true,route:current};
+ if(typeof h!=='string'||!h.startsWith('#/')||h.length>600)return {ok:false,route:current};
+ routeApplying=true;try{restoreRoute(h);render();window.scrollTo(0,0);const next=routeHash();globalThis.EVStudioRoute?.publish(next);return {ok:true,route:next}}finally{routeApplying=false}
+}
+function onRouteChange(){if(globalThis.EVStudioRoute?.initial()!=null||!routeReady||(shared&&(!me||locking)))return;routeApplying=true;try{restoreRoute();render();window.scrollTo(0,0)}finally{routeApplying=false}}
 window.addEventListener('hashchange',onRouteChange);window.addEventListener('popstate',onRouteChange);
 // Paginación para listas de trabajo: conserva índices originales aun en página 2+.
 const listPages=Object.create(null);

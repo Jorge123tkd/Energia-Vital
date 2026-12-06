@@ -172,7 +172,7 @@
     </main>
   </section>
 {:else if ready&&isAdministrator}
-  <StudioEngineeringFrame {token} {business} {onExit} {onLogout} {account} quickDirectory={true} onBusinessOpen={refreshBusiness}/>
+  <StudioEngineeringFrame {token} {business} {onExit} {onLogout} {account} quickDirectory={true} urlRouting={true} onBusinessOpen={refreshBusiness}/>
 {:else if ready}
   <main class="ev-studio-business min-h-screen p-4 sm:p-5 space-y-4"><header class="ev-business-header-common p-3 rounded-xl"><h1 class="text-xl font-bold">EV Pro Studio · Proyectos asignados</h1><div class="flex flex-wrap items-center gap-3"><span class="text-sm">{account.email}</span><button type="button" class="border rounded-lg px-3 py-2" onclick={onExit}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" onclick={onLogout}>Cerrar sesión</button></div></header>{@render business('assigned','')}</main>
 {:else}

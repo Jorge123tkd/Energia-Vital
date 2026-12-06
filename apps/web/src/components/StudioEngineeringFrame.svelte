@@ -8,12 +8,65 @@
  import {dossierPath,validateDossier} from '../lib/studio-v2-editor.js';
  import StudioReportOutput from './StudioReportOutput.svelte';
  import StudioQuickDirectory from './StudioQuickDirectory.svelte';
+ import {engineeringHash,parseStudioRoute,studioHash,type StudioRoute} from '../lib/studio-route.js';
  import {outputRequest,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
- let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false,inspection}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean;inspection?:{dossier:string;generation:string;globals?:boolean;catalogWrites?:boolean}}=$props();
+ let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false,urlRouting=false,inspection}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean;urlRouting?:boolean;inspection?:{dossier:string;generation:string;globals?:boolean;catalogWrites?:boolean}}=$props();
  let directoryOpen=$state(false);
  let frame:HTMLIFrameElement|undefined=$state(),opened=$state(false),busy=$state(false),error=$state(''),workspaceError=$state(''),startupProgress=$state({done:0,total:0}),startupElapsed=$state(0);
  let port:MessagePort|null=null,epoch=0,loads=0,operations=$state(0),firstRead:any=null,connected=false,closePending=$state(false);
  let section=$state('engineering'),commercialProject=$state('');
+ // The outer page owns history; the sandbox may only send validated route IDs.
+ let engineeringRoute='#/home',committedHash='',routeSerial=0,routePending:{id:number;target:StudioRoute;previous:string}|null=null;
+ let routeTimer:ReturnType<typeof setTimeout>|undefined;
+ let initialBusiness=false,routeInitialized=false;
+ const routing=()=>urlRouting&&!inspection&&account.role==='admin';
+ function writeRoute(next:StudioRoute,mode:'push'|'replace'='push'){
+  if(!routing())return;const hash=studioHash(next);if(!hash)return;
+  committedHash=hash;if(location.hash!==hash)history[mode==='push'?'pushState':'replaceState'](null,'',location.pathname+location.search+hash);
+ }
+ function restoreAddress(){if(routing()&&committedHash&&location.hash!==committedHash)history.replaceState(null,'',location.pathname+location.search+committedHash)}
+ function showBusiness(next:{section:string;project:string},mode:'push'|'replace'='push'){
+  commercialProject=next.project;section=next.section;workspaceError='';writeRoute({kind:'business',section,project:commercialProject},mode);
+  if(!['contracts','residential'].includes(section))void onBusinessOpen?.(section);
+ }
+ function showEngineering(){initialBusiness=false;section='engineering';commercialProject='';writeRoute({kind:'engineering',route:engineeringRoute});}
+ function requestRoute(next:StudioRoute){
+  if(routePending||operations||reportOutput||closePending||busy){restoreAddress();workspaceError='Termina la operación actual antes de cambiar de pantalla.';return}
+  if(section!=='engineering'&&next.kind!=='business'&&businessInputChanged&&!window.confirm('¿Salir de esta pantalla comercial? Los cambios de formulario sin guardar se perderán.')){restoreAddress();return}
+  if(section!=='engineering'&&next.kind==='business'&&(next.section!==section||next.project!==commercialProject)&&businessInputChanged&&!window.confirm('¿Cambiar de pantalla comercial? Los cambios de formulario sin guardar se perderán.')){restoreAddress();return}
+  if(next.kind==='directory'&&directoryOpen){writeRoute(next,'replace');return}
+  if(next.kind==='business'&&opened&&section===next.section&&commercialProject===next.project){writeRoute(next,'replace');return}
+  if(!opened&&!directoryOpen){restoreAddress();return}
+  if(directoryOpen){businessInputChanged=false;directoryOpen=false;applyRoute(next);return}
+  if(!port){restoreAddress();workspaceError='El editor aún no está conectado.';return}
+  const id=++routeSerial;routePending={id,target:next,previous:committedHash};
+  port.postMessage({type:'studio-route-request',id,route:next.kind==='engineering'?next.route:null});
+  routeTimer=setTimeout(()=>{routePending=null;restoreAddress();workspaceError='No se confirmó el cambio de ruta.'},8000);
+ }
+ function applyRoute(next:StudioRoute){
+  businessInputChanged=false;
+  if(next.kind==='directory'){close();directoryOpen=true;writeRoute(next,'replace');return}
+  if(next.kind==='engineering'){engineeringRoute=next.route;section='engineering';commercialProject='';initialBusiness=false}
+  else{initialBusiness=true;showBusiness(next,'replace')}
+  writeRoute(next,'replace');if(!opened)void open();
+ }
+ function addressChanged(){
+  if(!routing()||!routeInitialized||location.hash===committedHash)return;
+  if(!location.hash){requestRoute(quickDirectory?{kind:'directory'}:{kind:'engineering',route:'#/home'});return}
+  const next=parseStudioRoute(location.hash);if(!next){restoreAddress();workspaceError='Ruta de Studio inválida.';return}
+  requestRoute(next);
+ }
+ let businessInputChanged=false;
+ function markBusinessInput(){if(section!=='engineering')businessInputChanged=true}
+ function warnBeforeUnload(event:BeforeUnloadEvent){if(businessInputChanged||operations||routePending||reportOutput){event.preventDefault();event.returnValue=''}}
+ function initializeRoute(){
+  if(!routing()){if(quickDirectory)directoryOpen=true;else void open();return}
+  const requested=parseStudioRoute(location.hash);
+  const next=requested||(quickDirectory?{kind:'directory'}:{kind:'engineering',route:'#/home'}) as StudioRoute;
+  routeInitialized=true;
+  if(next.kind==='directory'){directoryOpen=true;writeRoute(next,'replace');return}
+  applyRoute(next);
+ }
  let reportOutput=$state.raw<OutputRequest|null>(null),finishOutput:((result:OutputResult)=>void)|null=null;
  function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;resolve?.(result)}
  let attachmentCache=createCache();
@@ -63,10 +116,11 @@
  }
  function close(){
   closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
-  section='engineering';commercialProject='';
+  clearTimeout(routeTimer);routePending=null;businessInputChanged=false;initialBusiness=false;section='engineering';commercialProject='';
  }
  function requestClose(action:'exit'|'logout'='exit'){
-  if(closePending||reportOutput)return;closeAction=action;
+  if(closePending||reportOutput||routePending)return;closeAction=action;
+  if(businessInputChanged&&!window.confirm('¿Salir? Los cambios de formulario comercial que no hayas guardado se perderán.'))return;
   if(operations){workspaceError='Hay una lectura o guardado en curso. Espera su confirmación antes de cerrar.';return}
   if(port){closePending=true;port.postMessage({type:'check-close'});closeTimer=setTimeout(()=>{closePending=false;workspaceError='No se pudo verificar el guardado. Intenta de nuevo.'},8000);return}
   finishClose();
@@ -133,12 +187,28 @@
     workspaceError='Hay cambios sin confirmar. Guárdalos o descarga un respaldo antes de salir.';
     return;
    }
+   if(data.type==='studio-route'&&routing()){
+    const hash=engineeringHash(data.route);if(!hash)return;
+    engineeringRoute=hash;
+    if(section==='engineering'&&!initialBusiness&&!routePending)writeRoute({kind:'engineering',route:hash});
+    return;
+   }
+   if(data.type==='studio-route-result'&&routing()){
+    if(!routePending||data.id!==routePending.id)return;
+    const pending=routePending;routePending=null;clearTimeout(routeTimer);
+    const hash=engineeringHash(data.route);
+    if(data.ok!==true||!hash){committedHash=pending.previous;restoreAddress();workspaceError='Guarda los cambios o cierra el formulario abierto antes de cambiar de pantalla.';return}
+    engineeringRoute=hash;applyRoute(pending.target.kind==='engineering'?{kind:'engineering',route:hash}:pending.target);return;
+   }
    if(data.type==='studio-navigation'){
     if(reportOutput)return;
     if(data.section==='exit'||data.section==='logout'){requestClose(data.section);return}
     if(inspection&&data.section!=='engineering'){workspaceError='La gestión comercial queda fuera de esta inspección QA.';return}
-    if(data.section==='residential'||data.section==='contracts'){if(account.role!=='admin'||typeof data.projectId!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(data.projectId))return;commercialProject=data.projectId;section=data.section;workspaceError='';return}
-    if(data.section==='engineering'||Object.hasOwn(names,data.section)){commercialProject='';section=data.section;workspaceError='';if(section!=='engineering')void onBusinessOpen?.(section)}
+    if(section!=='engineering'&&businessInputChanged&&!window.confirm('¿Cambiar de pantalla? Comprueba que guardaste los cambios comerciales.'))return;
+    businessInputChanged=false;
+    if(data.section==='residential'||data.section==='contracts'){if(account.role!=='admin'||typeof data.projectId!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(data.projectId))return;showBusiness({section:data.section,project:data.projectId});return}
+    if(data.section==='engineering'){showEngineering();return}
+    if(Object.hasOwn(names,data.section)&&!['contracts','residential'].includes(data.section))showBusiness({section:data.section,project:''});
     return;
    }
    if(!Number.isSafeInteger(data.id)||!['read','write','account','revision','preview','save-file','pdf-status','render-pdf','catalog-write'].includes(data.action))return;
@@ -174,21 +244,21 @@
    finally{if(current===epoch)operations--}
   };
   channel.port1.start();
-  frame.contentWindow.postMessage({type:'evpro-engineering-connect-v1',account:{email:account.email,role:account.role}},'*',[channel.port2]);
+  frame.contentWindow.postMessage({type:'evpro-engineering-connect-v1',account:{email:account.email,role:account.role},...(routing()?{route:engineeringRoute}: {})},'*',[channel.port2]);
  }
- onMount(()=>{window.addEventListener('message',connect);if(quickDirectory)directoryOpen=true;else void open();return()=>window.removeEventListener('message',connect)});
+ onMount(()=>{window.addEventListener('message',connect);window.addEventListener('popstate',addressChanged);window.addEventListener('hashchange',addressChanged);window.addEventListener('beforeunload',warnBeforeUnload);initializeRoute();return()=>{window.removeEventListener('message',connect);window.removeEventListener('popstate',addressChanged);window.removeEventListener('hashchange',addressChanged);window.removeEventListener('beforeunload',warnBeforeUnload)}});
  onDestroy(close);
 </script>
 <div class="ev-workspace" aria-label="EV Pro Studio">
  {#if inspection}<div class="ev-inspection" role="status"><span>QA · Inspección de un expediente · {inspection.catalogWrites?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span><button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
  {#if directoryOpen}
-  <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;void open()}}/>
+  <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
  {:else if opened}
-  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-visual-20" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
+  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-routing-21" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
-      <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>section='engineering'}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>
-      <main class="ev-business-main"><div class="ev-business-title"><p>ENERGÍA VITAL · GESTIÓN EMPRESARIAL</p><h1 class="text-2xl sm:text-3xl font-bold">{names[section]}</h1></div>{@render business(section,commercialProject)}</main>
+      <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>{if(!businessInputChanged||window.confirm('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>
+      <main class="ev-business-main" oninput={markBusinessInput} onchange={markBusinessInput}><div class="ev-business-title"><p>ENERGÍA VITAL · GESTIÓN EMPRESARIAL</p><h1 class="text-2xl sm:text-3xl font-bold">{names[section]}</h1></div>{@render business(section,commercialProject)}</main>
     </section>
   {/if}
   {#if reportOutput}<StudioReportOutput request={reportOutput} onFinish={closeOutput} pdfStatus={checkPdf} pdfRender={renderPdf}/>{/if}

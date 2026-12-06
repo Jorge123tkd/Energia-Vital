@@ -200,6 +200,28 @@ try{
  assert.deepEqual(exportErrors,[]);await exported.close();
  console.log('PASS direct print, save PDF dispatch and actual ZIP with interactive simulator 24/48 hours');
 
+ // Production-style top-level routes: reload the same project tab and navigate back.
+ const routed=await context.newPage();const routedCalls=[];
+ await routed.route('**/api/studio/v1/engineering/**',async route=>{
+  const req=route.request(),p=new URL(req.url()).pathname;routedCalls.push([req.method(),p]);
+  if(req.method()==='GET'&&p.endsWith('/manifest'))return route.fulfill({json:{rev:'routing-r1',snapshot:{companies:[{id:'route-c',name:'Expediente rutas QA'}],projects:[{id:'route-p',companyId:'route-c',name:'Proyecto rutas QA',sites:[{id:'route-s',name:'Instalación rutas QA',modules:[],loads:[],materials:[],images:[],files:[]}]}],library:[],templates:[]}}});
+  return route.fulfill({status:403,json:{error:'Solo lectura rutas QA'}});
+ });
+ const routeUrl='http://127.0.0.1:5173/tests/fixtures/studio-parity.html?routing=1';
+ await routed.goto(routeUrl+'#/ingenieria/proyectos/route-p/route-s/loads');
+ const getRoutedFrame=async()=>{const f=await (await routed.waitForSelector('iframe[title="EV Pro Ingeniería original"]')).contentFrame();await f.waitForFunction(()=>typeof offlineReady!=='undefined'&&offlineReady&&!!centralAccount,{},{timeout:30000});return f};
+ let routedFrame=await getRoutedFrame();
+ assert.equal(await routedFrame.evaluate(()=>page),'loads');
+ await routedFrame.evaluate(()=>sub('simulation'));
+ await routed.waitForFunction(()=>location.hash==='#/ingenieria/proyectos/route-p/route-s/simulation');
+ await routed.reload();routedFrame=await getRoutedFrame();assert.equal(await routedFrame.evaluate(()=>page),'simulation');
+ await routedFrame.evaluate(()=>sub('engineering'));await routed.waitForFunction(()=>location.hash.endsWith('/engineering'));
+ await routed.goBack();await routedFrame.waitForFunction(()=>page==='simulation');
+ await routedFrame.evaluate(()=>EVContractProject.open('route-p'));await routed.waitForFunction(()=>location.hash==='#/comercial/contracts/route-p');
+ await routed.reload();await routed.getByTestId('business-section').waitFor();assert.equal(await routed.getByTestId('business-section').textContent(),'contracts');
+ await routed.getByRole('button',{name:'Volver a ingeniería',exact:true}).click();await routed.waitForFunction(()=>location.hash.startsWith('#/ingenieria/'));
+ assert.ok(routedCalls.every(([method])=>method==='GET'));await routed.close();
+ console.log('PASS top-level routing: deep link, reload, browser back and commercial project');
  // Exercise the actual company ZIP and MessageChannel route, using genuine
  // PDF bytes rendered above by Chromium as the isolated API response.
  pdfAvailable=true;

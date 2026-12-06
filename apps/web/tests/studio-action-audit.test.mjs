@@ -135,3 +135,14 @@ test('private contract messaging normalizes Cuban contacts, uses exact request, 
  assert.match(source,/window.open\(url,'_blank','noopener,noreferrer'\)/);
  assert.match(source,/if\(!deliveryFileReady\(\)\|\|!deliveryChecked/);
 });
+
+
+test('Studio URL codec validates every original main and project module and commercial project route',async()=>{
+ const {engineeringHash,parseStudioRoute,studioHash}=await import('../src/lib/studio-route.js');
+ for(const page of ['home','companies','projects','library','tools','templates','backups','settings']){const route='#/'+page;assert.equal(engineeringHash(route),route);const v={kind:'engineering',route};assert.deepEqual(parseStudioRoute(studioHash(v)),v)}
+ for(const page of ['overview','survey','loads','simulation','engineering','materials','originals','visuals','docs','schedule','budget','versions','export','projectBackup']){const v={kind:'engineering',route:'#/proyectos/p1/s1/'+page};assert.deepEqual(parseStudioRoute(studioHash(v)),v)}
+ for(const section of ['contracts','residential','catalog','team','inventory','finance','backup','publication']){const v={kind:'business',section,project:['contracts','residential'].includes(section)?'p1':''};assert.deepEqual(parseStudioRoute(studioHash(v)),v)}
+ assert.deepEqual(parseStudioRoute('#/directorio'),{kind:'directory'});
+ assert.deepEqual(parseStudioRoute('#/ingenieria/empresas/c1'),{kind:'engineering',route:'#/empresas/c1'});
+ for(const h of ['#/comercial/contracts','#/comercial/contracts/a/b','#/comercial/team/x','#/ingenieria/proyectos/p1/s1/invalid','#/ingenieria/empresas/%2f','#/ingenieria/../../x','#/comercial/logout','#/ingenieria/home?token=x'])assert.equal(parseStudioRoute(h),null);
+});

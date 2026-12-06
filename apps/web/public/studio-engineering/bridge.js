@@ -1,17 +1,20 @@
 'use strict';
 // The shared EV renderer receives only a workspace capability, never JWTs.
 (()=>{
- const waiting=new Map();let nextId=0,port=null,resolveConnection,readyTimer,verifiedAccount=null;
+ const waiting=new Map();let nextId=0,port=null,resolveConnection,readyTimer,verifiedAccount=null,managedRoute=null;
  const connected=new Promise(resolve=>{resolveConnection=resolve});
  const expectedParentOrigin=new URL(location.href).origin;
  function receive(event){
   if(port||event.source!==parent||event.origin!==expectedParentOrigin||event.data?.type!=='evpro-engineering-connect-v1'||event.ports.length!==1)return;
   const identity=event.data.account;
   if(identity&&typeof identity.email==='string'&&identity.email.trim()&&['admin','worker'].includes(identity.role))verifiedAccount=Object.freeze({email:identity.email,role:identity.role,mode:'online',platform:'web'});
+  managedRoute=typeof event.data.route==='string'&&event.data.route.startsWith('#/')&&event.data.route.length<=600?event.data.route:null;
   port=event.ports[0];clearInterval(readyTimer);
   window.removeEventListener('message',receive);
   port.onmessage=event=>{
-   const response=event.data;if(response?.type==='check-close'){let pending=true;try{pending=typeof engineeringCanClose==='function'?!engineeringCanClose():typeof engineeringCanLeave!=='function'||!engineeringCanLeave()}catch{};port.postMessage({type:'close-state',pending});return}const pending=waiting.get(response?.id);if(!pending)return;
+   const response=event.data;
+   if(response?.type==='studio-route-request'&&managedRoute!==null){let result={ok:false,route:managedRoute};try{if(typeof applyManagedStudioRoute==='function')result=applyManagedStudioRoute(response.route)}catch{};port.postMessage({type:'studio-route-result',id:response.id,...result});return}
+   if(response?.type==='check-close'){let pending=true;try{pending=typeof engineeringCanClose==='function'?!engineeringCanClose():typeof engineeringCanLeave!=='function'||!engineeringCanLeave()}catch{};port.postMessage({type:'close-state',pending});return}const pending=waiting.get(response?.id);if(!pending)return;
    if(response.progress){clearTimeout(pending.timer);pending.timer=setTimeout(pending.expire,180000);return}
    waiting.delete(response.id);clearTimeout(pending.timer);
    if(response.ok)pending.resolve(response.result);
@@ -55,6 +58,7 @@
    if(action==='save-file'&&payload?.bytes instanceof Uint8Array)port.postMessage({id,action,payload},[payload.bytes.buffer]);else port.postMessage({id,action,payload});
   });
  }
+ Object.defineProperty(window,'EVStudioRoute',{value:Object.freeze({initial:()=>managedRoute,publish:route=>{if(managedRoute===null||!port||typeof route!=='string'||route.length>600)return;managedRoute=route;port.postMessage({type:'studio-route',route})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVContractProject',{value:Object.freeze({open:id=>{if(verifiedAccount?.role!=='admin'||!port||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id))throw Error('Proyecto no autorizado');port.postMessage({type:'studio-navigation',section:'contracts',projectId:id})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVResidentialProject',{value:Object.freeze({open:id=>{if(!port||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id))throw Error('Proyecto no confirmado');port.postMessage({type:'studio-navigation',section:'residential',projectId:id})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVEngineeringAccount',{value:Object.freeze({info:()=>call('account'),action:async action=>{if(action!=='logout')throw Error('Acción no disponible');if(!port)throw Error('Sesión no conectada');port.postMessage({type:'studio-navigation',section:'logout'})}}),writable:false,configurable:false});
