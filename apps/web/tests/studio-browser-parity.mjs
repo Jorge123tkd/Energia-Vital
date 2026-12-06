@@ -440,6 +440,50 @@ try{
  if(process.env.EV_VISUAL_EVIDENCE)await writeFile(process.env.EV_VISUAL_EVIDENCE+'/commercial-visual-coverage.json',JSON.stringify(commercialVisual,null,2));
  console.log('PASS real commercial document rendering: 60-line contract and offer, delivery, warranty; PDF evidence requires visual review');
  await rendered.close();await docPage.close();
+ // Guided contract flow in the actual component: new model, sequential fields,
+ // review, PDF, visible messaging before PDF and acceptance without leaving.
+ const flow=await context.newPage();flow.on('dialog',d=>d.accept());
+ const simple={id:'simplificado-v1',title:'Contrato de suministro e instalación',digest:'qa-model-digest',sections:[{number:1,title:'Objeto',paragraphs:['Texto contractual QA']}],annexes:['Acta QA']};
+ let draft=null,approved=null,decision=null,flowPdfCalls=0;
+ await flow.route('**/api/**',async route=>{
+  const req=route.request(),path=new URL(req.url()).pathname,method=req.method(),reply=(json,status=200)=>route.fulfill({json,status});
+  if(path==='/api/quotes/contracts/q1'&&method==='GET')return reply({quote:{...qaQuote,customer_type:'persona',customer_decision:decision},draft,approved,today:'2026-01-01',model_catalog:{allowed:[simple.id],models:[simple]}});
+  if(path==='/api/quotes/contracts/q1'&&method==='POST'){const b=req.postDataJSON();assert.equal(b.template_id,simple.id);assert.equal(b.template_sha256,simple.digest);draft={reference:b.reference,revision:1,edit_token:'qa-edit',created_at:'2026-01-01',terms:b};return reply({draft},201)}
+  if(path==='/api/quotes/contracts/q1/approve'){assert.equal(req.postDataJSON().reviewed,true);approved={revision:1};return reply({approved},201)}
+  if(path==='/api/admin-customers/requests')return reply({requests:[]});
+  if(path==='/api/studio/v1/engineering/pdf'&&method==='POST'){flowPdfCalls++;return reply({pdf:Buffer.from('%PDF-1.4\nQA').toString('base64')})}
+  if(path==='/api/quotes/q1/customer-decision'){assert.equal(req.postDataJSON().decision,'accept');decision='accept';return reply({decision})}
+  return reply({error:'Ruta no simulada'},404);
+ });
+ await flow.goto(docUrl+'document-contract');
+ await flow.getByTestId('contract-flow-release').waitFor();
+ assert.ok(await flow.getByRole('button',{name:'WhatsApp',exact:true}).isDisabled());
+ const next=()=>flow.getByRole('button',{name:'Continuar →',exact:true}).click();
+ await next();
+ await flow.getByLabel('Identificación legal de Bonaire',{exact:false}).fill('Bonaire QA');
+ await flow.getByLabel('Lugar de ejecución',{exact:false}).fill('Dirección QA');
+ await next();
+ for(const label of ['Alcance y exclusiones','Plazos y programación','Obligaciones de las partes','Cambios, cancelaciones e incumplimientos','Entrega y conformidad'])await flow.getByLabel(label,{exact:false}).fill('Condiciones de prueba QA');
+ await next();
+ for(const label of ['Garantías y limitaciones','Condiciones y conformidad de pago'])await flow.getByLabel(label,{exact:false}).fill('Condiciones de prueba QA');
+ await next();
+ for(const label of ['Equipos aportados por el cliente','Condiciones técnicas y seguridad','Garantía de equipos por marca','Avisos al prestador','Avisos al cliente','Garantía de instalación y montaje','Garantía de revisión'])await flow.getByLabel(label,{exact:false}).fill('Condiciones de prueba QA');
+ await flow.getByRole('button',{name:'Guardar borrador y revisar →',exact:true}).click();
+ await flow.getByLabel('Nota de revisión administrativa/jurídica',{exact:false}).fill('Revisión de las condiciones de prueba QA');
+ await flow.getByLabel('Confirmo que esta versión ha sido revisada',{exact:false}).check();
+ await flow.getByRole('button',{name:'Aprobar para firma',exact:true}).click();
+ const wa=flow.getByRole('button',{name:'Guardar PDF y abrir WhatsApp',exact:true});
+ await wa.waitFor();assert.ok(await wa.isDisabled());
+ await flow.getByLabel('Teléfono del cliente (código de país)',{exact:true}).fill('+5355551234');
+ await flow.getByRole('button',{name:'Generar contrato PDF',exact:true}).click();
+ await flow.getByLabel('Revisé este PDF aprobado',{exact:false}).check();assert.equal(flowPdfCalls,1);
+ assert.ok(await wa.isEnabled());assert.ok(await flow.getByRole('button',{name:'Guardar PDF y abrir Telegram',exact:true}).isEnabled());
+ const downloaded=flow.waitForEvent('download');await flow.getByRole('button',{name:'Guardar PDF',exact:true}).click();assert.match((await downloaded).suggestedFilename(),/\.pdf$/);
+ await flow.getByLabel('Evidencia de aceptación real',{exact:false}).fill('Mensaje real documentado de prueba QA');
+ await flow.getByRole('button',{name:'Registrar aceptación documentada',exact:true}).click();
+ await flow.getByRole('button',{name:'Registrar copia firmada',exact:true}).waitFor();
+ await flow.reload();await flow.getByRole('button',{name:'Registrar copia firmada',exact:true}).waitFor();
+ await flow.close();console.log('PASS guided contract flow: sequential steps, review, PDF, WhatsApp/Telegram readiness, inline documented acceptance and reload');
 
  // Full StudioEntrance; intercept all requests using fictional accounts.
  const entrancePage=await context.newPage();let identity='worker',catalogState='success',sessionDenied=false,projectAccess=true,sectionAccess=true,saveAccess=true;let entranceCalls=[];

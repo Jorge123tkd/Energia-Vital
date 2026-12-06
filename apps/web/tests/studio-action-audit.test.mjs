@@ -181,3 +181,12 @@ test('actual immutable contract source includes sixteen original enterprise clau
   assert.doesNotMatch(html,/\{\{(?:coordinator|notices)_/);assert.match(html,/BORRADOR PARA REVISIÓN/);for(const a of model.annexes)assert.ok(html.includes(a),a);
  }
 });
+
+
+test('contract steps report exact missing fields and enforce commercial annex totals',async()=>{
+ const {contractStepIssues}=await import('../src/lib/contract-flow.js');
+ const v={modelId:'',allowedModels:['simplificado-v1','marco-empresarial-v1'],legacy:false,reference:'CTR-QA',terms:{subject:'Proyecto QA',document_date:'2026-12-06',customer:'Cliente QA',coordinator:'Coordinador QA'},groups:[{fields:[['customer','Cliente']]},{fields:[['scope','Alcance']]},{fields:[['payment','Pago']]}],modelFields:[['coordinator','Coordinador']],costFields:[['a','Materiales'],['b','Mano de obra']],costs:{a:10,b:20},total:3000};
+ assert.match(contractStepIssues(0,v).join(' '),/Selecciona/);
+ v.modelId='marco-empresarial-v1';assert.deepEqual(contractStepIssues(0,v),[]);assert.deepEqual(contractStepIssues(1,v),[]);
+ assert.match(contractStepIssues(2,v).join(' '),/Alcance/);assert.deepEqual(contractStepIssues(4,v),[]);v.costs.b=21;assert.match(contractStepIssues(4,v).join(' '),/suma/);
+});

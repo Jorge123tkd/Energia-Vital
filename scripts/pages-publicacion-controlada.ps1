@@ -138,6 +138,7 @@ try{
   MustSucceed 'Eliminacion multiple de Studio no paso pruebas.'
   $bundles=Get-ChildItem (Join-Path $root 'apps/web/dist/assets') -Filter '*.js' -File
   if(!($bundles | Select-String -SimpleMatch 'Volver a Bonaire' -List)){throw 'El build no contiene la interfaz Studio habilitada.'}
+  if(!($bundles | Select-String -SimpleMatch 'contract-flow-2026-12-06.2' -List)){throw 'El build no contiene el flujo contractual actualizado.'}
   if(!(Test-Path (Join-Path $root 'apps/web/dist/studio-engineering/index.html'))){throw 'Falta la interfaz original de ingenieria.'}
  }
  Push-Location (Join-Path $root 'apps/web')
@@ -188,6 +189,32 @@ try{
   $expected=(Get-FileHash -Algorithm SHA256 (Join-Path $root 'apps/web/dist/studio-engineering/index.html')).Hash
   if((Get-FileHash -Algorithm SHA256 $target).Hash -ne $expected){throw 'Pages publicado, pero HTML Studio no coincide con el build.'}
   Write-Host '[OK] HTML Studio publicado: destino final y SHA256 comprobados.'
+  # The commercial editor lives in Vite's JavaScript, not the engineering iframe.
+  # Verify the actual SPA shell and the exact bundle containing this release marker.
+  $shell=Join-Path $tmp 'published-admin-studio.html'
+  $shellStatus=& curl.exe -sS --max-time 30 -o $shell -w '%{http_code}' ($site+'/admin/ev-pro-studio?verify='+$head)
+  MustSucceed 'Fallo verificacion shell comercial.'
+  if("$shellStatus".Trim() -ne '200' -or (Get-FileHash -Algorithm SHA256 $shell).Hash -ne (Get-FileHash -Algorithm SHA256 (Join-Path $root 'apps/web/dist/index.html')).Hash){throw 'Pages YA publicado, pero shell comercial no coincide con el build.'}
+  $contractBundles=@($bundles | Where-Object {Select-String -LiteralPath $_.FullName -SimpleMatch 'contract-flow-2026-12-06.2' -Quiet})
+  if($contractBundles.Count -lt 1){throw 'Falta el marcador de flujo contractual en el build.'}
+  foreach($bundle in $contractBundles){
+   if($bundle.Name -notmatch '^[A-Za-z0-9_.-]+\.js
+  if($RestaurarStudioActual){Write-Host '[OK] Acceso original V1 restaurado en Pages. No se activo V2 ni se migraron datos. Comprueba con tu cuenta.'}
+  else{Write-Host '[OK] SOLO Pages desplegado; Studio UI habilitada. Acceso a expedientes sujeto a autorizacion del Worker. Falta prueba con cuenta real.'}
+ }else{Write-Host '[OK] SOLO Pages desplegado y revisado: inicio y /admin/citas OK; Worker y D1 sin cambios; Studio UI apagada.'}
+}finally{
+ Remove-Item Env:VITE_API_URL -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_QA_MODE -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_STUDIO_UI_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+){throw 'Nombre de bundle inesperado.'}
+   $bundleTarget=Join-Path $tmp ('published-'+$bundle.Name)
+   $bundleStatus=& curl.exe -sS --max-time 45 -o $bundleTarget -w '%{http_code}' ($site+'/assets/'+$bundle.Name+'?verify='+$head)
+   MustSucceed 'Fallo verificacion bundle contractual.'
+   if("$bundleStatus".Trim() -ne '200' -or (Get-FileHash -Algorithm SHA256 $bundleTarget).Hash -ne (Get-FileHash -Algorithm SHA256 $bundle.FullName).Hash){throw 'Pages YA publicado, pero bundle contractual no coincide con el build.'}
+  }
+  Write-Host ('[OK] Flujo contractual publicado y comprobado por SHA256: contract-flow-2026-12-06.2; commit '+$head)
   if($RestaurarStudioActual){Write-Host '[OK] Acceso original V1 restaurado en Pages. No se activo V2 ni se migraron datos. Comprueba con tu cuenta.'}
   else{Write-Host '[OK] SOLO Pages desplegado; Studio UI habilitada. Acceso a expedientes sujeto a autorizacion del Worker. Falta prueba con cuenta real.'}
  }else{Write-Host '[OK] SOLO Pages desplegado y revisado: inicio y /admin/citas OK; Worker y D1 sin cambios; Studio UI apagada.'}

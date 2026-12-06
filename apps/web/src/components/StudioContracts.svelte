@@ -47,7 +47,7 @@
    try{await apiRequest('/api/studio/v1/projects',{method:'POST',headers:auth(),body:JSON.stringify({id:projectId,name:projectName})})}catch(e){if((e as Error&{status?:number}).status!==409)throw e}
    const r=await apiRequest(projectRoute()+'/link',{method:'POST',headers:auth(),body:JSON.stringify({requestId:row.id})});
    if(r.link?.project_id!==projectId||r.link?.request_id!==row.id)throw Error('No se confirmó la vinculación.');
-   await load();
+   await load();showQuotes=!selected&&!!link;
   }catch(e){error=(e as Error).message}finally{busy=false}
  }
  $effect(()=>{if(projectId&&token)void load()});
@@ -83,7 +83,7 @@
     <form class="p-5 space-y-4" onsubmit={startDirect}>
      <div class="grid sm:grid-cols-2 gap-4">
       <label class="block text-sm font-semibold sm:col-span-2">Nombre del cliente o entidad<input class="mt-1 block w-full border border-slate-300 rounded-xl p-3 focus:border-teal-600 focus:outline-teal-600" bind:value={directName} required minlength="3" maxlength="120"/></label>
-      <label class="block text-sm font-semibold">Tipo de cliente<select class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directType} required><option value="">Seleccionar</option><option value="persona">Residencial</option><option value="estatal">Empresa estatal</option><option value="empresa_privada">Empresa privada</option></select></label>
+      <label class="block text-sm font-semibold">Tipo de cliente<select class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directType} required><option value="">Seleccionar</option><option value="persona">Residencial</option><option value="estatal">Empresa estatal</option><option value="empresa_privada">Empresa privada</option><option value="mipyme">MIPYME</option></select></label>
       <label class="block text-sm font-semibold">Teléfono <span class="font-normal text-slate-500">(opcional)</span><input class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directPhone} maxlength="22"/></label>
       <label class="block text-sm font-semibold sm:col-span-2">Lugar de instalación / dirección<textarea rows="2" class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directLocation} maxlength="500"></textarea></label>
      </div>
@@ -110,5 +110,5 @@
   </section>
  {/if}
  {#if selected&&!showQuotes}{#key selected}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} customerPhone={directPhone} projectTitle={projectName} projectCustomerType={directType} onStateChange={value=>contractState=value}/>{/key}{/if}
- {#if showQuotes&&link}{#key link.request_id}<div class="flex justify-between items-center gap-2 flex-wrap"><h3 class="font-extrabold text-lg">Paso 2 · Preparar presupuesto</h3><button type="button" class="border border-teal-200 rounded-xl bg-white text-teal-800 font-semibold px-4 py-2 text-sm" disabled={busy} onclick={async()=>{await load();showQuotes=false}}>← Volver al contrato</button></div><QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length} showContracts={false} manageContractHistory={true} onUseContract={useContract}/>{/key}{/if}
+ {#if showQuotes&&link}{#key link.request_id}<div class="flex justify-between items-center gap-2 flex-wrap"><h3 class="font-extrabold text-lg">Paso 2 · Preparar presupuesto</h3><button type="button" class="border border-teal-200 rounded-xl bg-white text-teal-800 font-semibold px-4 py-2 text-sm" disabled={busy} onclick={async()=>{await load();showQuotes=false}}>← Volver al contrato</button></div><QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length||versions[0]?.status==='draft'} showContracts={false} manageContractHistory={true} onUseContract={useContract}/>{/key}{/if}
 </section>
