@@ -156,7 +156,7 @@ test('versioned contract renderer keeps two models, private price data and expli
  assert.match(html,/Cláusula 16/);assert.match(html,/Anexo 5/);assert.match(html,/FORMULARIO SIN DILIGENCIAR/);assert.match(html,/Mano de obra/);assert.doesNotMatch(html,/<script>QA/);assert.doesNotMatch(html,/COSTO PRIVADO QA/);
  assert.throws(()=>renderModelContract({...model,digest:'wrong'},{terms}, {},false,'',''));
  const api=readFileSync(new URL('../../api/src/contract-models.ts',import.meta.url),'utf8');
- assert.match(api,/type==='persona'\?\['simplificado-v1'\]/);assert.match(api,/type==='empresa_privada'\?\['simplificado-v1','marco-empresarial-v1'\]/);assert.match(api,/type==='estatal'\?\['marco-empresarial-v1'\]/);
+ assert.match(api,/type==='persona'\?\['simplificado-v1'\]/);assert.match(api,/\(type==='empresa_privada'\|\|type==='mipyme'\)\?\['simplificado-v1','marco-empresarial-v1'\]/);assert.match(api,/type==='estatal'\?\['marco-empresarial-v1'\]/);
  const route=readFileSync(new URL('../../api/src/routes/contracts.ts',import.meta.url),'utf8');
  assert.match(route,/!modelIds\(classification.customer_type\).includes\(selected\)/);
  assert.match(route,/body.length>16000/);

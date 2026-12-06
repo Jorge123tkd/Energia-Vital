@@ -295,7 +295,7 @@ export const CONTRACT_MODELS={
   }
 } as const;
 export type ContractModelId=keyof typeof CONTRACT_MODELS;
-export const modelIds=(type:unknown):ContractModelId[]=>type==='persona'?['simplificado-v1']:type==='empresa_privada'?['simplificado-v1','marco-empresarial-v1']:type==='estatal'?['marco-empresarial-v1']:[];
+export const modelIds=(type:unknown):ContractModelId[]=>type==='persona'?['simplificado-v1']:(type==='empresa_privada'||type==='mipyme')?['simplificado-v1','marco-empresarial-v1']:type==='estatal'?['marco-empresarial-v1']:[];
 export const knownModel=(id:unknown):id is ContractModelId=>typeof id==='string'&&Object.hasOwn(CONTRACT_MODELS,id);
 export async function modelDigest(id:ContractModelId){
  const bytes=new TextEncoder().encode(JSON.stringify(CONTRACT_MODELS[id]));

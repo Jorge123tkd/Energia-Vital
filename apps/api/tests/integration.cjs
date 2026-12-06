@@ -1587,7 +1587,7 @@ async function invalidJson(name, route, method, rawBody, expected, token, setupK
   console.log('PASS simultaneous requests: exactly one pending appointment holds the interval');
 
   // Independent contract lifecycle: never alter the earlier quote history fixtures.
-  const contractRequest=await request('Create dedicated customer request for contract delivery','/api/private/requests','POST',{type:'installation',title:'Instalación contractual QA '+uid,description:'Solicitud independiente para probar contrato y publicación privada.'},at,201);
+  const contractRequest=await request('Create dedicated customer request for contract delivery','/api/private/requests','POST',{type:'installation',title:'Instalación contractual QA '+uid,description:'Solicitud independiente para probar contrato y publicación privada.',customer_type:'persona'},at,201);
   const quoteRoute='/api/quotes/requests/'+contractRequest.id;
   const temporaryQuote=await request('Create disposable internal quote',quoteRoute+'/versions','POST',{...quotationBody,expected_latest_id:null,title:'Borrador temporal QA'},staffToken,201);
   let current=(await request('Read draft edit token',quoteRoute,'GET',null,adminToken)).versions[0];
@@ -1607,12 +1607,22 @@ async function invalidJson(name, route, method, rawBody, expected, token, setupK
   await request('Issue contract quote','/api/quotes/'+contractQuote.id+'/issue','POST',{},adminToken,201);
   const contractPath='/api/quotes/contracts/'+contractQuote.id;
   const contractTerms={reference:'CTR-QA-'+uid,expected_revision:0,supplier:'Proveedor QA Bonaire',customer:'Cliente QA identificado',site:'Lugar QA',scope:'Instalación solar de ensayo',payment:'Condiciones según propuesta QA',schedule:'Pendiente de coordinación',warranty:'Condiciones documentadas QA',obligations:'Obligaciones revisadas QA',changes:'Modificaciones por escrito',delivery:'Entrega con conformidad'};
+  const catalogPath=contractPath+'?contract_models=1';
+  const modelResponse=await request('Residential contract catalog',catalogPath,'GET',null,adminToken);
+  assert.deepEqual(modelResponse.model_catalog.allowed,['simplificado-v1']);
+  const simpleModel=modelResponse.model_catalog.models[0];
+  await request('Old client cannot create a new unversioned contract',contractPath,'POST',contractTerms,adminToken,409);
+  Object.assign(contractTerms,{template_id:simpleModel.id,template_sha256:simpleModel.digest,equipment_customer:'Ninguno en QA',technical_conditions:'Condiciones técnicas verificadas QA',guarantee_equipment:'Garantía de equipos QA',guarantee_installation:'Garantía de montaje QA',guarantee_service:'No aplica en QA',notices_supplier:'Contacto prestador QA',notices_customer:'Contacto cliente QA'});
+  await request('Wrong template digest is rejected',contractPath,'POST',{...contractTerms,template_sha256:'wrong'},adminToken,409);
   const firstContract=await request('Admin prepares draft before customer acceptance',contractPath,'POST',contractTerms,adminToken,201);
+  assert.equal(firstContract.draft.terms.template_id,'simplificado-v1');
+  await request('Old client cannot render new contract',contractPath,'GET',null,adminToken,409);
+  await request('Residential cannot use enterprise template',contractPath,'POST',{...contractTerms,template_id:'marco-empresarial-v1'},adminToken,409);
   const editedContract=await request('Edit same contract without adding revision',contractPath,'POST',{...contractTerms,expected_revision:1,expected_edit_token:firstContract.draft.edit_token,scope:'Alcance revisado QA',subject:'Asunto editable QA',document_date:'2026-11-27'},adminToken);
   assert.equal(editedContract.draft.revision,1);assert.equal(editedContract.draft.terms.scope,'Alcance revisado QA');
   await request('Stale contract edit is rejected',contractPath,'POST',{...contractTerms,expected_revision:1,expected_edit_token:'stale',scope:'Otra edición QA'},adminToken,409);
   await request('Delete unsent contract draft',contractPath+'/delete-draft','POST',{revision:1,expected_edit_token:editedContract.draft.edit_token},adminToken);
-  assert.equal((await request('Deleted draft is absent',contractPath,'GET',null,adminToken)).draft,null);
+  assert.equal((await request('Deleted draft is absent',catalogPath,'GET',null,adminToken)).draft,null);
   const finalContract=await request('Recreate private contract draft',contractPath,'POST',contractTerms,adminToken,201);
   await request('Draft cannot be published',contractPath+'/send','POST',fakeContractPdf,adminToken,409);
   await request('Approve exact contract revision',contractPath+'/approve','POST',{revision:1,review_note:'Revisión jurídica y administrativa QA',reviewed:true},adminToken,201);
@@ -1631,11 +1641,29 @@ async function invalidJson(name, route, method, rawBody, expected, token, setupK
   assert.equal(Buffer.from(await contractDownload.arrayBuffer()).toString('base64'),fakeContractPdf.pdf);
   const contractNotices=await request('Owner receives contract notice','/api/notifications','GET',null,at);
   assert.equal(contractNotices.notifications.filter(n=>n.id==='notice-'+sentContract.document_id).length,1);
-  const contractAfter=await request('Publishing does not imply signing',contractPath,'GET',null,adminToken);
+  const contractAfter=await request('Publishing does not imply signing',catalogPath,'GET',null,adminToken);
   assert.equal(contractAfter.signed,null);
   assert.equal(contractAfter.issued.id,sentContract.document_id);
   assert.ok(contractAfter.issued.notified_at);
   console.log('PASS private contract lifecycle: accepted quote, approved revision, one PDF, one notice, owner only, no automatic signature');
+  // One enterprise model is shared by both legal customer classifications.
+  let enterpriseDigest;
+  for(const [type,allowed] of [['mipyme',['simplificado-v1','marco-empresarial-v1']],['empresa_privada',['simplificado-v1','marco-empresarial-v1']],['estatal',['marco-empresarial-v1']]]){
+   const req=await request('Create contract test '+type,'/api/private/requests','POST',{type:'installation',title:'Modelo contractual QA '+type+' '+uid,description:'Solicitud contractual de prueba para comprobar modelo.',customer_type:type},at,201);
+   const v=await request('Create quote '+type,'/api/quotes/requests/'+req.id+'/versions','POST',{...quotationBody,expected_latest_id:null,title:'Oferta QA '+type},staffToken,201);
+   await request('Submit quote '+type,'/api/quotes/'+v.id+'/submit','PATCH',{},staffToken);
+   await request('Approve quote '+type,'/api/quotes/'+v.id+'/review','PATCH',{decision:'approve',reason:'Revisión de prueba QA'},adminToken);
+   const path='/api/quotes/contracts/'+v.id,info=await request('Allowed models '+type,path+'?contract_models=1','GET',null,adminToken);
+   assert.deepEqual(info.model_catalog.allowed,allowed);
+   const model=info.model_catalog.models.find(m=>m.id==='marco-empresarial-v1');assert.equal(model.sections.length,16);assert.equal(model.annexes.length,5);
+   if(enterpriseDigest)assert.equal(model.digest,enterpriseDigest);enterpriseDigest=model.digest;
+   if(type==='estatal')await request('State cannot save simplified model',path,'POST',{...contractTerms,reference:'CTR-STATE-WRONG-'+uid},adminToken,409);
+   const enterpriseTerms={...contractTerms,reference:'CTR-'+type+'-'+uid,template_id:model.id,template_sha256:model.digest,coordinator_supplier:'Coordinador QA',coordinator_customer:'Representante QA',cost_materials:'25000',cost_labor:'8000',cost_fuel:'1200',cost_other:'2000'};
+   await request('Reject mismatched annex total '+type,path,'POST',{...enterpriseTerms,cost_other:'0'},adminToken,400);
+   const stored=await request('Save shared enterprise model '+type,path,'POST',enterpriseTerms,adminToken,201);
+   assert.equal(stored.draft.terms.template_sha256,enterpriseDigest);
+   assert.equal(stored.draft.terms.cost_labor,'8000');
+  }
 
   const otherDeviceB = await request('Customer B signs in from second device',
     '/api/auth/customer/login','POST',{email:b.email,password:b.password});

@@ -12,7 +12,7 @@
   const r=await apiRequest('/api/studio/v1/engineering/manifest',{headers:auth()});
   const p=r.snapshot?.projects?.find((x:any)=>x.id===projectId),c=r.snapshot?.companies?.find((x:any)=>x.id===p?.companyId);
   if(!p||!c||c.archived)throw Error('Guarda el proyecto en ingeniería y comprueba que su expediente está activo.');
-  projectName=p.name;directName=(c.name||'').slice(0,120);directPhone=c.phone||'';directLocation=[c.address,c.municipality,c.province].filter(Boolean).join(', ').slice(0,500);directType=({'Residencial':'persona','Empresa estatal':'estatal','Empresa privada':'empresa_privada'} as Record<string,string>)[c.type]||'';verified=true;
+  projectName=p.name;directName=(c.name||'').slice(0,120);directPhone=c.phone||'';directLocation=[c.address,c.municipality,c.province].filter(Boolean).join(', ').slice(0,500);directType=({'Residencial':'persona','Empresa estatal':'estatal','Empresa privada':'empresa_privada','MIPYME':'mipyme'} as Record<string,string>)[c.type]||'';verified=true;
   try{link=await apiRequest(projectRoute(),{headers:auth()});}
   catch(e){if((e as Error&{status?:number}).status!==404)throw e;missingLink=true;search=c.phone||c.name||'';return;}
   const result=await apiRequest('/api/quotes/requests/'+encodeURIComponent(link.request_id),{headers:auth()});
@@ -54,7 +54,7 @@
  let contractState=$state<{quoteId:string;draft:boolean;approved:boolean;signed:boolean;issued:boolean}|null>(null);
  let currentContract=$derived(contractState?.quoteId===selected?contractState:null);
  const money=(v:number)=>new Intl.NumberFormat('es-CU',{style:'currency',currency:'USD'}).format(v/100);
- const customerTypes:Record<string,string>={persona:'Residencial',estatal:'Empresa estatal',empresa_privada:'Empresa privada'};
+ const customerTypes:Record<string,string>={persona:'Residencial',estatal:'Empresa estatal',empresa_privada:'Empresa privada',mipyme:'MIPYME'};
  let approved=$derived(versions.filter(v=>v.status==='approved_internal'&&v.customer_decision?.decision==='accept').length?versions.filter(v=>v.status==='approved_internal'&&v.customer_decision?.decision==='accept'):versions.filter(v=>v.status==='approved_internal').slice(0,1).filter(v=>!v.customer_decision));
 </script>
 <section class="space-y-5 min-w-0 text-slate-900" aria-label="Centro de contratos del proyecto">
@@ -109,6 +109,6 @@
    {/if}
   </section>
  {/if}
- {#if selected&&!showQuotes}{#key selected}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} customerPhone={directPhone} projectTitle={projectName} onStateChange={value=>contractState=value}/>{/key}{/if}
+ {#if selected&&!showQuotes}{#key selected}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} customerPhone={directPhone} projectTitle={projectName} projectCustomerType={directType} onStateChange={value=>contractState=value}/>{/key}{/if}
  {#if showQuotes&&link}{#key link.request_id}<div class="flex justify-between items-center gap-2 flex-wrap"><h3 class="font-extrabold text-lg">Paso 2 · Preparar presupuesto</h3><button type="button" class="border border-teal-200 rounded-xl bg-white text-teal-800 font-semibold px-4 py-2 text-sm" disabled={busy} onclick={async()=>{await load();showQuotes=false}}>← Volver al contrato</button></div><QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length} showContracts={false} manageContractHistory={true} onUseContract={useContract}/>{/key}{/if}
 </section>

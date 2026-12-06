@@ -80,6 +80,23 @@ contractRoutes.get('/:id',async c=>{
  if(stored&&(!knownModel(stored)||state.draft?.terms.template_sha256!==await modelDigest(stored)))return c.json({error:'No se pudo verificar la versión contractual guardada. Conserva el documento original.'},409);
  return c.json({quote:{...quote,customer_name:q.customer_name||manualName||'',items:JSON.parse(items_json)},today:cubaToday(),...state,...(catalog?{model_catalog:catalog}:{})});
 });
+// Explicit, audited classification of legacy requests lacking a type. Existing
+// classifications and historical documents are never silently rewritten.
+contractRoutes.post('/:id/classify',async c=>{
+ const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
+ const b=await readBody(c.req.raw,2048);
+ if(!b||Object.keys(b).sort().join(',')!=='customer_type,reviewed'||b.reviewed!==true||!['persona','mipyme','empresa_privada','estatal'].includes(b.customer_type))return c.json({error:'Confirma el tipo real del cliente.'},400);
+ const row=await c.env.DB.prepare("SELECT r.id,r.status,ri.customer_type FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id LEFT JOIN request_intake ri ON ri.request_id=r.id WHERE q.id=? AND q.status='approved_internal'").bind(quoteId).first<{id:string;status:string;customer_type:string|null}>();
+ if(!row||['cancelled','completed'].includes(row.status))return c.json({error:'Solicitud no disponible.'},409);
+ if(row.customer_type!==null)return c.json({error:'La solicitud ya está clasificada. No se modifica automáticamente.'},409);
+ const now=new Date().toISOString(),actor=c.var.user!.user_id;
+ const statements=[
+ c.env.DB.prepare("INSERT INTO request_intake(request_id,customer_type,created_at,updated_at) SELECT id,?,?,? FROM requests WHERE id=? AND status NOT IN ('cancelled','completed') ON CONFLICT(request_id) DO UPDATE SET customer_type=excluded.customer_type,updated_at=excluded.updated_at WHERE request_intake.customer_type IS NULL").bind(b.customer_type,now,now,row.id),
+ c.env.DB.prepare("INSERT INTO audit_logs(id,admin_user_id,action,entity_type,entity_id,details,created_at) SELECT ?,?,'contract_customer_classified','request',?,?,? WHERE EXISTS(SELECT 1 FROM request_intake WHERE request_id=? AND customer_type=? AND updated_at=?)").bind(crypto.randomUUID(),actor,row.id,JSON.stringify({customer_type:b.customer_type,quote_id:quoteId}),now,row.id,b.customer_type,now)
+ ];
+ const result=await c.env.DB.batch(statements);
+ return result[0]?.meta?.changes?c.json({customer_type:b.customer_type}):c.json({error:'La solicitud cambió. Actualiza antes de continuar.'},409);
+});
 contractRoutes.post('/:id',async c=>{
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const b=await readBody(c.req.raw,48000);
