@@ -588,7 +588,9 @@ test('contract center presents a staged workflow and keeps the exact protected a
  const center=read('StudioContracts.svelte'),editor=read('ServiceContract.svelte');
  for(const label of ['Confirmar datos del cliente','Continuar al presupuesto','Presupuesto aprobado','Gestionar presupuesto','Paso 2'])assert.ok(center.includes(label),label);
  for(const label of ['Identificación y objeto','Términos y condiciones','Garantías y pago','Resumen del contrato','Estado del documento','Paso 4 · Entrega y firma'])assert.ok(editor.includes(label),label);
- for(const action of ['create','approve','deleteDraft','sendContract','upload','downloadSigned','downloadPdf'])assert.match(editor,new RegExp('(?:onsubmit|onclick)=\\{'+action+'\\}'));
+ for(const action of ['advance','approve','deleteDraft','sendContract','upload','downloadSigned','downloadPdf','recordAcceptance'])assert.match(editor,new RegExp('(?:onsubmit|onclick)=\\{'+action+'\\}'));
+ assert.match(editor,/function advance\(e:SubmitEvent\)[\s\S]*?for\(let i=0;i<5;i\+\+\)[\s\S]*?void create\(e\)/);
+ assert.match(editor,/if\(historyOnly\|\|busy\|\|!modelValid\|\|!window.confirm/);
  assert.match(editor,/expected_edit_token/);
  assert.match(editor,/!data\.approved/);
  assert.match(editor,/data\.quote\.customer_decision!=='accept'/);
