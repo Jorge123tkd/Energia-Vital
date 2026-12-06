@@ -109,6 +109,6 @@
    {/if}
   </section>
  {/if}
- {#if selected&&!showQuotes}{#key selected}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} projectTitle={projectName} onStateChange={value=>contractState=value}/>{/key}{/if}
+ {#if selected&&!showQuotes}{#key selected}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} customerPhone={directPhone} projectTitle={projectName} onStateChange={value=>contractState=value}/>{/key}{/if}
  {#if showQuotes&&link}{#key link.request_id}<div class="flex justify-between items-center gap-2 flex-wrap"><h3 class="font-extrabold text-lg">Paso 2 · Preparar presupuesto</h3><button type="button" class="border border-teal-200 rounded-xl bg-white text-teal-800 font-semibold px-4 py-2 text-sm" disabled={busy} onclick={async()=>{await load();showQuotes=false}}>← Volver al contrato</button></div><QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length} showContracts={false} manageContractHistory={true} onUseContract={useContract}/>{/key}{/if}
 </section>

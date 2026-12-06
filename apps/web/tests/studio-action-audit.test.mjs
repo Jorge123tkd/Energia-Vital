@@ -109,3 +109,29 @@ test('contract center separates quote approval, contractual approval and optiona
  assert.match(c,/Ver \/ imprimir \/ guardar contrato PDF/);
  assert.match(c,/\['cancelled','completed'\]\.includes\(data.quote.request_status\)/);
 });
+
+
+test('private contract messaging normalizes Cuban contacts, uses exact request, and does not publish PDFs',async()=>{
+ const {internationalPhone,requestPhone,deliveryLink,contractPdfName,validPdfBytes}=await import('../src/lib/contract-delivery.js');
+ assert.equal(internationalPhone(' 5555-1234 '),'5355551234');
+ assert.equal(internationalPhone('+1 (305) 555-1234'),'13055551234');
+ assert.equal(internationalPhone('5355551234'),'5355551234');
+ assert.equal(internationalPhone('3055551234'),'');
+ assert.equal(internationalPhone('https://example.org'),'');
+ assert.equal(requestPhone([{id:'other',customer_id:'c',phone:'+13055551234'},{id:'r1',description:'[Contacto por WhatsApp - sin cuenta]\nNombre: Cliente QA\nTeléfono: 55551234\n\nSolicitud'}],'r1'),'5355551234');
+ assert.equal(requestPhone([{id:'r1',description:'Texto libre\nTeléfono: 55551234'}],'r1'),'');
+ assert.equal(requestPhone([{id:'r1',description:'[Contacto por WhatsApp - sin cuenta]\nNombre: Cliente QA\nTeléfono: No informado\n\nTeléfono: 55551234'}],'r1'),'');
+ assert.equal(requestPhone([{id:'other',customer_id:'c',phone:'+13055551234'}],'r1'),'');
+ assert.equal(deliveryLink('whatsapp','+5355551234'),'https://wa.me/5355551234');
+ assert.equal(deliveryLink('telegram','+5355551234'),'https://t.me/+5355551234');
+ assert.throws(()=>deliveryLink('other','+5355551234'));
+ assert.equal(contractPdfName('CTR/QA',2),'Contrato-CTR-QA-R2.pdf');
+ assert.equal(validPdfBytes(new TextEncoder().encode('%PDF-1.4')),true);
+ assert.equal(validPdfBytes(new TextEncoder().encode('<html>not pdf')),false);
+ const source=readFileSync(new URL('../src/components/ServiceContract.svelte',import.meta.url),'utf8');
+ assert.match(source,/navigator.share\(\{files:\[deliveryPdf!\]/);
+ assert.match(source,/deliveryRevision===currentDeliveryKey\(\)/);
+ assert.match(source,/requestPhone\(result.requests,requestId\)/);
+ assert.match(source,/window.open\(url,'_blank','noopener,noreferrer'\)/);
+ assert.match(source,/if\(!deliveryFileReady\(\)\|\|!deliveryChecked/);
+});
