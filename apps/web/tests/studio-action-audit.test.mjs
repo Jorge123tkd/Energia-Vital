@@ -164,3 +164,20 @@ test('versioned contract renderer keeps two models, private price data and expli
 
 
 test('enterprise budget accepts numeric cent strings, not a literal backslash',()=>{const route=readFileSync(new URL('../../api/src/routes/contracts.ts',import.meta.url),'utf8');const expr=route.match(/costs\.some\(k=>typeof b\[k\]!=='string'\|\|!([^\n]+?)\.test\(b\[k\]\)/)?.[1];assert.ok(expr);const re=vm.runInNewContext(expr);assert.equal(re.test('125000'),true);assert.equal(re.test('0'),true);assert.equal(re.test('-1'),false);assert.equal(re.test('1.2'),false);assert.equal(re.test('x'),false)});
+
+
+test('actual immutable contract source includes sixteen original enterprise clauses and five annexes',async()=>{
+ const raw=readFileSync(new URL('../../api/src/contract-models.ts',import.meta.url),'utf8');
+ const json=raw.match(/CONTRACT_MODELS=([\s\S]*?) as const;/)?.[1];assert.ok(json);
+ const models=JSON.parse(json);assert.deepEqual(Object.keys(models).sort(),['marco-empresarial-v1','simplificado-v1']);
+ const enterprise=models['marco-empresarial-v1'];assert.deepEqual(enterprise.sections.map(s=>s.number),Array.from({length:16},(_,i)=>i+1));assert.equal(enterprise.annexes.length,5);
+ assert.match(enterprise.sections[4].paragraphs.join(' '),/90 días naturales/);assert.match(enterprise.sections[4].paragraphs.join(' '),/15 días naturales/);
+ assert.match(enterprise.sections[9].paragraphs.join(' '),/0,14 por ciento/);assert.equal(models['simplificado-v1'].sections.length,9);
+ const {renderModelContract}=await import('../src/lib/contract-model-print.js');
+ for(const model of Object.values(models)){
+  const digest=createHash('sha256').update(JSON.stringify(model)).digest('hex');
+  const terms={template_id:model.id,template_sha256:digest,supplier:'Empresa QA',customer:'Cliente QA',subject:'Proyecto QA',document_date:'2026-12-06',coordinator_supplier:'Coordinador QA',coordinator_customer:'Representante QA',notices_supplier:'Aviso QA',notices_customer:'Contacto QA',cost_materials:'0',cost_labor:'100',cost_fuel:'0',cost_other:'0'};
+  const html=renderModelContract({...model,digest},{terms,reference:'CTR-QA',revision:1},{items:[],total_cents:100},false,'','');
+  assert.doesNotMatch(html,/\{\{(?:coordinator|notices)_/);assert.match(html,/BORRADOR PARA REVISIÓN/);for(const a of model.annexes)assert.ok(html.includes(a),a);
+ }
+});
