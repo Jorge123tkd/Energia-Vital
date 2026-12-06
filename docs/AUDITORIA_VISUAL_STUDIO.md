@@ -128,3 +128,7 @@ A1: 172/172 pruebas y Miniflare de gestión PASS. Se añade formulario accesible
 
 ## Bloque A3 · Duplicación técnica y recuperación en QA
 A2: tres CI PASS. Puente GET historial/retirados; UI de copia técnica de proyecto, alternativa vinculada y copia de diseños del expediente con IDs nuevos. Lista permitida de parámetros, no copia documentos, adjuntos, costos, cargas detalladas/materiales, contactos, ofertas ni aprobaciones; no se presenta como clon integral. UI historial paginado, inspección y restauración explícita con reintento exacto y copia del intento. La restauración se construye en servidor y vuelve al directorio para recargar; falta prueba Chromium específica de recuperación y revisión visual individual. Backend A3.1 pendiente CI. No producción.
+
+
+## Bloque A5.1 · Recuperación visual y seguridad de interacción
+A3 y A4 CI aprobadas. Historial bloquea edición técnica y operaciones estructurales simultáneas, impide abandonar una restauración pendiente y permite recuperación completa sólo desde última revisión retirada. Chromium añade prueba de expediente retirado, ACK perdido, reintento idéntico y reapertura con contenido técnico conservado mediante fixture. Prueba pendiente; no equivale a E2E con ambas bases reales. A4.2 incorpora auditoría offline de vínculos externos; falta inventario real y revisión visual individual. No producción.

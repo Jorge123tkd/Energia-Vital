@@ -492,6 +492,30 @@ try{
  await manager.getByRole('checkbox',{name:'Seleccionar todos los proyectos',exact:true}).check();await manager.getByRole('button',{name:'Eliminar selección',exact:true}).click();await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();assert.equal(managementPayloads.length,5);
  await manager.getByRole('button',{name:'Eliminar selección',exact:true}).click();await dialog.getByRole('button',{name:'Confirmar eliminación',exact:true}).click();await manager.getByText('Proyectos · 0',{exact:true}).waitFor();assert.equal(managementPayloads.at(-1).removed.length,3);
  await manager.getByRole('button',{name:'Eliminar expediente',exact:true}).click();await dialog.getByRole('button',{name:'Confirmar eliminación',exact:true}).click();await manager.getByText('No hay expedientes en esta página.',{exact:true}).waitFor();assert.equal(managementPayloads.at(-1).action,'delete');await manager.close();console.log('PASS V2 management UI: exact create retry, multi-selection cancel/confirm and full dossier removal');
+ // Recovery UI in Chromium: history inspection, isolated pending operation, exact replay and reload.
+ const recovery=await context.newPage();recovery.on('dialog',dialog=>dialog.accept());let restored=false,attempts=[];
+ const historical={company:{id:'recovery-c',name:'Recuperación QA',type:'Residencial',archived:false},projects:[{id:'recovery-p',companyId:'recovery-c',name:'Proyecto recuperable QA',status:'Borrador',sites:[{id:'recovery-s',name:'Sede QA',work:66}]}]};
+ await recovery.route('**/api/**',async route=>{
+  const req=route.request(),u=new URL(req.url()),p=u.pathname;
+  if(p.endsWith('/dossiers'))return route.fulfill({json:{generation:'g1',indexRevision:restored?2:1,items:restored?[{id:'recovery-c',name:'Recuperación QA',type:'Residencial',archived:0,projectCount:1}]:[],next:null}});
+  if(p.endsWith('/retired'))return route.fulfill({json:{generation:'g1',indexRevision:1,items:[{id:'recovery-c',name:'Recuperación QA',revision:'r-deleted'}],next:null}});
+  if(p.endsWith('/history'))return route.fulfill({json:{generation:'g1',revision:'r-deleted',currentRevision:'r-deleted',deleted:true,company:{id:'recovery-c',name:'Recuperación QA'},projects:[{id:'recovery-p',name:'Proyecto recuperable QA',status:'Borrador',retired:true}]}});
+  if(p.endsWith('/mutations')){const b=req.postDataJSON();attempts.push(b);restored=true;if(attempts.length===1)return route.fulfill({status:503,json:{error:'ACK perdido restauración QA'}});return route.fulfill({json:{ok:true,revision:b.revision,currentRevision:b.revision,deleted:false,replayed:true}})}
+  if(p.endsWith('/recovery-c'))return route.fulfill({json:{generation:'g1',revision:attempts.at(-1).revision,snapshot:historical}});
+  return route.fulfill({status:500,json:{error:'Ruta no prevista QA'}});
+ });
+ await recovery.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?v2=1');
+ await recovery.getByRole('button',{name:'Expedientes retirados',exact:true}).click();
+ await recovery.getByRole('button',{name:'Consultar revisión',exact:true}).click();
+ await recovery.getByRole('button',{name:'Recuperar expediente completo',exact:true}).click();
+ await recovery.getByText('ACK perdido restauración QA',{exact:true}).waitFor();
+ assert.equal(await recovery.getByRole('button',{name:'Cerrar historial',exact:true}).isEnabled(),false);
+ await recovery.getByRole('button',{name:'Reintentar restauración',exact:true}).click();
+ await recovery.getByText('Restauración confirmada correctamente.',{exact:true}).waitFor();
+ assert.deepEqual(attempts[0],attempts[1]);assert.deepEqual(attempts[0].added,['recovery-p']);assert.equal(attempts[0].sourceRevision,'r-deleted');
+ await recovery.getByRole('button',{name:'Abrir expediente',exact:true}).click();
+ await recovery.getByLabel('Demanda laboral (kW)',{exact:true}).waitFor();assert.equal(await recovery.getByLabel('Demanda laboral (kW)',{exact:true}).inputValue(),'66');
+ await recovery.close();console.log('PASS V2 recovery UI: retained IDs, exact retry and reloaded technical content');
  // Full business operation views, with isolated read fixtures and no production writes.
  const modules=await context.newPage();let moreState='error',proposalState='success',tariffState='success';const modulePosts=[];
  await modules.route('**/api/**',async route=>{
