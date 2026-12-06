@@ -570,6 +570,38 @@ try{
  assert.equal(await inspectionFrame.evaluate(()=>pendingSave()),true);
  assert.ok(inspectionCalls.every(([method,p])=>method==='GET'&&['/api/studio/v2/engineering/dossiers/inspection-c','/api/studio/v2/engineering/globals/catalog','/api/studio/v2/engineering/globals/preferences'].includes(p)));
  await inspectionPage.getByRole('button',{name:'Salir de inspección',exact:true}).click();await inspectionPage.getByText('exit',{exact:true}).waitFor();await inspectionPage.close();console.log('PASS B1 original renderer: 22 scoped views, no global manifest and writes rejected');
+ // B2.3c.3 original material form: only the catalogue endpoint may write.
+ const originalCatalogPage=await context.newPage(),originalCatalogCalls=[],originalCatalogWrites=[];
+ originalCatalogPage.on('dialog',d=>d.accept());
+ await originalCatalogPage.route('**/api/**',async route=>{
+  const req=route.request(),p=new URL(req.url()).pathname;originalCatalogCalls.push([req.method(),p]);
+  if(p==='/api/studio/v2/engineering/globals/catalog'){
+   if(req.method()==='GET')return route.fulfill({json:{generation:'g1',kind:'catalog',revision:'catalog-r0',value:{library:[{id:'material-qa',name:'Panel original QA',family:'Solar',unit:'ud',privateExtra:123}],templates:[]}}});
+   const op=req.postDataJSON();originalCatalogWrites.push(op);
+   if(originalCatalogWrites.length===1)return route.fulfill({status:503,json:{error:'Confirmación original perdida QA'}});
+   return route.fulfill({json:{ok:true,revision:op.revision,currentRevision:op.revision,replayed:true}});
+  }
+  if(req.method()==='GET'&&p==='/api/studio/v2/engineering/globals/preferences')return route.fulfill({json:{generation:'g1',kind:'preferences',revision:'prefs-r1',value:{__evStudioPrefs:{autoSaveEnabled:false}}}});
+  if(req.method()==='GET'&&p==='/api/studio/v2/engineering/dossiers/inspection-c')return route.fulfill({json:{generation:'g1',revision:'inspection-r1',snapshot:inspectionSnapshot}});
+  return route.fulfill({status:403,json:{error:'Escritura ajena al catálogo'}});
+ });
+ await originalCatalogPage.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?inspect=inspection-c&globals=1&catalogwrite=1');
+ const originalCatalogFrame=await (await originalCatalogPage.waitForSelector('iframe[title="EV Pro Ingeniería original"]')).contentFrame();
+ await originalCatalogFrame.waitForFunction(()=>typeof offlineReady!=='undefined'&&offlineReady&&!!centralAccount,{},{timeout:30000});
+ await originalCatalogFrame.evaluate(()=>{nav('library');libDialog('material-qa')});
+ await originalCatalogFrame.locator('#modalForm input[name="name"]').fill('Panel original actualizado QA');
+ await originalCatalogFrame.locator('#modalForm button[type="submit"]').click();
+ assert.equal(await originalCatalogFrame.evaluate(()=>scopedCatalogDirty&&!dirty),true);
+ await originalCatalogFrame.evaluate(()=>manualSaveNow());assert.equal(await originalCatalogFrame.evaluate(()=>!!scopedCatalogPending),true);
+ await originalCatalogFrame.evaluate(()=>manualSaveNow());assert.equal(await originalCatalogFrame.evaluate(()=>pendingSave()),false);
+ assert.deepEqual(originalCatalogWrites[0],originalCatalogWrites[1]);assert.equal(originalCatalogWrites[0].value.library[0].privateExtra,123);
+ assert.equal(originalCatalogWrites[0].value.library[0].name,'Panel original actualizado QA');
+ await originalCatalogFrame.evaluate(async()=>{state.projects[0].sites[0].work=70;touch();await manualSaveNow()});
+ assert.equal(await originalCatalogFrame.evaluate(()=>pendingSave()),true);
+ assert.ok(originalCatalogCalls.filter(([method])=>method==='PUT').every(([,p])=>p==='/api/studio/v2/engineering/globals/catalog'));
+ assert.equal(originalCatalogWrites.length,2);
+ await originalCatalogPage.getByRole('button',{name:'Salir de inspección',exact:true}).click();await originalCatalogPage.getByText('exit',{exact:true}).waitFor();await originalCatalogPage.close();
+ console.log('PASS B2.3c original catalog forms: exact retry, private fields retained, no dossier write');
  // Full business operation views, with isolated read fixtures and no production writes.
  const modules=await context.newPage();let moreState='error',proposalState='success',tariffState='success';const modulePosts=[];
  await modules.route('**/api/**',async route=>{

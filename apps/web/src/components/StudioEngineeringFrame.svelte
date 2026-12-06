@@ -3,13 +3,13 @@
  import '../lib/studio-visual.css';
  import {apiRequest,ADMIN_TOKEN_KEY} from '../lib/api';
  import {transport} from '../lib/engineering-assets.js';
- import {createCache,unpack} from '../lib/engineering-assets.js';
+ import {createCache,unpack,pack} from '../lib/engineering-assets.js';
  import {STUDIO_RELEASE} from '../lib/studio-release';
  import {dossierPath,validateDossier} from '../lib/studio-v2-editor.js';
  import StudioReportOutput from './StudioReportOutput.svelte';
  import StudioQuickDirectory from './StudioQuickDirectory.svelte';
  import {outputRequest,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
- let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false,inspection}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean;inspection?:{dossier:string;generation:string;globals?:boolean}}=$props();
+ let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false,inspection}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean;inspection?:{dossier:string;generation:string;globals?:boolean;catalogWrites?:boolean}}=$props();
  let directoryOpen=$state(false);
  let frame:HTMLIFrameElement|undefined=$state(),opened=$state(false),busy=$state(false),error=$state(''),workspaceError=$state(''),startupProgress=$state({done:0,total:0}),startupElapsed=$state(0);
  let port:MessagePort|null=null,epoch=0,loads=0,operations=$state(0),firstRead:any=null,connected=false,closePending=$state(false);
@@ -34,20 +34,32 @@
   const hydrated=await unpack(r.snapshot,async(hash:string)=>{if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Error('Sesión cambió');return (await apiRequest(route+'/assets/'+hash,{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(120000)})).data},(done:number,total:number)=>{if(current===epoch)startupProgress={done,total}});
   if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
   const safe=validateDossier({...r,snapshot:hydrated},dossier,generation).snapshot;
-  let globals:any={library:[],templates:[]};
+  let globals:any={library:[],templates:[]},catalogRevision='';
   if(inspection.globals){
    const load=async(kind:'catalog'|'preferences')=>{
     const result=await apiRequest('/api/studio/v2/engineering/globals/'+kind+'?generation='+encodeURIComponent(generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)});
     if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
     if(result?.generation!==generation||result.kind!==kind||typeof result.revision!=='string'||!result.value||typeof result.value!=='object'||Array.isArray(result.value))throw Error('Recurso general inválido');
     const value=result.value;
+    if(kind==='catalog')catalogRevision=result.revision;
     if(kind==='catalog'?(Object.keys(value).sort().join(',')!=='library,templates'||!Array.isArray(value.library)||!Array.isArray(value.templates)):(Object.keys(value).some(k=>!['__evStudioCalc','__evStudioPrefs'].includes(k))))throw Error('Formato de recurso general inválido');
     return await unpack(value,async(hash:string)=>{if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Error('Sesión cambió');return (await apiRequest(route+'/assets/'+hash,{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(120000)})).data}) as Record<string,unknown>;
    };
    const [catalog,preferences]=await Promise.all([load('catalog'),load('preferences')]);globals={...catalog,...preferences};
   }
   if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
-  return {rev:r.revision,snapshot:{...globals,companies:[safe.company],projects:safe.projects}};
+  return {rev:r.revision,snapshot:{...globals,companies:[safe.company],projects:safe.projects},...(inspection.catalogWrites&&inspection.globals&&catalogRevision?{catalogRevision}:{})};
+ }
+ async function scopedCatalogWrite(current:number,payload:any){
+  const validRev=(x:unknown)=>typeof x==='string'&&/^[A-Za-z0-9_:.-]{1,160}$/.test(x);
+  const authorize=()=>{if(!inspection?.globals||!inspection.catalogWrites||current!==epoch||!opened||section!=='engineering'||account.role!=='admin'||!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Escritura de catálogo QA no autorizada'),{status:403})};
+  authorize();
+  if(!payload||Object.keys(payload).sort().join(',')!=='expected,operationId,revision,value'||!validRev(payload.expected)||!validRev(payload.revision)||payload.expected===payload.revision||typeof payload.operationId!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(payload.operationId)||!payload.value||Object.keys(payload.value).sort().join(',')!=='library,templates'||!Array.isArray(payload.value.library)||!Array.isArray(payload.value.templates))throw Error('Operación de catálogo inválida');
+  const {snapshot}=await pack(payload.value);authorize();
+  // Existing verified references may be retained. This QA capability cannot
+  // upload attachments, write a dossier, change preferences or use V1 manifest.
+  const result=await apiRequest('/api/studio/v2/engineering/globals/catalog?generation='+encodeURIComponent(inspection!.generation),{method:'PUT',headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify({...payload,value:snapshot})});
+  authorize();return result;
  }
  function close(){
   closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
@@ -117,7 +129,7 @@
    if(data.type==='close-state'&&closePending){
     clearTimeout(closeTimer);closePending=false;
     if(data.pending===false&&operations===0){finishClose();return}
-    if(inspection&&operations===0&&window.confirm('La inspección no guarda cambios. ¿Cerrar y descartar las modificaciones de esta sesión?')){finishClose();return}
+    if(inspection&&operations===0&&window.confirm('¿Cerrar la inspección y descartar las modificaciones sin confirmar de esta sesión?')){finishClose();return}
     workspaceError='Hay cambios sin confirmar. Guárdalos o descarga un respaldo antes de salir.';
     return;
    }
@@ -129,7 +141,7 @@
     if(data.section==='engineering'||Object.hasOwn(names,data.section)){commercialProject='';section=data.section;workspaceError='';if(section!=='engineering')void onBusinessOpen?.(section)}
     return;
    }
-   if(!Number.isSafeInteger(data.id)||!['read','write','account','revision','preview','save-file','pdf-status','render-pdf'].includes(data.action))return;
+   if(!Number.isSafeInteger(data.id)||!['read','write','account','revision','preview','save-file','pdf-status','render-pdf','catalog-write'].includes(data.action))return;
    const reply=(v:Record<string,unknown>)=>{if(current===epoch&&opened)channel.port1.postMessage({id:data.id,...v})};
    operations++;if(data.action!=='revision')workspaceError='';
    try{
@@ -146,6 +158,7 @@
      const result=await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});
      reply({ok:true,result});return;
     }
+    if(data.action==='catalog-write'){reply({ok:true,result:await scopedCatalogWrite(current,data.payload)});return}
     if(inspection){
      if(data.action==='write')throw Error('Inspección QA de solo lectura: no se guardan modificaciones.');
      if(data.action==='read'&&firstRead!==null){const result=firstRead;firstRead=null;reply({ok:true,result});return}
@@ -167,7 +180,7 @@
  onDestroy(close);
 </script>
 <div class="ev-workspace" aria-label="EV Pro Studio">
- {#if inspection}<div class="ev-inspection" role="status"><span>QA · Inspección de un expediente · No guarda cambios · {inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span><button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
+ {#if inspection}<div class="ev-inspection" role="status"><span>QA · Inspección de un expediente · {inspection.catalogWrites?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span><button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;void open()}}/>
  {:else if opened}
