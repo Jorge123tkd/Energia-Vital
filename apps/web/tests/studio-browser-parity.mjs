@@ -517,7 +517,7 @@ try{
  await recoveryPage.getByLabel('Demanda laboral (kW)',{exact:true}).waitFor();assert.equal(await recoveryPage.getByLabel('Demanda laboral (kW)',{exact:true}).inputValue(),'66');
  await recoveryPage.close();console.log('PASS V2 recovery UI: retained IDs, exact retry and reloaded technical content');
  // B1: real original renderer scoped inspection; writes cannot hit either manifest or V2.
- const inspectionPage=await context.newPage(),inspectionCalls=[];
+ const inspectionPage=await context.newPage(),inspectionCalls=[];inspectionPage.on('dialog',d=>d.accept());
  const inspectionSnapshot={company:{id:'inspection-c',name:'Inspección QA'},projects:[{id:'inspection-p',companyId:'inspection-c',name:'Diseño QA',sites:[{id:'inspection-s',name:'Sede QA',work:66,panels:120}]}]};
  await inspectionPage.route('**/api/**',async route=>{
   const req=route.request(),p=new URL(req.url()).pathname;inspectionCalls.push([req.method(),p]);
@@ -532,7 +532,7 @@ try{
  await inspectionFrame.evaluate(async()=>{state.projects[0].sites[0].work=70;touch();await manualSaveNow()});
  assert.equal(await inspectionFrame.evaluate(()=>pendingSave()),true);
  assert.ok(inspectionCalls.every(([method,p])=>method==='GET'&&p==='/api/studio/v2/engineering/dossiers/inspection-c'));
- await inspectionPage.close();console.log('PASS B1 original renderer: 22 scoped views, no global manifest and writes rejected');
+ await inspectionPage.getByRole('button',{name:'Salir de inspección',exact:true}).click();await inspectionPage.getByText('exit',{exact:true}).waitFor();await inspectionPage.close();console.log('PASS B1 original renderer: 22 scoped views, no global manifest and writes rejected');
  // Full business operation views, with isolated read fixtures and no production writes.
  const modules=await context.newPage();let moreState='error',proposalState='success',tariffState='success';const modulePosts=[];
  await modules.route('**/api/**',async route=>{

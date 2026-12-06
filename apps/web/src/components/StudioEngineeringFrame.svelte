@@ -40,7 +40,7 @@
   section='engineering';commercialProject='';
  }
  function requestClose(action:'exit'|'logout'='exit'){
-  if(closePending)return;closeAction=action;
+  if(closePending||reportOutput)return;closeAction=action;
   if(operations){workspaceError='Hay una lectura o guardado en curso. Espera su confirmación antes de cerrar.';return}
   if(port){closePending=true;port.postMessage({type:'check-close'});closeTimer=setTimeout(()=>{closePending=false;workspaceError='No se pudo verificar el guardado. Intenta de nuevo.'},8000);return}
   finishClose();
@@ -103,6 +103,7 @@
    if(data.type==='close-state'&&closePending){
     clearTimeout(closeTimer);closePending=false;
     if(data.pending===false&&operations===0){finishClose();return}
+    if(inspection&&operations===0&&window.confirm('La inspección no guarda cambios. ¿Cerrar y descartar las modificaciones de esta sesión?')){finishClose();return}
     workspaceError='Hay cambios sin confirmar. Guárdalos o descarga un respaldo antes de salir.';
     return;
    }
