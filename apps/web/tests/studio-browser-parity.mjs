@@ -468,6 +468,41 @@ try{
  await scoped.getByRole('button',{name:'Reintentar mismo guardado',exact:true}).click();await scoped.getByText('Expediente guardado correctamente.',{exact:true}).waitFor();assert.deepEqual(scopedWrites[0],scopedWrites[1]);assert.equal(scopedWrites[0].snapshot.projects[0].sites[0].work,70);assert.deepEqual(scopedWrites[0].snapshot.projects[0].sites[0].images,scopedSnapshot.projects[0].sites[0].images);
  const assetDownload=scoped.waitForEvent('download');await scoped.getByRole('button',{name:'Descargar adjunto',exact:true}).click();await assetDownload;await scoped.getByText('Adjunto verificado y descargado.',{exact:true}).waitFor();assert.equal(scopedCalls.filter(([,p])=>p.includes('/assets/')).length,1);assert.ok(!scopedCalls.some(([,p])=>p.includes('/manifest')||p.endsWith('/c2')));await scoped.close();
  console.log('PASS V2 scoped editor: one dossier, exact write retry and attachment on demand');
+ // B2.3c web: authenticated selective catalog, exact retry, no dossier or manifest payload.
+ const catalogPage=await context.newPage(),catalogCalls=[],catalogWrites=[];
+ catalogPage.on('dialog',d=>d.accept());
+ let catalogRevision='cat-r0',catalogValue={library:[{id:'m1',name:'Panel QA',family:'Solar',privateCost:123}],templates:[{id:'t1',name:'Plantilla QA',modules:['Fotovoltaica'],criteria:{sun:5}}]};
+ await catalogPage.route('**/api/**',async route=>{
+  const req=route.request(),p=new URL(req.url()).pathname;catalogCalls.push([req.method(),p]);
+  if(p==='/api/studio/v2/engineering/dossiers')return route.fulfill({json:{generation:'g1',items:[],next:null}});
+  if(p==='/api/studio/v2/engineering/globals/catalog'){
+   if(req.method()==='GET')return route.fulfill({json:{generation:'g1',kind:'catalog',revision:catalogRevision,value:catalogValue}});
+   const op=req.postDataJSON();catalogWrites.push(op);
+   if(catalogWrites.length===1){catalogValue=op.value;catalogRevision=op.revision;return route.fulfill({status:503,json:{error:'Confirmación catálogo perdida QA'}})}
+   if(catalogWrites.length===2){assert.deepEqual(op,catalogWrites[0]);return route.fulfill({json:{ok:true,revision:op.revision,currentRevision:op.revision,replayed:true}})}
+   return route.fulfill({status:409,json:{error:'Conflicto catálogo QA'}});
+  }
+  return route.fulfill({status:404,json:{error:'Ruta QA inesperada'}});
+ });
+ await catalogPage.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?v2=1&catalogqa=1');
+ await catalogPage.getByRole('button',{name:'Abrir biblioteca V2',exact:true}).click();
+ await catalogPage.getByRole('button',{name:'Editar Panel QA',exact:true}).click();
+ await catalogPage.getByLabel('Nombre de referencia',{exact:true}).fill('Panel QA actualizado');
+ await catalogPage.getByRole('button',{name:'Aplicar referencia',exact:true}).click();
+ await catalogPage.getByRole('button',{name:'Guardar catálogo',exact:true}).click();
+ await catalogPage.getByText('Confirmación catálogo perdida QA',{exact:true}).waitFor();
+ await catalogPage.getByRole('button',{name:'Reintentar catálogo',exact:true}).click();
+ await catalogPage.getByText('Catálogo guardado correctamente.',{exact:true}).waitFor();
+ assert.equal(catalogWrites[0].value.library[0].privateCost,123);assert.deepEqual(catalogWrites[0].value.templates,catalogValue.templates);
+ await catalogPage.getByRole('button',{name:'Plantillas',exact:true}).click();
+ await catalogPage.getByRole('button',{name:'Eliminar Plantilla QA',exact:true}).click();
+ await catalogPage.getByRole('button',{name:'Guardar catálogo',exact:true}).click();
+ await catalogPage.getByText('Conflicto catálogo QA',{exact:true}).waitFor();
+ assert.equal(await catalogPage.getByRole('button',{name:'Descargar borrador privado',exact:true}).isEnabled(),true);
+ assert.equal(await catalogPage.getByRole('button',{name:'Cerrar catálogo',exact:true}).isEnabled(),false);
+ assert.ok(catalogCalls.every(([method,p])=>p==='/api/studio/v2/engineering/globals/catalog'||(method==='GET'&&p==='/api/studio/v2/engineering/dossiers')));
+ await catalogPage.getByRole('button',{name:'Descartar y cerrar',exact:true}).click();await catalogPage.close();
+ console.log('PASS B2.3c web catalog: authenticated route, exact retry, preserved fields, conflict guard');
  // V2 structural management UI; fake server maintains the exact revision and metadata.
  const manager=await context.newPage();const managementPayloads=[];let epochV2=0,recordsV2=new Map(),loseAck=true;
  await manager.route('**/api/**',async route=>{

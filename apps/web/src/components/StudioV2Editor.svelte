@@ -1,9 +1,11 @@
 <script lang="ts">
  import {onMount,tick} from 'svelte';
  import '../lib/studio-visual.css';
+ import StudioV2Catalog from './StudioV2Catalog.svelte';
  import {apiRequest,ADMIN_TOKEN_KEY} from '../lib/api';
  import {fields,dossierPath,indexPath,validatePage,validateDossier,updateSite,attachmentRefs,loadAttachment,prepareWrite,confirmedWrite,mutationPath,prepareMutation,newDossier,newScopedProject,copyTechnicalProject,copyTechnicalDossier,historyPath,prepareRestore} from '../lib/studio-v2-editor.js';
- let {token,account,onExit,onLogout}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>}=$props();
+ let {token,account,onExit,onLogout,catalogQa=false}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;catalogQa?:boolean}=$props();
+ let catalogOpen=$state(false);
  type Row={id:string;name:string;type:string;archived:number;projectCount:number};
  let rows=$state.raw<Row[]>([]),generation=$state(''),cursor=$state(''),next=$state<string|null>(null),previous=$state<string[]>([]),search=$state(''),query=$state(''),busy=$state(false),error=$state(''),notice=$state(''),denied=$state(false);
  let selected=$state<Row|null>(null),snapshot=$state.raw<any>(null),revision=$state(''),projectId=$state(''),siteId=$state(''),dirty=$state(false),pending=$state.raw<any>(null),conflict=$state(false);
@@ -42,7 +44,7 @@
  }
  function download(name:string,blob:Blob){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
  async function asset(h:string){if(busy||!snapshot)return;busy=true;error='';try{const data=await loadAttachment(snapshot,h,path=>request(path));if(typeof data!=='string')throw Error('Adjunto inválido');const raw=atob(data.slice(data.indexOf(',')+1));download('adjunto-'+h.slice(0,12)+'.bin',new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:'application/octet-stream'}));notice='Adjunto verificado y descargado.'}catch(e){report(e)}finally{if(active)busy=false}}
- function leave(action:()=>void){if(busy||dirty||pending||mutationPending||modal?.open||historyOpen){error='Hay cambios pendientes. Guarda o conserva una copia antes de salir.';return}action()}
+ function leave(action:()=>void){if(catalogOpen||busy||dirty||pending||mutationPending||modal?.open||historyOpen){error='Hay cambios pendientes. Guarda o conserva una copia antes de salir.';return}action()}
  function discard(){if(busy||!selected||mutationPending||historyOpen)return;closeHistory();if((dirty||pending)&&!window.confirm('¿Salir del expediente sin confirmar los cambios? Conserva primero una copia privada.'))return;clearEditor();error='';notice='';if(needsRefresh)void page('','',query,[])}
  function backup(){if(!snapshot||busy)return;try{verify();download('expediente-v2-'+selected?.id+'.json',new Blob([JSON.stringify({generation,revision,snapshot,pending,mutationPending},null,2)],{type:'application/json'}));notice='Copia de datos y referencias descargada; no incluye archivos adjuntos.'}catch(e){report(e)}}
 
@@ -146,7 +148,10 @@
  {#if historyDetail}{#if historyDetail.deleted&&historyDetail.revision!==historyDetail.currentRevision}<p class="text-sm">Para recuperar el expediente completo, consulta su última revisión retirada.</p>{/if}<p class="font-semibold">{historyDetail.company.name} · revisión {historyDetail.revision}</p>{#each historyDetail.projects as p (p.id)}<label class="flex items-center gap-2 border-t py-2"><input type="checkbox" checked={historyChecked.includes(p.id)} disabled={busy||!!mutationPending||historyDetail.deleted||!p.retired} onchange={e=>historyChecked=e.currentTarget.checked?[...new Set([...historyChecked,p.id])]:historyChecked.filter(x=>x!==p.id)}/>{p.name} · {p.retired?'Retirado':'Activo'}</label>{/each}<p class="text-sm">La restauración se realiza desde una revisión verificada. Los proyectos activos no se sobrescriben.</p><div class="flex flex-wrap gap-2"><button type="button" class="border rounded px-3 py-2" disabled={busy||!!mutationPending} onclick={()=>{historyDetail=null;historyChecked=[];if(!historyList)void showHistory(historyDossier)}}>Volver a revisiones</button><button type="button" class="bg-teal-800 text-white rounded px-3 py-2" disabled={busy||(!historyDetail.deleted&&!historyChecked.length)||(historyDetail.deleted&&historyDetail.revision!==historyDetail.currentRevision)} onclick={restoreHistory}>{mutationPending?'Reintentar restauración':historyDetail.deleted?'Recuperar expediente completo':'Recuperar selección'}</button>{#if mutationPending}<button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={managementCopy}>Descargar operación pendiente</button>{/if}</div>{/if}
  </section>
  {/if}
- {#if !selected}
+ {#if catalogOpen&&catalogQa}
+ <StudioV2Catalog {generation} {request} onClose={()=>catalogOpen=false}/>
+ {:else if !selected}
+ {#if catalogQa&&generation&&!denied&&!historyOpen}<button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending||!!modal?.open} onclick={()=>catalogOpen=true}>Abrir biblioteca V2</button>{/if}
  {#if indexRevision!==null}<div class="flex flex-wrap gap-2"><button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={!canManage} onclick={()=>showManagement('create')}>Nuevo expediente</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showHistory()}>Expedientes retirados</button></div>{/if}
  <form class="flex flex-wrap gap-2" onsubmit={e=>{e.preventDefault();void page('','',search,[])}}><input aria-label="Buscar expediente V2" maxlength="80" class="min-w-0 flex-1 border rounded-lg p-2" bind:value={search} disabled={busy}/><button class="border rounded-lg px-3 py-2" type="submit" disabled={busy}>Buscar</button><button class="border rounded-lg px-3 py-2" type="button" disabled={busy} onclick={()=>page('','',query,[])}>Actualizar directorio</button></form>
  <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{#each rows as r (r.id)}<article class="bg-white border rounded-xl p-3 min-w-0 break-words"><h2 class="font-bold">{r.name}</h2><p>{r.type} · {r.projectCount} proyectos {r.archived?'· Archivado':''}</p><button class="border rounded-lg px-3 py-2 mt-2" type="button" disabled={busy||denied||historyOpen} onclick={()=>open(r)}>Abrir expediente</button></article>{/each}</div>

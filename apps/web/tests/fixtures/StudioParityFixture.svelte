@@ -30,6 +30,6 @@
 {:else if mode==='residential'}<StudioResidential {token} projectId="p1"/>
 {:else}<StudioCommercialActions {token} {mode} project="p1" {projects} onSaved={async()=>{}}/>
 {/if}</section>
-{:else if closed}<p>{closed}</p>{:else if params.has('v2')}<StudioV2Editor {token} account={{email:'qa@example.invalid',role:'admin'}} onExit={()=>closed='exit'} onLogout={async()=>{closed='logout'}}/>{:else}
+{:else if closed}<p>{closed}</p>{:else if params.has('v2')}<StudioV2Editor {token} catalogQa={params.has('catalogqa')} account={{email:'qa@example.invalid',role:'admin'}} onExit={()=>closed='exit'} onLogout={async()=>{closed='logout'}}/>{:else}
 <StudioEngineeringFrame {token} {business} quickDirectory={params.has('directory')} inspection={params.has('inspect')?{dossier:params.get('inspect')||'',generation:'g1',globals:params.has('globals')}:undefined} account={{email:'qa@example.invalid',role:'admin'}} onExit={()=>closed='exit'} onLogout={async()=>{closed='logout'}}/>
 {/if}
