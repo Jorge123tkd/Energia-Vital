@@ -493,9 +493,9 @@ try{
  await manager.getByRole('button',{name:'Eliminar selección',exact:true}).click();await dialog.getByRole('button',{name:'Confirmar eliminación',exact:true}).click();await manager.getByText('Proyectos · 0',{exact:true}).waitFor();assert.equal(managementPayloads.at(-1).removed.length,3);
  await manager.getByRole('button',{name:'Eliminar expediente',exact:true}).click();await dialog.getByRole('button',{name:'Confirmar eliminación',exact:true}).click();await manager.getByText('No hay expedientes en esta página.',{exact:true}).waitFor();assert.equal(managementPayloads.at(-1).action,'delete');await manager.close();console.log('PASS V2 management UI: exact create retry, multi-selection cancel/confirm and full dossier removal');
  // Recovery UI in Chromium: history inspection, isolated pending operation, exact replay and reload.
- const recovery=await context.newPage();recovery.on('dialog',dialog=>dialog.accept());let restored=false,attempts=[];
+ const recoveryPage=await context.newPage();recoveryPage.on('dialog',dialog=>dialog.accept());let restored=false,attempts=[];
  const historical={company:{id:'recovery-c',name:'Recuperación QA',type:'Residencial',archived:false},projects:[{id:'recovery-p',companyId:'recovery-c',name:'Proyecto recuperable QA',status:'Borrador',sites:[{id:'recovery-s',name:'Sede QA',work:66}]}]};
- await recovery.route('**/api/**',async route=>{
+ await recoveryPage.route('**/api/**',async route=>{
   const req=route.request(),u=new URL(req.url()),p=u.pathname;
   if(p.endsWith('/dossiers'))return route.fulfill({json:{generation:'g1',indexRevision:restored?2:1,items:restored?[{id:'recovery-c',name:'Recuperación QA',type:'Residencial',archived:0,projectCount:1}]:[],next:null}});
   if(p.endsWith('/retired'))return route.fulfill({json:{generation:'g1',indexRevision:1,items:[{id:'recovery-c',name:'Recuperación QA',revision:'r-deleted'}],next:null}});
@@ -504,18 +504,35 @@ try{
   if(p.endsWith('/recovery-c'))return route.fulfill({json:{generation:'g1',revision:attempts.at(-1).revision,snapshot:historical}});
   return route.fulfill({status:500,json:{error:'Ruta no prevista QA'}});
  });
- await recovery.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?v2=1');
- await recovery.getByRole('button',{name:'Expedientes retirados',exact:true}).click();
- await recovery.getByRole('button',{name:'Consultar revisión',exact:true}).click();
- await recovery.getByRole('button',{name:'Recuperar expediente completo',exact:true}).click();
- await recovery.getByText('ACK perdido restauración QA',{exact:true}).waitFor();
- assert.equal(await recovery.getByRole('button',{name:'Cerrar historial',exact:true}).isEnabled(),false);
- await recovery.getByRole('button',{name:'Reintentar restauración',exact:true}).click();
- await recovery.getByText('Restauración confirmada correctamente.',{exact:true}).waitFor();
+ await recoveryPage.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?v2=1');
+ await recoveryPage.getByRole('button',{name:'Expedientes retirados',exact:true}).click();
+ await recoveryPage.getByRole('button',{name:'Consultar revisión',exact:true}).click();
+ await recoveryPage.getByRole('button',{name:'Recuperar expediente completo',exact:true}).click();
+ await recoveryPage.getByText('ACK perdido restauración QA',{exact:true}).waitFor();
+ assert.equal(await recoveryPage.getByRole('button',{name:'Cerrar historial',exact:true}).isEnabled(),false);
+ await recoveryPage.getByRole('button',{name:'Reintentar restauración',exact:true}).click();
+ await recoveryPage.getByText('Restauración confirmada correctamente.',{exact:true}).waitFor();
  assert.deepEqual(attempts[0],attempts[1]);assert.deepEqual(attempts[0].added,['recovery-p']);assert.equal(attempts[0].sourceRevision,'r-deleted');
- await recovery.getByRole('button',{name:'Abrir expediente',exact:true}).click();
- await recovery.getByLabel('Demanda laboral (kW)',{exact:true}).waitFor();assert.equal(await recovery.getByLabel('Demanda laboral (kW)',{exact:true}).inputValue(),'66');
- await recovery.close();console.log('PASS V2 recovery UI: retained IDs, exact retry and reloaded technical content');
+ await recoveryPage.getByRole('button',{name:'Abrir expediente',exact:true}).click();
+ await recoveryPage.getByLabel('Demanda laboral (kW)',{exact:true}).waitFor();assert.equal(await recoveryPage.getByLabel('Demanda laboral (kW)',{exact:true}).inputValue(),'66');
+ await recoveryPage.close();console.log('PASS V2 recovery UI: retained IDs, exact retry and reloaded technical content');
+ // B1: real original renderer scoped inspection; writes cannot hit either manifest or V2.
+ const inspectionPage=await context.newPage(),inspectionCalls=[];
+ const inspectionSnapshot={company:{id:'inspection-c',name:'Inspección QA'},projects:[{id:'inspection-p',companyId:'inspection-c',name:'Diseño QA',sites:[{id:'inspection-s',name:'Sede QA',work:66,panels:120}]}]};
+ await inspectionPage.route('**/api/**',async route=>{
+  const req=route.request(),p=new URL(req.url()).pathname;inspectionCalls.push([req.method(),p]);
+  if(req.method()==='GET'&&p==='/api/studio/v2/engineering/dossiers/inspection-c')return route.fulfill({json:{generation:'g1',revision:'inspection-r1',snapshot:inspectionSnapshot}});
+  return route.fulfill({status:500,json:{error:'Ruta no prevista en inspección'}});
+ });
+ await inspectionPage.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?inspect=inspection-c');
+ const inspectionFrame=await (await inspectionPage.waitForSelector('iframe[title="EV Pro Ingeniería original"]')).contentFrame();
+ await inspectionFrame.waitForFunction(()=>typeof offlineReady!=='undefined'&&offlineReady&&!!centralAccount,{},{timeout:30000});
+ const scopedViews=await inspectionFrame.evaluate(()=>{const seen=[];for(const [key] of MAIN){nav(key);seen.push(page)}for(const [key] of SUB){openProject(state.projects[0].id,key);seen.push(page)}return {seen,companies:state.companies.map(c=>c.id),projects:state.projects.map(p=>p.id)}});
+ assert.equal(scopedViews.seen.length,22);assert.deepEqual(scopedViews.companies,['inspection-c']);assert.deepEqual(scopedViews.projects,['inspection-p']);
+ await inspectionFrame.evaluate(async()=>{state.projects[0].sites[0].work=70;touch();await manualSaveNow()});
+ assert.equal(await inspectionFrame.evaluate(()=>pendingSave()),true);
+ assert.ok(inspectionCalls.every(([method,p])=>method==='GET'&&p==='/api/studio/v2/engineering/dossiers/inspection-c'));
+ await inspectionPage.close();console.log('PASS B1 original renderer: 22 scoped views, no global manifest and writes rejected');
  // Full business operation views, with isolated read fixtures and no production writes.
  const modules=await context.newPage();let moreState='error',proposalState='success',tariffState='success';const modulePosts=[];
  await modules.route('**/api/**',async route=>{

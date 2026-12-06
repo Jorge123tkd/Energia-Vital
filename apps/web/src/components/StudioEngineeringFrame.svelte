@@ -2,13 +2,14 @@
  import {onMount,onDestroy,type Snippet} from 'svelte';
  import '../lib/studio-visual.css';
  import {apiRequest,ADMIN_TOKEN_KEY} from '../lib/api';
- import {transport} from '../lib/engineering-assets.js';
+ import {transport,unpack} from '../lib/engineering-assets.js';
  import {createCache} from '../lib/engineering-assets.js';
  import {STUDIO_RELEASE} from '../lib/studio-release';
+ import {dossierPath,validateDossier} from '../lib/studio-v2-editor.js';
  import StudioReportOutput from './StudioReportOutput.svelte';
  import StudioQuickDirectory from './StudioQuickDirectory.svelte';
  import {outputRequest,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
- let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean}=$props();
+ let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false,inspection}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean;inspection?:{dossier:string;generation:string}}=$props();
  let directoryOpen=$state(false);
  let frame:HTMLIFrameElement|undefined=$state(),opened=$state(false),busy=$state(false),error=$state(''),workspaceError=$state(''),startupProgress=$state({done:0,total:0}),startupElapsed=$state(0);
  let port:MessagePort|null=null,epoch=0,loads=0,operations=$state(0),firstRead:any=null,connected=false,closePending=$state(false);
@@ -22,6 +23,18 @@
  const route='/api/studio/v1/engineering';
  type EngineeringRequest=(method:string,suffix:string,payload?:unknown)=>Promise<any>;
  const auth=()=>({Authorization:'Bearer '+token});
+ // QA only: explicit single-dossier inspection. The legacy renderer cannot
+ // publish a global snapshot, commercial navigation, or a partial backup as a write.
+ async function scopedRead(current:number,revisionOnly=false){
+  if(!inspection||current!==epoch||account.role!=='admin'||!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Inspección no autorizada'),{status:403});
+  const {dossier,generation}=inspection;
+  const r=validateDossier(await apiRequest(dossierPath(dossier,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,generation);
+  if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
+  if(revisionOnly)return {rev:r.revision};
+  const hydrated=await unpack(r.snapshot,async(hash:string)=>{if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Error('Sesión cambió');return (await apiRequest(route+'/assets/'+hash,{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(120000)})).data},(done:number,total:number)=>{if(current===epoch)startupProgress={done,total}});
+  if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
+  return {rev:r.revision,snapshot:{companies:[hydrated.company],projects:hydrated.projects,library:[],templates:[]}};
+ }
  function close(){
   closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
   section='engineering';commercialProject='';
@@ -65,7 +78,7 @@
   try{
    // Resolve the real manifest and attachments before opening the renderer.
    // Failure is shown in Bonaire, not disguised as damaged local encryption.
-   const result=await transport(requestFor(run,false),{cache:attachmentCache,onProgress:(done:number,total:number)=>{if(run===epoch)startupProgress={done,total}}})('GET');
+   const result=inspection?await scopedRead(run):await transport(requestFor(run,false),{cache:attachmentCache,onProgress:(done:number,total:number)=>{if(run===epoch)startupProgress={done,total}}})('GET');
    if(run!==epoch)return;
    if(!result||!Object.hasOwn(result,'snapshot')||typeof result.rev!=='string')throw Error('Respuesta de ingeniería online inválida');
    firstRead=result;loads=0;connected=false;opened=true;
@@ -96,6 +109,7 @@
    if(data.type==='studio-navigation'){
     if(reportOutput)return;
     if(data.section==='exit'||data.section==='logout'){requestClose(data.section);return}
+    if(inspection&&data.section!=='engineering'){workspaceError='La gestión comercial queda fuera de esta inspección QA.';return}
     if(data.section==='residential'||data.section==='contracts'){if(account.role!=='admin'||typeof data.projectId!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(data.projectId))return;commercialProject=data.projectId;section=data.section;workspaceError='';return}
     if(data.section==='engineering'||Object.hasOwn(names,data.section)){commercialProject='';section=data.section;workspaceError='';if(section!=='engineering')void onBusinessOpen?.(section)}
     return;
@@ -117,6 +131,11 @@
      const result=await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});
      reply({ok:true,result});return;
     }
+    if(inspection){
+     if(data.action==='write')throw Error('Inspección QA de solo lectura: no se guardan modificaciones.');
+     if(data.action==='read'&&firstRead!==null){const result=firstRead;firstRead=null;reply({ok:true,result});return}
+     reply({ok:true,result:await scopedRead(current,data.action==='revision')});return;
+    }
     const request=requestFor(current,true);
     const sync=transport(async(method,suffix,payload)=>{reply({progress:true});return request(method,suffix,payload)},{cache:attachmentCache});
     let result;
@@ -133,6 +152,7 @@
  onDestroy(close);
 </script>
 <div class="ev-workspace" aria-label="EV Pro Studio">
+ {#if inspection}<div class="ev-inspection" role="status"><span>QA · Inspección de un expediente · No guarda cambios · Biblioteca y preferencias globales no cargadas.</span><button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;void open()}}/>
  {:else if opened}
@@ -152,6 +172,7 @@
 </div>
 <style>
  .ev-workspace{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;background:#f1f6f5;color:#18323a;z-index:100}
+  .ev-inspection{position:absolute;top:0;left:0;right:0;z-index:5;background:#fff3d8;border-bottom:1px solid #c9a260;color:#583b0a;padding:7px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px;min-height:40px;flex-wrap:wrap}.ev-inspection button{border:1px solid #a48750;border-radius:6px;padding:4px 8px;background:white}.ev-inspection~iframe{margin-top:64px;height:calc(100% - 64px)}
  .ev-workspace iframe{display:block;width:100%;height:100%;border:0}
  .ev-business{position:absolute;inset:0 0 0 246px;overflow:auto;background:#f1f6f5}
  .ev-business-header{position:sticky;top:0;z-index:2;background:white;border-bottom:1px solid #d9e5e4;min-height:65px;padding:13px 30px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:#62767b}

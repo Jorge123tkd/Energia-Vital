@@ -132,3 +132,7 @@ A2: tres CI PASS. Puente GET historial/retirados; UI de copia técnica de proyec
 
 ## Bloque A5.1 · Recuperación visual y seguridad de interacción
 A3 y A4 CI aprobadas. Historial bloquea edición técnica y operaciones estructurales simultáneas, impide abandonar una restauración pendiente y permite recuperación completa sólo desde última revisión retirada. Chromium añade prueba de expediente retirado, ACK perdido, reintento idéntico y reapertura con contenido técnico conservado mediante fixture. Prueba pendiente; no equivale a E2E con ambas bases reales. A4.2 incorpora auditoría offline de vínculos externos; falta inventario real y revisión visual individual. No producción.
+
+
+## Bloque B1 · Renderer original con ámbito de expediente (inspección QA)
+A5: fallo Chromium por declaración duplicada de recovery; se corrige variable de fixture, sin cambiar prueba. Worker A4.2 aprobado. StudioEngineeringFrame recibe parámetro inspection sólo desde fixture: lee V2 de un expediente, verifica y recupera exclusivamente sus adjuntos, adapta a companies/projects para renderer original; biblioteca/plantillas vacías y preferencias globales no cargadas. Bloquea escrituras y navegación comercial; no es editor V2 completo ni modo de producción. Prueba Chromium recorre 22 vistas y comprueba que edición no efectúa escritura ni lectura global. Adjuntos de expediente se hidratan al abrir, aún no bajo demanda por proyecto. Pendiente CI. B2 debe separar preferencias/biblioteca y conectar escrituras con protección de metadatos. No despliegue.
