@@ -1,6 +1,9 @@
 # Pages only: no API Worker deploy, D1 migration, bucket writes or DNS changes.
-param([switch]$Publicar,[string]$Confirmacion='',[switch]$HabilitarStudio,[switch]$DependenciasYaInstaladas,[switch]$CompiladorTemporal)
+param([switch]$Publicar,[string]$Confirmacion='',[switch]$HabilitarStudio,[switch]$DependenciasYaInstaladas,[switch]$CompiladorTemporal,[switch]$RestaurarStudioActual)
 $ErrorActionPreference='Stop'
+# Restore the existing V1 entry only; V2 certification remains independent.
+if($RestaurarStudioActual -and $HabilitarStudio){throw 'Elige restaurar Studio actual o habilitar una version certificada, no ambos.'}
+$studioVisible=$HabilitarStudio -or $RestaurarStudioActual
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $branch='feat/cloudflare-customer-accounts-hardening'
 $site='https://bnergiv.com'
@@ -46,7 +49,7 @@ function CheckCloudflare {
   throw 'La version actual de Pages requiere D1 35/35. No publicar con esquema anterior o parcial.'
  }
  Write-Host '[OK] Esquema comercial 35/35 compatible con Pages: ningun dato ni migracion modificados.'
- if($HabilitarStudio){
+ if($studioVisible){
   if($total -ne 35 -or $last -ne 35){throw 'Studio requiere el esquema comercial 35/35.'}
   foreach($path in @('/v1/me','/v1/engineering/manifest')){
    $status=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}|%{content_type}' ('https://evpro-sync.bnergiv.com'+$path)
@@ -71,14 +74,20 @@ if($HabilitarStudio){
   MustSucceed 'Registro de certificacion invalido.'
  }
 }
+if($RestaurarStudioActual){
+ # Fail closed if the original production entry is wired to an experimental editor.
+ $entry=Get-Content (Join-Path $root 'apps/web/src/components/StudioEntrance.svelte') -Raw
+ if($entry -match 'StudioV2Editor|StudioV2Catalog|catalogWrites|inspection=' -or $entry -notmatch '<StudioEngineeringFrame '){throw 'La entrada actual no es el editor original V1. No restaurar con este modo.'}
+ Write-Host '[OK] Restauracion limitada a la entrada original V1; certificacion V2 sigue bloqueada.'
+}
 CheckCloudflare
 if(!$Publicar){
  Write-Host '[PLAN] Comprobaciones remotas de solo lectura superadas. Nada desplegado.'
- Write-Host "[PLAN] Solo Pages, sin migrar D1 ni publicar Worker. Habilitar Studio: $HabilitarStudio"
+ Write-Host "[PLAN] Solo Pages, sin migrar D1 ni publicar Worker. Studio visible: $studioVisible; restaurar acceso V1: $RestaurarStudioActual"
  Write-Host '[PENDIENTE] Ejecutar -Publicar con confirmacion explicita para subir Pages.'
  exit 0
 }
-$requiredConfirmation=if($HabilitarStudio){'PUBLICAR_PAGES_STUDIO_PRIVADO'}else{'PUBLICAR_SOLO_PAGES_BONAIRE'}
+$requiredConfirmation=if($HabilitarStudio){'PUBLICAR_PAGES_STUDIO_PRIVADO'}elseif($RestaurarStudioActual){'RESTAURAR_STUDIO_ACTUAL_PAGES'}else{'PUBLICAR_SOLO_PAGES_BONAIRE'}
 if($Confirmacion -cne $requiredConfirmation){
  throw 'Falta confirmacion explicita de Pages exclusivamente. No se publico.'
 }
@@ -100,7 +109,7 @@ try{
  $env:VITE_API_URL='https://energia-vital-api.astrustrus.workers.dev'
  $env:VITE_QA_MODE='false'
  # Explicit UI activation only; existing server-side authorization remains in force.
- $env:VITE_STUDIO_UI_ENABLED=if($HabilitarStudio){'true'}else{'false'}
+ $env:VITE_STUDIO_UI_ENABLED=if($studioVisible){'true'}else{'false'}
  Write-Host "[BUILD] VITE_STUDIO_UI_ENABLED=$env:VITE_STUDIO_UI_ENABLED"
  $previousEsbuild=$env:ESBUILD_BINARY_PATH
  try{
@@ -120,7 +129,7 @@ try{
  }
  & node apps/web/tests/pages-build-output.mjs
  MustSucceed 'Rutas Pages no validas.'
- if($HabilitarStudio){
+ if($studioVisible){
   & node --test apps/web/tests/studio-technical-share.test.mjs
   MustSucceed 'Pruebas de colaboracion no superadas.'
   & node --test apps/web/tests/studio-action-audit.test.mjs
@@ -166,7 +175,7 @@ try{
  if("$adminDeep".Trim() -ne '200'){throw 'Pages publicado pero /admin/citas no responde 200; revisar rollback.'}
  & node scripts/tests/production-public-sharing.cjs
  MustSucceed 'Pages YA se publico, pero la verificacion de publicaciones compartidas fallo. Revisar el diagnostico antes de reintentar.'
- if($HabilitarStudio){
+ if($studioVisible){
   $adminStudio=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' ($site+'/admin/ev-pro-studio')
   MustSucceed 'Fallo comprobacion ruta Studio admin'
   if("$adminStudio".Trim() -ne '200'){throw ('Pages publicado, pero ruta Studio admin no responde 200: '+$adminStudio)}
@@ -179,7 +188,8 @@ try{
   $expected=(Get-FileHash -Algorithm SHA256 (Join-Path $root 'apps/web/dist/studio-engineering/index.html')).Hash
   if((Get-FileHash -Algorithm SHA256 $target).Hash -ne $expected){throw 'Pages publicado, pero HTML Studio no coincide con el build.'}
   Write-Host '[OK] HTML Studio publicado: destino final y SHA256 comprobados.'
-  Write-Host '[OK] SOLO Pages desplegado; Studio UI habilitada. Acceso a expedientes sujeto a autorizacion del Worker. Falta prueba con cuenta real.'
+  if($RestaurarStudioActual){Write-Host '[OK] Acceso original V1 restaurado en Pages. No se activo V2 ni se migraron datos. Comprueba con tu cuenta.'}
+  else{Write-Host '[OK] SOLO Pages desplegado; Studio UI habilitada. Acceso a expedientes sujeto a autorizacion del Worker. Falta prueba con cuenta real.'}
  }else{Write-Host '[OK] SOLO Pages desplegado y revisado: inicio y /admin/citas OK; Worker y D1 sin cambios; Studio UI apagada.'}
 }finally{
  Remove-Item Env:VITE_API_URL -ErrorAction SilentlyContinue

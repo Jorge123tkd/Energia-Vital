@@ -53,3 +53,18 @@ Este procedimiento no reemplaza el despliegue completo de API, las migraciones, 
 
 ## 05/12/2026 · Certificación Studio
 El plan de 24 fases ha sido abordado, pero no constituye autorización productiva. Consultar `docs/STUDIO_RELEASE_GATE.json` y `node scripts/studio-release-gate.mjs`. Si se combina `-Publicar -HabilitarStudio`, el script exige una certificación aprobada con evidencias de los seis controles antes de consultar Cloudflare o compilar. No cambia la instalación activa ni el flujo de mantenimiento sin habilitación Studio. No se ejecutó ningún despliegue. El modo plan sigue siendo de solo lectura.
+
+
+## 06/12/2026 — Restaurar acceso al Studio V1 sin activar V2
+El modo Pages comercial normal oculta el acceso a Studio al compilar con VITE_STUDIO_UI_ENABLED=false. Para usuarios que ya disponían de Studio, se incorpora un modo local explícito de restauración del acceso original V1, separado de la certificación V2. No modifica permisos, no activa flags Worker, no publica API ni migra D1. Comprueba esquema 35/35, Worker Studio protegido, entrada original y pruebas de colaboración, auditoría de acciones y eliminación. El operador debe disponer de respaldo y comprobar que el servicio V1 sigue operativo con su cuenta. La modalidad no es una certificación de escalabilidad o V2.
+
+Desde CMD, rama habitual y árbol limpio:
+
+    git pull --ff-only
+    powershell -NoProfile -File scripts\pages-publicacion-controlada.ps1 -RestaurarStudioActual
+
+Si el plan confirma los controles y se dispone de respaldo actual, publicar únicamente Pages:
+
+    powershell -NoProfile -File scripts\pages-publicacion-controlada.ps1 -RestaurarStudioActual -Publicar -Confirmacion RESTAURAR_STUDIO_ACTUAL_PAGES
+
+Acceso: https://bnergiv.com/admin/ev-pro-studio. El modo -HabilitarStudio conserva su certificación obligatoria. No combinar ambos. No se ejecutó despliegue ni se verificó sesión real desde GitHub.
