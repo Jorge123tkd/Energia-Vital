@@ -495,6 +495,43 @@ try{
  await flow.reload();await flow.getByRole('button',{name:'Registrar copia firmada',exact:true}).waitFor();
  await flow.close();console.log('PASS guided contract flow: sequential steps, review, PDF, WhatsApp/Telegram readiness, inline documented acceptance and reload');
 
+ // Budget editor must center in the real viewport, start a fresh version empty,
+ // preserve prior versions, and import only explicitly checked materials.
+ const quotePage=await context.newPage();quotePage.on('dialog',d=>d.accept());
+ const oldQuote={...qaQuote,items:[{description:'Partida anterior QA',quantity:2,unit_price_usd_cents:1000,line_total_usd_cents:2000}],status:'approved_internal',created_by_email:'qa@example.invalid',created_at:'2026-01-01',updated_at:'2026-01-01',currency:'USD'};
+ let quoteSaved=null;
+ await quotePage.route('**/api/**',async route=>{
+  const req=route.request(),p=new URL(req.url()).pathname;
+  if(p==='/api/quotes/requests/r1'&&req.method()==='GET')return route.fulfill({json:{versions:[oldQuote],decisions_available:true}});
+  if(p==='/api/quotes/requests/r1/versions'&&req.method()==='POST'){quoteSaved=req.postDataJSON();return route.fulfill({status:201,json:{version_no:2}})}
+  if(p==='/api/quotes/tariffs')return route.fulfill({json:{tariffs:[],next:null}});
+  return route.fulfill({status:404,json:{error:'Ruta de prueba no simulada'}});
+ });
+ await quotePage.goto(docUrl+'quote-editor');await quotePage.getByRole('button',{name:'+ Nuevo presupuesto',exact:true}).click();
+ const quoteDialog=quotePage.getByRole('dialog',{name:'Borrador interno de cotización'});
+ await quoteDialog.waitFor();
+ for(const size of [{width:1366,height:768},{width:390,height:844}]){
+  await quotePage.setViewportSize(size);
+  const geometry=await quoteDialog.evaluate(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:innerWidth-r.right,top:r.top,bottom:innerHeight-r.bottom,modal:e.matches(':modal')}});
+  assert.ok(geometry.modal&&Math.abs(geometry.left-geometry.right)<3&&Math.abs(geometry.top-geometry.bottom)<3&&geometry.left>=0&&geometry.top>=0,JSON.stringify(geometry));
+ }
+ await quotePage.setViewportSize({width:1366,height:768});
+ assert.equal(await quoteDialog.getByLabel('Descripción',{exact:true}).count(),0);
+ await quoteDialog.getByRole('button',{name:'Usar partidas de versión anterior',exact:true}).click();
+ assert.equal(await quoteDialog.getByLabel('Descripción',{exact:true}).inputValue(),'Partida anterior QA');
+ await quoteDialog.getByRole('button',{name:'Vaciar partidas',exact:true}).click();
+ await quoteDialog.getByRole('button',{name:/Traer del inventario del proyecto/}).click();
+ assert.ok(await quoteDialog.getByRole('checkbox',{name:/Cantidad pendiente QA/}).isDisabled());
+ await quoteDialog.getByRole('checkbox',{name:/Panel seleccionado QA/}).check();
+ await quoteDialog.getByRole('button',{name:'Añadir 1 seleccionadas',exact:true}).click();
+ assert.equal(await quoteDialog.getByLabel('Descripción',{exact:true}).count(),1);
+ assert.equal(await quoteDialog.getByLabel('Descripción',{exact:true}).inputValue(),'Panel seleccionado QA');
+ assert.equal(await quoteDialog.getByLabel('Cantidad',{exact:true}).inputValue(),'3');
+ assert.equal(await quoteDialog.getByLabel('Precio unitario USD',{exact:true}).inputValue(),'');
+ await quoteDialog.getByLabel('Precio unitario USD',{exact:true}).fill('100');
+ await quoteDialog.getByRole('button',{name:'Guardar borrador del presupuesto',exact:true}).click();
+ await quoteDialog.waitFor({state:'hidden'});assert.equal(quoteSaved.items.length,1);assert.equal(quoteSaved.items[0].unit_price_usd_cents,10000);assert.equal(quoteSaved.expected_latest_id,'q1');
+ await quotePage.close();console.log('PASS budget editor: centered desktop/mobile, fresh empty quote, explicit previous version, selected inventory and manually confirmed sale price');
  // Full StudioEntrance; intercept all requests using fictional accounts.
  const entrancePage=await context.newPage();let identity='worker',catalogState='success',sessionDenied=false,projectAccess=true,sectionAccess=true,saveAccess=true;let entranceCalls=[];
  await entrancePage.route('**/api/**',async route=>{

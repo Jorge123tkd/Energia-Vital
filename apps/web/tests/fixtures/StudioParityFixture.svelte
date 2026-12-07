@@ -1,5 +1,6 @@
 <script lang="ts">
  import ServiceContract from '../../src/components/ServiceContract.svelte';
+ import QuoteManager from '../../src/components/QuoteManager.svelte';
  import ServiceDelivery from '../../src/components/ServiceDelivery.svelte';
  import {commercialQuoteHtml} from '../../src/lib/commercial-quote-print';
  import StudioResidential from '../../src/components/StudioResidential.svelte';
@@ -24,6 +25,7 @@
 {:else if mode}<section class="ev-studio-business min-h-screen p-4 sm:p-5" data-testid="commercial-visual-scope">
 {#if mode==='management'}<StudioManagement {token} {projects} onRefresh={async()=>{}}/>
 {:else if mode==='operations'}<StudioOperations {token} {projects}/>
+{:else if mode==='quote-editor'}<QuoteManager {token} requestId="r1" canReview={true} showContracts={false} projectHasAutomatic={true} projectMaterials={[{id:'m1',site:'Sede QA',description:'Panel seleccionado QA',quantity:3,source:'Sugerencia seleccionada'},{id:'m2',site:'Sede QA',description:'Cable QA',quantity:10,source:'Manual'},{id:'m3',site:'Sede QA',description:'Cantidad pendiente QA',quantity:null,source:'Catálogo técnico'}]}/>
 {:else if mode==='document-contract'}<ServiceContract {token} quoteId="q1" initiallyOpen={true}/>
 {:else if mode==='document-delivery'}<ServiceDelivery {token} quoteId="q1"/>
 {:else if mode==='document-offer'}<button onclick={()=>{const url=URL.createObjectURL(new Blob([commercialQuoteHtml(qaQuote,true)],{type:'text/html'}));const a=document.createElement('a');a.href=url;a.download='offer-qa.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}}>Oferta QA</button>
