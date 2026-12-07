@@ -14,7 +14,7 @@
   const r=await apiRequest('/api/studio/v1/engineering/manifest',{headers:auth()});
   const p=r.snapshot?.projects?.find((x:any)=>x.id===projectId),c=r.snapshot?.companies?.find((x:any)=>x.id===p?.companyId);
   if(!p||!c||c.archived)throw Error('Guarda el proyecto en ingeniería y comprueba que su expediente está activo.');
-  projectMaterials=projectMaterialChoices(p);projectHasAutomatic=p.sites?.some((site:any)=>site.autoMaterials===true)||false;
+  projectMaterials=projectMaterialChoices(p);projectHasAutomatic=p.sites?.some((site:any)=>site.autoMaterials!==false)||false;
   projectName=p.name;directName=(c.name||'').slice(0,120);directPhone=c.phone||'';directLocation=[c.address,c.municipality,c.province].filter(Boolean).join(', ').slice(0,500);directType=({'Residencial':'persona','Empresa estatal':'estatal','Empresa privada':'empresa_privada','MIPYME':'mipyme'} as Record<string,string>)[c.type]||'';verified=true;
   try{link=await apiRequest(projectRoute(),{headers:auth()});}
   catch(e){if((e as Error&{status?:number}).status!==404)throw e;missingLink=true;search=c.phone||c.name||'';return;}
