@@ -2,10 +2,10 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "9994f4dd0a95a18e34e1d75bc3fd77858ff7b61b",
+    "app.js": "5657c8ef4ad6c577860dde9b24add1f883972bfb",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
-    "style.css": "f15af770557a6e96c454473b432bc5e51029d8e1",
+    "style.css": "33ba0fc55e9f7592de1635899f742dd18fc34277",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
     "index.html": "cec7f8097cb0c4e4d4e8a65ab1295a8e3051574f",
@@ -21,6 +21,7 @@
     "visualAuditScope": "Fases 01–20: directorio de consulta sin adjuntos e importación aislada; aprobación integral pendiente.",
     "catalogQaScope": "B2.3c.3: original catalog forms, isolated QA manual persistence; native parity pending",
     "routingScope": "Top-level authenticated URL synchronization for original web renderer; route IDs only",
-    "inventoryScope": "Selected inventory and central approved commercial ZIP entry point"
+    "inventoryScope": "Selected inventory and central approved commercial ZIP entry point",
+    "imageViewerScope": "Private image lightbox shared across gallery, before/after, stage and report selection"
   }
 }

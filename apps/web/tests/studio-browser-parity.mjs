@@ -45,6 +45,27 @@ try{
  const audit=await frame.evaluate(()=>{const result=[],p=state.projects[0];const inspect=()=>{const root=document.getElementById('main');const handlers=[];const unresolved=[];for(const el of root.querySelectorAll('[onclick],[onchange],[oninput],[onsubmit]'))for(const attr of ['onclick','onchange','oninput','onsubmit']){const code=el.getAttribute(attr);if(!code)continue;handlers.push(code);const first=code.match(/^([A-Za-z_$][\w$]*)\s*\(/);if(first&&first[1]!=='void'&&typeof ({$: $,site:site}[first[1]]??globalThis[first[1]])!=='function')unresolved.push(first[1])}return {page,controls:root.querySelectorAll('button,input,select,textarea').length,handlers,unresolved}};for(const [key] of MAIN){nav(key);result.push(inspect())}for(const [key] of SUB){openProject(p.id,key);result.push(inspect())}return result});
  console.log('Engineering audit: '+JSON.stringify(audit.map(({page,controls,unresolved})=>({page,controls,unresolved}))));assert.equal(audit.length,22);assert.deepEqual(audit.flatMap(x=>x.unresolved),[]);for(const row of audit){assert.ok(row.controls>0,row.page);for(const code of row.handlers)new Function('event',code)}
  console.log('PASS 22 engineering views in real Chromium: '+JSON.stringify(audit.map(x=>[x.page,x.controls])));
+ // Real private image viewer: gallery, comparison, staging and report selection.
+ const viewerPng='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r1sAAAAASUVORK5CYII=';
+ await frame.evaluate(data=>{const p=state.projects[0],s=p.sites[0];s.images=[{assetId:'qa-original-viewer',name:'Original QA.png',type:'Original',zone:'Techo QA',caption:'Original',data,publish:false},{assetId:'qa-proposal-viewer',name:'Propuesta QA.png',type:'Propuesta',zone:'Techo QA',caption:'Propuesta',data,publish:false,originalId:'qa-original-viewer'}];openProject(p.id,'visuals')},viewerPng);
+ const trigger=frame.getByRole('button',{name:'Ampliar imagen: Propuesta QA.png',exact:true}).first();
+ await trigger.click();const viewer=frame.locator('#evImageViewer[open]');await viewer.waitFor();
+ await viewer.locator('[data-viewer-fit]:enabled').waitFor();assert.match(await viewer.locator('#evImageViewerMeta').textContent(),/Archivo original/);
+ assert.equal(await viewer.locator('img').getAttribute('src'),viewerPng);
+ await viewer.getByRole('button',{name:'Aumentar zoom'}).click();assert.equal(await viewer.locator('[data-viewer-percent]').textContent(),'150%');
+ await viewer.getByRole('button',{name:'Ajustar',exact:true}).click();assert.equal(await viewer.locator('[data-viewer-percent]').textContent(),'100%');
+ await viewer.getByRole('button',{name:'Cerrar visor'}).click();await viewer.waitFor({state:'detached'});assert.equal(await trigger.evaluate(e=>e===document.activeElement),true);
+ await frame.getByRole('button',{name:'Ampliar imagen: Original QA.png',exact:true}).click();await viewer.waitFor();await page.keyboard.press('Escape');await viewer.waitFor({state:'detached'});
+ await frame.evaluate(()=>sub('originals'));await frame.getByRole('button',{name:'Ampliar imagen: Original QA.png',exact:true}).click();await viewer.waitFor();await viewer.getByRole('button',{name:'Cerrar visor'}).click();
+ await frame.evaluate(()=>{sub('visuals');imageDialog(true)});
+ await frame.locator('#imageFiles').setInputFiles({name:'Nueva QA.png',mimeType:'image/png',buffer:Buffer.from(viewerPng.split(',')[1],'base64')});
+ await frame.getByRole('button',{name:'Ampliar imagen: Nueva QA.png',exact:true}).click();await viewer.waitFor();await viewer.getByRole('button',{name:'Cerrar visor'}).click();assert.ok(await frame.locator('#dialog[open]').isVisible());await frame.locator('#dialog').getByRole('button',{name:'Cancelar',exact:true}).click();
+ await frame.evaluate(()=>sub('export'));const picker=frame.locator('details').filter({hasText:'Fotografías y propuestas'}).last();await picker.locator('summary').click();
+ const pick=frame.locator('.report-pick').filter({hasText:'Propuesta'}).first();const before=await pick.locator('input[type=checkbox]').isChecked();
+ await pick.getByRole('button',{name:'Ampliar imagen: Propuesta QA.png',exact:true}).click();await viewer.waitFor();await viewer.getByRole('button',{name:'Cerrar visor'}).click();assert.equal(await pick.locator('input[type=checkbox]').isChecked(),before);
+ assert.ok(await frame.evaluate(()=>site().images.every(a=>!a.publish)));
+ await frame.evaluate(()=>{site().images=[];pendingImages=[];render()});
+ console.log('PASS shared image viewer: proposal, original, comparison, staging, report permission unchanged, original bytes, zoom and Escape');
  // Evidence only: screenshots do not constitute visual approval.
  if(process.env.EV_VISUAL_EVIDENCE){
   const dir=process.env.EV_VISUAL_EVIDENCE;await mkdir(dir,{recursive:true});
