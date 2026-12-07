@@ -444,10 +444,10 @@ try{
  // review, PDF, visible messaging before PDF and acceptance without leaving.
  const flow=await context.newPage();flow.on('dialog',d=>d.accept());
  const simple={id:'simplificado-v1',title:'Contrato de suministro e instalación',digest:'qa-model-digest',sections:[{number:1,title:'Objeto',paragraphs:['Texto contractual QA']}],annexes:['Acta QA']};
- let draft=null,approved=null,decision=null,flowPdfCalls=0;
+ let draft=null,approved=null,decision=null,flowPdfCalls=0,flowReads=0;
  await flow.route('**/api/**',async route=>{
   const req=route.request(),path=new URL(req.url()).pathname,method=req.method(),reply=(json,status=200)=>route.fulfill({json,status});
-  if(path==='/api/quotes/contracts/q1'&&method==='GET')return reply({quote:{...qaQuote,customer_type:'persona',customer_decision:decision},draft,approved,today:'2026-01-01',model_catalog:{allowed:[simple.id],models:[simple]}});
+  if(path==='/api/quotes/contracts/q1'&&method==='GET'){flowReads++;return reply({quote:{...qaQuote,customer_type:'persona',customer_decision:decision},draft,approved,today:'2026-01-01',model_catalog:{allowed:[simple.id],models:[simple]}})}
   if(path==='/api/quotes/contracts/q1'&&method==='POST'){const b=req.postDataJSON();assert.equal(b.template_id,simple.id);assert.equal(b.template_sha256,simple.digest);draft={reference:b.reference,revision:1,edit_token:'qa-edit',created_at:'2026-01-01',terms:b};return reply({draft},201)}
   if(path==='/api/quotes/contracts/q1/approve'){assert.equal(req.postDataJSON().reviewed,true);approved={revision:1};return reply({approved},201)}
   if(path==='/api/admin-customers/requests')return reply({requests:[]});
@@ -474,11 +474,20 @@ try{
  await flow.getByRole('button',{name:'Aprobar para firma',exact:true}).click();
  const wa=flow.getByRole('button',{name:'Guardar PDF y abrir WhatsApp',exact:true});
  await wa.waitFor();assert.ok(await wa.isDisabled());
- await flow.getByLabel('Teléfono del cliente (código de país)',{exact:true}).fill('+5355551234');
+ const readsBeforePhone=flowReads;
+ const phone=flow.getByLabel('Teléfono del cliente (código de país)',{exact:true});
+ await phone.fill('+5355551234');
  await flow.getByRole('button',{name:'Generar contrato PDF',exact:true}).click();
  await flow.getByLabel('Revisé este PDF aprobado',{exact:false}).check();assert.equal(flowPdfCalls,1);
  await flow.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Guardar PDF y abrir WhatsApp'&&!b.disabled),{},{timeout:10000}).catch(async e=>{throw Error('WhatsApp no habilitado: '+JSON.stringify(await flow.evaluate(()=>({phone:document.querySelector('input[type=tel]')?.value,checks:Array.from(document.querySelectorAll('input[type=checkbox]')).map(x=>({checked:x.checked,label:x.parentElement?.textContent?.trim()})),status:Array.from(document.querySelectorAll('[role=status],[role=alert]')).map(x=>x.textContent)}))),{cause:e})});
  assert.ok(await wa.isEnabled());assert.ok(await flow.getByRole('button',{name:'Guardar PDF y abrir Telegram',exact:true}).isEnabled());
+ assert.equal(await phone.inputValue(),'+5355551234');assert.equal(flowReads,readsBeforePhone,'Editing recipient and generating PDF must not reload contract');
+ // Exercise both real click handlers without contacting third-party services.
+ await flow.evaluate(()=>{window.__qaChatUrls=[];window.open=(url)=>{window.__qaChatUrls.push(String(url));return null}});
+ for(const [button,url] of [[wa,'https://wa.me/5355551234'],[flow.getByRole('button',{name:'Guardar PDF y abrir Telegram',exact:true}),'https://t.me/+5355551234']]){
+  const downloaded=flow.waitForEvent('download');await button.click();assert.match((await downloaded).suggestedFilename(),/\.pdf$/);
+  assert.equal(await flow.evaluate(()=>window.__qaChatUrls.at(-1)),url);
+ }
  const downloaded=flow.waitForEvent('download');await flow.getByRole('button',{name:'Guardar PDF',exact:true}).click();assert.match((await downloaded).suggestedFilename(),/\.pdf$/);
  await flow.getByLabel('Evidencia de aceptación real',{exact:false}).fill('Mensaje real documentado de prueba QA');
  await flow.getByRole('button',{name:'Registrar aceptación documentada',exact:true}).click();

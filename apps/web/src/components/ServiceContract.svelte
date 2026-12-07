@@ -1,4 +1,5 @@
 <script lang="ts">
+ import {untrack} from 'svelte';
  import {STUDIO_DOCUMENT_BRAND,STUDIO_DOCUMENT_CSS} from '../lib/studio-document-style';
  import {apiRequest,desktopStudioBridge} from '../lib/api';
  import ServiceExecution from './ServiceExecution.svelte';
@@ -51,7 +52,7 @@
  let contactPhone=$state(''),contactSource=$state(''),deliveryPdf=$state.raw<File|null>(null),deliveryRevision=$state(''),deliveryChecked=$state(false),deliveryBusy=$state(false),deliveryMessage=$state(''),deliveryError=$state('');
  let contactRun=0;
  const currentDeliveryKey=()=>data?.draft&&data?.approved&&data.draft.revision===data.approved.revision?quoteId+':'+data.draft.revision+':'+data.draft.edit_token:'';
- function resetDelivery(){contactRun++;deliveryPdf=null;deliveryRevision='';deliveryChecked=false;deliveryMessage='';deliveryError='';contactPhone=internationalPhone(customerPhone)?'+'+internationalPhone(customerPhone):'';contactSource=contactPhone?'Teléfono del expediente (verifica el destinatario)':'';}
+ function resetDelivery(){contactRun++;deliveryPdf=null;deliveryRevision='';deliveryChecked=false;deliveryMessage='';deliveryError='';const normalized=internationalPhone(customerPhone);contactPhone=normalized?'+'+normalized:'';contactSource=normalized?'Teléfono del expediente (verifica el destinatario)':'';}
  async function loadDeliveryPhone(){
   const run=++contactRun,requestId=data?.quote?.request_id;
   if(historyOnly||!requestId||desktopStudioBridge())return;
@@ -90,7 +91,10 @@
  let completed=$derived([reference,terms.subject,terms.document_date,...fields.map(([k])=>terms[k])].filter(v=>typeof v==='string'&&v.trim().length>=3).length);
  const requiredCount=13;
  let contractStatus=$derived(data?.signed?'Firmado':data?.issued?'Entregado al cliente':data?.approved?'Aprobado para firma':data?.draft?'Borrador guardado':'Sin guardar');
- $effect(()=>{if(initiallyOpen){opened=true;void load()}});
+ // The initial fetch follows the authenticated quote identity, not the form.
+ // Reading reactive inputs inside load/resetDelivery would subscribe this
+ // effect to edits, then reload and discard the user's telephone or PDF.
+ $effect(()=>{if(initiallyOpen&&quoteId&&token){opened=true;untrack(()=>{void load()})}});
  $effect(()=>{if(data&&onStateChange)onStateChange({quoteId,draft:!!data.draft,approved:!!data.approved,signed:!!data.signed,issued:!!data.issued})});
  const base=()=>'/api/quotes/contracts/'+encodeURIComponent(quoteId);
  const call=(suffix='',body?:unknown)=>apiRequest(base()+suffix+(suffix===''&&body===undefined?'?contract_models=1':''),{headers:{Authorization:'Bearer '+token},...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})});
