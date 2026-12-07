@@ -477,6 +477,7 @@ try{
  await flow.getByLabel('Teléfono del cliente (código de país)',{exact:true}).fill('+5355551234');
  await flow.getByRole('button',{name:'Generar contrato PDF',exact:true}).click();
  await flow.getByLabel('Revisé este PDF aprobado',{exact:false}).check();assert.equal(flowPdfCalls,1);
+ await flow.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Guardar PDF y abrir WhatsApp'&&!b.disabled),{},{timeout:10000}).catch(async e=>{throw Error('WhatsApp no habilitado: '+JSON.stringify(await flow.evaluate(()=>({phone:document.querySelector('input[type=tel]')?.value,checks:Array.from(document.querySelectorAll('input[type=checkbox]')).map(x=>({checked:x.checked,label:x.parentElement?.textContent?.trim()})),status:Array.from(document.querySelectorAll('[role=status],[role=alert]')).map(x=>x.textContent)}))),{cause:e})});
  assert.ok(await wa.isEnabled());assert.ok(await flow.getByRole('button',{name:'Guardar PDF y abrir Telegram',exact:true}).isEnabled());
  const downloaded=flow.waitForEvent('download');await flow.getByRole('button',{name:'Guardar PDF',exact:true}).click();assert.match((await downloaded).suggestedFilename(),/\.pdf$/);
  await flow.getByLabel('Evidencia de aceptación real',{exact:false}).fill('Mensaje real documentado de prueba QA');
