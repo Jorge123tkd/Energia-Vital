@@ -51,6 +51,8 @@ try{
  const trigger=frame.getByRole('button',{name:'Ampliar imagen: Propuesta QA.png',exact:true}).first();
  await trigger.click();const viewer=frame.locator('#evImageViewer[open]');await viewer.waitFor();
  await viewer.locator('[data-viewer-fit]:enabled').waitFor();assert.match(await viewer.locator('#evImageViewerMeta').textContent(),/Archivo original/);
+ assert.equal(await frame.evaluate(()=>canRefreshManaged()),false);
+ const viewerViewport=page.viewportSize();await page.setViewportSize({width:390,height:844});const mobileViewer=await viewer.evaluate(e=>{const r=e.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,w:innerWidth,h:innerHeight}});assert.ok(mobileViewer.left>=0&&mobileViewer.top>=0&&mobileViewer.right<=mobileViewer.w&&mobileViewer.bottom<=mobileViewer.h,JSON.stringify(mobileViewer));await page.setViewportSize(viewerViewport);
  assert.equal(await viewer.locator('img').getAttribute('src'),viewerPng);
  await viewer.getByRole('button',{name:'Aumentar zoom'}).click();assert.equal(await viewer.locator('[data-viewer-percent]').textContent(),'150%');
  await viewer.getByRole('button',{name:'Ajustar',exact:true}).click();assert.equal(await viewer.locator('[data-viewer-percent]').textContent(),'100%');
