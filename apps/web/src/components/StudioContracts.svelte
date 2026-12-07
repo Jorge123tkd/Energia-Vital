@@ -1,17 +1,20 @@
 <script lang="ts">
  import {apiRequest} from '../lib/api';
+ import {projectMaterialChoices,type ProjectMaterialChoice} from '../lib/quote-materials.js';
  import ServiceContract from './ServiceContract.svelte';
  import QuoteManager from './QuoteManager.svelte';
  let {token,projectId}:{token:string;projectId:string}=$props();
  type Entry={id:string;title:string;customer_name?:string;customer_type?:string;location?:string;status:string};
  let link=$state<any>(null),versions=$state<any[]>([]),busy=$state(false),error=$state(''),selected=$state(''),showQuotes=$state(false),projectName=$state(''),verified=$state(false),missingLink=$state(false),search=$state(''),rows=$state<Entry[]>([]),page=$state(1),total=$state(0);
+ let projectMaterials=$state<ProjectMaterialChoice[]>([]),projectHasAutomatic=$state(false);
  let directName=$state(''),directPhone=$state(''),directLocation=$state(''),directType=$state(''),showExisting=$state(false);
  const auth=()=>({Authorization:'Bearer '+token});
  const projectRoute=()=>'/api/quotes/contracts/project/'+encodeURIComponent(projectId);
- async function load(){busy=true;error='';link=null;versions=[];selected='';verified=false;missingLink=false;try{
+ async function load(){busy=true;error='';link=null;versions=[];selected='';verified=false;missingLink=false;projectMaterials=[];projectHasAutomatic=false;try{
   const r=await apiRequest('/api/studio/v1/engineering/manifest',{headers:auth()});
   const p=r.snapshot?.projects?.find((x:any)=>x.id===projectId),c=r.snapshot?.companies?.find((x:any)=>x.id===p?.companyId);
   if(!p||!c||c.archived)throw Error('Guarda el proyecto en ingeniería y comprueba que su expediente está activo.');
+  projectMaterials=projectMaterialChoices(p);projectHasAutomatic=p.sites?.some((site:any)=>site.autoMaterials===true)||false;
   projectName=p.name;directName=(c.name||'').slice(0,120);directPhone=c.phone||'';directLocation=[c.address,c.municipality,c.province].filter(Boolean).join(', ').slice(0,500);directType=({'Residencial':'persona','Empresa estatal':'estatal','Empresa privada':'empresa_privada','MIPYME':'mipyme'} as Record<string,string>)[c.type]||'';verified=true;
   try{link=await apiRequest(projectRoute(),{headers:auth()});}
   catch(e){if((e as Error&{status?:number}).status!==404)throw e;missingLink=true;search=c.phone||c.name||'';return;}
@@ -110,5 +113,5 @@
   </section>
  {/if}
  {#if selected&&!showQuotes}{#key selected}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} customerPhone={directPhone} projectTitle={projectName} projectCustomerType={directType} onStateChange={value=>contractState=value}/>{/key}{/if}
- {#if showQuotes&&link}{#key link.request_id}<div class="flex justify-between items-center gap-2 flex-wrap"><h3 class="font-extrabold text-lg">Paso 2 · Preparar presupuesto</h3><button type="button" class="border border-teal-200 rounded-xl bg-white text-teal-800 font-semibold px-4 py-2 text-sm" disabled={busy} onclick={async()=>{await load();showQuotes=false}}>← Volver al contrato</button></div><QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length||versions[0]?.status==='draft'} showContracts={false} manageContractHistory={true} onUseContract={useContract}/>{/key}{/if}
+ {#if showQuotes&&link}{#key link.request_id}<div class="flex justify-between items-center gap-2 flex-wrap"><h3 class="font-extrabold text-lg">Paso 2 · Preparar presupuesto</h3><button type="button" class="border border-teal-200 rounded-xl bg-white text-teal-800 font-semibold px-4 py-2 text-sm" disabled={busy} onclick={async()=>{await load();showQuotes=false}}>← Volver al contrato</button></div><QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length||versions[0]?.status==='draft'} projectMaterials={projectMaterials} projectHasAutomatic={projectHasAutomatic} showContracts={false} manageContractHistory={true} onUseContract={useContract}/>{/key}{/if}
 </section>

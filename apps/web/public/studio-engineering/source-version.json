@@ -2,7 +2,7 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "26a86e1d879e5c90548e9f5c502bd2c0ada7f43c",
+    "app.js": "2b60b20b08819db4148dc5c5ff9bee75a11baa45",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "f15af770557a6e96c454473b432bc5e51029d8e1",
@@ -20,6 +20,7 @@
     "visualAuditCommit": "16922db59fdf8a86c7fa455cf26d20c6511d30db",
     "visualAuditScope": "Fases 01–20: directorio de consulta sin adjuntos e importación aislada; aprobación integral pendiente.",
     "catalogQaScope": "B2.3c.3: original catalog forms, isolated QA manual persistence; native parity pending",
-    "routingScope": "Top-level authenticated URL synchronization for original web renderer; route IDs only"
+    "routingScope": "Top-level authenticated URL synchronization for original web renderer; route IDs only",
+    "inventoryScope": "Opt-in automatic recommendations and explicitly selected material snapshots, quote import from saved project"
   }
 }

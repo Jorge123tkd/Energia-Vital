@@ -3,6 +3,7 @@
   import { api,apiRequest,desktopStudioBridge } from '../lib/api';
   import {printCommercialQuote,downloadCommercialQuoteHtml,commercialQuoteHtml} from '../lib/commercial-quote-print';
   import ServiceContract from './ServiceContract.svelte';
+  import {selectedQuoteMaterials,type ProjectMaterialChoice} from '../lib/quote-materials.js';
 
   type Item={description:string;quantity:number;unit_price_usd_cents:number;
     line_total_usd_cents:number};
@@ -13,8 +14,8 @@
     stock_notes:string|null;tax_notes:string|null;freight_notes:string|null;
     internal_notes:string|null;status:string;created_by_email:string;
     issued_at?:string|null;reviewed_by_email?:string|null;review_reason?:string|null;created_at:string;updated_at:string};
-  type ItemEdit={key:number;description:string;quantity:number;price_usd:number};
-  let {token,requestId,canReview=false,residentialProposal=null,startEditor=false,showContracts=true,manageContractHistory=false,onUseContract}:{token:string;requestId:string;canReview?:boolean;startEditor?:boolean;showContracts?:boolean;manageContractHistory?:boolean;onUseContract?: (id:string)=>Promise<void>|void;residentialProposal?:{revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];stockNotes:string;planningNotes:string;canImport:boolean}|null}=$props();
+  type ItemEdit={key:number;description:string;quantity:number;price_usd:number|undefined};
+  let {token,requestId,canReview=false,residentialProposal=null,startEditor=false,showContracts=true,manageContractHistory=false,onUseContract,projectMaterials=[],projectHasAutomatic=false}:{token:string;requestId:string;canReview?:boolean;startEditor?:boolean;showContracts?:boolean;manageContractHistory?:boolean;projectMaterials?:ProjectMaterialChoice[];projectHasAutomatic?:boolean;onUseContract?: (id:string)=>Promise<void>|void;residentialProposal?:{revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];stockNotes:string;planningNotes:string;canImport:boolean}|null}=$props();
   let versions:Version[]=$state([]),loading=$state(false),busy=$state(false),
     editorOpen=$state(false),error=$state(''),success=$state(''),truncated=$state(false);
   let title=$state(''),items:ItemEdit[]=$state([]),validUntil=$state('');
@@ -49,11 +50,19 @@
   const amount=(c:number)=>new Intl.NumberFormat('es-CU',{
     minimumFractionDigits:2,maximumFractionDigits:2
   }).format(c/100)+' USD';
-  const cents=(usd:number)=>Math.round(Number(usd)*100);
+  const cents=(usd:number|undefined)=>Math.round(Number(usd)*100);
   const estimated=$derived(items.reduce((s,i)=>s+
     Math.round(Math.round(Number(i.quantity)*1000)*cents(i.price_usd)/1000),0)
     +cents(taxesUsd)+cents(freightUsd)-cents(discountUsd));
-  function line():ItemEdit{return {key:++nextKey,description:'',quantity:1,price_usd:0};}
+  function line():ItemEdit{return {key:++nextKey,description:'',quantity:1,price_usd:undefined};}
+  let materialSelection=$state<string[]>([]),materialFilter=$state(''),materialOpen=$state(false);
+  let visibleMaterials=$derived(projectMaterials.filter(m=>(m.description+' '+m.site+' '+m.source).toLowerCase().includes(materialFilter.trim().toLowerCase())));
+  function toggleMaterial(id:string,checked:boolean){materialSelection=checked?[...new Set([...materialSelection,id])]:materialSelection.filter(x=>x!==id)}
+  function importProjectMaterials(){if(busy)return;try{const existing=items.filter(i=>i.description.trim()||i.price_usd!==undefined);const rows=selectedQuoteMaterials(projectMaterials,materialSelection,60-existing.length);items=[...existing,...rows.map(r=>({...r,key:++nextKey,price_usd:undefined}))];materialSelection=[];materialOpen=false;error='';success='Partidas seleccionadas incorporadas. Introduce el precio de venta de cada una.'}catch(e){error=(e as Error).message}}
+  function emptyItems(){if(items.some(i=>i.description.trim())&&!window.confirm('¿Vaciar las partidas del formulario? El presupuesto guardado no cambia hasta guardar.'))return;items=[];materialSelection=[];}
+  function copyPreviousItems(){const previous=versions.find(v=>v.id!==editingDraft?.id);if(!previous)return;if(!window.confirm('¿Sustituir las partidas del formulario por las de la versión '+previous.version_no+'? Revisa cantidades y precios.'))return;items=previous.items.map(i=>({key:++nextKey,description:i.description,quantity:i.quantity,price_usd:i.unit_price_usd_cents/100}));}
+  function openQuoteDialog(node:HTMLDialogElement){node.showModal();return {destroy(){if(node.open)node.close()}}}
+  function closeQuoteEditor(){if(!busy&&window.confirm('¿Cerrar el editor? Las modificaciones no guardadas se perderán.'))editorOpen=false;}
   async function reload(){
     loading=true;error='';
     try{
@@ -66,13 +75,13 @@
     if(versions[0]?.status==='in_review')return;
     const latest=versions[0];
     if(source&&latest?.status==='draft'&&latest.id!==source.id&&!window.confirm('¿Copiar los datos de la versión '+source.version_no+' al borrador actual? Los cambios solo se aplicarán al guardar.'))return;
-    const last=source||latest;
+    const last=source||(latest?.status==='draft'?latest:undefined);
     expectedLatest=latest?.id||null;editingDraft=latest?.status==='draft'?{id:latest.id,updated_at:latest.updated_at,version_no:latest.version_no}:null;
     title=last?.title||'Propuesta comercial';
     items=last?.items?.length?last.items.map(i=>({
       key:++nextKey,description:i.description,quantity:i.quantity,
       price_usd:i.unit_price_usd_cents/100
-    })):[line()];
+    })):[];materialSelection=[];materialFilter='';materialOpen=false;
     taxesUsd=(last?.taxes_cents||0)/100;
     freightUsd=(last?.freight_cents||0)/100;
     discountUsd=(last?.discount_cents||0)/100;
@@ -97,6 +106,8 @@
   async function saveDraft(e:SubmitEvent){
     e.preventDefault();
     if(busy)return;
+    if(!items.length){error='Añade al menos una partida antes de guardar.';return}
+    if(items.some(i=>i.price_usd===undefined||!Number.isFinite(i.price_usd))){error='Indica el precio de venta de cada partida. Usa cero solo si corresponde.';return}
     busy=true;error='';success='';
     try{
       const body={
@@ -188,7 +199,7 @@
     const approved=v.status==='approved_internal',native=desktopStudioBridge();
     try{if(native){const name='Bonaire-propuesta-'+v.id.replace(/[^A-Za-z0-9_-]/g,'')+'-R'+v.version_no,html=commercialQuoteHtml(v,approved);if(kind==='print'){if(!native.preview)throw Error('Actualiza Studio para abrir vista previa.');await native.preview(html,{name,approved,intent:'preview'})}else{if(!native.saveFile)throw Error('Actualiza Studio para guardar archivos.');await native.saveFile(name+'.html',new TextEncoder().encode(html))}}else if(kind==='print')printCommercialQuote(v,approved);else downloadCommercialQuoteHtml(v,approved)}catch(e){error=(e as Error).message}
   }
-  onMount(()=>{void (async()=>{await reload();if(startEditor&&!error&&!versions.length)begin()})();});
+  onMount(()=>{void (async()=>{await reload();if(startEditor&&!error&&(!versions.length||versions[0]?.status==='draft'))begin()})();});
 </script>
 
 <section class="rounded-2xl border border-slate-200 bg-white p-4 space-y-4" aria-label="Cotizaciones privadas">
@@ -202,7 +213,7 @@
         class="text-xs font-bold rounded-lg border border-slate-300 px-3 py-2">Actualizar</button>
       <button type="button" onclick={()=>begin()} disabled={busy||loading||versions[0]?.status==='in_review'}
         class="text-xs font-bold rounded-lg bg-teal-700 text-white px-3 py-2">
-        {versions[0]?.status==='draft'?'Editar presupuesto':versions.length?'+ Crear copia editable':'+ Primer borrador'}
+        {versions[0]?.status==='draft'?'Editar presupuesto':versions.length?'+ Nuevo presupuesto':'+ Primer borrador'}
       </button>
     </div>
   </div>
@@ -292,15 +303,15 @@
 </section>
 
 {#if editorOpen}
-  <div class="fixed inset-0 z-[255] bg-slate-950/80 flex justify-center items-center p-2 sm:p-4">
-    <dialog open aria-label="Borrador interno de cotización"
-      class="m-0 w-full max-w-5xl max-h-[94dvh] overflow-y-auto rounded-2xl bg-white p-4 sm:p-6 space-y-4">
+  <dialog use:openQuoteDialog oncancel={e=>{e.preventDefault();closeQuoteEditor()}} aria-label="Borrador interno de cotización"
+      class="quote-editor rounded-2xl bg-white text-slate-900 shadow-2xl">
+      <div class="p-4 sm:p-6 space-y-4">
       <div class="flex flex-wrap justify-between gap-3 items-start">
         <div>
           <h3 class="font-extrabold text-lg">{editingDraft?'Editar borrador '+editingDraft.version_no:'Nueva versión '+(versions.length?versions[0].version_no+1:1)}</h3>
           <p class="text-xs text-slate-600">{editingDraft?'Los cambios se guardarán en este mismo borrador.':'Las versiones aprobadas se conservan.'}</p>
         </div>
-        <button type="button" onclick={()=>editorOpen=false} disabled={busy} aria-label="Cerrar" class="rounded-lg bg-slate-100 p-2">✕</button>
+        <button type="button" onclick={closeQuoteEditor} disabled={busy} aria-label="Cerrar" class="rounded-lg bg-slate-100 p-2">✕</button>
       </div>
       {#if error}<p role="alert" class="rounded-lg bg-red-50 p-3 text-red-800 text-sm">{error}</p>{/if}
       <form onsubmit={saveDraft} class="space-y-4">
@@ -310,6 +321,8 @@
         </label>
         <fieldset class="border border-slate-200 rounded-xl p-3 space-y-2">
           <legend class="font-bold text-sm px-1">Partidas y precios unitarios en USD</legend>
+          <div class="rounded-xl bg-teal-50 border border-teal-200 p-3 space-y-2"><p class="text-sm font-bold">Elige las partidas que realmente necesitas</p><p class="text-xs text-slate-600">Los presupuestos nuevos empiezan vacíos. No se cargan materiales ni precios privados automáticamente.</p><div class="flex flex-wrap gap-2"><button type="button" disabled={busy||items.length>=60} onclick={()=>items=[...items,line()]} class="rounded-lg bg-teal-800 text-white px-3 py-2 font-semibold text-sm">+ Añadir manualmente</button>{#if projectMaterials.length||projectHasAutomatic}<button type="button" disabled={busy} onclick={()=>materialOpen=!materialOpen} class="border rounded-lg bg-white px-3 py-2 font-semibold text-sm">{materialOpen?'Ocultar inventario':'Traer del inventario del proyecto'} ({projectMaterials.length})</button>{/if}{#if versions.some(v=>v.id!==editingDraft?.id)}<button type="button" disabled={busy} onclick={copyPreviousItems} class="border rounded-lg bg-white px-3 py-2 text-sm">Usar partidas de versión anterior</button>{/if}{#if items.length}<button type="button" disabled={busy} onclick={emptyItems} class="border border-red-200 rounded-lg bg-white px-3 py-2 text-red-800 text-sm">Vaciar partidas</button>{/if}</div></div>
+          {#if materialOpen}<section class="rounded-xl border p-3 space-y-2"><h4 class="font-bold text-sm">Seleccionar materiales guardados</h4>{#if projectHasAutomatic}<p class="text-xs text-amber-900">Las sugerencias automáticas no seleccionadas no se importan. Fija las que necesites en el inventario técnico y guarda el proyecto.</p>{/if}<input aria-label="Buscar materiales del proyecto" bind:value={materialFilter} placeholder="Material o instalación" class="w-full border rounded-lg p-2"/><div class="max-h-64 overflow-y-auto divide-y">{#each visibleMaterials as m (m.id)}<label class="flex gap-3 items-start p-2 text-sm"><input type="checkbox" disabled={m.quantity===null} checked={materialSelection.includes(m.id)} onchange={e=>toggleMaterial(m.id,e.currentTarget.checked)}/><span class="min-w-0 break-words"><strong>{m.description}</strong><br/><small>{m.site} · {m.source} · Cantidad: {m.quantity??'Pendiente en inventario'}</small></span></label>{:else}<p class="p-2 text-sm text-slate-500">No hay partidas guardadas que coincidan.</p>{/each}</div><button type="button" disabled={busy||!materialSelection.length} onclick={importProjectMaterials} class="rounded-lg bg-teal-800 text-white px-3 py-2 text-sm font-bold">Añadir {materialSelection.length} seleccionadas</button><p class="text-xs">Introduce el precio de venta después de añadir. No se importan costos privados.</p></section>{/if}
           {#if residentialProposal?.canImport}<button type="button" disabled={busy} onclick={importResidential} class="rounded-lg bg-teal-800 text-white px-3 py-2">Traer levantamiento residencial guardado · R{residentialProposal.revision}</button>{/if}
           <div class="rounded-lg bg-slate-50 p-3 space-y-2">
             <p class="text-xs font-semibold">Añadir desde catálogo central</p>
@@ -320,6 +333,7 @@
             {#if tariffError}<p class="text-xs text-amber-800">{tariffError} · Puedes seguir introduciendo partidas manuales.</p>{/if}
             <p class="text-xs text-slate-500">Se copia el precio a este borrador; no cambia cotizaciones anteriores.</p>
           </div>
+          {#if !items.length}<p class="rounded-lg border border-dashed p-4 text-sm text-slate-600">Presupuesto vacío. Añade una partida manual, del catálogo o del inventario.</p>{/if}
           {#each items as i (i.key)}
             <div class="grid grid-cols-1 sm:grid-cols-[1fr_85px_115px_auto] gap-2 items-end">
               <label class="block text-xs font-semibold">Descripción
@@ -334,7 +348,7 @@
                 <input type="number" min="0" max="999999999" step="0.01" bind:value={i.price_usd} required
                   class="block w-full mt-1 border rounded-lg p-2"/>
               </label>
-              <button type="button" disabled={items.length===1||busy}
+              <button type="button" disabled={busy}
                 onclick={()=>items=items.filter(x=>x.key!==i.key)}
                 aria-label="Quitar partida" class="rounded-lg border border-red-200 text-red-800 p-2">Quitar</button>
             </div>
@@ -381,11 +395,15 @@
           </label>
         </div>
         <p class="text-xs text-slate-500">Se permite guardar un borrador incompleto. Para enviarlo a revisión se exige vigencia, entrega, garantía, pago, stock, impuestos, transporte y un total mayor que cero.</p>
-        <button type="submit" disabled={busy||!Number.isFinite(estimated)||estimated<0}
+        <button type="submit" disabled={busy||!items.length||!Number.isFinite(estimated)||estimated<0}
           class="w-full rounded-xl bg-teal-700 text-white font-bold p-3 disabled:opacity-50">
           {busy?'Guardando…':'Guardar borrador del presupuesto'}
         </button>
       </form>
+      </div>
     </dialog>
-  </div>
 {/if}
+<style>
+ .quote-editor{position:fixed;inset:0;margin:auto;width:min(1100px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;border:1px solid #cbd5e1;padding:0;}
+ .quote-editor::backdrop{background:rgba(15,23,42,.72)}
+</style>
