@@ -498,16 +498,20 @@ try{
  // Budget editor must center in the real viewport, start a fresh version empty,
  // preserve prior versions, and import only explicitly checked materials.
  const quotePage=await context.newPage();quotePage.on('dialog',d=>d.accept());
- const oldQuote={...qaQuote,items:[{description:'Partida anterior QA',quantity:2,unit_price_usd_cents:1000,line_total_usd_cents:2000}],status:'approved_internal',created_by_email:'qa@example.invalid',created_at:'2026-01-01',updated_at:'2026-01-01',currency:'USD'};
+ const oldQuote={...qaQuote,items:[{description:'Partida anterior QA',quantity:2,unit_price_usd_cents:1000,line_total_usd_cents:2000}],status:'approved_internal',created_by_email:'qa@example.invalid',created_at:'2026-01-01',updated_at:'2026-01-01',currency:'USD',valid_until:'2026-12-31',internal_notes:'PRIVATE-ZIP-QA'};
  let quoteSaved=null;
  await quotePage.route('**/api/**',async route=>{
   const req=route.request(),p=new URL(req.url()).pathname;
   if(p==='/api/quotes/requests/r1'&&req.method()==='GET')return route.fulfill({json:{versions:[oldQuote],decisions_available:true}});
   if(p==='/api/quotes/requests/r1/versions'&&req.method()==='POST'){quoteSaved=req.postDataJSON();return route.fulfill({status:201,json:{version_no:2}})}
+  if(p==='/api/quotes/contracts/q1')return route.fulfill({json:{today:'2026-01-01',quote:{...oldQuote,customer_decision:null}}});
   if(p==='/api/quotes/tariffs')return route.fulfill({json:{tariffs:[],next:null}});
   return route.fulfill({status:404,json:{error:'Ruta de prueba no simulada'}});
  });
- await quotePage.goto(docUrl+'quote-editor');await quotePage.getByRole('button',{name:'+ Nuevo presupuesto',exact:true}).click();
+ await quotePage.goto(docUrl+'quote-editor');
+ const zipDownload=quotePage.waitForEvent('download');await quotePage.getByRole('button',{name:'Descargar ZIP comercial aprobado',exact:true}).click();
+ const approvedZip=await zipDownload;assert.match(approvedZip.suggestedFilename(),/\.zip$/);const zipBytes=await readFile(await approvedZip.path());assert.equal(zipBytes.readUInt32LE(0),0x04034b50);assert.ok(zipBytes.includes(Buffer.from('presupuesto.html')));assert.ok(zipBytes.includes(Buffer.from('Partida anterior QA')));assert.ok(!zipBytes.includes(Buffer.from('PRIVATE-ZIP-QA')));
+ await quotePage.getByRole('button',{name:'+ Nuevo presupuesto',exact:true}).click();
  const quoteDialog=quotePage.getByRole('dialog',{name:'Borrador interno de cotización'});
  await quoteDialog.waitFor();
  for(const size of [{width:1366,height:768},{width:390,height:844}]){

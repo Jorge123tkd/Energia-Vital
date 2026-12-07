@@ -1,5 +1,6 @@
 <script lang="ts">
  import {apiRequest} from '../lib/api';
+ import {downloadApprovedQuoteZip} from '../lib/commercial-quote-zip';
  import {projectMaterialChoices,type ProjectMaterialChoice} from '../lib/quote-materials.js';
  import ServiceContract from './ServiceContract.svelte';
  import QuoteManager from './QuoteManager.svelte';
@@ -22,6 +23,8 @@
   versions=result.versions||[];
   const chosen=versions.find(v=>v.status==='approved_internal'&&v.customer_decision?.decision==='accept')||versions.find(v=>v.status==='approved_internal');selected=chosen&&(!chosen.customer_decision||chosen.customer_decision.decision==='accept')?chosen.id:'';
  }catch(e){error=(e as Error).message}finally{busy=false}}
+ let zipMessage=$state('');
+ async function exportSelectedQuote(){if(busy||!link||!selected)return;busy=true;error='';zipMessage='';try{if(await downloadApprovedQuoteZip(token,link.request_id,selected))zipMessage='ZIP del presupuesto aprobado preparado. Confirma la entrega por el canal correspondiente.'}catch(e){error=(e as Error).message}finally{busy=false}}
  async function useContract(id:string){
   await load();
   if(error||!approved.some(v=>v.id===id))throw Error('El presupuesto no está disponible para contrato. Actualiza el historial y revisa la versión vigente.');
@@ -106,7 +109,7 @@
   <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4 shadow-sm">
    <div class="flex flex-wrap gap-3 justify-between items-start"><div><p class="text-xs font-bold uppercase tracking-wide text-teal-700">Registro comercial vinculado</p><h3 class="font-extrabold text-lg mt-1">{link.title}</h3><p class="text-sm text-slate-600">Presupuesto y contrato pertenecen al mismo expediente.</p></div><span class="rounded-full px-3 py-1.5 text-xs font-semibold bg-teal-50 text-teal-900 border border-teal-100">✓ Cliente vinculado</span></div>
    {#if approved.length}
-    <div class="flex flex-wrap items-end gap-3"><label class="block min-w-0 flex-1 text-sm font-semibold">Presupuesto aprobado<select class="block mt-1 border border-slate-300 rounded-xl p-3 w-full" bind:value={selected}>{#each approved as v}<option value={v.id}>{v.title} · R{v.version_no} · {money(v.total_cents)}</option>{/each}</select></label><button type="button" class="rounded-xl border border-teal-300 text-teal-800 font-semibold px-4 py-3 text-sm" disabled={busy} onclick={async()=>{if(showQuotes){await load();showQuotes=false}else showQuotes=true}}>{showQuotes?'Volver al contrato':'Gestionar presupuesto e historial'}</button></div>
+    <div class="flex flex-wrap items-end gap-3"><label class="block min-w-0 flex-1 text-sm font-semibold">Presupuesto aprobado<select class="block mt-1 border border-slate-300 rounded-xl p-3 w-full" bind:value={selected}>{#each approved as v}<option value={v.id}>{v.title} · R{v.version_no} · {money(v.total_cents)}</option>{/each}</select></label><button type="button" class="rounded-xl border border-teal-300 text-teal-800 font-semibold px-4 py-3 text-sm" disabled={busy} onclick={async()=>{if(showQuotes){await load();showQuotes=false}else showQuotes=true}}>{showQuotes?'Volver al contrato':'Gestionar presupuesto e historial'}</button><button type="button" disabled={busy||!selected} onclick={exportSelectedQuote} class="rounded-xl bg-teal-800 text-white font-semibold px-4 py-3 text-sm disabled:opacity-50">Descargar ZIP comercial aprobado</button></div>{#if zipMessage}<p role="status" class="text-sm text-teal-900">{zipMessage}</p>{/if}
    {:else}
     <div class="rounded-xl bg-slate-50 border p-4 flex flex-wrap justify-between items-center gap-4"><div class="flex-1 min-w-[180px]"><p class="font-bold">{versions.length?'Completa y aprueba el presupuesto':'Crea el presupuesto del proyecto'}</p><p class="text-sm text-slate-600 mt-1">Aprueba el presupuesto aquí mismo con «Revisar y aprobar presupuesto». Después pulsa «Usar presupuesto y preparar contrato». No necesitas emitir la cotización ni esperar la aceptación del cliente para redactar el contrato.</p></div><button type="button" class="rounded-xl bg-teal-800 text-white px-4 py-3 font-bold text-sm disabled:opacity-50" disabled={busy} onclick={()=>showQuotes=true}>{versions.length?'Continuar presupuesto →':'+ Crear presupuesto'}</button></div>
    {/if}
