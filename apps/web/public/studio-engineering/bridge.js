@@ -53,7 +53,7 @@
   const id=++nextId;
   return new Promise((resolve,reject)=>{
    const expire=()=>{waiting.delete(id);reject(Error('No se confirmó la operación online. Conserva tus cambios.'))};
-   const timer=setTimeout(expire,['preview','save-file'].includes(action)?900000:180000);
+   const timer=setTimeout(expire,['preview','save-file','project-preview','project-backup'].includes(action)?900000:180000);
    waiting.set(id,{resolve,reject,timer,expire});
    if(action==='save-file'&&payload?.bytes instanceof Uint8Array)port.postMessage({id,action,payload},[payload.bytes.buffer]);else port.postMessage({id,action,payload});
   });
@@ -63,5 +63,5 @@
  Object.defineProperty(window,'EVResidentialProject',{value:Object.freeze({open:id=>{if(!port||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id))throw Error('Proyecto no confirmado');port.postMessage({type:'studio-navigation',section:'residential',projectId:id})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVEngineeringAccount',{value:Object.freeze({info:()=>call('account'),action:async action=>{if(action!=='logout')throw Error('Acción no disponible');if(!port)throw Error('Sesión no conectada');port.postMessage({type:'studio-navigation',section:'logout'})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVEngineeringReports',{value:Object.freeze({preview:(html,options)=>call('preview',{html,options}),saveFile:(name,bytes,mime)=>call('save-file',{name,bytes,mime}),pdfStatus:()=>call('pdf-status'),renderPdf:html=>call('render-pdf',{html})}),writable:false,configurable:false});
- Object.defineProperty(window,'EVEngineeringStore',{value:Object.freeze({scope:'online',read:()=>call('read'),revision:()=>call('revision'),write:payload=>call('write',payload),catalogWrite:payload=>call('catalog-write',payload),assetRead:hash=>call('asset-read',{hash})}),writable:false,configurable:false});
+ Object.defineProperty(window,'EVEngineeringStore',{value:Object.freeze({scope:'online',read:()=>call('read'),revision:()=>call('revision'),write:payload=>call('write',payload),catalogWrite:payload=>call('catalog-write',payload),assetRead:hash=>call('asset-read',{hash}),projectEdits:payload=>call('project-edits',payload),projectBackup:()=>call('project-backup'),projectPreview:payload=>call('project-preview',payload)}),writable:false,configurable:false});
 })();

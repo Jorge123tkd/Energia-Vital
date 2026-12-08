@@ -1,7 +1,7 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
  import {requestDownload,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
- let {request,onFinish,pdfStatus,pdfRender}:{request:OutputRequest;onFinish:(result:OutputResult)=>void;pdfStatus?:()=>Promise<boolean>;pdfRender?:(html:string)=>Promise<Uint8Array>}=$props();
+ let {request,onFinish,pdfStatus,pdfRender,previewOnly=false}:{request:OutputRequest;onFinish:(result:OutputResult)=>void;pdfStatus?:()=>Promise<boolean>;pdfRender?:(html:string)=>Promise<Uint8Array>;previewOnly?:boolean}=$props();
  let approved=$state(false),ready=$state(false),error=$state(''),notice=$state('');
  let reportFrame:HTMLIFrameElement|undefined=$state(),closeButton:HTMLButtonElement|undefined=$state();
  let pdfAvailable=$state(false),pdfBusy=$state(false);let active=true;
@@ -11,21 +11,21 @@
   try{await Promise.race([Promise.all([...doc.images].map(i=>i.decode().catch(()=>{}))).then(()=>doc.fonts?.ready),new Promise(resolve=>setTimeout(resolve,10000))]);if(active&&reportFrame?.contentDocument===doc)ready=true}catch{if(active)error='No se pudo preparar la vista previa.'}
  }
  onDestroy(()=>{active=false});
- onMount(()=>{if(request.kind==='preview'){approved=request.approved;void pdfStatus?.().then(value=>{if(active)pdfAvailable=value}).catch(()=>{})}closeButton?.focus()});
+ onMount(()=>{if(request.kind==='preview'){approved=!previewOnly&&request.approved;if(!previewOnly)void pdfStatus?.().then(value=>{if(active)pdfAvailable=value}).catch(()=>{})}closeButton?.focus()});
  async function savePDF(){
-  if(request.kind!=='preview'||!approved||!ready||!pdfAvailable||!pdfRender||pdfBusy)return;
+  if(previewOnly||request.kind!=='preview'||!approved||!ready||!pdfAvailable||!pdfRender||pdfBusy)return;
   pdfBusy=true;error='';notice='';
   try{const bytes=await pdfRender(request.document);if(!active)return;requestDownload(request.name+'.pdf',bytes,'application/pdf');notice='Descarga PDF solicitada. Comprueba la carpeta de descargas.'}
   catch(e){if(active)error=(e as Error).message||'No se pudo generar el PDF. Puedes imprimir o guardar PDF desde el navegador.'}
   finally{if(active)pdfBusy=false}
  }
  function printReport(){
-  if(request.kind!=='preview'||!approved||!ready||pdfBusy)return;
+  if(previewOnly||request.kind!=='preview'||!approved||!ready||pdfBusy)return;
   try{const w=reportFrame?.contentWindow;if(!w)throw Error('La vista previa todavía no está lista.');w.focus();w.print();notice='Diálogo de impresión solicitado. Elige impresora o Guardar como PDF.';error=''}
   catch(e){error=(e as Error).message||'El navegador no pudo abrir la impresión. Descarga el HTML y ábrelo para imprimir.'}
  }
  function saveHTML(){
-  if(request.kind!=='preview'||!approved||!ready||pdfBusy)return;
+  if(previewOnly||request.kind!=='preview'||!approved||!ready||pdfBusy)return;
   try{requestDownload(request.name+'.html',new TextEncoder().encode(request.document),'text/html;charset=utf-8');notice='Descarga HTML solicitada. Comprueba la carpeta de descargas.';error=''}catch(e){error=(e as Error).message}
  }
  function saveFile(){
@@ -41,6 +41,7 @@
  </header>
  {#if request.kind==='preview'}
   <div class="output-actions">
+   {#if previewOnly}<p>Inspección QA · vista previa privada. No es una entrega aprobada; impresión y descargas deshabilitadas.</p>{:else}
    <label><input type="checkbox" disabled={pdfBusy} bind:checked={approved}/> He revisado y autorizo los textos e imágenes de esta entrega.</label>
    <div class="buttons">
     <button type="button" class="primary" disabled={!approved||!ready||pdfBusy} onclick={printReport}>Imprimir / guardar PDF</button>
@@ -49,6 +50,7 @@
     <button type="button" disabled={!approved||!ready||pdfBusy} onclick={close}>Confirmar revisión y volver</button>
    </div>
    <p>Para obtener el PDF, selecciona «Guardar como PDF» en el diálogo de impresión del navegador.</p>
+   {/if}
   </div>
   <iframe bind:this={reportFrame} title="Documento de informe sin scripts" sandbox="allow-same-origin allow-modals" referrerpolicy="no-referrer" srcdoc={request.document} onload={documentLoaded}></iframe>
  {:else}

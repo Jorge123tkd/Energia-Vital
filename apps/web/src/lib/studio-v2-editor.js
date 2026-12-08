@@ -27,6 +27,23 @@ export function validateDossier(result,dossier,generation){
  return result;
 }
 export const fields={work:{label:'Demanda laboral (kW)',min:0,max:1000000},rest:{label:'Demanda fuera de horario (kW)',min:0,max:1000000},hours:{label:'Horas laborales',min:0,max:24},panels:{label:'Cantidad de paneles',min:0,max:1000000,integer:true},watts:{label:'Potencia por panel (W)',min:0,max:10000},inverter:{label:'Potencia de inversores (kW)',min:0,max:1000000},battery:{label:'Capacidad de baterías (kWh)',min:0,max:10000000},sun:{label:'Horas solares pico',min:0,max:24}};
+const scopedDocKeys=['Levantamiento técnico','Memoria descriptiva','Ingeniería y protecciones','Cargas prioritarias','Plan de ejecución','Seguridad industrial','Monitorización','Garantías y mantenimiento','Pruebas y entrega','Ampliaciones y límites','Memoria de cálculo'];
+// Apply explicit deltas to the original server object, not a normalized legacy snapshot.
+export function applyScopedEdits(project,changes){
+ if(!id(project?.id)||!Array.isArray(project.sites)||!Array.isArray(changes)||!changes.length||changes.length>500)throw Error('Ediciones selectivas inválidas');
+ const next=structuredClone(project),seen=new Set();
+ for(const c of changes){
+  if(!c||typeof c!=='object'||!id(c.site)||typeof c.key!=='string')throw Error('Edición inválida');
+  const s=next.sites.find(v=>v.id===c.site);if(!s)throw Error('Instalación no disponible');
+  const isDoc=c.key==='docs',key=c.site+':'+c.key+':'+(isDoc?c.document:'');
+  if(seen.has(key))throw Error('Edición duplicada');seen.add(key);
+  if(isDoc){if(Object.keys(c).sort().join(',')!=='document,key,site,value'||!scopedDocKeys.includes(c.document)||typeof c.value!=='string'||c.value.length>100000||s.docs!=null&&(typeof s.docs!=='object'||Array.isArray(s.docs)))throw Error('Documento técnico inválido');s.docs={...(s.docs||{}),[c.document]:c.value};continue}
+  const rule=Object.hasOwn(fields,c.key)?fields[c.key]:null;
+  if(Object.keys(c).sort().join(',')!=='key,site,value'||!rule||typeof c.value!=='number'||!Number.isFinite(c.value)||c.value<rule.min||c.value>rule.max||rule.integer&&!Number.isInteger(c.value))throw Error('Parámetro técnico inválido');
+  s[c.key]=c.value;
+ }
+ return next;
+}
 export function updateSite(snapshot,project,site,key,value){
  const rule=fields[key];if(!rule||!Object.hasOwn(fields,key)||typeof value!=='string'||!value.trim())throw Error('Introduce un valor válido');
  const n=Number(value);if(!Number.isFinite(n)||n<rule.min||n>rule.max||(rule.integer&&!Number.isInteger(n)))throw Error('Valor fuera de rango');

@@ -2,13 +2,13 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "54759680587149b3e50baa331dda53d8bd73ee81",
+    "app.js": "d94a3ecab5265aa95ed2d9a8bc257711bbe57aa8",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "33ba0fc55e9f7592de1635899f742dd18fc34277",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
-    "index.html": "b12538e37c23352ab09cc49f7c21db2975489013",
+    "index.html": "2497ed0c7a06489be06c406a5ad00dca3d90b320",
     "business-menu.js": "a0901ab8410b7e9554594164a95b065334e7cc9e"
   },
   "release": "3.9.0-beta.16",
@@ -23,6 +23,6 @@
     "routingScope": "Top-level authenticated URL synchronization for original web renderer; route IDs only",
     "inventoryScope": "Selected inventory and central approved commercial ZIP entry point",
     "imageViewerScope": "Private image lightbox shared across gallery, before/after, stage and report selection",
-    "selectiveInspectionScope": "QA web-only project inspection, lazy private asset reads, no write or delivery; Windows unchanged"
+    "selectiveInspectionScope": "QA web project inspection, lazy assets, explicit limited technical deltas, read-only preview and confirmed project copy; Windows unchanged"
   }
 }

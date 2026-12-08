@@ -750,6 +750,27 @@ try{
  await selectiveOriginalFrame.evaluate(async()=>{try{await EVEngineeringStore.assetRead('a'.repeat(64));throw Error('No se rechazó')}catch(e){if(e.code!==403)throw e}});
  assert.ok(originalSelectiveCalls.every(([method,p])=>method==='GET'&&(p.includes('/projects/inspection-p')||p.endsWith(qaImageHash)||p.endsWith(qaHash))));
  await originalSelective.close();console.log('PASS original renderer single project, lazy gallery and document, foreign asset rejected');
+ // Explicit original QA capabilities: scoped deltas, ACK retry, private copy and preview.
+ const originalEdit=await context.newPage(),originalEditCalls=[],originalEditWrites=[];originalEdit.on('dialog',d=>d.accept());
+ let originalConfirmed=structuredClone(selectiveProject),originalRev='qa-r0';
+ originalConfirmed.sites[0].images[0].publish=true;originalConfirmed.sites[0].opaquePrivate={preserve:'QA'};
+ await originalEdit.route('**/api/**',async route=>{const req=route.request(),p=new URL(req.url()).pathname;originalEditCalls.push([req.method(),p]);if(p==='/api/studio/v2/engineering/dossiers/inspection-c/projects/inspection-p'){
+  if(req.method()==='GET')return route.fulfill({json:{generation:'g1',revision:originalRev,dossier:'inspection-c',project:originalConfirmed}});
+  if(req.method()==='PUT'){const body=req.postDataJSON();originalEditWrites.push(body);if(originalEditWrites.length===1)return route.fulfill({status:503,json:{error:'ACK técnico perdido QA'}});originalConfirmed=body.project;originalRev=body.revision;return route.fulfill({json:{ok:true,revision:originalRev,currentRevision:originalRev,replayed:true}})}
+ }
+ if(p==='/api/studio/v1/engineering/assets/'+qaImageHash)return route.fulfill({json:{data:qaImage}});
+ if(p==='/api/studio/v1/engineering/assets/'+qaHash)return route.fulfill({json:{data:qaAsset}});
+ return route.fulfill({status:500,json:{error:'Ruta QA inesperada'}})});
+ await originalEdit.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?inspect=inspection-c&project=inspection-p&projectedits=1&projectoutputs=1');
+ const originalEditFrame=await (await originalEdit.waitForSelector('iframe[title="EV Pro Ingeniería original"]')).contentFrame();await originalEditFrame.waitForFunction(()=>typeof offlineReady!=='undefined'&&offlineReady&&!!centralAccount);
+ await originalEditFrame.evaluate(()=>{openProject(state.projects[0].id,'loads');site().work=78;site().docs['Memoria descriptiva']='Memoria QA';touch()});
+ await originalEditFrame.evaluate(()=>manualSaveNow());assert.equal(originalEditWrites.length,1);assert.equal(await originalEditFrame.evaluate(()=>dirty),true);
+ await originalEditFrame.evaluate(()=>manualSaveNow());assert.equal(originalEditWrites.length,2);assert.deepEqual(originalEditWrites[0],originalEditWrites[1]);assert.equal(originalConfirmed.sites[0].work,78);assert.equal(originalConfirmed.sites[0].docs['Memoria descriptiva'],'Memoria QA');assert.deepEqual(originalConfirmed.sites[0].opaquePrivate,{preserve:'QA'});assert.deepEqual(originalConfirmed.sites[0].files,selectiveProject.sites[0].files);
+ assert.equal(await originalEditFrame.evaluate(()=>dirty),false);assert.equal(originalEditCalls.filter(([,p])=>p.includes('/assets/')).length,0);
+ await originalEditFrame.getByRole('button',{name:'Vista previa técnica QA',exact:true}).click();await originalEdit.getByRole('dialog',{name:'Vista previa de informe',exact:true}).waitFor();assert.equal(await originalEdit.getByRole('button',{name:'Imprimir / guardar PDF',exact:true}).count(),0);assert.equal(originalEditCalls.filter(([,p])=>p.endsWith(qaHash)).length,0);await originalEdit.getByRole('button',{name:'Cerrar / volver',exact:true}).click();
+ await originalEditFrame.getByRole('button',{name:'Copia privada del proyecto confirmado',exact:true}).click();await originalEdit.getByRole('dialog',{name:'Guardar archivo',exact:true}).waitFor();const privateCopy=originalEdit.waitForEvent('download');await originalEdit.getByRole('button',{name:'Descargar archivo',exact:true}).click();assert.equal((await privateCopy).suggestedFilename(),'QA-proyecto-inspection-p.json');assert.ok(originalEditCalls.some(([,p])=>p.endsWith(qaHash)));
+ await originalEditFrame.evaluate(()=>{site().name='Cambio estructural no autorizado';touch()});await originalEditFrame.evaluate(()=>manualSaveNow());assert.equal(originalEditWrites.length,2);assert.equal(await originalEditFrame.evaluate(()=>dirty),true);
+ assert.ok(!originalEditCalls.some(([,p])=>p.includes('/manifest')||p.endsWith('/inspection-c')));await originalEdit.close();console.log('PASS original selective QA edits, exact retry, preview and confirmed private copy');
  // B2.3c.3 original material form: only the catalogue endpoint may write.
  const originalCatalogPage=await context.newPage(),originalCatalogCalls=[],originalCatalogWrites=[];
  originalCatalogPage.on('dialog',d=>d.accept());
