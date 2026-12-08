@@ -3,7 +3,7 @@
  import '../lib/studio-visual.css';
  import StudioV2Catalog from './StudioV2Catalog.svelte';
  import {apiRequest,ADMIN_TOKEN_KEY} from '../lib/api';
- import {fields,dossierPath,indexPath,validatePage,validateDossier,updateSite,attachmentRefs,loadAttachment,prepareWrite,confirmedWrite,mutationPath,prepareMutation,newDossier,newScopedProject,copyTechnicalProject,copyTechnicalDossier,historyPath,prepareRestore} from '../lib/studio-v2-editor.js';
+ import {fields,dossierPath,projectPath,validateProject,prepareProjectWrite,indexPath,validatePage,validateDossier,updateSite,attachmentRefs,loadAttachment,prepareWrite,confirmedWrite,mutationPath,prepareMutation,newDossier,newScopedProject,copyTechnicalProject,copyTechnicalDossier,historyPath,prepareRestore} from '../lib/studio-v2-editor.js';
  let {token,account,onExit,onLogout,catalogQa=false}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;catalogQa?:boolean}=$props();
  let catalogOpen=$state(false);
  type Row={id:string;name:string;type:string;archived:number;projectCount:number};
@@ -11,6 +11,7 @@
  let projectDirectory=$state<Row|null>(null),projectRows=$state.raw<ProjectRow[]>([]),projectNext=$state<string|null>(null),projectCursor=$state(''),projectPrevious=$state<string[]>([]),projectIndexRevision=$state<number|null>(null),projectQuery=$state(''),projectSearch=$state(''),projectDirectoryError=$state('');
  let rows=$state.raw<Row[]>([]),generation=$state(''),cursor=$state(''),next=$state<string|null>(null),previous=$state<string[]>([]),search=$state(''),query=$state(''),busy=$state(false),error=$state(''),notice=$state(''),denied=$state(false);
  let selected=$state<Row|null>(null),snapshot=$state.raw<any>(null),revision=$state(''),projectId=$state(''),siteId=$state(''),dirty=$state(false),pending=$state.raw<any>(null),conflict=$state(false);
+ let individualProject=$state(false);
  let indexRevision=$state<number|null>(null),needsRefresh=$state(false),checked=$state<string[]>([]),mutationPending=$state.raw<{dossier:string;payload:any}|null>(null);
  type Mode='create'|'rename'|'archive'|'project-add'|'project-edit'|'project-remove'|'delete'|'project-copy'|'project-variant'|'dossier-copy';
  let modal:HTMLDialogElement,mode=$state<Mode>('create'),formName=$state(''),formType=$state('Residencial'),formStatus=$state('Borrador'),formProject=$state(''),formError=$state('');
@@ -19,7 +20,7 @@
  let previewDialog:HTMLDialogElement,previewSequence=0;
  let previewName=$state(''),previewData=$state(''),previewError=$state(''),previewLoading=$state(false),previewZoom=$state(1);
  let visualImages=$derived((Array.isArray(site?.images)?site.images:[]).filter((a:any)=>['Propuesta','Plano','Evidencia','Original','Inspección'].includes(a?.type)&&typeof a?.data?.__evAsset==='string'));
- let canManage=$derived(indexRevision!==null&&!historyOpen&&!busy&&!assetLoading&&!dirty&&!pending&&!conflict&&!mutationPending&&!denied);
+ let canManage=$derived(!individualProject&&indexRevision!==null&&!historyOpen&&!busy&&!assetLoading&&!dirty&&!pending&&!conflict&&!mutationPending&&!denied);
  let modalTitle=$derived(({create:'Nuevo expediente',rename:'Editar expediente',archive:'Cambiar archivo del expediente','project-add':'Nuevo proyecto','project-edit':'Editar proyecto','project-remove':'Eliminar proyectos seleccionados',delete:'Eliminar expediente completo','project-copy':'Duplicar diseño técnico','project-variant':'Crear alternativa técnica','dossier-copy':'Duplicar diseños del expediente'})[mode]);
  let project=$derived(snapshot?.projects?.find((p:any)=>p.id===projectId));
  let site=$derived(project?.sites?.find((s:any)=>s.id===siteId));
@@ -42,7 +43,7 @@
  }
  function resetAsset(){assetSequence++;assetController?.abort();assetController=null;assetLoading=false;assetError='';assetNotice=''}
  function closeProjectDirectory(){projectDirectory=null;projectRows=[];projectNext=null;projectCursor='';projectPrevious=[];projectIndexRevision=null;projectQuery='';projectSearch='';projectDirectoryError=''}
- function clearEditor(){closePreview();resetAsset();closeProjectDirectory();selected=null;snapshot=null;revision='';projectId='';siteId='';dirty=false;pending=null;conflict=false;checked=[]}
+ function clearEditor(){closePreview();resetAsset();closeProjectDirectory();individualProject=false;selected=null;snapshot=null;revision='';projectId='';siteId='';dirty=false;pending=null;conflict=false;checked=[]}
  function report(e:unknown){if(!active)return;const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){clearEditor();rows=[];generation='';cursor='';next=null;previous=[];indexRevision=null;mutationPending=null;needsRefresh=false;modal?.close();formName='';formError='';denied=true;historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];}error=err.message||'Operación no confirmada.'}
  async function page(after='',expected='',q=query,back:string[]=[]){
   if(busy||selected||mutationPending)return;closeProjectDirectory();historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];busy=true;error='';notice='';rows=[];next=null;
@@ -63,14 +64,25 @@
  }
  async function open(row:Row,requestedProject=''){
   if(busy||denied||mutationPending||historyOpen)return;closeHistory();busy=true;error='';notice='';clearEditor();
-  try{const r=validateDossier(await request(dossierPath(row.id,generation)),row.id,generation);const chosen=requestedProject?r.snapshot.projects.find((p:any)=>p.id===requestedProject):r.snapshot.projects[0];if(requestedProject&&!chosen)throw Error('El proyecto seleccionado ya no está disponible. Actualiza el directorio.');attachmentRefs(r.snapshot);selected=row;snapshot=r.snapshot;revision=r.revision;projectId=chosen?.id||'';siteId=chosen?.sites[0]?.id||'';}
+  try{
+   if(requestedProject){
+    const r=validateProject(await request(projectPath(row.id,requestedProject,generation)),row.id,requestedProject,generation);
+    individualProject=true;selected=row;snapshot={company:{id:row.id,name:row.name},projects:[r.project]};revision=r.revision;projectId=r.project.id;siteId=r.project.sites[0]?.id||'';
+   }else{
+    const r=validateDossier(await request(dossierPath(row.id,generation)),row.id,generation);attachmentRefs(r.snapshot);selected=row;snapshot=r.snapshot;revision=r.revision;projectId=snapshot.projects[0]?.id||'';siteId=snapshot.projects[0]?.sites[0]?.id||'';
+   }
+  }
   catch(e){clearEditor();report(e)}
   finally{if(active)busy=false}
  }
  function change(key:string,value:string){if(busy||historyOpen||pending||conflict||!snapshot)return;try{snapshot=updateSite(snapshot,projectId,siteId,key,value);dirty=true;error='';notice=''}catch(e){report(e)}}
  async function save(){
   if(busy||assetLoading||historyOpen||!selected||!dirty||conflict)return;busy=true;error='';notice='';
-  try{if(!pending)pending=prepareWrite(snapshot,revision);const result=confirmedWrite(await request(dossierPath(selected.id,generation),'PUT',pending),pending);revision=result.revision;pending=null;dirty=false;conflict=result.conflict;notice=conflict?'Guardado confirmado, pero existe una revisión posterior. Vuelve a consultar antes de editar.':'Expediente guardado correctamente.'}
+  try{
+   const path=individualProject?projectPath(selected.id,projectId,generation):dossierPath(selected.id,generation);
+   if(!pending)pending=individualProject?prepareProjectWrite(project,selected.id,revision):prepareWrite(snapshot,revision);
+   const result=confirmedWrite(await request(path,'PUT',pending),pending);revision=result.revision;pending=null;dirty=false;conflict=result.conflict;notice=conflict?'Guardado confirmado, pero existe una revisión posterior. Vuelve a consultar antes de editar.':individualProject?'Proyecto guardado correctamente.':'Expediente guardado correctamente.';
+  }
   catch(e){const err=e as Error&{status?:number};if(err.status===409){conflict=true;pending=null;}else if([400,413,422].includes(err.status||0)){pending=null;}report(e)}
   finally{if(active)busy=false}
  }
@@ -92,8 +104,8 @@
   finally{clearTimeout(timer);if(active&&sequence===assetSequence){assetController=null;assetLoading=false}}
  }
  function leave(action:()=>void){if(catalogOpen||busy||dirty||pending||mutationPending||modal?.open||historyOpen){error='Hay cambios pendientes. Guarda o conserva una copia antes de salir.';return}action()}
- function discard(){if(busy||!selected||mutationPending||historyOpen)return;closeHistory();if((dirty||pending)&&!window.confirm('¿Salir del expediente sin confirmar los cambios? Conserva primero una copia privada.'))return;clearEditor();error='';notice='';if(needsRefresh)void page('','',query,[])}
- function backup(){if(!snapshot||busy)return;try{verify();download('expediente-v2-'+selected?.id+'.json',new Blob([JSON.stringify({generation,revision,snapshot,pending,mutationPending},null,2)],{type:'application/json'}));notice='Copia de datos y referencias descargada; no incluye archivos adjuntos.'}catch(e){report(e)}}
+ function discard(){if(busy||!selected||mutationPending||historyOpen)return;closeHistory();if((dirty||pending)&&!window.confirm('¿Salir sin confirmar los cambios? Conserva primero una copia privada.'))return;const back=individualProject?selected:null;clearEditor();error='';notice='';if(needsRefresh)void page('','',query,[]);else if(back)void projectPage(back,'','',[],true)}
+ function backup(){if(!snapshot||busy)return;try{verify();download((individualProject?'proyecto-v2-'+projectId:'expediente-v2-'+selected?.id)+'.json',new Blob([JSON.stringify(individualProject?{generation,revision,dossier:selected?.id,project,pending}:{generation,revision,snapshot,pending,mutationPending},null,2)],{type:'application/json'}));notice='Copia de datos y referencias descargada; no incluye archivos adjuntos.'}catch(e){report(e)}}
 
  function toggleProject(id:string,checkedValue:boolean){checked=checkedValue?[...new Set([...checked,id])]:checked.filter(x=>x!==id)}
  async function showManagement(nextMode:Mode,id=''){
@@ -182,7 +194,7 @@
 <section class="ev-studio-business h-full min-h-screen overflow-auto" aria-label="Editor selectivo V2">
  <header class="ev-business-header-common sticky top-0 z-10 px-4 sm:px-6 py-3"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / Expedientes V2</span><div class="ev-business-session"><span class="ev-business-identity"><small>Administrador · QA</small>{account.email}</span><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={()=>leave(onExit)}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={()=>leave(()=>void onLogout())}>Cerrar sesión</button></div></header>
  <main class="max-w-[1540px] mx-auto p-4 sm:p-8 space-y-4">
- <div class="ev-business-title"><p>ENERGÍA VITAL · INGENIERÍA</p><h1 class="text-2xl font-bold">{selected?selected.name:'Expedientes V2'}</h1><p class="text-sm">Piloto de edición técnica selectiva. Gestiona datos técnicos y metadatos del expediente sin cargar el espacio global. Biblioteca y editor integral aún en desarrollo.</p></div>
+ <div class="ev-business-title"><p>ENERGÍA VITAL · INGENIERÍA</p><h1 class="text-2xl font-bold">{individualProject?project?.name:selected?selected.name:'Expedientes V2'}</h1><p class="text-sm">Piloto de edición técnica selectiva. Gestiona datos técnicos y metadatos del expediente sin cargar el espacio global. Biblioteca y editor integral aún en desarrollo.</p></div>
  {#if error}<p role="alert" class="bg-amber-50 p-3 rounded-lg break-words">{error}</p>{/if}
  {#if notice}<p role="status" class="bg-teal-50 p-3 rounded-lg">{notice}</p>{/if}
  {#if busy}<p role="status">Consultando o guardando expediente…</p>{/if}
@@ -205,7 +217,7 @@
  {#if projectDirectory}
  <section class="bg-white border rounded-xl p-4 space-y-3" aria-label="Índice de proyectos V2">
   <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-bold">Proyectos · {projectDirectory.name}</h2><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={closeProjectDirectory}>Cerrar proyectos</button></div>
-  <p class="text-sm">Consulta de nombres y estados, sin datos técnicos ni adjuntos. Abrir un proyecto todavía utiliza el editor del expediente completo.</p>
+  <p class="text-sm">Consulta de nombres y estados, sin datos técnicos ni adjuntos. Abrir un proyecto consulta exclusivamente sus datos.</p>
   <form class="flex flex-wrap gap-2" onsubmit={e=>{e.preventDefault();if(projectDirectory)void projectPage(projectDirectory,'',projectSearch,[],true)}}><input aria-label="Buscar proyecto V2" maxlength="80" class="min-w-0 flex-1 border rounded p-2" bind:value={projectSearch} disabled={busy}/><button type="submit" class="border rounded px-3 py-2" disabled={busy}>Buscar proyectos</button><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={()=>projectDirectory&&projectPage(projectDirectory,'',projectQuery,[],true)}>Actualizar proyectos</button></form>
   {#if projectDirectoryError}<p role="alert" class="bg-amber-50 rounded p-2 break-words">{projectDirectoryError}</p>{:else if !busy&&!projectRows.length}<p>No hay proyectos en esta página.</p>{/if}
   {#each projectRows as p (p.id)}<div class="flex flex-wrap items-center justify-between gap-2 border-t py-2"><div class="min-w-0 break-words"><span class="font-medium">{p.name}</span><small class="block text-slate-600">{p.status}</small></div><button type="button" class="border rounded px-3 py-2" disabled={busy} aria-label={'Abrir proyecto: '+p.name} onclick={()=>projectDirectory&&open(projectDirectory,p.id)}>Abrir proyecto</button></div>{/each}
@@ -215,9 +227,10 @@
  {#if !rows.length&&!busy&&!error}<p>No hay expedientes en esta página.</p>{/if}
  <div class="flex gap-2"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!previous.length} onclick={()=>page(previous.at(-1)||'',generation,query,previous.slice(0,-1))}>Anterior</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!next} onclick={()=>next&&page(next,generation,query,[...previous,cursor])}>Siguiente</button></div>
  {:else}
- <div class="flex flex-wrap gap-2 items-center"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||historyOpen} onclick={discard}>Volver al directorio</button><button type="button" class="bg-teal-800 text-white rounded-lg px-3 py-2" disabled={busy||assetLoading||historyOpen||!dirty||conflict} onclick={save}>{pending?'Reintentar mismo guardado':'Guardar expediente'}</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={backup}>Descargar copia de datos</button><span class="text-sm">{conflict?'Conflicto · volver a consultar':pending?'Guardado sin confirmar':dirty?'Cambios pendientes':'Revisión confirmada: '+revision}</span></div>
+ <div class="flex flex-wrap gap-2 items-center"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||historyOpen} onclick={discard}>{individualProject?'Volver a proyectos':'Volver al directorio'}</button><button type="button" class="bg-teal-800 text-white rounded-lg px-3 py-2" disabled={busy||assetLoading||historyOpen||!dirty||conflict} onclick={save}>{pending?'Reintentar mismo guardado':individualProject?'Guardar proyecto':'Guardar expediente'}</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={backup}>Descargar copia de datos</button><span class="text-sm">{conflict?'Conflicto · volver a consultar':pending?'Guardado sin confirmar':dirty?'Cambios pendientes':'Revisión confirmada: '+revision}</span></div>
 
- {#if indexRevision!==null}
+ {#if individualProject}<p class="text-sm">Edición individual · {selected.name}. La gestión estructural del expediente se realiza desde el directorio.</p>{/if}
+ {#if !individualProject&&indexRevision!==null}
  <section class="bg-white border rounded-xl p-4 space-y-3" aria-label="Gestión del expediente">
   <div class="flex flex-wrap gap-2"><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('rename')}>Editar expediente</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('dossier-copy')}>Duplicar diseños</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showHistory(selected?.id||'')}>Historial y recuperación</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('archive')}>{snapshot.company.archived?'Reactivar expediente':'Archivar expediente'}</button><button type="button" class="border border-red-300 text-red-800 rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('delete')}>Eliminar expediente</button></div>
   <div class="flex flex-wrap justify-between items-center gap-2"><h2 class="font-bold">Proyectos · {snapshot.projects.length}</h2><button type="button" class="bg-teal-800 text-white rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('project-add')}>Nuevo proyecto</button></div>
@@ -226,7 +239,7 @@
   <div class="flex flex-wrap justify-between items-center gap-2"><span class="text-sm">{checked.length} seleccionados</span><button type="button" class="border border-red-300 text-red-800 rounded-lg px-3 py-2" disabled={!canManage||!checked.length} onclick={()=>showManagement('project-remove')}>Eliminar selección</button></div>
  </section>
  {/if}
- <section class="bg-white border rounded-xl p-4 space-y-3"><div class="grid gap-3 sm:grid-cols-2"><label>Proyecto<select aria-label="Proyecto V2" class="block w-full border rounded p-2" value={projectId} disabled={busy||historyOpen||!!pending} onchange={e=>{closePreview();resetAsset();projectId=e.currentTarget.value;siteId=snapshot.projects.find((p:any)=>p.id===projectId)?.sites[0]?.id||''}}>{#each snapshot.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label><label>Instalación<select aria-label="Instalación V2" class="block w-full border rounded p-2" value={siteId} onchange={e=>{closePreview();resetAsset();siteId=e.currentTarget.value}} disabled={busy||historyOpen||!!pending}>{#each project?.sites||[] as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label></div>
+ <section class="bg-white border rounded-xl p-4 space-y-3"><div class="grid gap-3 sm:grid-cols-2"><label>Proyecto<select aria-label="Proyecto V2" class="block w-full border rounded p-2" value={projectId} disabled={individualProject||busy||historyOpen||!!pending} onchange={e=>{closePreview();resetAsset();projectId=e.currentTarget.value;siteId=snapshot.projects.find((p:any)=>p.id===projectId)?.sites[0]?.id||''}}>{#each snapshot.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label><label>Instalación<select aria-label="Instalación V2" class="block w-full border rounded p-2" value={siteId} onchange={e=>{closePreview();resetAsset();siteId=e.currentTarget.value}} disabled={busy||historyOpen||!!pending}>{#each project?.sites||[] as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label></div>
  {#if site}<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{#each Object.entries(fields) as [key,rule]}<label class="text-sm font-semibold">{rule.label}<input aria-label={rule.label} type="number" min={rule.min} max={rule.max} step={rule.integer?1:'any'} value={site[key]??''} disabled={busy||historyOpen||!!pending||conflict} class="block w-full border rounded-lg p-2" onchange={e=>change(key,e.currentTarget.value)}/></label>{/each}</div>{:else}<p>No hay instalaciones disponibles.</p>{/if}</section>
  <section class="bg-white border rounded-xl p-4 space-y-2" aria-label="Galería y propuesta visual V2"><h2 class="font-bold">Galería y propuesta visual · {visualImages.length}</h2><p class="text-sm">Solo se consulta la imagen que abras. Los demás archivos permanecen en el servidor.</p>{#each visualImages as image}<div class="flex flex-wrap items-center justify-between gap-2 border-t py-2"><span class="break-words">{image.name||'Imagen del proyecto'} · {image.type}</span><button type="button" class="border rounded px-3 py-2 cursor-zoom-in" disabled={busy||assetLoading||historyOpen} aria-label={'Ampliar imagen: '+(image.name||'Imagen del proyecto')} onclick={()=>previewImage(image)}>Ampliar imagen</button></div>{:else}<p class="text-sm">Sin imágenes referenciadas en esta instalación.</p>{/each}</section>
  <section class="bg-white border rounded-xl p-4 space-y-2" aria-label="Documentación complementaria V2">
