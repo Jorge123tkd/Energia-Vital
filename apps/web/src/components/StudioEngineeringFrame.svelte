@@ -256,7 +256,7 @@
     if(data.action==='read'&&firstRead!==null){result=firstRead;firstRead=null}
     else result=await sync(data.action==='revision'?'REV':data.action==='read'?'GET':'PUT',data.payload);
     reply({ok:true,result});
-   }catch(e){const err=e as Error&{status?:number};if(data.action!=='revision')workspaceError=err.message;reply({ok:false,error:err.message,status:err.status||0})}
+   }catch(e){const err=e as Error&{status?:number};if(!['revision','asset-read'].includes(data.action))workspaceError=err.message;reply({ok:false,error:err.message,status:err.status||0})}
    finally{if(current===epoch)operations--}
   };
   channel.port1.start();
@@ -266,11 +266,11 @@
  onDestroy(close);
 </script>
 <div class="ev-workspace" aria-label="EV Pro Studio">
- {#if inspection}<div class="ev-inspection" role="status"><span>QA · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.catalogWrites?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?'Entregas y respaldos deshabilitados.':inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span><button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
+ {#if inspection}<div class="ev-inspection" role="status"><span>QA · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.catalogWrites&&!inspection.project?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?'Entregas y respaldos deshabilitados.':inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span><button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
  {:else if opened}
-  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-viewer-26" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
+  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-27" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
       <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>{if(!businessInputChanged||window.confirm('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>
