@@ -653,6 +653,22 @@ test('V2 dossier relay accepts only GET/PUT with central admin, preserves genera
 });
 
 
+test('V2 individual project relay accepts exact GET/PUT, verifies admin and never caches',async()=>{
+ let role='operator';const seen=[];
+ const env={ADMIN_SESSION_API:{fetch:async()=>Response.json({user:{id:'a',role}})},STUDIO_API:{fetch:async req=>{seen.push({url:req.url,method:req.method,body:req.method==='PUT'?await req.json():null});return Response.json({ok:true},{headers:{'Cache-Control':'public','Set-Cookie':'private=1'}})}}};
+ const route='/v2/engineering/dossiers/c1/projects/p1?generation=g1',payload={expected:'r0',revision:'r1',operationId:'op1',project:{id:'p1',companyId:'c1',sites:[]}};
+ for(const prefix of ['/api/studio','/api/studio/native']){
+  const call=(method,path=route)=>onRequest({request:new Request(origin+prefix+path,{method,headers:{Authorization:auth,'Content-Type':'application/json'},...(method==='PUT'?{body:JSON.stringify(payload)}:{})}),env});
+  seen.length=0;role='operator';assert.equal((await call('GET')).status,403);assert.equal((await call('PUT')).status,403);assert.equal(seen.length,0);
+  role='admin';const read=await call('GET');assert.equal(read.status,200);assert.equal(read.headers.get('cache-control'),'private, no-store');assert.equal(read.headers.get('set-cookie'),null);
+  assert.equal((await call('PUT')).status,200);assert.deepEqual(seen.at(-1),{url:'https://studio.internal'+route,method:'PUT',body:payload});
+  for(const path of [route,route.replace('/p1',''),route.replace('/p1','/p1/extra')])assert.ok([404,405].includes((await call('DELETE',path)).status));
+  assert.ok([404,405].includes((await call('PUT',route.replace('/p1',''))).status));
+  assert.ok([404,405].includes((await call('PUT',route.replace('/p1','/p1/extra'))).status));
+ }
+});
+
+
 test('V2 structural mutation is POST-only with verified central admin in both clients',async()=>{
  let role='operator';const seen=[];
  const env={ADMIN_SESSION_API:{fetch:async()=>Response.json({user:{id:'a',role}})},STUDIO_API:{fetch:async req=>{seen.push({url:req.url,method:req.method,body:await req.json()});return Response.json({ok:true})}}};

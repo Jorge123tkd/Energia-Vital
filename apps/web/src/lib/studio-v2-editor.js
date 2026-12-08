@@ -5,6 +5,16 @@ const rev=x=>typeof x==='string'&&/^[A-Za-z0-9_:.-]{1,160}$/.test(x);
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const base='/api/studio/v2/engineering/dossiers';
 export function dossierPath(dossier,generation){if(!id(dossier)||!id(generation))throw Error('Expediente o generación inválidos');return base+'/'+encodeURIComponent(dossier)+'?generation='+encodeURIComponent(generation)}
+export function projectPath(dossier,project,generation){if(!id(project))throw Error('Proyecto inválido');return dossierPath(dossier,generation).replace('?generation=','/projects/'+encodeURIComponent(project)+'?generation=')}
+export function validateProject(result,dossier,project,generation){
+ const p=result?.project;
+ if(!id(dossier)||!id(project)||!id(generation)||result?.generation!==generation||result.dossier!==dossier||!rev(result.revision)||Object.keys(result).sort().join(',')!=='dossier,generation,project,revision'||p?.id!==project||p.companyId!==dossier||!Array.isArray(p.sites)||p.sites.some(s=>!id(s?.id))||new Set(p.sites.map(s=>s.id)).size!==p.sites.length)throw Error('Proyecto V2 inválido');
+ attachmentRefs(p);return result;
+}
+export function prepareProjectWrite(project,dossier,expected,uuid=()=>crypto.randomUUID()){
+ if(!id(dossier)||!id(project?.id)||project.companyId!==dossier||!rev(expected)||!Array.isArray(project.sites))throw Error('Proyecto o revisión inválidos');
+ attachmentRefs(project);return {expected,revision:uuid(),operationId:uuid(),project:structuredClone(project)};
+}
 export function indexPath({generation='',after='',q='',dossier='',indexRevision=null}={}){if(generation&&!id(generation)||after&&(!id(after)||!generation)||dossier&&!id(dossier)||q.length>80)throw Error('Consulta inválida');const p=new URLSearchParams({limit:'50'});if(generation)p.set('generation',generation);if(after)p.set('after',after);if(q.trim())p.set('q',q.trim());if(indexRevision!==null){if(!Number.isSafeInteger(indexRevision)||indexRevision<0)throw Error('Revisión de índice inválida');p.set('indexRevision',String(indexRevision))}return base+(dossier?'/'+encodeURIComponent(dossier)+'/projects':'')+'?'+p}
 export function validatePage(result,{generation='',projects=false}={}){
  if(!result||!id(result.generation)||(generation&&result.generation!==generation)||!Array.isArray(result.items)||result.items.length>50||new Set(result.items.map(r=>r?.id)).size!==result.items.length||result.items.some(r=>!id(r?.id)||typeof r.name!=='string'||(projects?typeof r.status!=='string':typeof r.type!=='string'||!Number.isInteger(r.projectCount)||r.projectCount<0||![0,1].includes(r.archived)))||(result.next!==null&&(!id(result.next)||result.next!==result.items.at(-1)?.id)))throw Error('Página V2 inválida');

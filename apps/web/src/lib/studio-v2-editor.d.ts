@@ -1,5 +1,8 @@
 export const fields:Record<string,{label:string;min:number;max:number;integer?:boolean}>;
 export function dossierPath(dossier:string,generation:string):string;
+export function projectPath(dossier:string,project:string,generation:string):string;
+export function validateProject(result:any,dossier:string,project:string,generation:string):any;
+export function prepareProjectWrite(project:any,dossier:string,expected:string,uuid?:()=>string):any;
 export function indexPath(options?:{generation?:string;after?:string;q?:string;dossier?:string;indexRevision?:number|null}):string;
 export function validatePage(result:any,options?:{generation?:string;projects?:boolean}):any;
 export function validateDossier(result:any,dossier:string,generation:string):any;
