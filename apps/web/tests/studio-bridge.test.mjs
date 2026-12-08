@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {onRequest} from '../functions/api/studio/[[path]].js';
-import {applyScopedEdits,prepareScopedAssetEdits} from '../src/lib/studio-v2-editor.js';
+import {applyScopedEdits,prepareScopedAssetEdits,prepareScopedAlternative,validateScopedHistory,privateProjectZip} from '../src/lib/studio-v2-editor.js';
 test('V2 renderer deltas preserve unrelated data and reject out-of-scope edits',()=>{
  const original={id:'p1',companyId:'c1',name:'Privado',sites:[{id:'s1',work:10,opaque:{private:true},docs:{'Memoria descriptiva':'Antes','campo legado':'No borrar'},images:[{data:{__evAsset:'a'.repeat(64)}}]},{id:'s2',work:20}]};
  const baseline=structuredClone(original);
@@ -37,6 +37,14 @@ test('V2 new attachment preparation hashes bytes before admitting new references
  await assert.rejects(()=>prepareScopedAssetEdits(project,[{site:'s1',key:'images',value:[{name:'Incorrecta',data:raw}]}]));
  await assert.rejects(()=>prepareScopedAssetEdits(project,[{site:'s1',key:'files',value:[{name:'HTML',data:'data:text/html;base64,AA=='}]}]));
  await assert.rejects(()=>prepareScopedAssetEdits(project,[{site:'s1',key:'files',value:[{name:'Invalido',data:'data:text/plain;base64,!'}]}]));
+});
+test('V2 alternative and history isolate metadata and private ZIP contains fixed entries',()=>{
+ let n=0;const source={company:{id:'c1',name:'Empresa'},projects:[{id:'p1',companyId:'c1',name:'Original',sites:[{id:'s1',work:12,files:[{name:'privado'}],budget:[{cost:100}],docs:{x:'privado'}}],commercialOffers:[{id:'issued'}]}]};
+ const result=prepareScopedAlternative(source,'c1','p1','Alternativa','r0',()=> 'new-'+(++n));
+ assert.deepEqual(result.payload.snapshot.projects[0],source.projects[0]);assert.equal(source.projects.length,1);
+ const p=result.payload.snapshot.projects[1];assert.equal(p.parentId,'p1');assert.equal(p.sites[0].work,12);assert.deepEqual(p.sites[0].files,[]);assert.deepEqual(p.sites[0].budget,[]);assert.equal(p.commercialOffers,undefined);assert.deepEqual(result.payload.added,[result.id]);assert.deepEqual(result.payload.removed,[]);
+ const history=validateScopedHistory({generation:'g1',currentRevision:'r1',deleted:false,items:[{revision:'r1',expected:'r0',action:'save',private:'x'}],next:null},'g1');assert.deepEqual(history.items,[{revision:'r1',expected:'r0',action:'save'}]);assert.throws(()=>validateScopedHistory({generation:'g2'},'g1'));
+ const json=new TextEncoder().encode('{"private":true}'),z=privateProjectZip(json);const v=new DataView(z.buffer);assert.equal(v.getUint32(0,true),0x04034b50);const first=30+v.getUint16(26,true)+v.getUint32(18,true);assert.equal(v.getUint32(first,true),0x04034b50);const nameLen=v.getUint16(first+26,true),length=v.getUint32(first+18,true);assert.equal(new TextDecoder().decode(z.subarray(first+30,first+30+nameLen)),'Proyecto_privado.json');assert.deepEqual(z.subarray(first+30+nameLen,first+30+nameLen+length),json);assert.equal(v.getUint32(z.length-22,true),0x06054b50);
 });
 test('Pages routes include only the supported Studio and session bridges', () => {
  const config=JSON.parse(readFileSync(new URL('../public/_routes.json',import.meta.url),'utf8'));

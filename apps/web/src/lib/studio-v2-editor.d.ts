@@ -22,3 +22,7 @@ export function copyTechnicalProject(source:any,dossier:string,name:string,alter
 export function copyTechnicalDossier(source:any,name:string,type:string,uuid?:()=>string):any;
 export function historyPath(dossier:string|null,generation:string,options?:{revision?:string;after?:string;indexRevision?:number}):string;
 export function prepareRestore(expected:string,sourceRevision:string,added:string[],uuid?:()=>string):any;
+
+export function prepareScopedAlternative(original:any,dossier:string,project:string,name:string,expected:string,uuid?:()=>string):{id:string;payload:any};
+export function validateScopedHistory(value:any,generation:string):{currentRevision:string;deleted:boolean;items:{revision:string;expected:string;action:string}[];next:string|null};
+export function privateProjectZip(json:Uint8Array):Uint8Array;

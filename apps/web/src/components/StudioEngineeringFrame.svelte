@@ -5,7 +5,7 @@
  import {transport} from '../lib/engineering-assets.js';
  import {createCache,unpack,pack} from '../lib/engineering-assets.js';
  import {STUDIO_RELEASE} from '../lib/studio-release';
- import {dossierPath,validateDossier,projectPath,validateProject,attachmentRefs,loadAttachment,prepareScopedAssetEdits,scopedSiteKeys,prepareProjectWrite,confirmedWrite} from '../lib/studio-v2-editor.js';
+ import {dossierPath,validateDossier,projectPath,validateProject,attachmentRefs,loadAttachment,prepareScopedAssetEdits,scopedSiteKeys,prepareProjectWrite,confirmedWrite,prepareScopedAlternative,mutationPath,historyPath,validateScopedHistory,privateProjectZip} from '../lib/studio-v2-editor.js';
  import StudioReportOutput from './StudioReportOutput.svelte';
  import StudioQuickDirectory from './StudioQuickDirectory.svelte';
  import {engineeringHash,parseStudioRoute,studioHash,type StudioRoute} from '../lib/studio-route.js';
@@ -59,7 +59,7 @@
  }
  let businessInputChanged=false;
  function markBusinessInput(){if(section!=='engineering')businessInputChanged=true}
- function warnBeforeUnload(event:BeforeUnloadEvent){if(businessInputChanged||operations||routePending||reportOutput){event.preventDefault();event.returnValue=''}}
+ function warnBeforeUnload(event:BeforeUnloadEvent){if(businessInputChanged||operations||routePending||reportOutput||scopedEditPending||scopedAlternativePending){event.preventDefault();event.returnValue=''}}
  function initializeRoute(){
   if(!routing()){if(quickDirectory)directoryOpen=true;else void open();return}
   const requested=parseStudioRoute(location.hash);
@@ -72,6 +72,7 @@
  function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;qaPreviewOnly=false;resolve?.(result)}
  let attachmentCache=createCache();
  let scopedProjectSource:any=null,scopedProjectRevision='',scopedEditPending:{signature:string;payload:any;assets:Map<string,string>;uploaded:Set<string>;mappings:{site:string;key:string;index:number;hash:string}[]}|null=null,scopedEditBusy=false,scopedOutputBusy=false;
+ let scopedAlternativePending:{name:string;expected:string;id:string;payload:any}|null=null;
  let qaPreviewOnly=$state(false);
  let closeAction:'exit'|'logout'='exit',closeTimer:ReturnType<typeof setTimeout>|undefined;
  function finishClose(){const action=closeAction;close();if(action==='logout')void onLogout();else onExit()}
@@ -129,7 +130,7 @@
  }
  async function scopedEdits(current:number,data:any,progress:()=>void){
   projectCapability(current,'edits');
-  if(scopedEditBusy||scopedOutputBusy||reportOutput)throw Error('Hay una operación selectiva en curso');
+  if(scopedEditBusy||scopedOutputBusy||scopedAlternativePending||reportOutput)throw Error('Hay una operación selectiva en curso');
   if(!data||Object.keys(data).sort().join(',')!=='changes,expected'||data.expected!==scopedProjectRevision)throw Object.assign(Error('Revisión desactualizada'),{status:409});
   const signature=JSON.stringify(data);
   if(scopedEditPending&&scopedEditPending.signature!==signature)throw Error('Reintenta primero la operación pendiente');
@@ -153,9 +154,32 @@
   }catch(e){const status=(e as Error&{status?:number}).status;if([400,401,403,409,413,422].includes(status||0))scopedEditPending=null;throw e}
   finally{if(current===epoch)scopedEditBusy=false}
  }
- async function scopedBackup(current:number,progress:()=>void){
+ async function scopedAlternative(current:number,data:any){
+  projectCapability(current,'edits');
+  if(scopedEditBusy||scopedOutputBusy||scopedEditPending||reportOutput)throw Error('Resuelve primero la operación pendiente');
+  if(!data||Object.keys(data).sort().join(',')!=='expected,name'||data.expected!==scopedProjectRevision||typeof data.name!=='string'||!data.name.trim()||data.name.trim().length>180)throw Object.assign(Error('Nombre o revisión inválidos'),{status:400});
+  const name=data.name.trim(),expected=data.expected;
+  if(scopedAlternativePending&&(scopedAlternativePending.name!==name||scopedAlternativePending.expected!==expected))throw Error('Reintenta la misma alternativa pendiente');
+  scopedEditBusy=true;
+  try{
+   const {dossier,project,generation}=inspection!;
+   if(!scopedAlternativePending){
+    const original=validateDossier(await apiRequest(dossierPath(dossier,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,generation);
+    projectCapability(current,'edits');if(original.revision!==expected)throw Object.assign(Error('Revisión desactualizada'),{status:409});
+    const prepared=prepareScopedAlternative(original.snapshot,dossier,project!,name,expected);
+    scopedAlternativePending={name,expected,...prepared};
+   }
+   const attempt=scopedAlternativePending;
+   const ack=await apiRequest(mutationPath(dossier,generation),{method:'POST',headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify(attempt.payload)});
+   projectCapability(current,'edits');const receipt=confirmedWrite(ack,attempt.payload);if(ack.deleted!==false)throw Error('Alternativa no confirmada');
+   scopedProjectRevision=receipt.revision;scopedAlternativePending=null;
+   return {...receipt,id:attempt.id};
+  }catch(e){if([400,401,403,409,413,422].includes((e as Error&{status?:number}).status||0))scopedAlternativePending=null;throw e}
+  finally{if(current===epoch)scopedEditBusy=false}
+ }
+ async function scopedBackup(current:number,progress:()=>void,format='json'){
   projectCapability(current,'outputs');
-  if(scopedEditPending||scopedEditBusy||scopedOutputBusy||reportOutput)throw Error('Resuelve el guardado pendiente antes de generar la copia.');
+  if(scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy||reportOutput)throw Error('Resuelve el guardado pendiente antes de generar la copia.');
   scopedOutputBusy=true;
   try{
    const {dossier,project,generation}=inspection!;
@@ -164,12 +188,12 @@
    const hydrated=await unpack(r.project,async(hash:string)=>{projectCapability(current,'outputs');progress();return (await apiRequest(route+'/assets/'+hash,{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(120000)})).data});
    projectCapability(current,'outputs');
    const bytes=new TextEncoder().encode(JSON.stringify({kind:'studio-v2-private-project-copy',scope:'project-only',generation,dossier,revision:r.revision,project:hydrated}));
-   const job=outputRequest('save-file',{name:'QA-proyecto-'+project+'.json',bytes,mime:'application/json'});
+   const job=outputRequest('save-file',format==='zip'?{name:'QA-PRIVADO-proyecto-'+project+'.zip',bytes:privateProjectZip(bytes),mime:'application/zip'}:{name:'QA-proyecto-'+project+'.json',bytes,mime:'application/json'});
    return await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});
   }finally{if(current===epoch)scopedOutputBusy=false}
  }
  function close(){
-  scopedProjectSource=null;scopedProjectRevision='';scopedEditPending=null;scopedEditBusy=false;scopedOutputBusy=false;closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
+  scopedProjectSource=null;scopedProjectRevision='';scopedEditPending=null;scopedAlternativePending=null;scopedEditBusy=false;scopedOutputBusy=false;closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
   clearTimeout(routeTimer);routePending=null;businessInputChanged=false;initialBusiness=false;section='engineering';commercialProject='';
  }
  function requestClose(action:'exit'|'logout'='exit'){
@@ -265,11 +289,19 @@
     if(Object.hasOwn(names,data.section)&&!['contracts','residential'].includes(data.section))showBusiness({section:data.section,project:''});
     return;
    }
-   if(!Number.isSafeInteger(data.id)||!['read','write','account','revision','preview','save-file','pdf-status','render-pdf','catalog-write','asset-read','project-edits','project-backup','project-preview','project-catalog'].includes(data.action))return;
+   if(!Number.isSafeInteger(data.id)||!['read','write','account','revision','preview','save-file','pdf-status','render-pdf','catalog-write','asset-read','project-edits','project-backup','project-preview','project-catalog','project-alternative','project-history'].includes(data.action))return;
    const reply=(v:Record<string,unknown>)=>{if(current===epoch&&opened)channel.port1.postMessage({id:data.id,...v})};
    operations++;if(data.action!=='revision')workspaceError='';
    try{
     if(!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(new Error('Sesión de Bonaire cambiada. Cierra y abre Studio.'),{status:401});
+    if(data.action==='project-alternative'){reply({ok:true,result:await scopedAlternative(current,data.payload)});return}
+    if(data.action==='project-history'){
+     projectCapability(current,'edits');if(scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy||reportOutput)throw Error('Resuelve las operaciones pendientes');
+     const {dossier,generation}=inspection!,after=data.payload?.after;
+     if(after!==undefined&&typeof after!=='string')throw Error('Cursor inválido');
+     const r=validateScopedHistory(await apiRequest(historyPath(dossier,generation,after?{after}:{}),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),generation);
+     projectCapability(current,'edits');reply({ok:true,result:r});return;
+    }
     if(data.action==='project-catalog'){
      projectCapability(current,'edits');
      const generation=inspection!.generation;
@@ -282,10 +314,10 @@
      reply({ok:true,result:{revision:result.revision,value:v}});return;
     }
     if(data.action==='project-edits'){reply({ok:true,result:await scopedEdits(current,data.payload,()=>reply({progress:true}))});return}
-    if(data.action==='project-backup'){reply({ok:true,result:await scopedBackup(current,()=>reply({progress:true}))});return}
+    if(data.action==='project-backup'){reply({ok:true,result:await scopedBackup(current,()=>reply({progress:true}),data.payload?.format==='zip'?'zip':'json')});return}
     if(data.action==='project-preview'){
      projectCapability(current,'outputs');
-     if(scopedEditPending||scopedEditBusy||scopedOutputBusy||reportOutput||data.payload?.revision!==scopedProjectRevision)throw Error('Vista previa no disponible con operaciones pendientes.');
+     if(scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy||reportOutput||data.payload?.revision!==scopedProjectRevision)throw Error('Vista previa no disponible con operaciones pendientes.');
      const job=outputRequest('preview',{html:data.payload.html,options:{name:'QA · Informe técnico de prueba',intent:'preview',approved:false}});
      qaPreviewOnly=true;const result=await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});reply({ok:true,result});return;
     }
@@ -335,7 +367,7 @@
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
  {:else if opened}
-  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-32" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
+  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-33" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
       <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>{if(!businessInputChanged||window.confirm('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>

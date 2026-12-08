@@ -196,3 +196,29 @@ export function prepareRestore(expected,sourceRevision,added,uuid=()=>crypto.ran
  if(!rev(expected)||!rev(sourceRevision)||!Array.isArray(added)||added.length>500||added.some(x=>!id(x))||new Set(added).size!==added.length)throw Error('Restauración inválida');
  return {action:'restore',expected,revision:uuid(),operationId:uuid(),snapshot:null,added:[...added],removed:[],sourceRevision};
 }
+
+export function prepareScopedAlternative(original,dossier,project,name,expected,uuid=()=>crypto.randomUUID()){
+ if(original?.company?.id!==dossier||!Array.isArray(original.projects)||original.projects.length>=500||!rev(expected))throw Error('Expediente no disponible o límite alcanzado');
+ const source=original.projects.find(p=>p.id===project);
+ if(!source||source.companyId!==dossier)throw Error('Proyecto de origen no disponible');
+ const alternative=copyTechnicalProject(source,dossier,name,true,uuid);
+ const snapshot=structuredClone(original);snapshot.projects.push(alternative);
+ return {id:alternative.id,payload:prepareMutation({action:'update',expected,original,snapshot},uuid)};
+}
+export function validateScopedHistory(value,generation){
+ if(value?.generation!==generation||!rev(value.currentRevision)||typeof value.deleted!=='boolean'||!Array.isArray(value.items)||value.items.length>50||value.items.some(r=>!rev(r?.revision)||typeof r.expected!=='string'||r.expected&&!rev(r.expected)||!['save','create','update','delete','restore'].includes(r.action))||new Set(value.items.map(r=>r.revision)).size!==value.items.length||value.next!==null&&(!rev(value.next)||value.next!==value.items.at(-1)?.revision))throw Error('Historial inválido');
+ return {currentRevision:value.currentRevision,deleted:value.deleted,items:value.items.map(({revision,expected,action})=>({revision,expected,action})),next:value.next};
+}
+// Uncompressed ZIP with fixed private names and CRC32, bounded to the existing output limit.
+export function privateProjectZip(json){
+ if(!(json instanceof Uint8Array)||!json.length||json.length>200*1024*1024)throw Error('Copia privada superior al límite ZIP');
+ const enc=new TextEncoder(),files=[['LEEME.txt',enc.encode('EV Pro Studio — QA. Copia privada de un proyecto confirmado, incluye datos confidenciales. No entregar a clientes. No es un respaldo de expediente completo ni un formato de restauración aprobado.\n')],['Proyecto_privado.json',json]];
+ const parts=[],central=[];let offset=0,centralSize=0;
+ const table=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i>>>1)^((i&1)?0xedb88320:0);return i>>>0});
+ for(const [name,bytes] of files){const n=enc.encode(name);let crc=0xffffffff;for(const byte of bytes)crc=(crc>>>8)^table[(crc^byte)&255];crc=(crc^0xffffffff)>>>0;
+  const local=new Uint8Array(30+n.length),v=new DataView(local.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,2048,true);v.setUint32(14,crc,true);v.setUint32(18,bytes.length,true);v.setUint32(22,bytes.length,true);v.setUint16(26,n.length,true);local.set(n,30);
+  const c=new Uint8Array(46+n.length),w=new DataView(c.buffer);w.setUint32(0,0x02014b50,true);w.setUint16(4,20,true);w.setUint16(6,20,true);w.setUint16(8,2048,true);w.setUint32(16,crc,true);w.setUint32(20,bytes.length,true);w.setUint32(24,bytes.length,true);w.setUint16(28,n.length,true);w.setUint32(42,offset,true);c.set(n,46);parts.push(local,bytes);central.push(c);offset+=local.length+bytes.length;centralSize+=c.length;
+ }
+ const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);
+ const result=new Uint8Array(offset+centralSize+22);let pos=0;for(const part of [...parts,...central,end]){result.set(part,pos);pos+=part.length}return result;
+}
