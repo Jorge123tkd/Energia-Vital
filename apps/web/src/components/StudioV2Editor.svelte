@@ -7,6 +7,8 @@
  let {token,account,onExit,onLogout,catalogQa=false}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;catalogQa?:boolean}=$props();
  let catalogOpen=$state(false);
  type Row={id:string;name:string;type:string;archived:number;projectCount:number};
+ type ProjectRow={id:string;name:string;status:string};
+ let projectDirectory=$state<Row|null>(null),projectRows=$state.raw<ProjectRow[]>([]),projectNext=$state<string|null>(null),projectCursor=$state(''),projectPrevious=$state<string[]>([]),projectIndexRevision=$state<number|null>(null),projectQuery=$state(''),projectSearch=$state(''),projectDirectoryError=$state('');
  let rows=$state.raw<Row[]>([]),generation=$state(''),cursor=$state(''),next=$state<string|null>(null),previous=$state<string[]>([]),search=$state(''),query=$state(''),busy=$state(false),error=$state(''),notice=$state(''),denied=$state(false);
  let selected=$state<Row|null>(null),snapshot=$state.raw<any>(null),revision=$state(''),projectId=$state(''),siteId=$state(''),dirty=$state(false),pending=$state.raw<any>(null),conflict=$state(false);
  let indexRevision=$state<number|null>(null),needsRefresh=$state(false),checked=$state<string[]>([]),mutationPending=$state.raw<{dossier:string;payload:any}|null>(null);
@@ -39,17 +41,29 @@
   finally{if(active&&sequence===previewSequence)previewLoading=false}
  }
  function resetAsset(){assetSequence++;assetController?.abort();assetController=null;assetLoading=false;assetError='';assetNotice=''}
- function clearEditor(){closePreview();resetAsset();selected=null;snapshot=null;revision='';projectId='';siteId='';dirty=false;pending=null;conflict=false;checked=[]}
+ function closeProjectDirectory(){projectDirectory=null;projectRows=[];projectNext=null;projectCursor='';projectPrevious=[];projectIndexRevision=null;projectQuery='';projectSearch='';projectDirectoryError=''}
+ function clearEditor(){closePreview();resetAsset();closeProjectDirectory();selected=null;snapshot=null;revision='';projectId='';siteId='';dirty=false;pending=null;conflict=false;checked=[]}
  function report(e:unknown){if(!active)return;const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){clearEditor();rows=[];generation='';cursor='';next=null;previous=[];indexRevision=null;mutationPending=null;needsRefresh=false;modal?.close();formName='';formError='';denied=true;historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];}error=err.message||'Operación no confirmada.'}
  async function page(after='',expected='',q=query,back:string[]=[]){
-  if(busy||selected||mutationPending)return;historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];busy=true;error='';notice='';rows=[];next=null;
+  if(busy||selected||mutationPending)return;closeProjectDirectory();historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];busy=true;error='';notice='';rows=[];next=null;
   try{const r=validatePage(await request(indexPath({after,generation:expected,q,indexRevision:expected?indexRevision:null})),{generation:expected});rows=r.items;generation=r.generation;cursor=after;next=r.next;previous=back;query=q;indexRevision=r.indexRevision??null;needsRefresh=false;denied=false}
   catch(e){report(e)}
   finally{if(active)busy=false}
  }
- async function open(row:Row){
+ async function projectPage(row:Row,after='',q='',back:string[]=[],fresh=false){
+  if(busy||selected||denied||historyOpen||mutationPending||!generation)return;
+  if(fresh||projectDirectory?.id!==row.id){closeProjectDirectory();projectDirectory=row;projectSearch=q}
+  busy=true;error='';notice='';projectDirectoryError='';projectRows=[];projectNext=null;
+  try{
+   const r=validatePage(await request(indexPath({dossier:row.id,generation,after,q,indexRevision:after||back.length?projectIndexRevision:null})),{generation,projects:true});
+   if(projectIndexRevision!==null&&(after||back.length)&&r.indexRevision!==projectIndexRevision)throw Error('El índice cambió. Actualiza los proyectos.');
+   projectRows=r.items;projectNext=r.next;projectCursor=after;projectPrevious=back;projectIndexRevision=r.indexRevision??null;projectQuery=q;
+  }catch(e){const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){report(e);return}projectDirectoryError=err.message||'No se pudo consultar los proyectos.'}
+  finally{if(active)busy=false}
+ }
+ async function open(row:Row,requestedProject=''){
   if(busy||denied||mutationPending||historyOpen)return;closeHistory();busy=true;error='';notice='';clearEditor();
-  try{const r=validateDossier(await request(dossierPath(row.id,generation)),row.id,generation);selected=row;snapshot=r.snapshot;revision=r.revision;projectId=snapshot.projects[0]?.id||'';siteId=snapshot.projects[0]?.sites[0]?.id||'';attachmentRefs(snapshot)}
+  try{const r=validateDossier(await request(dossierPath(row.id,generation)),row.id,generation);const chosen=requestedProject?r.snapshot.projects.find((p:any)=>p.id===requestedProject):r.snapshot.projects[0];if(requestedProject&&!chosen)throw Error('El proyecto seleccionado ya no está disponible. Actualiza el directorio.');attachmentRefs(r.snapshot);selected=row;snapshot=r.snapshot;revision=r.revision;projectId=chosen?.id||'';siteId=chosen?.sites[0]?.id||'';}
   catch(e){clearEditor();report(e)}
   finally{if(active)busy=false}
  }
@@ -137,7 +151,7 @@
 
  async function showHistory(dossier='',after=''){
   if(busy||assetLoading||dirty||pending||mutationPending||denied)return;
-  busy=true;historyError='';historyOpen=true;historyDossier=dossier;historyDetail=null;historyChecked=[];
+  closeProjectDirectory();busy=true;historyError='';historyOpen=true;historyDossier=dossier;historyDetail=null;historyChecked=[];
   const prior=historyList;historyList=null;
   try{
    const r=await request(historyPath(dossier||null,generation,{...(after?{after}:{}),...(!dossier&&after?{indexRevision:prior.indexRevision}:{})}));
@@ -184,10 +198,20 @@
  {#if catalogOpen&&catalogQa}
  <StudioV2Catalog {generation} {request} onClose={()=>catalogOpen=false}/>
  {:else if !selected}
- {#if catalogQa&&generation&&!denied&&!historyOpen}<button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending||!!modal?.open} onclick={()=>catalogOpen=true}>Abrir biblioteca V2</button>{/if}
+ {#if catalogQa&&generation&&!denied&&!historyOpen}<button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending||!!modal?.open} onclick={()=>{closeProjectDirectory();catalogOpen=true}}>Abrir biblioteca V2</button>{/if}
  {#if indexRevision!==null}<div class="flex flex-wrap gap-2"><button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={!canManage} onclick={()=>showManagement('create')}>Nuevo expediente</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showHistory()}>Expedientes retirados</button></div>{/if}
  <form class="flex flex-wrap gap-2" onsubmit={e=>{e.preventDefault();void page('','',search,[])}}><input aria-label="Buscar expediente V2" maxlength="80" class="min-w-0 flex-1 border rounded-lg p-2" bind:value={search} disabled={busy}/><button class="border rounded-lg px-3 py-2" type="submit" disabled={busy}>Buscar</button><button class="border rounded-lg px-3 py-2" type="button" disabled={busy} onclick={()=>page('','',query,[])}>Actualizar directorio</button></form>
- <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{#each rows as r (r.id)}<article class="bg-white border rounded-xl p-3 min-w-0 break-words"><h2 class="font-bold">{r.name}</h2><p>{r.type} · {r.projectCount} proyectos {r.archived?'· Archivado':''}</p><button class="border rounded-lg px-3 py-2 mt-2" type="button" disabled={busy||denied||historyOpen} onclick={()=>open(r)}>Abrir expediente</button></article>{/each}</div>
+ <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{#each rows as r (r.id)}<article class="bg-white border rounded-xl p-3 min-w-0 break-words"><h2 class="font-bold">{r.name}</h2><p>{r.type} · {r.projectCount} proyectos {r.archived?'· Archivado':''}</p><button class="border rounded-lg px-3 py-2 mt-2" type="button" disabled={busy||denied||historyOpen} onclick={()=>open(r)}>Abrir expediente</button><button class="border rounded-lg px-3 py-2 mt-2 ml-1" type="button" disabled={busy||denied||historyOpen} aria-label={'Consultar proyectos: '+r.name} onclick={()=>projectPage(r,'','',[],true)}>Consultar proyectos</button></article>{/each}</div>
+ {#if projectDirectory}
+ <section class="bg-white border rounded-xl p-4 space-y-3" aria-label="Índice de proyectos V2">
+  <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-bold">Proyectos · {projectDirectory.name}</h2><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={closeProjectDirectory}>Cerrar proyectos</button></div>
+  <p class="text-sm">Consulta de nombres y estados, sin datos técnicos ni adjuntos. Abrir un proyecto todavía utiliza el editor del expediente completo.</p>
+  <form class="flex flex-wrap gap-2" onsubmit={e=>{e.preventDefault();if(projectDirectory)void projectPage(projectDirectory,'',projectSearch,[],true)}}><input aria-label="Buscar proyecto V2" maxlength="80" class="min-w-0 flex-1 border rounded p-2" bind:value={projectSearch} disabled={busy}/><button type="submit" class="border rounded px-3 py-2" disabled={busy}>Buscar proyectos</button><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={()=>projectDirectory&&projectPage(projectDirectory,'',projectQuery,[],true)}>Actualizar proyectos</button></form>
+  {#if projectDirectoryError}<p role="alert" class="bg-amber-50 rounded p-2 break-words">{projectDirectoryError}</p>{:else if !busy&&!projectRows.length}<p>No hay proyectos en esta página.</p>{/if}
+  {#each projectRows as p (p.id)}<div class="flex flex-wrap items-center justify-between gap-2 border-t py-2"><div class="min-w-0 break-words"><span class="font-medium">{p.name}</span><small class="block text-slate-600">{p.status}</small></div><button type="button" class="border rounded px-3 py-2" disabled={busy} aria-label={'Abrir proyecto: '+p.name} onclick={()=>projectDirectory&&open(projectDirectory,p.id)}>Abrir proyecto</button></div>{/each}
+  <div class="flex gap-2"><button type="button" class="border rounded px-3 py-2" disabled={busy||!projectPrevious.length||!!projectDirectoryError} onclick={()=>projectDirectory&&projectPage(projectDirectory,projectPrevious.at(-1)||'',projectQuery,projectPrevious.slice(0,-1))}>Proyectos anteriores</button><button type="button" class="border rounded px-3 py-2" disabled={busy||!projectNext} onclick={()=>projectDirectory&&projectNext&&projectPage(projectDirectory,projectNext,projectQuery,[...projectPrevious,projectCursor])}>Proyectos siguientes</button></div>
+ </section>
+ {/if}
  {#if !rows.length&&!busy&&!error}<p>No hay expedientes en esta página.</p>{/if}
  <div class="flex gap-2"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!previous.length} onclick={()=>page(previous.at(-1)||'',generation,query,previous.slice(0,-1))}>Anterior</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!next} onclick={()=>next&&page(next,generation,query,[...previous,cursor])}>Siguiente</button></div>
  {:else}
