@@ -17,16 +17,20 @@
  let previewDialog:HTMLDialogElement,previewSequence=0;
  let previewName=$state(''),previewData=$state(''),previewError=$state(''),previewLoading=$state(false),previewZoom=$state(1);
  let visualImages=$derived((Array.isArray(site?.images)?site.images:[]).filter((a:any)=>['Propuesta','Plano','Evidencia','Original','Inspección'].includes(a?.type)&&typeof a?.data?.__evAsset==='string'));
- let canManage=$derived(indexRevision!==null&&!historyOpen&&!busy&&!dirty&&!pending&&!conflict&&!mutationPending&&!denied);
+ let canManage=$derived(indexRevision!==null&&!historyOpen&&!busy&&!assetLoading&&!dirty&&!pending&&!conflict&&!mutationPending&&!denied);
  let modalTitle=$derived(({create:'Nuevo expediente',rename:'Editar expediente',archive:'Cambiar archivo del expediente','project-add':'Nuevo proyecto','project-edit':'Editar proyecto','project-remove':'Eliminar proyectos seleccionados',delete:'Eliminar expediente completo','project-copy':'Duplicar diseño técnico','project-variant':'Crear alternativa técnica','dossier-copy':'Duplicar diseños del expediente'})[mode]);
  let project=$derived(snapshot?.projects?.find((p:any)=>p.id===projectId));
  let site=$derived(project?.sites?.find((s:any)=>s.id===siteId));
  let refs=$derived(project?attachmentRefs(project):[]);
+ let documents=$derived((Array.isArray(site?.files)?site.files:[]).filter((a:any)=>typeof a?.data?.__evAsset==='string'&&typeof a.name==='string'&&a.name.trim()));
+ let otherRefs=$derived(refs.filter(h=>!documents.some((a:any)=>a.data.__evAsset===h)));
+ let assetLoading=$state(false),assetError=$state(''),assetNotice=$state('');
+ let assetSequence=0,assetController:AbortController|null=null;
  function verify(){if(!active||account.role!=='admin'||!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambiada.'),{status:401})}
- async function request(path:string,method='GET',payload?:unknown){verify();const result=await apiRequest(path,{method,headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(30000),...(payload===undefined?{}:{body:JSON.stringify(payload)})});verify();return result}
+ async function request(path:string,method='GET',payload?:unknown,signal?:AbortSignal){verify();const result=await apiRequest(path,{method,headers:{Authorization:'Bearer '+token},cache:'no-store',signal:signal||AbortSignal.timeout(path.startsWith('/api/studio/v1/engineering/assets/')?120000:30000),...(payload===undefined?{}:{body:JSON.stringify(payload)})});verify();return result}
  function closePreview(){previewSequence++;previewData='';previewError='';previewName='';previewLoading=false;previewZoom=1;if(previewDialog?.open)previewDialog.close()}
  async function previewImage(image:any){
-  if(!active||busy||denied||historyOpen||!project||!visualImages.includes(image))return;
+  if(!active||busy||assetLoading||denied||historyOpen||!project||!visualImages.includes(image))return;
   closePreview();const sequence=previewSequence,source=project;previewName=typeof image.name==='string'?image.name:'Imagen del proyecto';previewLoading=true;
   await tick();if(!active||sequence!==previewSequence)return;previewDialog.showModal();
   try{const data=await loadAttachment(source,image.data.__evAsset,path=>request(path));if(!active||sequence!==previewSequence)return;
@@ -34,7 +38,8 @@
   }catch(e){if(!active||sequence!==previewSequence)return;const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){report(e);return}previewError=err.message||'No se pudo recuperar la imagen. Comprueba tu conexión y vuelve a abrirla.'}
   finally{if(active&&sequence===previewSequence)previewLoading=false}
  }
- function clearEditor(){closePreview();selected=null;snapshot=null;revision='';projectId='';siteId='';dirty=false;pending=null;conflict=false;checked=[]}
+ function resetAsset(){assetSequence++;assetController?.abort();assetController=null;assetLoading=false;assetError='';assetNotice=''}
+ function clearEditor(){closePreview();resetAsset();selected=null;snapshot=null;revision='';projectId='';siteId='';dirty=false;pending=null;conflict=false;checked=[]}
  function report(e:unknown){if(!active)return;const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){clearEditor();rows=[];generation='';cursor='';next=null;previous=[];indexRevision=null;mutationPending=null;needsRefresh=false;modal?.close();formName='';formError='';denied=true;historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];}error=err.message||'Operación no confirmada.'}
  async function page(after='',expected='',q=query,back:string[]=[]){
   if(busy||selected||mutationPending)return;historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];busy=true;error='';notice='';rows=[];next=null;
@@ -50,13 +55,28 @@
  }
  function change(key:string,value:string){if(busy||historyOpen||pending||conflict||!snapshot)return;try{snapshot=updateSite(snapshot,projectId,siteId,key,value);dirty=true;error='';notice=''}catch(e){report(e)}}
  async function save(){
-  if(busy||historyOpen||!selected||!dirty||conflict)return;busy=true;error='';notice='';
+  if(busy||assetLoading||historyOpen||!selected||!dirty||conflict)return;busy=true;error='';notice='';
   try{if(!pending)pending=prepareWrite(snapshot,revision);const result=confirmedWrite(await request(dossierPath(selected.id,generation),'PUT',pending),pending);revision=result.revision;pending=null;dirty=false;conflict=result.conflict;notice=conflict?'Guardado confirmado, pero existe una revisión posterior. Vuelve a consultar antes de editar.':'Expediente guardado correctamente.'}
   catch(e){const err=e as Error&{status?:number};if(err.status===409){conflict=true;pending=null;}else if([400,413,422].includes(err.status||0)){pending=null;}report(e)}
   finally{if(active)busy=false}
  }
  function download(name:string,blob:Blob){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
- async function asset(h:string){if(busy||!snapshot)return;busy=true;error='';try{const data=await loadAttachment(snapshot,h,path=>request(path));if(typeof data!=='string')throw Error('Adjunto inválido');const raw=atob(data.slice(data.indexOf(',')+1));download('adjunto-'+h.slice(0,12)+'.bin',new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:'application/octet-stream'}));notice='Adjunto verificado y descargado.'}catch(e){report(e)}finally{if(active)busy=false}}
+ function attachmentName(name:string,h:string){
+  const safe=name.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g,'_').trim().replace(/^[. ]+|[. ]+$/g,'');
+  return safe&&safe.length<=180?safe:'adjunto-'+h.slice(0,12)+'.bin';
+ }
+ async function asset(h:string,name=''){
+  if(busy||assetLoading||!active||denied||historyOpen||!project)return;
+  resetAsset();const sequence=assetSequence,source=project,controller=new AbortController();assetController=controller;assetLoading=true;
+  const timer=setTimeout(()=>controller.abort(),120000);
+  try{const data=await loadAttachment(source,h,path=>request(path,'GET',undefined,controller.signal));
+   if(!active||sequence!==assetSequence)return;verify();
+   if(!project||project.id!==source.id||!attachmentRefs(project).includes(h))throw Error('El adjunto ya no pertenece al proyecto abierto.');
+   if(typeof data!=='string')throw Error('Adjunto inválido');
+   const raw=atob(data.slice(data.indexOf(',')+1));download(attachmentName(name,h),new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:'application/octet-stream'}));assetNotice='Adjunto verificado y descargado.';
+  }catch(e){if(!active||sequence!==assetSequence)return;const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){report(e);return}assetError=err.message||'No se pudo consultar el archivo. Comprueba tu conexión y vuelve a intentarlo.'}
+  finally{clearTimeout(timer);if(active&&sequence===assetSequence){assetController=null;assetLoading=false}}
+ }
  function leave(action:()=>void){if(catalogOpen||busy||dirty||pending||mutationPending||modal?.open||historyOpen){error='Hay cambios pendientes. Guarda o conserva una copia antes de salir.';return}action()}
  function discard(){if(busy||!selected||mutationPending||historyOpen)return;closeHistory();if((dirty||pending)&&!window.confirm('¿Salir del expediente sin confirmar los cambios? Conserva primero una copia privada.'))return;clearEditor();error='';notice='';if(needsRefresh)void page('','',query,[])}
  function backup(){if(!snapshot||busy)return;try{verify();download('expediente-v2-'+selected?.id+'.json',new Blob([JSON.stringify({generation,revision,snapshot,pending,mutationPending},null,2)],{type:'application/json'}));notice='Copia de datos y referencias descargada; no incluye archivos adjuntos.'}catch(e){report(e)}}
@@ -116,7 +136,7 @@
  }
 
  async function showHistory(dossier='',after=''){
-  if(busy||dirty||pending||mutationPending||denied)return;
+  if(busy||assetLoading||dirty||pending||mutationPending||denied)return;
   busy=true;historyError='';historyOpen=true;historyDossier=dossier;historyDetail=null;historyChecked=[];
   const prior=historyList;historyList=null;
   try{
@@ -171,7 +191,7 @@
  {#if !rows.length&&!busy&&!error}<p>No hay expedientes en esta página.</p>{/if}
  <div class="flex gap-2"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!previous.length} onclick={()=>page(previous.at(-1)||'',generation,query,previous.slice(0,-1))}>Anterior</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!next} onclick={()=>next&&page(next,generation,query,[...previous,cursor])}>Siguiente</button></div>
  {:else}
- <div class="flex flex-wrap gap-2 items-center"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||historyOpen} onclick={discard}>Volver al directorio</button><button type="button" class="bg-teal-800 text-white rounded-lg px-3 py-2" disabled={busy||historyOpen||!dirty||conflict} onclick={save}>{pending?'Reintentar mismo guardado':'Guardar expediente'}</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={backup}>Descargar copia de datos</button><span class="text-sm">{conflict?'Conflicto · volver a consultar':pending?'Guardado sin confirmar':dirty?'Cambios pendientes':'Revisión confirmada: '+revision}</span></div>
+ <div class="flex flex-wrap gap-2 items-center"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||historyOpen} onclick={discard}>Volver al directorio</button><button type="button" class="bg-teal-800 text-white rounded-lg px-3 py-2" disabled={busy||assetLoading||historyOpen||!dirty||conflict} onclick={save}>{pending?'Reintentar mismo guardado':'Guardar expediente'}</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={backup}>Descargar copia de datos</button><span class="text-sm">{conflict?'Conflicto · volver a consultar':pending?'Guardado sin confirmar':dirty?'Cambios pendientes':'Revisión confirmada: '+revision}</span></div>
 
  {#if indexRevision!==null}
  <section class="bg-white border rounded-xl p-4 space-y-3" aria-label="Gestión del expediente">
@@ -182,10 +202,17 @@
   <div class="flex flex-wrap justify-between items-center gap-2"><span class="text-sm">{checked.length} seleccionados</span><button type="button" class="border border-red-300 text-red-800 rounded-lg px-3 py-2" disabled={!canManage||!checked.length} onclick={()=>showManagement('project-remove')}>Eliminar selección</button></div>
  </section>
  {/if}
- <section class="bg-white border rounded-xl p-4 space-y-3"><div class="grid gap-3 sm:grid-cols-2"><label>Proyecto<select aria-label="Proyecto V2" class="block w-full border rounded p-2" value={projectId} disabled={busy||historyOpen||!!pending} onchange={e=>{closePreview();projectId=e.currentTarget.value;siteId=snapshot.projects.find((p:any)=>p.id===projectId)?.sites[0]?.id||''}}>{#each snapshot.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label><label>Instalación<select aria-label="Instalación V2" class="block w-full border rounded p-2" value={siteId} onchange={e=>{closePreview();siteId=e.currentTarget.value}} disabled={busy||historyOpen||!!pending}>{#each project?.sites||[] as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label></div>
+ <section class="bg-white border rounded-xl p-4 space-y-3"><div class="grid gap-3 sm:grid-cols-2"><label>Proyecto<select aria-label="Proyecto V2" class="block w-full border rounded p-2" value={projectId} disabled={busy||historyOpen||!!pending} onchange={e=>{closePreview();resetAsset();projectId=e.currentTarget.value;siteId=snapshot.projects.find((p:any)=>p.id===projectId)?.sites[0]?.id||''}}>{#each snapshot.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label><label>Instalación<select aria-label="Instalación V2" class="block w-full border rounded p-2" value={siteId} onchange={e=>{closePreview();resetAsset();siteId=e.currentTarget.value}} disabled={busy||historyOpen||!!pending}>{#each project?.sites||[] as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label></div>
  {#if site}<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{#each Object.entries(fields) as [key,rule]}<label class="text-sm font-semibold">{rule.label}<input aria-label={rule.label} type="number" min={rule.min} max={rule.max} step={rule.integer?1:'any'} value={site[key]??''} disabled={busy||historyOpen||!!pending||conflict} class="block w-full border rounded-lg p-2" onchange={e=>change(key,e.currentTarget.value)}/></label>{/each}</div>{:else}<p>No hay instalaciones disponibles.</p>{/if}</section>
- <section class="bg-white border rounded-xl p-4 space-y-2" aria-label="Galería y propuesta visual V2"><h2 class="font-bold">Galería y propuesta visual · {visualImages.length}</h2><p class="text-sm">Solo se consulta la imagen que abras. Los demás archivos permanecen en el servidor.</p>{#each visualImages as image}<div class="flex flex-wrap items-center justify-between gap-2 border-t py-2"><span class="break-words">{image.name||'Imagen del proyecto'} · {image.type}</span><button type="button" class="border rounded px-3 py-2 cursor-zoom-in" disabled={busy||historyOpen} aria-label={'Ampliar imagen: '+(image.name||'Imagen del proyecto')} onclick={()=>previewImage(image)}>Ampliar imagen</button></div>{:else}<p class="text-sm">Sin imágenes referenciadas en esta instalación.</p>{/each}</section>
- <section class="bg-white border rounded-xl p-4 space-y-2"><h2 class="font-bold">Adjuntos del proyecto · {refs.length}</h2><p class="text-sm">Se descargan solamente al solicitarlos; se verifica su integridad antes de guardarlos.</p>{#each refs as h (h)}<div class="flex flex-wrap gap-2 items-center"><span class="text-sm break-all">{h.slice(0,16)}…</span><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={()=>asset(h)}>Descargar adjunto</button></div>{/each}</section>
+ <section class="bg-white border rounded-xl p-4 space-y-2" aria-label="Galería y propuesta visual V2"><h2 class="font-bold">Galería y propuesta visual · {visualImages.length}</h2><p class="text-sm">Solo se consulta la imagen que abras. Los demás archivos permanecen en el servidor.</p>{#each visualImages as image}<div class="flex flex-wrap items-center justify-between gap-2 border-t py-2"><span class="break-words">{image.name||'Imagen del proyecto'} · {image.type}</span><button type="button" class="border rounded px-3 py-2 cursor-zoom-in" disabled={busy||assetLoading||historyOpen} aria-label={'Ampliar imagen: '+(image.name||'Imagen del proyecto')} onclick={()=>previewImage(image)}>Ampliar imagen</button></div>{:else}<p class="text-sm">Sin imágenes referenciadas en esta instalación.</p>{/each}</section>
+ <section class="bg-white border rounded-xl p-4 space-y-2" aria-label="Documentación complementaria V2">
+ <h2 class="font-bold">Documentos complementarios · {documents.length}</h2><p class="text-sm">Solo se muestran los nombres registrados de esta instalación. El contenido se recupera al solicitarlo.</p>
+ {#if assetLoading}<p role="status">Recuperando únicamente el archivo solicitado…</p>{/if}
+ {#if assetError}<p role="alert" class="bg-amber-50 rounded p-2 break-words">{assetError}</p>{/if}
+ {#if assetNotice}<p role="status" class="bg-teal-50 rounded p-2">{assetNotice}</p>{/if}
+ {#each documents as file}<div class="flex flex-wrap justify-between items-center gap-2 border-t py-2"><div class="min-w-0"><p class="font-medium break-words">{file.name}</p><p class="text-xs text-slate-600">{file.publish?'Autorizado para cliente':'Privado · no autorizado para cliente'}</p></div><button type="button" class="border rounded px-3 py-2" disabled={busy||assetLoading||historyOpen} aria-label={'Descargar documento: '+file.name} onclick={()=>asset(file.data.__evAsset,file.name)}>Descargar documento</button></div>{:else}<p class="text-sm">No hay documentos con nombre en esta instalación.</p>{/each}
+ <details><summary class="cursor-pointer text-sm font-medium">Otras referencias del proyecto · {otherRefs.length}</summary>{#each otherRefs as h (h)}<div class="flex flex-wrap gap-2 items-center border-t py-2"><span class="text-sm break-all">{h.slice(0,16)}…</span><button type="button" class="border rounded px-3 py-2" disabled={busy||assetLoading||historyOpen} onclick={()=>asset(h)}>Descargar adjunto</button></div>{/each}</details>
+ </section>
  {/if}
  </main>
 </section>
