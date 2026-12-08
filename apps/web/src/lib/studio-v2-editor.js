@@ -1,5 +1,5 @@
 // Scoped V2 transport: never reads or writes /v1/engineering/manifest.
-import {unpack} from './engineering-assets.js';
+import {unpack,pack} from './engineering-assets.js';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(x);
 const rev=x=>typeof x==='string'&&/^[A-Za-z0-9_:.-]{1,160}$/.test(x);
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
@@ -70,10 +70,11 @@ function checkScopedCollection(key,value,previous){
   if(key==='loads'&&(Number(row.sim)>100||Number(row.start)>23||Number(row.hours)>24)||key==='tasks'&&Number(row.progress)>100||key==='outages'&&(Number(row.start)>23||Number(row.hours)>24))throw Error('Rango de fila inválido');
  }
 }
-function checkedAssetMetadata(value,previous){
+function checkedAssetMetadata(value,previous,grants=new Map()){
  if(!Array.isArray(value)||value.length>512||previous!==undefined&&!Array.isArray(previous))throw Error('Lista de adjuntos inválida');
  const available=new Map();
  for(const row of previous||[]){if(!record(row)||!record(row.data)||Object.keys(row.data).length!==1||!hash(row.data.__evAsset))throw Error('Adjunto legado requiere migración');const h=row.data.__evAsset;available.set(h,(available.get(h)||0)+1)}
+ for(const [h,n] of grants)available.set(h,(available.get(h)||0)+n);
  const ids=new Set();
  for(const row of value){
   if(!record(row)||!record(row.data)||Object.keys(row.data).length!==1||!hash(row.data.__evAsset)||!(available.get(row.data.__evAsset)>0))throw Error('Solo se admiten referencias existentes de esta instalación');
@@ -84,8 +85,8 @@ function checkedAssetMetadata(value,previous){
  }
  if(new TextEncoder().encode(JSON.stringify(value)).length>2*1024*1024)throw Error('Metadatos superiores a 2 MiB');
 }
-function validateScopedValue(key,value,previous){
- if(key==='images'||key==='files'){checkedAssetMetadata(value,previous);return}
+function validateScopedValue(key,value,previous,grants){
+ if(key==='images'||key==='files'){checkedAssetMetadata(value,previous,grants);return}
  if(Object.hasOwn(fields,key)){const rule=fields[key];if(typeof value!=='number'||!Number.isFinite(value)||value<rule.min||value>rule.max||rule.integer&&!Number.isInteger(value))throw Error('Parámetro técnico inválido');return}
  if(Object.hasOwn(scopedNumbers,key)){const [min,max,nullable]=scopedNumbers[key];if(value===null&&nullable)return;if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max)throw Error('Parámetro técnico inválido');return}
  if(scopedBooleans.includes(key)&&typeof value==='boolean'||Object.hasOwn(scopedEnums,key)&&scopedEnums[key].includes(value)||scopedTexts.includes(key)&&typeof value==='string'&&value.length<=100000&&!/^data:/i.test(value))return;
@@ -93,7 +94,7 @@ function validateScopedValue(key,value,previous){
  throw Error('Campo fuera del alcance QA');
 }
 // Apply explicit deltas to the original server object, not a normalized legacy snapshot.
-export function applyScopedEdits(project,changes){
+export function applyScopedEdits(project,changes,grants=new Map()){
  if(!id(project?.id)||!Array.isArray(project.sites)||!Array.isArray(changes)||!changes.length||changes.length>500)throw Error('Ediciones selectivas inválidas');
  const next=structuredClone(project),seen=new Set();
  for(const c of changes){
@@ -103,9 +104,31 @@ export function applyScopedEdits(project,changes){
   if(seen.has(key))throw Error('Edición duplicada');seen.add(key);
   if(isDoc){if(Object.keys(c).sort().join(',')!=='document,key,site,value'||!scopedDocKeys.includes(c.document)||typeof c.value!=='string'||c.value.length>100000||s.docs!=null&&(typeof s.docs!=='object'||Array.isArray(s.docs)))throw Error('Documento técnico inválido');s.docs={...(s.docs||{}),[c.document]:c.value};continue}
   if(Object.keys(c).sort().join(',')!=='key,site,value')throw Error('Edición inválida');
-  validateScopedValue(c.key,c.value,s[c.key]);s[c.key]=structuredClone(c.value);
+  validateScopedValue(c.key,c.value,s[c.key],grants.get(c.site+':'+c.key));s[c.key]=structuredClone(c.value);
  }
  return next;
+}
+// Convert only new inline bytes into scoped references. A supplied hash cannot
+// increase its existing multiplicity unless the corresponding bytes were supplied.
+export async function prepareScopedAssetEdits(project,changes){
+ if(!Array.isArray(changes)||!changes.length||changes.length>500)throw Error('Ediciones selectivas inválidas');
+ const packed=structuredClone(changes),assets=new Map(),grants=new Map(),mappings=[];let total=0;
+ for(const c of packed){
+  if(!c||!id(c.site)||!['images','files'].includes(c.key))continue;
+  if(!Array.isArray(c.value)||c.value.length>512)throw Error('Lista de adjuntos inválida');
+  const grant=new Map();grants.set(c.site+':'+c.key,grant);
+  for(let i=0;i<c.value.length;i++){
+   const row=c.value[i];if(!record(row)||typeof row.data!=='string')continue;
+   const raw=row.data;total+=raw.length;if(total>48*1024*1024)throw Error('Lote superior a 48 MiB codificados; guarda por grupos');
+   if(c.key==='images'&&!/^data:image\/(png|jpeg|gif|webp|avif);base64,/i.test(raw))throw Error('Formato de imagen no admitido');
+   if(/^data:(?:text\/html|image\/svg\+xml|(?:text|application)\/javascript);/i.test(raw))throw Error('Adjunto activo no admitido');
+   const prepared=await pack({data:raw}),reference=prepared.snapshot.data,h=reference?.__evAsset;
+   if(!hash(h)||prepared.assets.size!==1)throw Error('Archivo inválido');
+   assets.set(h,raw);grant.set(h,(grant.get(h)||0)+1);row.data=reference;mappings.push({site:c.site,key:c.key,index:i,hash:h});
+  }
+ }
+ const result=applyScopedEdits(project,packed,grants);attachmentRefs(result);
+ return {project:result,assets,mappings};
 }
 export function updateSite(snapshot,project,site,key,value){
  const rule=fields[key];if(!rule||!Object.hasOwn(fields,key)||typeof value!=='string'||!value.trim())throw Error('Introduce un valor válido');

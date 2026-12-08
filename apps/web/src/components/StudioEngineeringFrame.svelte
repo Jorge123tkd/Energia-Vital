@@ -5,7 +5,7 @@
  import {transport} from '../lib/engineering-assets.js';
  import {createCache,unpack,pack} from '../lib/engineering-assets.js';
  import {STUDIO_RELEASE} from '../lib/studio-release';
- import {dossierPath,validateDossier,projectPath,validateProject,attachmentRefs,loadAttachment,applyScopedEdits,scopedSiteKeys,prepareProjectWrite,confirmedWrite} from '../lib/studio-v2-editor.js';
+ import {dossierPath,validateDossier,projectPath,validateProject,attachmentRefs,loadAttachment,prepareScopedAssetEdits,scopedSiteKeys,prepareProjectWrite,confirmedWrite} from '../lib/studio-v2-editor.js';
  import StudioReportOutput from './StudioReportOutput.svelte';
  import StudioQuickDirectory from './StudioQuickDirectory.svelte';
  import {engineeringHash,parseStudioRoute,studioHash,type StudioRoute} from '../lib/studio-route.js';
@@ -71,7 +71,7 @@
  let reportOutput=$state.raw<OutputRequest|null>(null),finishOutput:((result:OutputResult)=>void)|null=null;
  function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;qaPreviewOnly=false;resolve?.(result)}
  let attachmentCache=createCache();
- let scopedProjectSource:any=null,scopedProjectRevision='',scopedEditPending:{signature:string;payload:any}|null=null,scopedEditBusy=false,scopedOutputBusy=false;
+ let scopedProjectSource:any=null,scopedProjectRevision='',scopedEditPending:{signature:string;payload:any;assets:Map<string,string>;uploaded:Set<string>;mappings:{site:string;key:string;index:number;hash:string}[]}|null=null,scopedEditBusy=false,scopedOutputBusy=false;
  let qaPreviewOnly=$state(false);
  let closeAction:'exit'|'logout'='exit',closeTimer:ReturnType<typeof setTimeout>|undefined;
  function finishClose(){const action=closeAction;close();if(action==='logout')void onLogout();else onExit()}
@@ -127,18 +127,29 @@
  function projectCapability(current:number,kind:'edits'|'outputs'){
   if(!inspection?.project||!(kind==='edits'?inspection.projectEdits:inspection.projectOutputs)||!scopedProjectSource||current!==epoch||!opened||section!=='engineering'||account.role!=='admin'||!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Capacidad selectiva QA no autorizada'),{status:403});
  }
- async function scopedEdits(current:number,data:any){
+ async function scopedEdits(current:number,data:any,progress:()=>void){
   projectCapability(current,'edits');
   if(scopedEditBusy||scopedOutputBusy||reportOutput)throw Error('Hay una operación selectiva en curso');
   if(!data||Object.keys(data).sort().join(',')!=='changes,expected'||data.expected!==scopedProjectRevision)throw Object.assign(Error('Revisión desactualizada'),{status:409});
   const signature=JSON.stringify(data);
   if(scopedEditPending&&scopedEditPending.signature!==signature)throw Error('Reintenta primero la operación pendiente');
-  if(!scopedEditPending)scopedEditPending={signature,payload:prepareProjectWrite(applyScopedEdits(scopedProjectSource,data.changes),inspection!.dossier,scopedProjectRevision)};
-  const attempt=scopedEditPending;scopedEditBusy=true;
+  scopedEditBusy=true;
   try{
-   const receipt=confirmedWrite(await apiRequest(projectPath(inspection!.dossier,inspection!.project!,inspection!.generation),{method:'PUT',headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify(attempt.payload)}),attempt.payload);
+   if(!scopedEditPending){
+    let prepared;try{prepared=await prepareScopedAssetEdits(scopedProjectSource,data.changes)}catch(e){throw Object.assign(e as Error,{status:400})}
+    projectCapability(current,'edits');
+    scopedEditPending={signature,payload:prepareProjectWrite(prepared.project,inspection!.dossier,scopedProjectRevision),assets:prepared.assets,uploaded:new Set(),mappings:prepared.mappings};
+   }
+   const attempt=scopedEditPending;
+   for(const [hash,raw] of attempt.assets){
+    if(attempt.uploaded.has(hash))continue;
+    projectCapability(current,'edits');progress();
+    const ack=await apiRequest(route+'/assets/'+hash,{method:'PUT',headers:auth(),cache:'no-store',signal:AbortSignal.timeout(120000),body:JSON.stringify({data:raw})});
+    projectCapability(current,'edits');if(ack?.ok!==true||ack.hash!==hash)throw Error('No se confirmó el adjunto');attempt.uploaded.add(hash);
+   }
+   progress();const receipt=confirmedWrite(await apiRequest(projectPath(inspection!.dossier,inspection!.project!,inspection!.generation),{method:'PUT',headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify(attempt.payload)}),attempt.payload);
    projectCapability(current,'edits');scopedEditPending=null;scopedProjectRevision=receipt.revision;scopedProjectSource=attempt.payload.project;
-   return receipt;
+   return {...receipt,mappings:attempt.mappings};
   }catch(e){const status=(e as Error&{status?:number}).status;if([400,401,403,409,413,422].includes(status||0))scopedEditPending=null;throw e}
   finally{if(current===epoch)scopedEditBusy=false}
  }
@@ -270,7 +281,7 @@
      for(const list of [v.library,v.templates]){if(list.some((r:any)=>!r||typeof r.id!=='string'||!r.id||typeof r.name!=='string')||new Set(list.map((r:any)=>r.id)).size!==list.length)throw Error('Catálogo inválido')}
      reply({ok:true,result:{revision:result.revision,value:v}});return;
     }
-    if(data.action==='project-edits'){reply({ok:true,result:await scopedEdits(current,data.payload)});return}
+    if(data.action==='project-edits'){reply({ok:true,result:await scopedEdits(current,data.payload,()=>reply({progress:true}))});return}
     if(data.action==='project-backup'){reply({ok:true,result:await scopedBackup(current,()=>reply({progress:true}))});return}
     if(data.action==='project-preview'){
      projectCapability(current,'outputs');
@@ -324,7 +335,7 @@
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
  {:else if opened}
-  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-31" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
+  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-32" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
       <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>{if(!businessInputChanged||window.confirm('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>

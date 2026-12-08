@@ -752,13 +752,15 @@ try{
  await originalSelective.close();console.log('PASS original renderer single project, lazy gallery and document, foreign asset rejected');
  // Explicit original QA capabilities: scoped deltas, ACK retry, private copy and preview.
  const originalEdit=await context.newPage(),originalEditCalls=[],originalEditWrites=[];originalEdit.on('dialog',d=>d.accept());
- let originalConfirmed=structuredClone(selectiveProject),originalRev='qa-r0';
+ let originalConfirmed=structuredClone(selectiveProject),originalRev='qa-r0';const addedRaw='data:text/plain;base64,SG9sYSBRQQ==',addedHash=createHash('sha256').update(addedRaw).digest('hex');let addedAttempts=0;
  originalConfirmed.sites[0].images[0].publish=true;originalConfirmed.sites[0].opaquePrivate={preserve:'QA'};
  await originalEdit.route('**/api/**',async route=>{const req=route.request(),p=new URL(req.url()).pathname;originalEditCalls.push([req.method(),p]);if(p==='/api/studio/v2/engineering/dossiers/inspection-c/projects/inspection-p'){
   if(req.method()==='GET')return route.fulfill({json:{generation:'g1',revision:originalRev,dossier:'inspection-c',project:originalConfirmed}});
   if(req.method()==='PUT'){const body=req.postDataJSON();originalEditWrites.push(body);if(originalEditWrites.length===1)return route.fulfill({status:503,json:{error:'ACK técnico perdido QA'}});originalConfirmed=body.project;originalRev=body.revision;return route.fulfill({json:{ok:true,revision:originalRev,currentRevision:originalRev,replayed:true}})}
  }
  if(p==='/api/studio/v2/engineering/globals/catalog')return route.fulfill({json:{generation:'g1',kind:'catalog',revision:'cat-project-r1',value:{library:[{id:'catalog-panel-qa',name:'Panel catálogo QA'}],templates:[]}}});
+ if(p==='/api/studio/v1/engineering/assets/'+addedHash&&req.method()==='PUT'){assert.deepEqual(req.postDataJSON(),{data:addedRaw});if(++addedAttempts===1)return route.fulfill({status:503,json:{error:'Subida interrumpida QA'}});return route.fulfill({json:{ok:true,hash:addedHash}})}
+ if(p==='/api/studio/v1/engineering/assets/'+addedHash&&req.method()==='GET')return route.fulfill({json:{data:addedRaw}});
  if(p==='/api/studio/v1/engineering/assets/'+qaImageHash)return route.fulfill({json:{data:qaImage}});
  if(p==='/api/studio/v1/engineering/assets/'+qaHash)return route.fulfill({json:{data:qaAsset}});
  return route.fulfill({status:500,json:{error:'Ruta QA inesperada'}})});
@@ -773,7 +775,10 @@ try{
  assert.equal(originalEditCalls.filter(([,p])=>p.endsWith('/globals/catalog')).length,0);
  await originalEditFrame.getByRole('button',{name:'Consultar biblioteca y plantillas QA',exact:true}).click();await originalEditFrame.waitForFunction(()=>selectiveCatalogLoaded);assert.equal(await originalEditFrame.evaluate(()=>state.library[0].name),'Panel catálogo QA');assert.equal(originalEditCalls.filter(([,p])=>p.endsWith('/globals/catalog')).length,1);
  await originalEditFrame.evaluate(()=>{setAutoSave(true);site().images[0].caption='Metadatos QA';site().work=79;touch()});await originalEditFrame.waitForFunction(()=>!dirty&&!selectiveBusy,{},{timeout:10000});assert.equal(originalEditWrites.length,3);assert.equal(originalConfirmed.sites[0].images[0].caption,'Metadatos QA');assert.equal(originalConfirmed.sites[0].work,79);
- await originalEditFrame.evaluate(()=>{setAutoSave(false);site().name='Cambio estructural no autorizado';touch()});await originalEditFrame.evaluate(()=>manualSaveNow());assert.equal(originalEditWrites.length,3);assert.equal(await originalEditFrame.evaluate(()=>dirty),true);
+ await originalEditFrame.evaluate(raw=>{setAutoSave(false);site().files.push({assetId:'new-doc-qa',name:'Nuevo QA.txt',data:raw,publish:false});touch()},addedRaw);
+ await originalEditFrame.evaluate(()=>manualSaveNow());assert.equal(addedAttempts,1);assert.equal(originalEditWrites.length,3);assert.equal(await originalEditFrame.evaluate(()=>dirty),true);
+ await originalEditFrame.evaluate(()=>manualSaveNow());assert.equal(addedAttempts,2);assert.equal(originalEditWrites.length,4);assert.deepEqual(originalConfirmed.sites[0].files.at(-1).data,{__evAsset:addedHash});assert.deepEqual(await originalEditFrame.evaluate(()=>site().files.at(-1).data),{__evAsset:addedHash});assert.equal(await originalEditFrame.evaluate(()=>dirty),false);assert.deepEqual(originalConfirmed.sites[0].files[0],selectiveProject.sites[0].files[0]);
+ await originalEditFrame.evaluate(()=>{site().name='Cambio estructural no autorizado';touch()});await originalEditFrame.evaluate(()=>manualSaveNow());assert.equal(originalEditWrites.length,4);assert.equal(await originalEditFrame.evaluate(()=>dirty),true);
  assert.ok(!originalEditCalls.some(([,p])=>p.includes('/manifest')||p.endsWith('/inspection-c')));await originalEdit.close();console.log('PASS original selective QA edits, exact retry, preview and confirmed private copy');
  // B2.3c.3 original material form: only the catalogue endpoint may write.
  const originalCatalogPage=await context.newPage(),originalCatalogCalls=[],originalCatalogWrites=[];

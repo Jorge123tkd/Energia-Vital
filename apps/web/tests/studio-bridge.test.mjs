@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {onRequest} from '../functions/api/studio/[[path]].js';
-import {applyScopedEdits} from '../src/lib/studio-v2-editor.js';
+import {applyScopedEdits,prepareScopedAssetEdits} from '../src/lib/studio-v2-editor.js';
 test('V2 renderer deltas preserve unrelated data and reject out-of-scope edits',()=>{
  const original={id:'p1',companyId:'c1',name:'Privado',sites:[{id:'s1',work:10,opaque:{private:true},docs:{'Memoria descriptiva':'Antes','campo legado':'No borrar'},images:[{data:{__evAsset:'a'.repeat(64)}}]},{id:'s2',work:20}]};
  const baseline=structuredClone(original);
@@ -25,6 +25,18 @@ test('V2 existing attachment metadata supports edits and unlinking but never for
  const result=applyScopedEdits(original,[{site:'s1',key:'images',value:[{...original.sites[0].images[0],caption:'Revisada',publish:true}]},{site:'s1',key:'files',value:[]}]);
  assert.equal(result.sites[0].images[0].caption,'Revisada');assert.deepEqual(result.sites[0].files,[]);assert.equal(original.sites[0].files.length,1);
  for(const v of [[{name:'Ajeno',data:{__evAsset:other}}],[{name:'Nuevo',data:'data:image/png;base64,AA=='}],[...original.sites[0].images,...original.sites[0].images],[{name:'Original',data:{__evAsset:hash},publish:'yes'}]])assert.throws(()=>applyScopedEdits(original,[{site:'s1',key:'images',value:v}]));
+});
+test('V2 new attachment preparation hashes bytes before admitting new references',async()=>{
+ const old='a'.repeat(64),raw='data:text/plain;base64,SG9sYQ==';
+ const project={id:'p1',sites:[{id:'s1',files:[{name:'Original',data:{__evAsset:old}}]},{id:'s2',files:[]}]};
+ const changes=[{site:'s1',key:'files',value:[...project.sites[0].files,{name:'Nuevo',data:raw,assetId:'new-id'}]}];
+ const result=await prepareScopedAssetEdits(project,changes);
+ const h=result.mappings[0].hash;
+ assert.match(h,/^[a-f0-9]{64}$/);assert.equal(result.assets.get(h),raw);assert.deepEqual(result.project.sites[0].files[1].data,{__evAsset:h});assert.equal(changes[0].value[1].data,raw);assert.equal(project.sites[0].files.length,1);
+ await assert.rejects(()=>prepareScopedAssetEdits(project,[{site:'s2',key:'files',value:[{name:'Ajeno',data:{__evAsset:h}}]}]));
+ await assert.rejects(()=>prepareScopedAssetEdits(project,[{site:'s1',key:'images',value:[{name:'Incorrecta',data:raw}]}]));
+ await assert.rejects(()=>prepareScopedAssetEdits(project,[{site:'s1',key:'files',value:[{name:'HTML',data:'data:text/html;base64,AA=='}]}]));
+ await assert.rejects(()=>prepareScopedAssetEdits(project,[{site:'s1',key:'files',value:[{name:'Invalido',data:'data:text/plain;base64,!'}]}]));
 });
 test('Pages routes include only the supported Studio and session bridges', () => {
  const config=JSON.parse(readFileSync(new URL('../public/_routes.json',import.meta.url),'utf8'));
