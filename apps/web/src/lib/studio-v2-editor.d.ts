@@ -6,6 +6,7 @@ export function prepareProjectWrite(project:any,dossier:string,expected:string,u
 export function indexPath(options?:{generation?:string;after?:string;q?:string;dossier?:string;indexRevision?:number|null}):string;
 export function validatePage(result:any,options?:{generation?:string;projects?:boolean}):any;
 export function validateDossier(result:any,dossier:string,generation:string):any;
+export const scopedSiteKeys:string[];
 export function applyScopedEdits(project:any,changes:unknown):any;
 export function updateSite(snapshot:any,project:string,site:string,key:string,value:string):any;
 export function attachmentRefs(value:unknown):string[];

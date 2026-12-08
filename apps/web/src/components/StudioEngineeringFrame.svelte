@@ -5,7 +5,7 @@
  import {transport} from '../lib/engineering-assets.js';
  import {createCache,unpack,pack} from '../lib/engineering-assets.js';
  import {STUDIO_RELEASE} from '../lib/studio-release';
- import {dossierPath,validateDossier,projectPath,validateProject,attachmentRefs,loadAttachment,applyScopedEdits,prepareProjectWrite,confirmedWrite} from '../lib/studio-v2-editor.js';
+ import {dossierPath,validateDossier,projectPath,validateProject,attachmentRefs,loadAttachment,applyScopedEdits,scopedSiteKeys,prepareProjectWrite,confirmedWrite} from '../lib/studio-v2-editor.js';
  import StudioReportOutput from './StudioReportOutput.svelte';
  import StudioQuickDirectory from './StudioQuickDirectory.svelte';
  import {engineeringHash,parseStudioRoute,studioHash,type StudioRoute} from '../lib/studio-route.js';
@@ -89,7 +89,7 @@
    if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
    if(revisionOnly)return {rev:r.revision};
    scopedProjectSource=r.project;scopedProjectRevision=r.revision;
-   return {rev:r.revision,snapshot:{companies:[{id:dossier,name:inspection.companyName||'Expediente seleccionado'}],projects:[r.project],library:[],templates:[],__evStudioPrefs:{autoSaveEnabled:false}},selectiveAssets:true,selectiveEdits:inspection.projectEdits===true,selectiveOutputs:inspection.projectOutputs===true};
+   return {rev:r.revision,snapshot:{companies:[{id:dossier,name:inspection.companyName||'Expediente seleccionado'}],projects:[r.project],library:[],templates:[],__evStudioPrefs:{autoSaveEnabled:false}},selectiveAssets:true,selectiveEdits:inspection.projectEdits===true,selectiveSiteKeys:scopedSiteKeys,selectiveOutputs:inspection.projectOutputs===true};
   }
   const r=validateDossier(await apiRequest(dossierPath(dossier,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,generation);
   if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
@@ -313,7 +313,7 @@
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
  {:else if opened}
-  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-29" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
+  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-30" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
       <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>{if(!businessInputChanged||window.confirm('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>

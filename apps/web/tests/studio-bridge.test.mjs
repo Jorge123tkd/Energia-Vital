@@ -12,6 +12,13 @@ test('V2 renderer deltas preserve unrelated data and reject out-of-scope edits',
  for(const bad of [[...changes,changes[0]],[{site:'s3',key:'work',value:5}],[{site:'s1',key:'name',value:5}],[{site:'s1',key:'work',value:NaN}],[{site:'s1',key:'hours',value:25}],[{site:'s1',key:'panels',value:1.5}],[{site:'s1',key:'docs',document:'__proto__',value:'x'}],[{site:'s1',key:'work',value:1,extra:true}],[{site:'s1',key:'docs',document:'Memoria descriptiva',value:'x'.repeat(100001)}]])assert.throws(()=>applyScopedEdits(original,bad));
  assert.deepEqual(original,baseline);
 });
+test('V2 expanded technical collections preserve original and reject embedded assets and invalid rows',()=>{
+ const original={id:'p1',sites:[{id:'s1',materials:[],privateFinance:{confirmed:false},commercialOffers:[{id:'issued'}]},{id:'s2',work:2}]};
+ const changes=[{site:'s1',key:'materials',value:[{id:'m1',name:'Panel',qty:'2',opaque:'preserved'}]},{site:'s1',key:'loads',value:[{name:'Bomba',kw:1,qty:2,sim:80,start:8,hours:4}]},{site:'s1',key:'tasks',value:[{id:'t1',name:'Montaje',progress:25}]},{site:'s1',key:'budget',value:[{name:'Mano de obra',qty:1,cost:20,currency:'USD'}]},{site:'s1',key:'materialCosts',value:{m1:{cost:'10',currency:'USD'}}},{site:'s1',key:'privateFinance',value:{confirmed:false,labor:20}},{site:'s1',key:'pvAmbient',value:-5},{site:'s1',key:'simHours',value:48},{site:'s1',key:'workDays',value:[0,1,2]}];
+ const updated=applyScopedEdits(original,changes);for(const c of changes)assert.deepEqual(updated.sites[0][c.key],c.value);assert.deepEqual(updated.sites[0].commercialOffers,original.sites[0].commercialOffers);assert.deepEqual(updated.sites[1],original.sites[1]);assert.deepEqual(original.sites[0].materials,[]);
+ for(const c of [{key:'materials',value:[{id:'m1',qty:-1}]},{key:'materials',value:[{data:{__evAsset:'a'.repeat(64)}}]},{key:'tasks',value:[{progress:101}]},{key:'budget',value:[{cost:-2}]},{key:'materialCosts',value:{m1:{cost:'abc'}}},{key:'workDays',value:[1,1]},{key:'commercialOffers',value:[]},{key:'privateFinance',value:{labor:-1}},{key:'scenarios',value:[{name:'x',data:'data:image/png;base64,AA=='}]}])assert.throws(()=>applyScopedEdits(original,[{site:'s1',...c}]));
+ assert.throws(()=>applyScopedEdits({id:'p1',sites:[{id:'s1',materials:[{data:{__evAsset:'a'.repeat(64)}}]}]},[{site:'s1',key:'materials',value:[]}]));
+});
 test('Pages routes include only the supported Studio and session bridges', () => {
  const config=JSON.parse(readFileSync(new URL('../public/_routes.json',import.meta.url),'utf8'));
  assert.equal(config.version,1);
