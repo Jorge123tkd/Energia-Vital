@@ -51,7 +51,7 @@ async function saveScopedCatalog(){
 }
 function downloadScopedCatalog(){if(!scopedCatalogRevision||!scopedCatalogDirty)return;const data=JSON.stringify({kind:'catalog-pending-v2',revision:scopedCatalogRevision,value:{library:state.library,templates:state.templates},pendingOperation:scopedCatalogPending},null,2);if(confirmLargeBackup(new TextEncoder().encode(data).length,'descargar el borrador'))download('EV_catalogo_pendiente_privado.json',data,'application/json')}
 function pendingStatus(){status(autoSaveEnabled?'Cambios pendientes de guardar':'Autoguardado desactivado · cambios sin guardar')}
-function setAutoSave(on){autoSaveEnabled=!!on;clearTimeout(saveTimer);clearTimeout(offlineSaveTimer);offlineSaveTimer=null;if(globalThis.EVEngineeringStore){dirty=true;offlineEditVersion++;if(!on)toast('Autoguardado desactivado. Pulsa Guardar ahora para conservar la preferencia.')}else try{localStorage.setItem(autoSaveKey(),on?'on':'off')}catch{toast('Preferencia aplicada en esta pestaña; no se pudo conservar al recargar')}
+function setAutoSave(on){if(selectiveAssets){autoSaveEnabled=false;toast('Autoguardado del editor original aún no habilitado en QA. Utiliza Guardar ahora.');renderNav();return}autoSaveEnabled=!!on;clearTimeout(saveTimer);clearTimeout(offlineSaveTimer);offlineSaveTimer=null;if(globalThis.EVEngineeringStore){dirty=true;offlineEditVersion++;if(!on)toast('Autoguardado desactivado. Pulsa Guardar ahora para conservar la preferencia.')}else try{localStorage.setItem(autoSaveKey(),on?'on':'off')}catch{toast('Preferencia aplicada en esta pestaña; no se pudo conservar al recargar')}
  if(!on){status(offlineRunning||syncing?'Terminando escritura ya iniciada · autoguardado desactivado':pendingSave()?'Autoguardado desactivado · cambios sin guardar':'Autoguardado desactivado');return}
  if(calculatorDirty&&offlineReady)saveOfflineCalculator(true);if(dirty){if(offlineReady)scheduleOfflineSave();else saveTimer=setTimeout(()=>persist(),1300)}else status('Autoguardado activado');}
 async function manualSaveNow(){if(selectiveEdits)return saveSelectiveEdits();commitVisualInput();if(manualSaveBusy)return;manualSaveBusy=true;const b=$('manualSave');if(b)b.disabled=true;try{if(scopedCatalogRevision){await saveScopedCatalog();if(dirty||calculatorDirty)toast('Inspección QA: los cambios de expediente y preferencias no se guardan. Conserva una copia.');else toast('Catálogo QA · sin cambios pendientes');return}if(offlineReady&&calculatorDirty)saveOfflineCalculator(true);if(offlineReady){if(dirty)queueOfflineSave();if(offlinePending)await flushOffline()}else{let deadline=Date.now()+12000;while(syncing&&me&&Date.now()<deadline)await new Promise(r=>setTimeout(r,60));if(syncing)throw Error('Hay un guardado en curso; vuelve a intentarlo.');await persist(true)}if(pendingSave()||collision||offlineConflict)toast('No se confirmó el guardado completo. Revisa el estado y conserva un respaldo.');else toast(globalThis.EVEngineeringStore?.scope==='local'?'Guardado local confirmado. Sincroniza para enviar a la nube.':'Guardado confirmado');void refreshManagedNetwork()}catch(e){toast(e.message)}finally{manualSaveBusy=false;if($('manualSave'))$('manualSave').disabled=false}}
@@ -104,7 +104,7 @@ async function selectiveReportPreview(){
  selectiveBusy=true;try{
   const p=copy(project()),revision=offlineRev,c=reportConfig(p);c.images={};let size=0;
   // Only published images explicitly used by this QA preview, not document binaries.
-  for(const s of p.sites){s.images=(s.images||[]).filter(a=>a.publish);for(const a of s.images){const data=await retrieveVisualAsset(a.data);if(!safeImage(data))throw Error('Imagen autorizada no disponible: '+a.name);size+=data.length;if(size>24*1024*1024)throw Error('Imágenes superiores al límite de vista previa QA');a.data=data}}
+  for(const s of p.sites){s.images=(s.images||[]).filter(a=>c.sections.includes('visual')&&a.publish);for(const a of s.images){const data=await retrieveVisualAsset(a.data);if(!safeImage(data))throw Error('Imagen autorizada no disponible: '+a.name);size+=data.length;if(size>24*1024*1024)throw Error('Imágenes superiores al límite de vista previa QA');a.data=data}}
   if(dirty||offlineRev!==revision||project()?.id!==p.id)throw Error('El proyecto cambió; vuelve a preparar el informe');
   const html=reportHTML(p,c).replace('<body>','<body><p style="background:#fff3d8;padding:12px;font-weight:bold">QA · Vista previa técnica de prueba. No autorizada para entrega. Sin documentos externos.</p>');
   await globalThis.EVEngineeringStore.projectPreview({revision,html});
@@ -211,6 +211,7 @@ function installManagedSnapshot(loaded,editVersion){
  render();return true;
 }
 async function syncManaged(manual=false){
+ if(selectiveAssets){if(manual)toast('Esta inspección usa un único proyecto. Vuelve al directorio para consultar otra revisión.');return}
  if(scopedCatalogRevision){if(manual)toast('Catálogo QA: usa Guardar ahora; vuelve a abrir para consultar otra revisión.');return}
  if(!globalThis.EVEngineeringStore||!centralAccount)return;
  if(managedSyncFlight){if(manual)syncModal();return managedSyncFlight}

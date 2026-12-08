@@ -2,6 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {onRequest} from '../functions/api/studio/[[path]].js';
+import {applyScopedEdits} from '../src/lib/studio-v2-editor.js';
+test('V2 renderer deltas preserve unrelated data and reject out-of-scope edits',()=>{
+ const original={id:'p1',companyId:'c1',name:'Privado',sites:[{id:'s1',work:10,opaque:{private:true},docs:{'Memoria descriptiva':'Antes','campo legado':'No borrar'},images:[{data:{__evAsset:'a'.repeat(64)}}]},{id:'s2',work:20}]};
+ const baseline=structuredClone(original);
+ const changes=[{site:'s1',key:'work',value:42},{site:'s1',key:'docs',document:'Memoria descriptiva',value:'Actualizada'}];
+ const updated=applyScopedEdits(original,changes);
+ assert.deepEqual(original,baseline);assert.equal(updated.sites[0].work,42);assert.equal(updated.sites[0].docs['Memoria descriptiva'],'Actualizada');assert.equal(updated.sites[0].docs['campo legado'],'No borrar');assert.deepEqual(updated.sites[0].opaque,original.sites[0].opaque);assert.deepEqual(updated.sites[0].images,original.sites[0].images);assert.deepEqual(updated.sites[1],original.sites[1]);
+ for(const bad of [[...changes,changes[0]],[{site:'s3',key:'work',value:5}],[{site:'s1',key:'name',value:5}],[{site:'s1',key:'work',value:NaN}],[{site:'s1',key:'hours',value:25}],[{site:'s1',key:'panels',value:1.5}],[{site:'s1',key:'docs',document:'__proto__',value:'x'}],[{site:'s1',key:'work',value:1,extra:true}],[{site:'s1',key:'docs',document:'Memoria descriptiva',value:'x'.repeat(100001)}]])assert.throws(()=>applyScopedEdits(original,bad));
+ assert.deepEqual(original,baseline);
+});
 test('Pages routes include only the supported Studio and session bridges', () => {
  const config=JSON.parse(readFileSync(new URL('../public/_routes.json',import.meta.url),'utf8'));
  assert.equal(config.version,1);
