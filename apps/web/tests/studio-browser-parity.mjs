@@ -593,12 +593,14 @@ try{
  // V2 scoped editor: fixture only, no global reads/writes; selected attachment is fetched on demand.
  const scoped=await context.newPage();scoped.on('dialog',d=>d.accept());const scopedCalls=[],scopedWrites=[];
  const qaAsset='data:text/plain;base64,UUE=',qaHash=(await import('node:crypto')).createHash('sha256').update(qaAsset).digest('hex');
- const scopedSnapshot={company:{id:'c1',name:'Expediente V2 QA'},projects:[{id:'p1',companyId:'c1',name:'Proyecto V2 QA',sites:[{id:'s1',name:'Sede QA',work:66,rest:20,images:[{data:{__evAsset:qaHash}}]}]}]};
+ const qaImage='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r1sAAAAASUVORK5CYII=',qaImageHash=(await import('node:crypto')).createHash('sha256').update(qaImage).digest('hex');
+ const scopedSnapshot={company:{id:'c1',name:'Expediente V2 QA'},projects:[{id:'p1',companyId:'c1',name:'Proyecto V2 QA',sites:[{id:'s1',name:'Sede QA',work:66,rest:20,images:[{name:'Propuesta selectiva QA',type:'Propuesta',data:{__evAsset:qaImageHash}}],files:[{data:{__evAsset:qaHash}}]}]}]};
  await scoped.route('**/api/**',async route=>{const req=route.request(),url=new URL(req.url()),path=url.pathname;scopedCalls.push([req.method(),path]);const root='/api/studio/v2/engineering/dossiers';
   if(path===root)return route.fulfill({json:{generation:'g1',items:[{id:'c1',name:'Expediente V2 QA',type:'Empresa',projectCount:1,archived:0},{id:'c2',name:'No abrir QA',type:'Empresa',projectCount:0,archived:0}],next:null}});
   if(path===root+'/c1'&&req.method()==='GET')return route.fulfill({json:{generation:'g1',revision:'r0',snapshot:scopedSnapshot}});
   if(path===root+'/c1'&&req.method()==='PUT'){const b=req.postDataJSON();scopedWrites.push(b);if(scopedWrites.length===1)return route.fulfill({status:503,json:{error:'Confirmación perdida QA'}});return route.fulfill({json:{ok:true,revision:b.revision,currentRevision:b.revision,replayed:true}})}
   if(path==='/api/studio/v1/engineering/assets/'+qaHash)return route.fulfill({json:{data:qaAsset}});
+  if(path==='/api/studio/v1/engineering/assets/'+qaImageHash)return route.fulfill({json:{data:qaImage}});
   return route.fulfill({status:500,json:{error:'Ruta inesperada QA'}});
  });
  await scoped.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?v2=1');await scoped.getByText('Expediente V2 QA',{exact:true}).waitFor();assert.equal(scopedCalls.length,1);
@@ -606,7 +608,10 @@ try{
  assert.equal(scopedCalls.length,2);await scoped.getByLabel('Demanda laboral (kW)',{exact:true}).fill('70');await scoped.getByLabel('Demanda laboral (kW)',{exact:true}).blur();
  await scoped.getByRole('button',{name:'Guardar expediente',exact:true}).click();await scoped.getByText('Confirmación perdida QA',{exact:true}).waitFor();assert.equal(await scoped.getByLabel('Demanda laboral (kW)',{exact:true}).isEnabled(),false);
  await scoped.getByRole('button',{name:'Reintentar mismo guardado',exact:true}).click();await scoped.getByText('Expediente guardado correctamente.',{exact:true}).waitFor();assert.deepEqual(scopedWrites[0],scopedWrites[1]);assert.equal(scopedWrites[0].snapshot.projects[0].sites[0].work,70);assert.deepEqual(scopedWrites[0].snapshot.projects[0].sites[0].images,scopedSnapshot.projects[0].sites[0].images);
- const assetDownload=scoped.waitForEvent('download');await scoped.getByRole('button',{name:'Descargar adjunto',exact:true}).click();await assetDownload;await scoped.getByText('Adjunto verificado y descargado.',{exact:true}).waitFor();assert.equal(scopedCalls.filter(([,p])=>p.includes('/assets/')).length,1);assert.ok(!scopedCalls.some(([,p])=>p.includes('/manifest')||p.endsWith('/c2')));await scoped.close();
+ assert.equal(scopedCalls.filter(([,p])=>p.includes('/assets/')).length,0);
+ await scoped.getByRole('button',{name:'Ampliar imagen: Propuesta selectiva QA',exact:true}).click();const selectiveViewer=scoped.getByRole('dialog',{name:'Propuesta selectiva QA'});await selectiveViewer.getByRole('img',{name:'Propuesta selectiva QA'}).waitFor();assert.equal(await selectiveViewer.getByRole('img').getAttribute('src'),qaImage);assert.deepEqual(scopedCalls.filter(([,p])=>p.includes('/assets/')).map(([,p])=>p),['/api/studio/v1/engineering/assets/'+qaImageHash]);
+ await selectiveViewer.getByRole('button',{name:'Aumentar zoom'}).click();await selectiveViewer.getByText('150%',{exact:true}).waitFor();await selectiveViewer.getByRole('button',{name:'Cerrar visor'}).click();assert.equal(await selectiveViewer.count(),0);
+ const assetDownload=scoped.waitForEvent('download');await scoped.getByText(qaHash.slice(0,16)+'…',{exact:true}).locator('..').getByRole('button',{name:'Descargar adjunto',exact:true}).click();await assetDownload;await scoped.getByText('Adjunto verificado y descargado.',{exact:true}).waitFor();assert.equal(scopedCalls.filter(([,p])=>p.includes('/assets/')).length,2);assert.ok(!scopedCalls.some(([,p])=>p.includes('/manifest')||p.endsWith('/c2')));await scoped.close();
  console.log('PASS V2 scoped editor: one dossier, exact write retry and attachment on demand');
  // B2.3c web: authenticated selective catalog, exact retry, no dossier or manifest payload.
  const catalogPage=await context.newPage(),catalogCalls=[],catalogWrites=[];

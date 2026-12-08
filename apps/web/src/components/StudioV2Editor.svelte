@@ -14,6 +14,9 @@
  let modal:HTMLDialogElement,mode=$state<Mode>('create'),formName=$state(''),formType=$state('Residencial'),formStatus=$state('Borrador'),formProject=$state(''),formError=$state('');
  let historyOpen=$state(false),historyDossier=$state(''),historyList=$state.raw<any>(null),historyDetail=$state.raw<any>(null),historyChecked=$state<string[]>([]),historyError=$state('');
  let active=true;
+ let previewDialog:HTMLDialogElement,previewSequence=0;
+ let previewName=$state(''),previewData=$state(''),previewError=$state(''),previewLoading=$state(false),previewZoom=$state(1);
+ let visualImages=$derived((Array.isArray(site?.images)?site.images:[]).filter((a:any)=>['Propuesta','Plano','Evidencia','Original','Inspección'].includes(a?.type)&&typeof a?.data?.__evAsset==='string'));
  let canManage=$derived(indexRevision!==null&&!historyOpen&&!busy&&!dirty&&!pending&&!conflict&&!mutationPending&&!denied);
  let modalTitle=$derived(({create:'Nuevo expediente',rename:'Editar expediente',archive:'Cambiar archivo del expediente','project-add':'Nuevo proyecto','project-edit':'Editar proyecto','project-remove':'Eliminar proyectos seleccionados',delete:'Eliminar expediente completo','project-copy':'Duplicar diseño técnico','project-variant':'Crear alternativa técnica','dossier-copy':'Duplicar diseños del expediente'})[mode]);
  let project=$derived(snapshot?.projects?.find((p:any)=>p.id===projectId));
@@ -21,7 +24,17 @@
  let refs=$derived(project?attachmentRefs(project):[]);
  function verify(){if(!active||account.role!=='admin'||!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambiada.'),{status:401})}
  async function request(path:string,method='GET',payload?:unknown){verify();const result=await apiRequest(path,{method,headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(30000),...(payload===undefined?{}:{body:JSON.stringify(payload)})});verify();return result}
- function clearEditor(){selected=null;snapshot=null;revision='';projectId='';siteId='';dirty=false;pending=null;conflict=false;checked=[]}
+ function closePreview(){previewSequence++;previewData='';previewError='';previewName='';previewLoading=false;previewZoom=1;if(previewDialog?.open)previewDialog.close()}
+ async function previewImage(image:any){
+  if(!active||busy||denied||historyOpen||!project||!visualImages.includes(image))return;
+  closePreview();const sequence=previewSequence,source=project;previewName=typeof image.name==='string'?image.name:'Imagen del proyecto';previewLoading=true;
+  await tick();if(!active||sequence!==previewSequence)return;previewDialog.showModal();
+  try{const data=await loadAttachment(source,image.data.__evAsset,path=>request(path));if(!active||sequence!==previewSequence)return;
+   if(typeof data!=='string'||!/^data:image\/(png|jpeg|webp|gif|avif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(data))throw Error('El archivo no es una imagen compatible.');previewData=data;
+  }catch(e){if(!active||sequence!==previewSequence)return;const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){report(e);return}previewError=err.message||'No se pudo recuperar la imagen. Comprueba tu conexión y vuelve a abrirla.'}
+  finally{if(active&&sequence===previewSequence)previewLoading=false}
+ }
+ function clearEditor(){closePreview();selected=null;snapshot=null;revision='';projectId='';siteId='';dirty=false;pending=null;conflict=false;checked=[]}
  function report(e:unknown){if(!active)return;const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){clearEditor();rows=[];generation='';cursor='';next=null;previous=[];indexRevision=null;mutationPending=null;needsRefresh=false;modal?.close();formName='';formError='';denied=true;historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];}error=err.message||'Operación no confirmada.'}
  async function page(after='',expected='',q=query,back:string[]=[]){
   if(busy||selected||mutationPending)return;historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];busy=true;error='';notice='';rows=[];next=null;
@@ -169,8 +182,9 @@
   <div class="flex flex-wrap justify-between items-center gap-2"><span class="text-sm">{checked.length} seleccionados</span><button type="button" class="border border-red-300 text-red-800 rounded-lg px-3 py-2" disabled={!canManage||!checked.length} onclick={()=>showManagement('project-remove')}>Eliminar selección</button></div>
  </section>
  {/if}
- <section class="bg-white border rounded-xl p-4 space-y-3"><div class="grid gap-3 sm:grid-cols-2"><label>Proyecto<select aria-label="Proyecto V2" class="block w-full border rounded p-2" value={projectId} disabled={busy||historyOpen||!!pending} onchange={e=>{projectId=e.currentTarget.value;siteId=snapshot.projects.find((p:any)=>p.id===projectId)?.sites[0]?.id||''}}>{#each snapshot.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label><label>Instalación<select aria-label="Instalación V2" class="block w-full border rounded p-2" bind:value={siteId} disabled={busy||historyOpen||!!pending}>{#each project?.sites||[] as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label></div>
+ <section class="bg-white border rounded-xl p-4 space-y-3"><div class="grid gap-3 sm:grid-cols-2"><label>Proyecto<select aria-label="Proyecto V2" class="block w-full border rounded p-2" value={projectId} disabled={busy||historyOpen||!!pending} onchange={e=>{closePreview();projectId=e.currentTarget.value;siteId=snapshot.projects.find((p:any)=>p.id===projectId)?.sites[0]?.id||''}}>{#each snapshot.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label><label>Instalación<select aria-label="Instalación V2" class="block w-full border rounded p-2" value={siteId} onchange={e=>{closePreview();siteId=e.currentTarget.value}} disabled={busy||historyOpen||!!pending}>{#each project?.sites||[] as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label></div>
  {#if site}<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{#each Object.entries(fields) as [key,rule]}<label class="text-sm font-semibold">{rule.label}<input aria-label={rule.label} type="number" min={rule.min} max={rule.max} step={rule.integer?1:'any'} value={site[key]??''} disabled={busy||historyOpen||!!pending||conflict} class="block w-full border rounded-lg p-2" onchange={e=>change(key,e.currentTarget.value)}/></label>{/each}</div>{:else}<p>No hay instalaciones disponibles.</p>{/if}</section>
+ <section class="bg-white border rounded-xl p-4 space-y-2" aria-label="Galería y propuesta visual V2"><h2 class="font-bold">Galería y propuesta visual · {visualImages.length}</h2><p class="text-sm">Solo se consulta la imagen que abras. Los demás archivos permanecen en el servidor.</p>{#each visualImages as image}<div class="flex flex-wrap items-center justify-between gap-2 border-t py-2"><span class="break-words">{image.name||'Imagen del proyecto'} · {image.type}</span><button type="button" class="border rounded px-3 py-2 cursor-zoom-in" disabled={busy||historyOpen} aria-label={'Ampliar imagen: '+(image.name||'Imagen del proyecto')} onclick={()=>previewImage(image)}>Ampliar imagen</button></div>{:else}<p class="text-sm">Sin imágenes referenciadas en esta instalación.</p>{/each}</section>
  <section class="bg-white border rounded-xl p-4 space-y-2"><h2 class="font-bold">Adjuntos del proyecto · {refs.length}</h2><p class="text-sm">Se descargan solamente al solicitarlos; se verifica su integridad antes de guardarlos.</p>{#each refs as h (h)}<div class="flex flex-wrap gap-2 items-center"><span class="text-sm break-all">{h.slice(0,16)}…</span><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={()=>asset(h)}>Descargar adjunto</button></div>{/each}</section>
  {/if}
  </main>
@@ -188,4 +202,12 @@
   {#if mutationPending}<p class="text-sm">La operación no está confirmada. Reintenta exactamente el mismo envío o descarga una copia privada.</p><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={managementCopy}>Descargar operación pendiente</button>{/if}
   <div class="flex flex-wrap gap-2 justify-end"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending} onclick={closeManagement}>Cancelar</button><button type="submit" class={mode==='delete'||mode==='project-remove'?'bg-red-700 text-white rounded-lg px-4 py-2':'bg-teal-800 text-white rounded-lg px-4 py-2'} disabled={busy||(!mutationPending&&!canManage)}>{busy?'Confirmando…':mutationPending?'Reintentar operación':mode==='delete'||mode==='project-remove'?'Confirmar eliminación':'Confirmar'}</button></div>
  </form>
+</dialog>
+
+<dialog bind:this={previewDialog} class="rounded-xl border shadow-xl p-4 w-[min(94vw,1100px)] max-h-[94dvh] overflow-auto backdrop:bg-slate-900/80 bg-slate-900 text-white" aria-labelledby="v2-preview-title" oncancel={e=>{e.preventDefault();closePreview()}}>
+ <header class="flex items-center justify-between gap-3"><h2 id="v2-preview-title" class="font-bold break-words">{previewName}</h2><button type="button" class="border rounded px-3 py-2" onclick={closePreview}>Cerrar visor</button></header>
+ {#if previewLoading}<p role="status" class="p-4">Recuperando únicamente esta imagen…</p>{:else if previewError}<p role="alert" class="p-4">{previewError}</p>{:else if previewData}
+ <div class="flex flex-wrap items-center gap-2 py-3"><button type="button" class="border rounded px-3 py-2" disabled={previewZoom<=1} onclick={()=>previewZoom=Math.max(1,previewZoom-.5)}>Reducir zoom</button><button type="button" class="border rounded px-3 py-2" onclick={()=>previewZoom=1}>Ajustar</button><button type="button" class="border rounded px-3 py-2" disabled={previewZoom>=4} onclick={()=>previewZoom=Math.min(4,previewZoom+.5)}>Aumentar zoom</button><span aria-live="polite">{Math.round(previewZoom*100)}%</span></div>
+ <div class="overflow-auto max-h-[70dvh]"><div style:width={(previewZoom*100)+'%'}><img src={previewData} alt={previewName} class="block w-full h-auto" onerror={()=>{previewData='';previewError='No se pudo mostrar esta imagen.'}}/></div></div>
+ {/if}
 </dialog>
