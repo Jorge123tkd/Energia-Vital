@@ -5,12 +5,12 @@
  import {transport} from '../lib/engineering-assets.js';
  import {createCache,unpack,pack} from '../lib/engineering-assets.js';
  import {STUDIO_RELEASE} from '../lib/studio-release';
- import {dossierPath,validateDossier} from '../lib/studio-v2-editor.js';
+ import {dossierPath,validateDossier,projectPath,validateProject,attachmentRefs,loadAttachment} from '../lib/studio-v2-editor.js';
  import StudioReportOutput from './StudioReportOutput.svelte';
  import StudioQuickDirectory from './StudioQuickDirectory.svelte';
  import {engineeringHash,parseStudioRoute,studioHash,type StudioRoute} from '../lib/studio-route.js';
  import {outputRequest,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
- let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false,urlRouting=false,inspection}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean;urlRouting?:boolean;inspection?:{dossier:string;generation:string;globals?:boolean;catalogWrites?:boolean}}=$props();
+ let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false,urlRouting=false,inspection}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean;urlRouting?:boolean;inspection?:{dossier:string;generation:string;project?:string;companyName?:string;globals?:boolean;catalogWrites?:boolean}}=$props();
  let directoryOpen=$state(false);
  let frame:HTMLIFrameElement|undefined=$state(),opened=$state(false),busy=$state(false),error=$state(''),workspaceError=$state(''),startupProgress=$state({done:0,total:0}),startupElapsed=$state(0);
  let port:MessagePort|null=null,epoch=0,loads=0,operations=$state(0),firstRead:any=null,connected=false,closePending=$state(false);
@@ -71,6 +71,7 @@
  let reportOutput=$state.raw<OutputRequest|null>(null),finishOutput:((result:OutputResult)=>void)|null=null;
  function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;resolve?.(result)}
  let attachmentCache=createCache();
+ let scopedProjectSource:any=null;
  let closeAction:'exit'|'logout'='exit',closeTimer:ReturnType<typeof setTimeout>|undefined;
  function finishClose(){const action=closeAction;close();if(action==='logout')void onLogout();else onExit()}
  const names:Record<string,string>={residential:'Gestión comercial residencial',contracts:'Contratos con clientes',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
@@ -81,7 +82,14 @@
  // publish a global snapshot, commercial navigation, or a partial backup as a write.
  async function scopedRead(current:number,revisionOnly=false){
   if(!inspection||current!==epoch||account.role!=='admin'||!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Inspección no autorizada'),{status:403});
-  const {dossier,generation}=inspection;
+  const {dossier,generation,project}=inspection;
+  if(project){
+   const r=validateProject(await apiRequest(projectPath(dossier,project,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,project,generation);
+   if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
+   if(revisionOnly)return {rev:r.revision};
+   scopedProjectSource=r.project;
+   return {rev:r.revision,snapshot:{companies:[{id:dossier,name:inspection.companyName||'Expediente seleccionado'}],projects:[r.project],library:[],templates:[],__evStudioPrefs:{autoSaveEnabled:false}},selectiveAssets:true};
+  }
   const r=validateDossier(await apiRequest(dossierPath(dossier,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,generation);
   if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
   if(revisionOnly)return {rev:r.revision};
@@ -116,7 +124,7 @@
   authorize();return result;
  }
  function close(){
-  closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
+  scopedProjectSource=null;closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
   clearTimeout(routeTimer);routePending=null;businessInputChanged=false;initialBusiness=false;section='engineering';commercialProject='';
  }
  function requestClose(action:'exit'|'logout'='exit'){
@@ -212,11 +220,18 @@
     if(Object.hasOwn(names,data.section)&&!['contracts','residential'].includes(data.section))showBusiness({section:data.section,project:''});
     return;
    }
-   if(!Number.isSafeInteger(data.id)||!['read','write','account','revision','preview','save-file','pdf-status','render-pdf','catalog-write'].includes(data.action))return;
+   if(!Number.isSafeInteger(data.id)||!['read','write','account','revision','preview','save-file','pdf-status','render-pdf','catalog-write','asset-read'].includes(data.action))return;
    const reply=(v:Record<string,unknown>)=>{if(current===epoch&&opened)channel.port1.postMessage({id:data.id,...v})};
    operations++;if(data.action!=='revision')workspaceError='';
    try{
     if(!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(new Error('Sesión de Bonaire cambiada. Cierra y abre Studio.'),{status:401});
+    if(data.action==='asset-read'){
+     if(!inspection?.project||!scopedProjectSource||account.role!=='admin'||section!=='engineering'||typeof data.payload?.hash!=='string'||!attachmentRefs(scopedProjectSource).includes(data.payload.hash))throw Object.assign(Error('Adjunto fuera del proyecto autorizado.'),{status:403});
+     const result=await loadAttachment(scopedProjectSource,data.payload.hash,async path=>{reply({progress:true});return apiRequest(path,{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(120000)})});
+     if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
+     reply({ok:true,result});return;
+    }
+    if(inspection?.project&&['preview','save-file','pdf-status','render-pdf','catalog-write'].includes(data.action))throw Error('Salida deshabilitada en inspección selectiva QA para evitar informes o respaldos incompletos.');
     if(data.action==='account'){reply({ok:true,result:{email:account.email,role:account.role,mode:'online',platform:'web',version:STUDIO_RELEASE}});return}
     if(data.action==='pdf-status'||data.action==='render-pdf'){
      if(account.role!=='admin'||section!=='engineering'||reportOutput)throw Error('PDF no autorizado.');
@@ -251,7 +266,7 @@
  onDestroy(close);
 </script>
 <div class="ev-workspace" aria-label="EV Pro Studio">
- {#if inspection}<div class="ev-inspection" role="status"><span>QA · Inspección de un expediente · {inspection.catalogWrites?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span><button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
+ {#if inspection}<div class="ev-inspection" role="status"><span>QA · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.catalogWrites?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?'Entregas y respaldos deshabilitados.':inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span><button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
  {:else if opened}

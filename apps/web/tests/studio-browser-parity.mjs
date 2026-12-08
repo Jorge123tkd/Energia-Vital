@@ -735,6 +735,21 @@ try{
  assert.equal(await inspectionFrame.evaluate(()=>pendingSave()),true);
  assert.ok(inspectionCalls.every(([method,p])=>method==='GET'&&['/api/studio/v2/engineering/dossiers/inspection-c','/api/studio/v2/engineering/globals/catalog','/api/studio/v2/engineering/globals/preferences'].includes(p)));
  await inspectionPage.getByRole('button',{name:'Salir de inspección',exact:true}).click();await inspectionPage.getByText('exit',{exact:true}).waitFor();await inspectionPage.close();console.log('PASS B1 original renderer: 22 scoped views, no global manifest and writes rejected');
+ // Original renderer project inspection: project metadata only, gallery on demand, output closed.
+ const originalSelective=await context.newPage(),originalSelectiveCalls=[];originalSelective.on('dialog',d=>d.accept());
+ const selectiveProject={...inspectionSnapshot.projects[0],sites:[{...inspectionSnapshot.projects[0].sites[0],images:[{name:'Imagen original selectiva QA',type:'Propuesta',data:{__evAsset:qaImageHash}}],files:[{name:'Documento selectivo QA.txt',data:{__evAsset:qaHash}}]}]};
+ await originalSelective.route('**/api/**',async route=>{const req=route.request(),p=new URL(req.url()).pathname;originalSelectiveCalls.push([req.method(),p]);if(p==='/api/studio/v2/engineering/dossiers/inspection-c/projects/inspection-p'&&req.method()==='GET')return route.fulfill({json:{generation:'g1',revision:'inspection-r1',dossier:'inspection-c',project:selectiveProject}});if(p==='/api/studio/v1/engineering/assets/'+qaImageHash)return route.fulfill({json:{data:qaImage}});if(p==='/api/studio/v1/engineering/assets/'+qaHash)return route.fulfill({json:{data:qaAsset}});return route.fulfill({status:500,json:{error:'Ruta inesperada selectiva'}})});
+ await originalSelective.goto('http://127.0.0.1:5173/tests/fixtures/studio-parity.html?inspect=inspection-c&project=inspection-p');
+ const selectiveOriginalFrame=await (await originalSelective.waitForSelector('iframe[title="EV Pro Ingeniería original"]')).contentFrame();await selectiveOriginalFrame.waitForFunction(()=>typeof offlineReady!=='undefined'&&offlineReady&&!!centralAccount);
+ assert.equal(await selectiveOriginalFrame.evaluate(()=>selectiveAssets),true);assert.equal(originalSelectiveCalls.filter(([,p])=>p.includes('/assets/')).length,0);
+ await selectiveOriginalFrame.evaluate(()=>openProject(state.projects[0].id,'loads'));assert.equal(originalSelectiveCalls.filter(([,p])=>p.includes('/assets/')).length,0);
+ await selectiveOriginalFrame.evaluate(()=>openProject(state.projects[0].id,'visuals'));const originalThumb=selectiveOriginalFrame.getByRole('button',{name:'Ampliar imagen: Imagen original selectiva QA',exact:true});await originalThumb.click();await selectiveOriginalFrame.locator('#evImageViewer img').waitFor();await selectiveOriginalFrame.waitForFunction(()=>document.querySelector('#evImageViewer img')?.getAttribute('src')?.startsWith('data:image/png'));
+ await selectiveOriginalFrame.getByRole('button',{name:'Cerrar visor',exact:true}).click();
+ assert.ok(originalSelectiveCalls.filter(([,p])=>p.includes('/assets/')).every(([,p])=>p.endsWith(qaImageHash)));
+ await selectiveOriginalFrame.evaluate(()=>openProject(state.projects[0].id,'docs'));const docOriginal=originalSelective.waitForEvent('download');await selectiveOriginalFrame.getByRole('button',{name:'Descargar',exact:true}).click();assert.equal((await docOriginal).suggestedFilename(),'Documento selectivo QA.txt');
+ await selectiveOriginalFrame.evaluate(async()=>{try{await EVEngineeringStore.assetRead('a'.repeat(64));throw Error('No se rechazó')}catch(e){if(e.code!==403)throw e}});
+ assert.ok(originalSelectiveCalls.every(([method,p])=>method==='GET'&&(p.includes('/projects/inspection-p')||p.endsWith(qaImageHash)||p.endsWith(qaHash))));
+ await originalSelective.close();console.log('PASS original renderer single project, lazy gallery and document, foreign asset rejected');
  // B2.3c.3 original material form: only the catalogue endpoint may write.
  const originalCatalogPage=await context.newPage(),originalCatalogCalls=[],originalCatalogWrites=[];
  originalCatalogPage.on('dialog',d=>d.accept());
