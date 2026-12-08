@@ -2,13 +2,13 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "ff8cde3c0c036a9452c75dfe6c44f8215aa60784",
+    "app.js": "e60969f2cb5e5dc7b1abf6e9ae3876a1dcbea03a",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "33ba0fc55e9f7592de1635899f742dd18fc34277",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
-    "index.html": "39fe7daec7799523bbe8e83f35c09248c4d7c64a",
+    "index.html": "073194340649b8b203b880741f157b87bc24985d",
     "business-menu.js": "a0901ab8410b7e9554594164a95b065334e7cc9e"
   },
   "release": "3.9.0-beta.16",

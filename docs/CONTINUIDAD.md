@@ -876,3 +876,6 @@ Endurecimiento adicional de esta tanda: prueba unitaria de deltas (original inmu
 
 ## 08/12/2026 — Corrección Chromium y validación integrada de alternativas
 c15e204: cinco CI correctas; Chromium 48165643628 falló antes de iniciar por redeclaración zipBytes. Se renombra variable local, se añaden pruebas de alternativa con ACK perdido, reintento exacto, conservación de hermanos, exclusión de datos privados en copia, historial de metadatos y ZIP privado. Se elimina botón duplicado de vista previa en salida QA. No se amplían permisos de entrega. Pendiente CI. Worker 31a6901 sigue con jobs sin pasos; no se atribuye causa al código sin evidencia.
+
+## 08/12/2026 — Edición global separada de biblioteca desde el proyecto QA
+Modo opcional catalogwrite + projectedits, solo fixture. Consulta inicial bajo demanda; revisión de biblioteca independiente, edición por los formularios existentes, guardado explícito, payload idéntico ante ACK perdido, bloqueo de escrituras técnicas y alternativas mientras la operación está pendiente. Solo metadatos, no adjuntos ni escritura de preferencias. Prueba de integración de edición, reintento y conservación de campo opaco sin PUT de proyecto. Pendiente CI. Backend 78172cf añade cobertura de replay tardío tras editar hermano, pendiente ejecución. Emisión comercial y producción siguen deshabilitadas.

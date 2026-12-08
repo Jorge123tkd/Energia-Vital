@@ -59,7 +59,7 @@
  }
  let businessInputChanged=false;
  function markBusinessInput(){if(section!=='engineering')businessInputChanged=true}
- function warnBeforeUnload(event:BeforeUnloadEvent){if(businessInputChanged||operations||routePending||reportOutput||scopedEditPending||scopedAlternativePending){event.preventDefault();event.returnValue=''}}
+ function warnBeforeUnload(event:BeforeUnloadEvent){if(businessInputChanged||operations||routePending||reportOutput||scopedEditPending||scopedAlternativePending||projectCatalogPending){event.preventDefault();event.returnValue=''}}
  function initializeRoute(){
   if(!routing()){if(quickDirectory)directoryOpen=true;else void open();return}
   const requested=parseStudioRoute(location.hash);
@@ -72,6 +72,7 @@
  function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;qaPreviewOnly=false;resolve?.(result)}
  let attachmentCache=createCache();
  let scopedProjectSource:any=null,scopedProjectRevision='',scopedEditPending:{signature:string;payload:any;assets:Map<string,string>;uploaded:Set<string>;mappings:{site:string;key:string;index:number;hash:string}[]}|null=null,scopedEditBusy=false,scopedOutputBusy=false;
+ let projectCatalogRevision='',projectCatalogPending='',projectCatalogBusy=false,projectCatalogBlocked=false;
  let scopedAlternativePending:{name:string;expected:string;id:string;payload:any}|null=null;
  let qaPreviewOnly=$state(false);
  let closeAction:'exit'|'logout'='exit',closeTimer:ReturnType<typeof setTimeout>|undefined;
@@ -90,7 +91,7 @@
    if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
    if(revisionOnly)return {rev:r.revision};
    scopedProjectSource=r.project;scopedProjectRevision=r.revision;
-   return {rev:r.revision,snapshot:{companies:[{id:dossier,name:inspection.companyName||'Expediente seleccionado'}],projects:[r.project],library:[],templates:[],__evStudioPrefs:{autoSaveEnabled:false}},selectiveAssets:true,selectiveEdits:inspection.projectEdits===true,selectiveSiteKeys:scopedSiteKeys,selectiveOutputs:inspection.projectOutputs===true};
+   return {rev:r.revision,snapshot:{companies:[{id:dossier,name:inspection.companyName||'Expediente seleccionado'}],projects:[r.project],library:[],templates:[],__evStudioPrefs:{autoSaveEnabled:false}},selectiveAssets:true,selectiveEdits:inspection.projectEdits===true,selectiveSiteKeys:scopedSiteKeys,selectiveCatalogWritable:inspection.projectEdits===true&&inspection.catalogWrites===true,selectiveOutputs:inspection.projectOutputs===true};
   }
   const r=validateDossier(await apiRequest(dossierPath(dossier,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,generation);
   if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
@@ -116,21 +117,36 @@
  }
  async function scopedCatalogWrite(current:number,payload:any){
   const validRev=(x:unknown)=>typeof x==='string'&&/^[A-Za-z0-9_:.-]{1,160}$/.test(x);
-  const authorize=()=>{if(!inspection?.globals||!inspection.catalogWrites||current!==epoch||!opened||section!=='engineering'||account.role!=='admin'||!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Escritura de catálogo QA no autorizada'),{status:403})};
+  const authorize=()=>{if(!inspection?.catalogWrites||!(inspection.project?inspection.projectEdits&&projectCatalogRevision:inspection.globals)||current!==epoch||!opened||section!=='engineering'||account.role!=='admin'||!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Escritura de catálogo QA no autorizada'),{status:403})};
   authorize();
   if(!payload||Object.keys(payload).sort().join(',')!=='expected,operationId,revision,value'||!validRev(payload.expected)||!validRev(payload.revision)||payload.expected===payload.revision||typeof payload.operationId!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(payload.operationId)||!payload.value||Object.keys(payload.value).sort().join(',')!=='library,templates'||!Array.isArray(payload.value.library)||!Array.isArray(payload.value.templates))throw Error('Operación de catálogo inválida');
-  const {snapshot}=await pack(payload.value);authorize();
-  // Existing verified references may be retained. This QA capability cannot
-  // upload attachments, write a dossier, change preferences or use V1 manifest.
-  const result=await apiRequest('/api/studio/v2/engineering/globals/catalog?generation='+encodeURIComponent(inspection!.generation),{method:'PUT',headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify({...payload,value:snapshot})});
-  authorize();return result;
+  const projectMode=!!inspection?.project;
+  const signature=JSON.stringify(payload);
+  if(projectMode){
+   if(projectCatalogBlocked||projectCatalogBusy||scopedEditBusy||scopedEditPending||scopedAlternativePending||scopedOutputBusy||reportOutput)throw Error('Resuelve las operaciones pendientes.');
+   if(payload.expected!==projectCatalogRevision)throw Object.assign(Error('Revisión del catálogo desactualizada'),{status:409});
+   if(projectCatalogPending&&projectCatalogPending!==signature)throw Error('Reintenta la misma operación del catálogo.');
+   const v=payload.value;
+   if(v.library.length>10000||v.templates.length>2000||new TextEncoder().encode(signature).length>8*1024*1024||attachmentRefs(v).length)throw Error('Catálogo de metadatos inválido');
+   for(const list of [v.library,v.templates])if(list.some((r:any)=>!r||typeof r.id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(r.id)||typeof r.name!=='string'||!r.name.trim()||r.name.length>300)||new Set(list.map((r:any)=>r.id)).size!==list.length)throw Error('Identificadores o nombres de catálogo inválidos');
+   projectCatalogBusy=true;
+  }
+  try{
+   const {snapshot,assets}=await pack(payload.value);authorize();
+   if(projectMode){if(assets.size)throw Object.assign(Error('No se admiten binarios en el catálogo QA'),{status:400});projectCatalogPending=signature}
+   const result=await apiRequest('/api/studio/v2/engineering/globals/catalog?generation='+encodeURIComponent(inspection!.generation),{method:'PUT',headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify({...payload,value:snapshot})});
+   authorize();
+   if(projectMode){const confirmed=confirmedWrite(result,payload);projectCatalogRevision=confirmed.revision;projectCatalogBlocked=confirmed.conflict;projectCatalogPending=''}
+   return result;
+  }catch(e){if(projectMode&&[400,401,403,409,413,422].includes((e as Error&{status?:number}).status||0)){projectCatalogPending='';if([401,403,409].includes((e as Error&{status?:number}).status||0))projectCatalogBlocked=true}throw e}
+  finally{if(current===epoch)projectCatalogBusy=false}
  }
  function projectCapability(current:number,kind:'edits'|'outputs'){
   if(!inspection?.project||!(kind==='edits'?inspection.projectEdits:inspection.projectOutputs)||!scopedProjectSource||current!==epoch||!opened||section!=='engineering'||account.role!=='admin'||!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Capacidad selectiva QA no autorizada'),{status:403});
  }
  async function scopedEdits(current:number,data:any,progress:()=>void){
   projectCapability(current,'edits');
-  if(scopedEditBusy||scopedOutputBusy||scopedAlternativePending||reportOutput)throw Error('Hay una operación selectiva en curso');
+  if(projectCatalogBusy||projectCatalogPending||scopedEditBusy||scopedOutputBusy||scopedAlternativePending||reportOutput)throw Error('Hay una operación selectiva en curso');
   if(!data||Object.keys(data).sort().join(',')!=='changes,expected'||data.expected!==scopedProjectRevision)throw Object.assign(Error('Revisión desactualizada'),{status:409});
   const signature=JSON.stringify(data);
   if(scopedEditPending&&scopedEditPending.signature!==signature)throw Error('Reintenta primero la operación pendiente');
@@ -156,7 +172,7 @@
  }
  async function scopedAlternative(current:number,data:any){
   projectCapability(current,'edits');
-  if(scopedEditBusy||scopedOutputBusy||scopedEditPending||reportOutput)throw Error('Resuelve primero la operación pendiente');
+  if(projectCatalogBusy||projectCatalogPending||scopedEditBusy||scopedOutputBusy||scopedEditPending||reportOutput)throw Error('Resuelve primero la operación pendiente');
   if(!data||Object.keys(data).sort().join(',')!=='expected,name'||data.expected!==scopedProjectRevision||typeof data.name!=='string'||!data.name.trim()||data.name.trim().length>180)throw Object.assign(Error('Nombre o revisión inválidos'),{status:400});
   const name=data.name.trim(),expected=data.expected;
   if(scopedAlternativePending&&(scopedAlternativePending.name!==name||scopedAlternativePending.expected!==expected))throw Error('Reintenta la misma alternativa pendiente');
@@ -179,7 +195,7 @@
  }
  async function scopedBackup(current:number,progress:()=>void,format='json'){
   projectCapability(current,'outputs');
-  if(scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy||reportOutput)throw Error('Resuelve el guardado pendiente antes de generar la copia.');
+  if(projectCatalogBusy||projectCatalogPending||scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy||reportOutput)throw Error('Resuelve el guardado pendiente antes de generar la copia.');
   scopedOutputBusy=true;
   try{
    const {dossier,project,generation}=inspection!;
@@ -193,7 +209,7 @@
   }finally{if(current===epoch)scopedOutputBusy=false}
  }
  function close(){
-  scopedProjectSource=null;scopedProjectRevision='';scopedEditPending=null;scopedAlternativePending=null;scopedEditBusy=false;scopedOutputBusy=false;closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
+  projectCatalogRevision='';projectCatalogPending='';projectCatalogBusy=false;projectCatalogBlocked=false;scopedProjectSource=null;scopedProjectRevision='';scopedEditPending=null;scopedAlternativePending=null;scopedEditBusy=false;scopedOutputBusy=false;closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
   clearTimeout(routeTimer);routePending=null;businessInputChanged=false;initialBusiness=false;section='engineering';commercialProject='';
  }
  function requestClose(action:'exit'|'logout'='exit'){
@@ -304,6 +320,7 @@
     }
     if(data.action==='project-catalog'){
      projectCapability(current,'edits');
+     if(projectCatalogBusy||projectCatalogPending||projectCatalogBlocked)throw Error('Catálogo pendiente de resolución');
      const generation=inspection!.generation;
      const result=await apiRequest('/api/studio/v2/engineering/globals/catalog?generation='+encodeURIComponent(generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)});
      projectCapability(current,'edits');
@@ -311,7 +328,7 @@
      if(result?.generation!==generation||result.kind!=='catalog'||typeof result.revision!=='string'||!v||Object.keys(v).sort().join(',')!=='library,templates'||!Array.isArray(v.library)||!Array.isArray(v.templates)||attachmentRefs(v).length)throw Error('Catálogo de metadatos no disponible');
      if(v.library.length>10000||v.templates.length>2000||new TextEncoder().encode(JSON.stringify(v)).length>8*1024*1024)throw Error('Catálogo superior al límite QA');
      for(const list of [v.library,v.templates]){if(list.some((r:any)=>!r||typeof r.id!=='string'||!r.id||typeof r.name!=='string')||new Set(list.map((r:any)=>r.id)).size!==list.length)throw Error('Catálogo inválido')}
-     reply({ok:true,result:{revision:result.revision,value:v}});return;
+     projectCatalogRevision=result.revision;reply({ok:true,result:{revision:result.revision,value:v}});return;
     }
     if(data.action==='project-edits'){reply({ok:true,result:await scopedEdits(current,data.payload,()=>reply({progress:true}))});return}
     if(data.action==='project-backup'){reply({ok:true,result:await scopedBackup(current,()=>reply({progress:true}),data.payload?.format==='zip'?'zip':'json')});return}
@@ -327,7 +344,7 @@
      if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
      reply({ok:true,result});return;
     }
-    if(inspection?.project&&['preview','save-file','pdf-status','render-pdf','catalog-write'].includes(data.action))throw Error('Salida deshabilitada en inspección selectiva QA para evitar informes o respaldos incompletos.');
+    if(inspection?.project&&['preview','save-file','pdf-status','render-pdf'].includes(data.action))throw Error('Salida deshabilitada en inspección selectiva QA para evitar informes o respaldos incompletos.');
     if(data.action==='account'){reply({ok:true,result:{email:account.email,role:account.role,mode:'online',platform:'web',version:STUDIO_RELEASE}});return}
     if(data.action==='pdf-status'||data.action==='render-pdf'){
      if(account.role!=='admin'||section!=='engineering'||reportOutput)throw Error('PDF no autorizado.');
@@ -367,7 +384,7 @@
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
  {:else if opened}
-  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-34" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
+  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-35" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
       <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>{if(!businessInputChanged||window.confirm('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>
