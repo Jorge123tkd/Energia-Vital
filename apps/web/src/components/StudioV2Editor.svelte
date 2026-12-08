@@ -12,6 +12,17 @@
  let rows=$state.raw<Row[]>([]),generation=$state(''),cursor=$state(''),next=$state<string|null>(null),previous=$state<string[]>([]),search=$state(''),query=$state(''),busy=$state(false),error=$state(''),notice=$state(''),denied=$state(false);
  let selected=$state<Row|null>(null),snapshot=$state.raw<any>(null),revision=$state(''),projectId=$state(''),siteId=$state(''),dirty=$state(false),pending=$state.raw<any>(null),conflict=$state(false);
  let individualProject=$state(false);
+ let online=$state(true),autoSave=$state(false),autoBlocked=$state(false),autoRetryable=$state(false),reconnectUsed=$state(false),fieldFocused=$state(false);
+ function clearAutoAttempt(){autoBlocked=false;autoRetryable=false;reconnectUsed=false}
+ function networkChanged(){
+  const wasOnline=online;online=navigator.onLine;
+  if(!wasOnline&&online&&autoSave&&individualProject&&pending&&autoRetryable&&!reconnectUsed&&!conflict){reconnectUsed=true;autoBlocked=false}
+ }
+ $effect(()=>{
+  if(!autoSave||!individualProject||!online||!dirty||busy||assetLoading||historyOpen||conflict||autoBlocked||fieldFocused||previewName||denied)return;
+  const timer=setTimeout(()=>{void save()},1000);
+  return()=>clearTimeout(timer);
+ });
  let indexRevision=$state<number|null>(null),needsRefresh=$state(false),checked=$state<string[]>([]),mutationPending=$state.raw<{dossier:string;payload:any}|null>(null);
  type Mode='create'|'rename'|'archive'|'project-add'|'project-edit'|'project-remove'|'delete'|'project-copy'|'project-variant'|'dossier-copy';
  let modal:HTMLDialogElement,mode=$state<Mode>('create'),formName=$state(''),formType=$state('Residencial'),formStatus=$state('Borrador'),formProject=$state(''),formError=$state('');
@@ -43,7 +54,7 @@
  }
  function resetAsset(){assetSequence++;assetController?.abort();assetController=null;assetLoading=false;assetError='';assetNotice=''}
  function closeProjectDirectory(){projectDirectory=null;projectRows=[];projectNext=null;projectCursor='';projectPrevious=[];projectIndexRevision=null;projectQuery='';projectSearch='';projectDirectoryError=''}
- function clearEditor(){closePreview();resetAsset();closeProjectDirectory();individualProject=false;selected=null;snapshot=null;revision='';projectId='';siteId='';dirty=false;pending=null;conflict=false;checked=[]}
+ function clearEditor(){closePreview();resetAsset();closeProjectDirectory();clearAutoAttempt();fieldFocused=false;individualProject=false;selected=null;snapshot=null;revision='';projectId='';siteId='';dirty=false;pending=null;conflict=false;checked=[]}
  function report(e:unknown){if(!active)return;const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){clearEditor();rows=[];generation='';cursor='';next=null;previous=[];indexRevision=null;mutationPending=null;needsRefresh=false;modal?.close();formName='';formError='';denied=true;historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];}error=err.message||'Operación no confirmada.'}
  async function page(after='',expected='',q=query,back:string[]=[]){
   if(busy||selected||mutationPending)return;closeProjectDirectory();historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];busy=true;error='';notice='';rows=[];next=null;
@@ -75,15 +86,15 @@
   catch(e){clearEditor();report(e)}
   finally{if(active)busy=false}
  }
- function change(key:string,value:string){if(busy||historyOpen||pending||conflict||!snapshot)return;try{snapshot=updateSite(snapshot,projectId,siteId,key,value);dirty=true;error='';notice=''}catch(e){report(e)}}
+ function change(key:string,value:string){if(busy||historyOpen||pending||conflict||!snapshot)return;try{snapshot=updateSite(snapshot,projectId,siteId,key,value);clearAutoAttempt();dirty=true;error='';notice=''}catch(e){report(e)}}
  async function save(){
-  if(busy||assetLoading||historyOpen||!selected||!dirty||conflict)return;busy=true;error='';notice='';
+  if(busy||assetLoading||historyOpen||!selected||!dirty||conflict||!online)return;busy=true;error='';notice='';
   try{
    const path=individualProject?projectPath(selected.id,projectId,generation):dossierPath(selected.id,generation);
    if(!pending)pending=individualProject?prepareProjectWrite(project,selected.id,revision):prepareWrite(snapshot,revision);
-   const result=confirmedWrite(await request(path,'PUT',pending),pending);revision=result.revision;pending=null;dirty=false;conflict=result.conflict;notice=conflict?'Guardado confirmado, pero existe una revisión posterior. Vuelve a consultar antes de editar.':individualProject?'Proyecto guardado correctamente.':'Expediente guardado correctamente.';
+   const result=confirmedWrite(await request(path,'PUT',pending),pending);revision=result.revision;pending=null;dirty=false;clearAutoAttempt();conflict=result.conflict;notice=conflict?'Guardado confirmado, pero existe una revisión posterior. Vuelve a consultar antes de editar.':individualProject?'Proyecto guardado correctamente.':'Expediente guardado correctamente.';
   }
-  catch(e){const err=e as Error&{status?:number};if(err.status===409){conflict=true;pending=null;}else if([400,413,422].includes(err.status||0)){pending=null;}report(e)}
+  catch(e){const err=e as Error&{status?:number};autoBlocked=true;autoRetryable=!!pending&&(!err.status||err.status===408||err.status===429||err.status>=500);if(err.status===409){conflict=true;pending=null;}else if([400,413,422].includes(err.status||0)){pending=null;}report(e)}
   finally{if(active)busy=false}
  }
  function download(name:string,blob:Blob){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
@@ -189,12 +200,13 @@
   }catch(e){const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){report(e);return}if([400,409,413,422].includes(err.status||0)){mutationPending=null;historyDetail=null;historyChecked=[]}historyError=err.message||'Restauración no confirmada'}
   finally{if(active)busy=false}
  }
- onMount(()=>{const guard=(e:BeforeUnloadEvent)=>{if(dirty||pending||mutationPending||busy){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);void page();return()=>{active=false;window.removeEventListener('beforeunload',guard);clearEditor()}});
+ onMount(()=>{online=navigator.onLine;const guard=(e:BeforeUnloadEvent)=>{if(dirty||pending||mutationPending||busy||fieldFocused){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);window.addEventListener('online',networkChanged);window.addEventListener('offline',networkChanged);void page();return()=>{active=false;window.removeEventListener('beforeunload',guard);window.removeEventListener('online',networkChanged);window.removeEventListener('offline',networkChanged);clearEditor()}});
 </script>
 <section class="ev-studio-business h-full min-h-screen overflow-auto" aria-label="Editor selectivo V2">
  <header class="ev-business-header-common sticky top-0 z-10 px-4 sm:px-6 py-3"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / Expedientes V2</span><div class="ev-business-session"><span class="ev-business-identity"><small>Administrador · QA</small>{account.email}</span><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={()=>leave(onExit)}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={()=>leave(()=>void onLogout())}>Cerrar sesión</button></div></header>
  <main class="max-w-[1540px] mx-auto p-4 sm:p-8 space-y-4">
  <div class="ev-business-title"><p>ENERGÍA VITAL · INGENIERÍA</p><h1 class="text-2xl font-bold">{individualProject?project?.name:selected?selected.name:'Expedientes V2'}</h1><p class="text-sm">Piloto de edición técnica selectiva. Gestiona datos técnicos y metadatos del expediente sin cargar el espacio global. Biblioteca y editor integral aún en desarrollo.</p></div>
+ <p class="text-sm" role="status">{online?'Red disponible · los guardados requieren confirmación del servidor':'Sin conexión · los cambios abiertos permanecen en memoria; no recargues ni cierres la página.'}</p>
  {#if error}<p role="alert" class="bg-amber-50 p-3 rounded-lg break-words">{error}</p>{/if}
  {#if notice}<p role="status" class="bg-teal-50 p-3 rounded-lg">{notice}</p>{/if}
  {#if busy}<p role="status">Consultando o guardando expediente…</p>{/if}
@@ -227,9 +239,9 @@
  {#if !rows.length&&!busy&&!error}<p>No hay expedientes en esta página.</p>{/if}
  <div class="flex gap-2"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!previous.length} onclick={()=>page(previous.at(-1)||'',generation,query,previous.slice(0,-1))}>Anterior</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!next} onclick={()=>next&&page(next,generation,query,[...previous,cursor])}>Siguiente</button></div>
  {:else}
- <div class="flex flex-wrap gap-2 items-center"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||historyOpen} onclick={discard}>{individualProject?'Volver a proyectos':'Volver al directorio'}</button><button type="button" class="bg-teal-800 text-white rounded-lg px-3 py-2" disabled={busy||assetLoading||historyOpen||!dirty||conflict} onclick={save}>{pending?'Reintentar mismo guardado':individualProject?'Guardar proyecto':'Guardar expediente'}</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={backup}>Descargar copia de datos</button><span class="text-sm">{conflict?'Conflicto · volver a consultar':pending?'Guardado sin confirmar':dirty?'Cambios pendientes':'Revisión confirmada: '+revision}</span></div>
+ <div class="flex flex-wrap gap-2 items-center"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||historyOpen} onclick={discard}>{individualProject?'Volver a proyectos':'Volver al directorio'}</button><button type="button" class="bg-teal-800 text-white rounded-lg px-3 py-2" disabled={busy||assetLoading||historyOpen||!dirty||conflict||!online} onclick={save}>{pending?'Reintentar mismo guardado':individualProject?'Guardar proyecto':'Guardar expediente'}</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={backup}>Descargar copia de datos</button><span class="text-sm">{conflict?'Conflicto · volver a consultar':pending?'Guardado sin confirmar':dirty?'Cambios pendientes':'Revisión confirmada: '+revision}</span></div>
 
- {#if individualProject}<p class="text-sm">Edición individual · {selected.name}. La gestión estructural del expediente se realiza desde el directorio.</p>{/if}
+ {#if individualProject}<div class="flex flex-wrap gap-3 items-center border rounded-lg p-3"><label class="flex items-center gap-2"><input type="checkbox" bind:checked={autoSave}/>Autoguardado del proyecto</label><span class="text-sm">{conflict?'Autoguardado bloqueado por conflicto':autoBlocked?'Guardado detenido · reintenta manualmente o recupera la conexión':!online?'Guardado pendiente de conexión':busy?'Operación en curso':autoSave&&dirty?'Autoguardado pendiente':autoSave?'Autoguardado activado':'Autoguardado desactivado'}</span></div><p class="text-sm">Edición individual · {selected.name}. La gestión estructural del expediente se realiza desde el directorio.</p>{/if}
  {#if !individualProject&&indexRevision!==null}
  <section class="bg-white border rounded-xl p-4 space-y-3" aria-label="Gestión del expediente">
   <div class="flex flex-wrap gap-2"><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('rename')}>Editar expediente</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('dossier-copy')}>Duplicar diseños</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showHistory(selected?.id||'')}>Historial y recuperación</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('archive')}>{snapshot.company.archived?'Reactivar expediente':'Archivar expediente'}</button><button type="button" class="border border-red-300 text-red-800 rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('delete')}>Eliminar expediente</button></div>
@@ -240,7 +252,7 @@
  </section>
  {/if}
  <section class="bg-white border rounded-xl p-4 space-y-3"><div class="grid gap-3 sm:grid-cols-2"><label>Proyecto<select aria-label="Proyecto V2" class="block w-full border rounded p-2" value={projectId} disabled={individualProject||busy||historyOpen||!!pending} onchange={e=>{closePreview();resetAsset();projectId=e.currentTarget.value;siteId=snapshot.projects.find((p:any)=>p.id===projectId)?.sites[0]?.id||''}}>{#each snapshot.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label><label>Instalación<select aria-label="Instalación V2" class="block w-full border rounded p-2" value={siteId} onchange={e=>{closePreview();resetAsset();siteId=e.currentTarget.value}} disabled={busy||historyOpen||!!pending}>{#each project?.sites||[] as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label></div>
- {#if site}<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{#each Object.entries(fields) as [key,rule]}<label class="text-sm font-semibold">{rule.label}<input aria-label={rule.label} type="number" min={rule.min} max={rule.max} step={rule.integer?1:'any'} value={site[key]??''} disabled={busy||historyOpen||!!pending||conflict} class="block w-full border rounded-lg p-2" onchange={e=>change(key,e.currentTarget.value)}/></label>{/each}</div>{:else}<p>No hay instalaciones disponibles.</p>{/if}</section>
+ {#if site}<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{#each Object.entries(fields) as [key,rule]}<label class="text-sm font-semibold">{rule.label}<input aria-label={rule.label} type="number" min={rule.min} max={rule.max} step={rule.integer?1:'any'} value={site[key]??''} disabled={busy||historyOpen||!!pending||conflict} class="block w-full border rounded-lg p-2" onfocus={()=>fieldFocused=true} onblur={()=>fieldFocused=false} onchange={e=>change(key,e.currentTarget.value)}/></label>{/each}</div>{:else}<p>No hay instalaciones disponibles.</p>{/if}</section>
  <section class="bg-white border rounded-xl p-4 space-y-2" aria-label="Galería y propuesta visual V2"><h2 class="font-bold">Galería y propuesta visual · {visualImages.length}</h2><p class="text-sm">Solo se consulta la imagen que abras. Los demás archivos permanecen en el servidor.</p>{#each visualImages as image}<div class="flex flex-wrap items-center justify-between gap-2 border-t py-2"><span class="break-words">{image.name||'Imagen del proyecto'} · {image.type}</span><button type="button" class="border rounded px-3 py-2 cursor-zoom-in" disabled={busy||assetLoading||historyOpen} aria-label={'Ampliar imagen: '+(image.name||'Imagen del proyecto')} onclick={()=>previewImage(image)}>Ampliar imagen</button></div>{:else}<p class="text-sm">Sin imágenes referenciadas en esta instalación.</p>{/each}</section>
  <section class="bg-white border rounded-xl p-4 space-y-2" aria-label="Documentación complementaria V2">
  <h2 class="font-bold">Documentos complementarios · {documents.length}</h2><p class="text-sm">Solo se muestran los nombres registrados de esta instalación. El contenido se recupera al solicitarlo.</p>
