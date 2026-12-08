@@ -34,7 +34,7 @@ const scopedBooleans=['useLoads','loadCalendarMode','evOnRest','autoMaterials','
 const scopedEnums={restMode:['included','additional'],pvMode:['legacy','advanced','hourly'],genMode:['deficit','schedule'],genTarget:['loads','battery','both']};
 const scopedTexts=['location','gridNotes','roof','risks','notes','compatibility','surveyStatus'];
 const scopedCollections=['loads','materials','tasks','budget','outages','scenarios','genIntervals','workDays','pvHourly','pvHourlyTemp','modules','overrides','materialCosts','privateFinance'];
-export const scopedSiteKeys=[...Object.keys(fields),...Object.keys(scopedNumbers),...scopedBooleans,...Object.keys(scopedEnums),...scopedTexts,...scopedCollections];
+export const scopedSiteKeys=[...Object.keys(fields),...Object.keys(scopedNumbers),...scopedBooleans,...Object.keys(scopedEnums),...scopedTexts,...scopedCollections,'images','files'];
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 function plainScopedData(value){
  let nodes=0;
@@ -70,7 +70,22 @@ function checkScopedCollection(key,value,previous){
   if(key==='loads'&&(Number(row.sim)>100||Number(row.start)>23||Number(row.hours)>24)||key==='tasks'&&Number(row.progress)>100||key==='outages'&&(Number(row.start)>23||Number(row.hours)>24))throw Error('Rango de fila inválido');
  }
 }
+function checkedAssetMetadata(value,previous){
+ if(!Array.isArray(value)||value.length>512||previous!==undefined&&!Array.isArray(previous))throw Error('Lista de adjuntos inválida');
+ const available=new Map();
+ for(const row of previous||[]){if(!record(row)||!record(row.data)||Object.keys(row.data).length!==1||!hash(row.data.__evAsset))throw Error('Adjunto legado requiere migración');const h=row.data.__evAsset;available.set(h,(available.get(h)||0)+1)}
+ const ids=new Set();
+ for(const row of value){
+  if(!record(row)||!record(row.data)||Object.keys(row.data).length!==1||!hash(row.data.__evAsset)||!(available.get(row.data.__evAsset)>0))throw Error('Solo se admiten referencias existentes de esta instalación');
+  available.set(row.data.__evAsset,available.get(row.data.__evAsset)-1);
+  const {data,...meta}=row;plainScopedData(meta);
+  if(typeof meta.name!=='string'||!meta.name.trim()||meta.name.length>300||meta.publish!==undefined&&typeof meta.publish!=='boolean')throw Error('Metadatos inválidos');
+  if(meta.assetId!==undefined){if(!id(meta.assetId)||ids.has(meta.assetId))throw Error('Identificador de adjunto inválido');ids.add(meta.assetId)}
+ }
+ if(new TextEncoder().encode(JSON.stringify(value)).length>2*1024*1024)throw Error('Metadatos superiores a 2 MiB');
+}
 function validateScopedValue(key,value,previous){
+ if(key==='images'||key==='files'){checkedAssetMetadata(value,previous);return}
  if(Object.hasOwn(fields,key)){const rule=fields[key];if(typeof value!=='number'||!Number.isFinite(value)||value<rule.min||value>rule.max||rule.integer&&!Number.isInteger(value))throw Error('Parámetro técnico inválido');return}
  if(Object.hasOwn(scopedNumbers,key)){const [min,max,nullable]=scopedNumbers[key];if(value===null&&nullable)return;if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max)throw Error('Parámetro técnico inválido');return}
  if(scopedBooleans.includes(key)&&typeof value==='boolean'||Object.hasOwn(scopedEnums,key)&&scopedEnums[key].includes(value)||scopedTexts.includes(key)&&typeof value==='string'&&value.length<=100000&&!/^data:/i.test(value))return;

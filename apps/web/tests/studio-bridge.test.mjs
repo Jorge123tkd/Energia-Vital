@@ -19,6 +19,13 @@ test('V2 expanded technical collections preserve original and reject embedded as
  for(const c of [{key:'materials',value:[{id:'m1',qty:-1}]},{key:'materials',value:[{data:{__evAsset:'a'.repeat(64)}}]},{key:'tasks',value:[{progress:101}]},{key:'budget',value:[{cost:-2}]},{key:'materialCosts',value:{m1:{cost:'abc'}}},{key:'workDays',value:[1,1]},{key:'commercialOffers',value:[]},{key:'privateFinance',value:{labor:-1}},{key:'scenarios',value:[{name:'x',data:'data:image/png;base64,AA=='}]}])assert.throws(()=>applyScopedEdits(original,[{site:'s1',...c}]));
  assert.throws(()=>applyScopedEdits({id:'p1',sites:[{id:'s1',materials:[{data:{__evAsset:'a'.repeat(64)}}]}]},[{site:'s1',key:'materials',value:[]}]));
 });
+test('V2 existing attachment metadata supports edits and unlinking but never foreign hashes',()=>{
+ const hash='a'.repeat(64),other='b'.repeat(64);
+ const original={id:'p1',sites:[{id:'s1',images:[{name:'Original',data:{__evAsset:hash},publish:false}],files:[{name:'Documento',data:{__evAsset:other}}]}]};
+ const result=applyScopedEdits(original,[{site:'s1',key:'images',value:[{...original.sites[0].images[0],caption:'Revisada',publish:true}]},{site:'s1',key:'files',value:[]}]);
+ assert.equal(result.sites[0].images[0].caption,'Revisada');assert.deepEqual(result.sites[0].files,[]);assert.equal(original.sites[0].files.length,1);
+ for(const v of [[{name:'Ajeno',data:{__evAsset:other}}],[{name:'Nuevo',data:'data:image/png;base64,AA=='}],[...original.sites[0].images,...original.sites[0].images],[{name:'Original',data:{__evAsset:hash},publish:'yes'}]])assert.throws(()=>applyScopedEdits(original,[{site:'s1',key:'images',value:v}]));
+});
 test('Pages routes include only the supported Studio and session bridges', () => {
  const config=JSON.parse(readFileSync(new URL('../public/_routes.json',import.meta.url),'utf8'));
  assert.equal(config.version,1);

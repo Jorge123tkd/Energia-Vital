@@ -254,11 +254,22 @@
     if(Object.hasOwn(names,data.section)&&!['contracts','residential'].includes(data.section))showBusiness({section:data.section,project:''});
     return;
    }
-   if(!Number.isSafeInteger(data.id)||!['read','write','account','revision','preview','save-file','pdf-status','render-pdf','catalog-write','asset-read','project-edits','project-backup','project-preview'].includes(data.action))return;
+   if(!Number.isSafeInteger(data.id)||!['read','write','account','revision','preview','save-file','pdf-status','render-pdf','catalog-write','asset-read','project-edits','project-backup','project-preview','project-catalog'].includes(data.action))return;
    const reply=(v:Record<string,unknown>)=>{if(current===epoch&&opened)channel.port1.postMessage({id:data.id,...v})};
    operations++;if(data.action!=='revision')workspaceError='';
    try{
     if(!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(new Error('Sesión de Bonaire cambiada. Cierra y abre Studio.'),{status:401});
+    if(data.action==='project-catalog'){
+     projectCapability(current,'edits');
+     const generation=inspection!.generation;
+     const result=await apiRequest('/api/studio/v2/engineering/globals/catalog?generation='+encodeURIComponent(generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)});
+     projectCapability(current,'edits');
+     const v=result?.value;
+     if(result?.generation!==generation||result.kind!=='catalog'||typeof result.revision!=='string'||!v||Object.keys(v).sort().join(',')!=='library,templates'||!Array.isArray(v.library)||!Array.isArray(v.templates)||attachmentRefs(v).length)throw Error('Catálogo de metadatos no disponible');
+     if(v.library.length>10000||v.templates.length>2000||new TextEncoder().encode(JSON.stringify(v)).length>8*1024*1024)throw Error('Catálogo superior al límite QA');
+     for(const list of [v.library,v.templates]){if(list.some((r:any)=>!r||typeof r.id!=='string'||!r.id||typeof r.name!=='string')||new Set(list.map((r:any)=>r.id)).size!==list.length)throw Error('Catálogo inválido')}
+     reply({ok:true,result:{revision:result.revision,value:v}});return;
+    }
     if(data.action==='project-edits'){reply({ok:true,result:await scopedEdits(current,data.payload)});return}
     if(data.action==='project-backup'){reply({ok:true,result:await scopedBackup(current,()=>reply({progress:true}))});return}
     if(data.action==='project-preview'){
@@ -313,7 +324,7 @@
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
  {:else if opened}
-  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-30" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
+  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-31" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
       <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>{if(!businessInputChanged||window.confirm('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>

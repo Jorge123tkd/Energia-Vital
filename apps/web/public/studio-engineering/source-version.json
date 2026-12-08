@@ -2,13 +2,13 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "5086ddffdb4da74eab7e8aa922db81afd2c4e9df",
+    "app.js": "4f41e3418c6c054c54994a33d205bfd0042f5566",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "33ba0fc55e9f7592de1635899f742dd18fc34277",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
-    "index.html": "31a98be961e3de603a8b6c2eed439c0bfa380ab4",
+    "index.html": "9c7bec91482dd57e32b67f3fd62dd06e6b581196",
     "business-menu.js": "a0901ab8410b7e9554594164a95b065334e7cc9e"
   },
   "release": "3.9.0-beta.16",
@@ -23,6 +23,6 @@
     "routingScope": "Top-level authenticated URL synchronization for original web renderer; route IDs only",
     "inventoryScope": "Selected inventory and central approved commercial ZIP entry point",
     "imageViewerScope": "Private image lightbox shared across gallery, before/after, stage and report selection",
-    "selectiveInspectionScope": "QA web project inspection and expanded technical site deltas, verified private copy and read-only preview; Windows unchanged"
+    "selectiveInspectionScope": "QA web project deltas, bounded autosave, on-demand read-only catalog, existing attachment metadata, private copy and preview; Windows unchanged"
   }
 }
