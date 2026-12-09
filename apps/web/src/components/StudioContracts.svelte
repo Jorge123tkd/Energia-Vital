@@ -9,24 +9,34 @@
  type Entry={id:string;title:string;customer_name?:string;customer_type?:string;location?:string;status:string};
  let link=$state<any>(null),versions=$state<any[]>([]),busy=$state(false),error=$state(''),selected=$state(''),showQuotes=$state(false),projectName=$state(''),verified=$state(false),missingLink=$state(false),search=$state(''),rows=$state<Entry[]>([]),page=$state(1),total=$state(0);
  let projectMaterials=$state<ProjectMaterialChoice[]>([]),projectHasAutomatic=$state(false);
+ let qaContract=$state<{draft:boolean;approved:boolean;issued:boolean;signed:boolean}|null>(null),qaContractError=$state('');
+ let loadSequence=0;
  let directName=$state(''),directPhone=$state(''),directLocation=$state(''),directType=$state(''),showExisting=$state(false);
  const auth=()=>({Authorization:'Bearer '+token});
  const projectRoute=()=>'/api/quotes/contracts/project/'+encodeURIComponent(projectId);
- async function load(){busy=true;error='';link=null;versions=[];selected='';verified=false;missingLink=false;projectMaterials=[];projectHasAutomatic=false;try{
+ async function load(){const run=++loadSequence;const current=()=>run===loadSequence;busy=true;error='';link=null;versions=[];selected='';verified=false;missingLink=false;projectMaterials=[];projectHasAutomatic=false;qaContract=null;qaContractError='';projectName='';directName='';directPhone='';directLocation='';directType='';try{
   // Explicit QA commercial inspection, metadata only, without attachment hydration.
   const r=qaScope?validateDossier(await apiRequest(dossierPath(qaScope.dossier,qaScope.generation),{headers:auth(),cache:'no-store'}),qaScope.dossier,qaScope.generation):await apiRequest('/api/studio/v1/engineering/manifest',{headers:auth()});
+  if(!current())return;
   if(qaScope&&r.revision!==qaScope.revision)throw Error('El expediente cambió. Vuelve al directorio para abrir su revisión vigente.');
   const p=r.snapshot?.projects?.find((x:any)=>x.id===projectId),c=qaScope?r.snapshot?.company:r.snapshot?.companies?.find((x:any)=>x.id===p?.companyId);
   if(!p||!c||c.id!==p.companyId||c.archived)throw Error('Guarda el proyecto en ingeniería y comprueba que su expediente está activo.');
   projectMaterials=projectMaterialChoices(p);projectHasAutomatic=p.sites?.some((site:any)=>site.autoMaterials!==false)||false;
   projectName=p.name;directName=(c.name||'').slice(0,120);directPhone=c.phone||'';directLocation=[c.address,c.municipality,c.province].filter(Boolean).join(', ').slice(0,500);directType=({'Residencial':'persona','Empresa estatal':'estatal','Empresa privada':'empresa_privada','MIPYME':'mipyme'} as Record<string,string>)[c.type]||'';verified=true;
-  try{link=await apiRequest(projectRoute(),{headers:auth()});}
-  catch(e){if((e as Error&{status?:number}).status!==404)throw e;missingLink=true;search=c.phone||c.name||'';return;}
-  if(qaScope&&link.project_id!==projectId)throw Error('Vinculación comercial ajena al proyecto.');
+  try{const found=await apiRequest(projectRoute(),{headers:auth()});if(!current())return;if(qaScope&&(found?.project_id!==projectId||typeof found?.request_id!=='string'||!found.request_id))throw Error('Vinculación comercial ajena al proyecto.');link=found;}
+  catch(e){if(!current())return;if((e as Error&{status?:number}).status!==404)throw e;missingLink=true;search=c.phone||c.name||'';return;}
   const result=await apiRequest('/api/quotes/requests/'+encodeURIComponent(link.request_id),{headers:auth()});
+  if(!current())return;
   versions=result.versions||[];
   const chosen=versions.find(v=>v.status==='approved_internal'&&v.customer_decision?.decision==='accept')||versions.find(v=>v.status==='approved_internal');selected=chosen&&(!chosen.customer_decision||chosen.customer_decision.decision==='accept')?chosen.id:'';
- }catch(e){error=(e as Error).message}finally{busy=false}}
+  if(qaScope&&selected){const quoteId=selected,requestId=link.request_id;try{
+   const detail=await apiRequest('/api/quotes/contracts/'+encodeURIComponent(quoteId)+'?contract_models=1',{headers:auth(),cache:'no-store'});
+   if(!current())return;
+   if(detail?.quote?.id!==quoteId||detail.quote.request_id!==requestId||detail.quote.status!=='approved_internal')throw Error('Estado contractual incompatible con el presupuesto del proyecto.');
+   if(!['draft','approved','issued','signed'].every(key=>Object.hasOwn(detail,key)))throw Error('Estado contractual incompleto.');
+   qaContract={draft:!!detail.draft,approved:!!detail.approved,issued:!!detail.issued,signed:!!detail.signed};
+  }catch(e){if(current())qaContractError=(e as Error).message}}
+ }catch(e){if(current())error=(e as Error).message}finally{if(current())busy=false}}
  let zipMessage=$state('');
  async function exportSelectedQuote(){if(qaScope||busy||!link||!selected)return;busy=true;error='';zipMessage='';try{if(await downloadApprovedQuoteZip(token,link.request_id,selected))zipMessage='ZIP del presupuesto aprobado preparado. Confirma la entrega por el canal correspondiente.'}catch(e){error=(e as Error).message}finally{busy=false}}
  async function useContract(id:string){
@@ -60,9 +70,9 @@
    await load();showQuotes=!selected&&!!link;
   }catch(e){error=(e as Error).message}finally{busy=false}
  }
- $effect(()=>{if(projectId&&token)void load()});
+ $effect(()=>{if(projectId&&token)void load();return()=>{loadSequence++}});
  let contractState=$state<{quoteId:string;draft:boolean;approved:boolean;signed:boolean;issued:boolean}|null>(null);
- let currentContract=$derived(contractState?.quoteId===selected?contractState:null);
+ let currentContract=$derived(qaScope?qaContract:contractState?.quoteId===selected?contractState:null);
  const money=(v:number)=>new Intl.NumberFormat('es-CU',{style:'currency',currency:'USD'}).format(v/100);
  const customerTypes:Record<string,string>={persona:'Residencial',estatal:'Empresa estatal',empresa_privada:'Empresa privada',mipyme:'MIPYME'};
  let approved=$derived(versions.filter(v=>v.status==='approved_internal'&&v.customer_decision?.decision==='accept').length?versions.filter(v=>v.status==='approved_internal'&&v.customer_decision?.decision==='accept'):versions.filter(v=>v.status==='approved_internal').slice(0,1).filter(v=>!v.customer_decision));
@@ -87,7 +97,7 @@
  {#if error}<div role="alert" class="rounded-xl border border-red-200 bg-red-50 text-red-900 p-4 text-sm"><strong>No se pudo completar la operación.</strong><p class="mt-1">{error}</p></div>{/if}
  {#if busy&&!verified}<div role="status" class="rounded-xl border bg-white p-6 text-sm text-slate-600">Consultando los datos del expediente…</div>{/if}
  {#if qaScope}
-  <section class="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3" aria-label="Contexto comercial selectivo QA"><strong>QA · Consulta comercial del proyecto confirmado</strong><p class="text-sm">No permite crear, editar, aprobar ni emitir presupuestos o contratos. Los materiales se consultan desde el proyecto, sin descargar sus adjuntos.</p>{#if verified}<p class="text-sm">{projectMaterials.length} partidas de inventario · {projectHasAutomatic?'Incluye sugerencias automáticas; revisar antes de cotizar.':'Inventario sin modo automático.'}</p>{/if}{#if missingLink&&verified}<p>No existe registro comercial vinculado.</p>{/if}{#if link&&!error}<p class="font-semibold">Registro vinculado: {link.title}</p>{#each versions as v}<div class="rounded-lg border bg-white p-3 text-sm">{v.title} · R{v.version_no} · {money(v.total_cents)} · {v.status}</div>{:else}<p>Sin versiones de presupuesto.</p>{/each}{/if}</section>
+  <section class="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3" aria-label="Contexto comercial selectivo QA"><strong>QA · Consulta comercial del proyecto confirmado</strong><p class="text-sm">No permite crear, editar, aprobar ni emitir presupuestos o contratos. Los materiales se consultan desde el proyecto, sin descargar sus adjuntos.</p>{#if verified}<p class="text-sm">{projectMaterials.length} partidas de inventario · {projectHasAutomatic?'Incluye sugerencias automáticas; revisar antes de cotizar.':'Inventario sin modo automático.'}</p>{/if}{#if missingLink&&verified}<p>No existe registro comercial vinculado.</p>{/if}{#if link&&!error}<p class="font-semibold">Registro vinculado: {link.title}</p>{#each versions as v}<div class="rounded-lg border bg-white p-3 text-sm">{v.title} · R{v.version_no} · {money(v.total_cents)} · {v.status}</div>{:else}<p>Sin versiones de presupuesto.</p>{/each}{/if}{#if qaContract}<div class="rounded-lg border bg-white p-3 text-sm" aria-label="Estado contractual QA"><strong>Estado contractual verificado</strong><p>{qaContract.signed?'Firma registrada':qaContract.issued?'Emitido al cliente':qaContract.approved?'Aprobado para firma':qaContract.draft?'Borrador pendiente de aprobación':'Sin borrador de contrato'}</p><p class="text-xs text-slate-600">Consulta exclusivamente informativa. No acredita una nueva entrega ni registra firma.</p></div>{:else if qaContractError}<p role="alert" class="text-sm text-red-900">No se confirmó el estado contractual: {qaContractError}</p>{/if}</section>
  {:else}
  {#if missingLink&&verified}
   <div class="grid lg:grid-cols-[minmax(0,1fr)_minmax(220px,280px)] gap-4 items-start">
