@@ -5,6 +5,7 @@ import {cubaToday,validCubanWorkDate} from '../brigade-policy';
 import {documentFormat,maxDocumentBytes,saveRequestDocument} from '../request-documents';
 import {executionRoutes} from './execution';
 import {linkStudioProject} from './warehouse';
+import {verifyStudioCommercialProject} from '../studio-commercial-proof';
 import {modelIds,knownModel,modelDigest,modelCatalog} from '../contract-models';
 export const contractRoutes=new Hono<{Bindings:Env;Variables:{user?:any}}>();
 contractRoutes.route('/execution',executionRoutes);
@@ -38,15 +39,9 @@ contractRoutes.post('/project/:id/link',c=>linkStudioProject(c));
 contractRoutes.post('/project/:id/direct',async c=>{
  const project=c.req.param('id'),actor=c.var.user!.user_id,db=c.env.DB;
  const b=await readBody(c.req.raw,8192);
- if(!id(project)||project.length>100||!b||Object.keys(b).sort().join(',')!=='customer_type,location,name,phone,title'||!str(b.name,3,120)||!str(b.title,3,180)||typeof b.location!=='string'||b.location.length>500||typeof b.phone!=='string'||b.phone.length>22||(b.phone&&!/^[+]?[0-9 ()-]{8,22}$/.test(b.phone))||!['persona','estatal','empresa_privada'].includes(b.customer_type))return c.json({error:'Comprueba nombre del cliente, tipo, proyecto y datos de contacto.'},400);
- if(!c.env.STUDIO_API)return c.json({error:'Verificación de Studio no configurada'},503);
- try{
-  const response=await c.env.STUDIO_API.fetch(new Request('https://studio.internal/v1/projects/'+project+'/warehouse-link-proof',{headers:{Authorization:c.req.header('authorization')||'',Accept:'application/json'},redirect:'manual'}));
-  if([401,403,404].includes(response.status))return c.json({error:'Proyecto no autorizado'},403);
-  if(!response.ok)return c.json({error:'Studio no pudo verificar el proyecto'},503);
-  const proof=await response.json() as {actor?:string;purpose?:string;project?:{id?:string}};
-  if(!proof||proof.actor!==actor||proof.purpose!=='warehouse-link-v1'||proof.project?.id!==project)return c.json({error:'Verificación incompatible'},503);
- }catch{return c.json({error:'Studio no pudo verificar el proyecto'},503)}
+ if(!id(project)||project.length>100||!b||Object.keys(b).sort().join(',')!=='customer_type,location,name,phone,title'||!str(b.name,3,120)||!str(b.title,3,180)||typeof b.location!=='string'||b.location.length>500||typeof b.phone!=='string'||b.phone.length>22||(b.phone&&!/^[+]?[0-9 ()-]{8,22}$/.test(b.phone))||!['persona','estatal','empresa_privada','mipyme'].includes(b.customer_type))return c.json({error:'Comprueba nombre del cliente, tipo, proyecto y datos de contacto.'},400);
+ const proof=await verifyStudioCommercialProject(c.env,c.req.raw,project,actor);
+ if(!proof.ok)return c.json({error:proof.error},proof.status);
  const lookup=()=>db.prepare("SELECT l.project_id,l.request_id,r.status FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=?").bind(project).first<{project_id:string;request_id:string;status:string}>();
  const previous=await lookup();
  if(previous)return c.json({link:previous,replayed:true});
@@ -62,6 +57,11 @@ contractRoutes.post('/project/:id/direct',async c=>{
  }catch(e){if(!conflict(e))throw e;}
  const row=await lookup();
  return row?c.json({link:row,replayed:row.request_id!==requestId},row.request_id===requestId?201:200):c.json({error:'No se pudo preparar el registro comercial del proyecto.'},409);
+});
+// Read-only eligibility probe; actual writes recheck the binding independently.
+contractRoutes.get('/project/:id/capabilities',async c=>{
+ const project=c.req.param('id'),proof=await verifyStudioCommercialProject(c.env,c.req.raw,project,c.var.user!.user_id,true);
+ return proof.ok?c.json({project_id:project,mode:proof.mode,can_link:true,can_create_contact:true}):c.json({error:proof.error},proof.status);
 });
 contractRoutes.get('/project/:id',async c=>{
  const projectId=c.req.param('id');if(!id(projectId))return c.json({error:'Proyecto inválido'},400);
