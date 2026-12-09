@@ -7,4 +7,5 @@ assert.match(html,/class="ev-doc-header"/);assert.match(html,/class="ev-doc-logo
 assert.doesNotMatch(html,/<script>|SECRETO_INTERNO|SECRETO_EVIDENCIA/);
 assert.match(html,/no equivale a la firma del contrato/);
 assert.doesNotMatch(m.exports.commercialQuoteHtml(q,true),/BORRADOR INTERNO/);
+const privateQa=m.exports.commercialQuoteHtml(q,true,true);assert.match(privateQa,/QA · COPIA DE REVISIÓN INTERNA · NO AUTORIZADA PARA ENTREGA/);assert.doesNotMatch(privateQa,/SECRETO_INTERNO|SECRETO_EVIDENCIA|<script>/);
 console.log('PASS commercial proposal: totals, escaped content, no internal data, explicit draft and contract separation');
