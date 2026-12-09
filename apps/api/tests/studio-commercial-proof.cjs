@@ -12,7 +12,7 @@ const {verifyStudioCommercialProject,verifyStudioCommercialDraft}=m.exports;
  let before=calls.length;assert.equal((await check(request(),{...env,STUDIO_COMMERCIAL_V2_ENABLED:'false'})).status,403);assert.equal(calls.length,before);
  for(const wrong of [{actor:'b'},{scope:'private'},{dossier:'other'},{generation:'old'},{revision:'old'},{project:{id:'other',name:'QA'}},{purpose:'warehouse-link-v1'}]){reply={...proof,...wrong};assert.equal((await check()).status,503)}
  reply=proof;for(const code of [401,403,404,409,503]){status=code;assert.equal((await check()).status,[401,403,404].includes(code)?403:code)}
- status=200;reply={purpose:'warehouse-link-v1',actor:'a',project:{id:'p'}};assert.deepEqual(await check(request('')),{ok:true,mode:'legacy'});assert.equal((await check(request(''),env,true)).status,400);
+ status=200;reply={purpose:'warehouse-link-v1',actor:'a',project:{id:'p'}};before=calls.length;assert.equal((await check(request(''))).status,409);assert.equal(calls.length,before);assert.deepEqual(await check(request(''),{...env,STUDIO_COMMERCIAL_V2_ENABLED:'false'}),{ok:true,mode:'legacy'});assert.equal((await check(request(''),env,true)).status,400);
  reply=proof;status=200;let admin=true,linked=true;const dbCalls=[];
  const draftEnv={...env,STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED:'true',DB:{prepare(sql){return {bind(...args){dbCalls.push({sql,args});return {first:async()=>sql.includes('admin_users')?(admin?{id:'a'}:null):(linked?{request_id:'req'}:null)}}}}}};
  const scopedRequest=request('?project=p&dossier=c&generation=g&revision=r');
