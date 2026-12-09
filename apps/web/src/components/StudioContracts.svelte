@@ -3,8 +3,9 @@
  import {downloadApprovedQuoteZip} from '../lib/commercial-quote-zip';
  import {projectMaterialChoices,type ProjectMaterialChoice} from '../lib/quote-materials.js';
  import ServiceContract from './ServiceContract.svelte';
+ import {dossierPath,validateDossier} from '../lib/studio-v2-editor.js';
  import QuoteManager from './QuoteManager.svelte';
- let {token,projectId}:{token:string;projectId:string}=$props();
+ let {token,projectId,qaScope}:{token:string;projectId:string;qaScope?:{dossier:string;generation:string;revision:string}}=$props();
  type Entry={id:string;title:string;customer_name?:string;customer_type?:string;location?:string;status:string};
  let link=$state<any>(null),versions=$state<any[]>([]),busy=$state(false),error=$state(''),selected=$state(''),showQuotes=$state(false),projectName=$state(''),verified=$state(false),missingLink=$state(false),search=$state(''),rows=$state<Entry[]>([]),page=$state(1),total=$state(0);
  let projectMaterials=$state<ProjectMaterialChoice[]>([]),projectHasAutomatic=$state(false);
@@ -12,26 +13,29 @@
  const auth=()=>({Authorization:'Bearer '+token});
  const projectRoute=()=>'/api/quotes/contracts/project/'+encodeURIComponent(projectId);
  async function load(){busy=true;error='';link=null;versions=[];selected='';verified=false;missingLink=false;projectMaterials=[];projectHasAutomatic=false;try{
-  const r=await apiRequest('/api/studio/v1/engineering/manifest',{headers:auth()});
-  const p=r.snapshot?.projects?.find((x:any)=>x.id===projectId),c=r.snapshot?.companies?.find((x:any)=>x.id===p?.companyId);
-  if(!p||!c||c.archived)throw Error('Guarda el proyecto en ingeniería y comprueba que su expediente está activo.');
+  // Explicit QA commercial inspection, metadata only, without attachment hydration.
+  const r=qaScope?validateDossier(await apiRequest(dossierPath(qaScope.dossier,qaScope.generation),{headers:auth(),cache:'no-store'}),qaScope.dossier,qaScope.generation):await apiRequest('/api/studio/v1/engineering/manifest',{headers:auth()});
+  if(qaScope&&r.revision!==qaScope.revision)throw Error('El expediente cambió. Vuelve al directorio para abrir su revisión vigente.');
+  const p=r.snapshot?.projects?.find((x:any)=>x.id===projectId),c=qaScope?r.snapshot?.company:r.snapshot?.companies?.find((x:any)=>x.id===p?.companyId);
+  if(!p||!c||c.id!==p.companyId||c.archived)throw Error('Guarda el proyecto en ingeniería y comprueba que su expediente está activo.');
   projectMaterials=projectMaterialChoices(p);projectHasAutomatic=p.sites?.some((site:any)=>site.autoMaterials!==false)||false;
   projectName=p.name;directName=(c.name||'').slice(0,120);directPhone=c.phone||'';directLocation=[c.address,c.municipality,c.province].filter(Boolean).join(', ').slice(0,500);directType=({'Residencial':'persona','Empresa estatal':'estatal','Empresa privada':'empresa_privada','MIPYME':'mipyme'} as Record<string,string>)[c.type]||'';verified=true;
   try{link=await apiRequest(projectRoute(),{headers:auth()});}
   catch(e){if((e as Error&{status?:number}).status!==404)throw e;missingLink=true;search=c.phone||c.name||'';return;}
+  if(qaScope&&link.project_id!==projectId)throw Error('Vinculación comercial ajena al proyecto.');
   const result=await apiRequest('/api/quotes/requests/'+encodeURIComponent(link.request_id),{headers:auth()});
   versions=result.versions||[];
   const chosen=versions.find(v=>v.status==='approved_internal'&&v.customer_decision?.decision==='accept')||versions.find(v=>v.status==='approved_internal');selected=chosen&&(!chosen.customer_decision||chosen.customer_decision.decision==='accept')?chosen.id:'';
  }catch(e){error=(e as Error).message}finally{busy=false}}
  let zipMessage=$state('');
- async function exportSelectedQuote(){if(busy||!link||!selected)return;busy=true;error='';zipMessage='';try{if(await downloadApprovedQuoteZip(token,link.request_id,selected))zipMessage='ZIP del presupuesto aprobado preparado. Confirma la entrega por el canal correspondiente.'}catch(e){error=(e as Error).message}finally{busy=false}}
+ async function exportSelectedQuote(){if(qaScope||busy||!link||!selected)return;busy=true;error='';zipMessage='';try{if(await downloadApprovedQuoteZip(token,link.request_id,selected))zipMessage='ZIP del presupuesto aprobado preparado. Confirma la entrega por el canal correspondiente.'}catch(e){error=(e as Error).message}finally{busy=false}}
  async function useContract(id:string){
   await load();
   if(error||!approved.some(v=>v.id===id))throw Error('El presupuesto no está disponible para contrato. Actualiza el historial y revisa la versión vigente.');
   selected=id;showQuotes=false;
  }
  async function startDirect(e:SubmitEvent){
-  e.preventDefault();if(busy||!verified||!missingLink)return;
+  e.preventDefault();if(qaScope||busy||!verified||!missingLink)return;
   busy=true;error='';
   try{
    try{await apiRequest('/api/studio/v1/projects',{method:'POST',headers:auth(),body:JSON.stringify({id:projectId,name:projectName})})}catch(e){if((e as Error&{status?:number}).status!==409)throw e}
@@ -47,7 +51,7 @@
   }catch(e){error=(e as Error).message}finally{busy=false}
  }
  async function linkRequest(row:Entry){
-  if(busy||!verified||!missingLink||!window.confirm('¿Vincular '+row.title+' ('+(row.customer_name||'Contacto sin cuenta')+') al proyecto '+projectName+'? Comprueba la identidad y ubicación.'))return;
+  if(qaScope||busy||!verified||!missingLink||!window.confirm('¿Vincular '+row.title+' ('+(row.customer_name||'Contacto sin cuenta')+') al proyecto '+projectName+'? Comprueba la identidad y ubicación.'))return;
   busy=true;error='';
   try{
    try{await apiRequest('/api/studio/v1/projects',{method:'POST',headers:auth(),body:JSON.stringify({id:projectId,name:projectName})})}catch(e){if((e as Error&{status?:number}).status!==409)throw e}
@@ -82,6 +86,9 @@
  </nav>
  {#if error}<div role="alert" class="rounded-xl border border-red-200 bg-red-50 text-red-900 p-4 text-sm"><strong>No se pudo completar la operación.</strong><p class="mt-1">{error}</p></div>{/if}
  {#if busy&&!verified}<div role="status" class="rounded-xl border bg-white p-6 text-sm text-slate-600">Consultando los datos del expediente…</div>{/if}
+ {#if qaScope}
+  <section class="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3" aria-label="Contexto comercial selectivo QA"><strong>QA · Consulta comercial del proyecto confirmado</strong><p class="text-sm">No permite crear, editar, aprobar ni emitir presupuestos o contratos. Los materiales se consultan desde el proyecto, sin descargar sus adjuntos.</p>{#if verified}<p class="text-sm">{projectMaterials.length} partidas de inventario · {projectHasAutomatic?'Incluye sugerencias automáticas; revisar antes de cotizar.':'Inventario sin modo automático.'}</p>{/if}{#if missingLink&&verified}<p>No existe registro comercial vinculado.</p>{/if}{#if link&&!error}<p class="font-semibold">Registro vinculado: {link.title}</p>{#each versions as v}<div class="rounded-lg border bg-white p-3 text-sm">{v.title} · R{v.version_no} · {money(v.total_cents)} · {v.status}</div>{:else}<p>Sin versiones de presupuesto.</p>{/each}{/if}</section>
+ {:else}
  {#if missingLink&&verified}
   <div class="grid lg:grid-cols-[minmax(0,1fr)_minmax(220px,280px)] gap-4 items-start">
    <section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
@@ -117,4 +124,5 @@
  {/if}
  {#if selected&&!showQuotes}{#key selected}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} customerPhone={directPhone} projectTitle={projectName} projectCustomerType={directType} onStateChange={value=>contractState=value}/>{/key}{/if}
  {#if showQuotes&&link}{#key link.request_id}<div class="flex justify-between items-center gap-2 flex-wrap"><h3 class="font-extrabold text-lg">Paso 2 · Preparar presupuesto</h3><button type="button" class="border border-teal-200 rounded-xl bg-white text-teal-800 font-semibold px-4 py-2 text-sm" disabled={busy} onclick={async()=>{await load();showQuotes=false}}>← Volver al contrato</button></div><QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length||versions[0]?.status==='draft'} projectMaterials={projectMaterials} projectHasAutomatic={projectHasAutomatic} showContracts={false} manageContractHistory={true} onUseContract={useContract}/>{/key}{/if}
+ {/if}
 </section>

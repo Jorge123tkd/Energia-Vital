@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Comprobar sintaxis de la auditoría antes de instalar Chromium
+        run: node --check apps/web/tests/studio-browser-parity.mjs
       - run: npm ci
       - name: Instalar Chromium QA aislado (sin cambiar dependencias de producción)
         run: |

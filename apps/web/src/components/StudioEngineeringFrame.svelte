@@ -1,6 +1,7 @@
 <script lang="ts">
  import {onMount,onDestroy,type Snippet} from 'svelte';
  import '../lib/studio-visual.css';
+ import StudioContracts from './StudioContracts.svelte';
  import {apiRequest,ADMIN_TOKEN_KEY} from '../lib/api';
  import {transport} from '../lib/engineering-assets.js';
  import {createCache,unpack,pack} from '../lib/engineering-assets.js';
@@ -297,7 +298,10 @@
    if(data.type==='studio-navigation'){
     if(reportOutput)return;
     if(data.section==='exit'||data.section==='logout'){requestClose(data.section);return}
-    if(inspection&&data.section!=='engineering'){workspaceError='La gestión comercial queda fuera de esta inspección QA.';return}
+    if(inspection&&data.section!=='engineering'){
+     if(data.section==='contracts'&&inspection.projectEdits&&inspection.project&&data.projectId===inspection.project&&!operations&&!scopedEditPending&&!scopedAlternativePending&&!projectCatalogPending&&account.role==='admin'&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token){showBusiness({section:'contracts',project:data.projectId});return}
+     workspaceError='Operación comercial no habilitada en esta inspección QA.';return
+    }
     if(section!=='engineering'&&businessInputChanged&&!window.confirm('¿Cambiar de pantalla? Comprueba que guardaste los cambios comerciales.'))return;
     businessInputChanged=false;
     if(data.section==='residential'||data.section==='contracts'){if(account.role!=='admin'||typeof data.projectId!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(data.projectId))return;showBusiness({section:data.section,project:data.projectId});return}
@@ -384,11 +388,11 @@
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
  {:else if opened}
-  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-35" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
+  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-36" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
       <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>{if(!businessInputChanged||window.confirm('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>
-      <main class="ev-business-main" oninput={markBusinessInput} onchange={markBusinessInput}><div class="ev-business-title"><p>ENERGÍA VITAL · GESTIÓN EMPRESARIAL</p><h1 class="text-2xl sm:text-3xl font-bold">{names[section]}</h1></div>{@render business(section,commercialProject)}</main>
+      <main class="ev-business-main" oninput={markBusinessInput} onchange={markBusinessInput}><div class="ev-business-title"><p>ENERGÍA VITAL · GESTIÓN EMPRESARIAL</p><h1 class="text-2xl sm:text-3xl font-bold">{names[section]}</h1></div>{#if inspection?.project&&section==='contracts'}<StudioContracts {token} projectId={commercialProject} qaScope={{dossier:inspection.dossier,generation:inspection.generation,revision:scopedProjectRevision}}/>{:else}{@render business(section,commercialProject)}{/if}</main>
     </section>
   {/if}
   {#if reportOutput}<StudioReportOutput request={reportOutput} onFinish={closeOutput} pdfStatus={checkPdf} pdfRender={renderPdf} previewOnly={qaPreviewOnly}/>{/if}
