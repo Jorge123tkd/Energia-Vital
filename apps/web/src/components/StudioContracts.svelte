@@ -69,7 +69,7 @@
    const r=await apiRequest(projectRoute()+'/direct'+qaQuery(),{method:'POST',headers:auth(),body:JSON.stringify({name:directName,phone:directPhone,location:directLocation,customer_type:directType,title:projectName.slice(0,180)})});
    if(r.link?.project_id!==projectId||!r.link?.request_id)throw Error('No se confirmó el registro comercial.');
    await load();showQuotes=!qaScope;
-  }catch(e){error=(e as Error).message}finally{busy=false}
+  }catch(e){error=(e as Error).message;if(qaScope&&[401,403,409].includes((e as Error&{status?:number}).status||0))qaLinkAllowed=false}finally{busy=false}
  }
  async function searchRequests(p=1){
   error='';busy=true;rows=[];
@@ -85,7 +85,7 @@
    const r=await apiRequest(projectRoute()+'/link'+qaQuery(),{method:'POST',headers:auth(),body:JSON.stringify({requestId:row.id})});
    if(r.link?.project_id!==projectId||r.link?.request_id!==row.id)throw Error('No se confirmó la vinculación.');
    await load();showQuotes=!qaScope&&!selected&&!!link;
-  }catch(e){error=(e as Error).message}finally{busy=false}
+  }catch(e){error=(e as Error).message;if(qaScope&&[401,403,409].includes((e as Error&{status?:number}).status||0))qaLinkAllowed=false}finally{busy=false}
  }
  $effect(()=>{if(projectId&&token)void load();return()=>{loadSequence++}});
  let contractState=$state<{quoteId:string;draft:boolean;approved:boolean;signed:boolean;issued:boolean}|null>(null);
