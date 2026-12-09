@@ -2,13 +2,13 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "1e788d57d038eca47010307452dd1f430972d8ca",
+    "app.js": "4a8eab7c465068342e6fdd68e6dd1f1ea957ed41",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "33ba0fc55e9f7592de1635899f742dd18fc34277",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
-    "index.html": "ee6bdd6a3b5f713c1e91afa60bb58ba2b412c0c7",
+    "index.html": "f58f98f72fa55680990b1cee19f00804a747988b",
     "business-menu.js": "a0901ab8410b7e9554594164a95b065334e7cc9e"
   },
   "release": "3.9.0-beta.16",
@@ -24,6 +24,7 @@
     "inventoryScope": "Selected inventory and central approved commercial ZIP entry point",
     "imageViewerScope": "Private image lightbox shared across gallery, before/after, stage and report selection",
     "selectiveInspectionScope": "QA project deltas, attachments, autosave, on-demand catalog, alternatives, dossier history and verified private ZIP; Windows unchanged",
-    "selectiveOutputFix": "3c1a20113118025fb5331054c079c1bcea2535b1"
+    "selectiveOutputFix": "3c1a20113118025fb5331054c079c1bcea2535b1",
+    "thumbnailQaScope": "Independent JPEG asset references on new import or explicit generation; legacy images open original only on demand"
   }
 }
