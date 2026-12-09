@@ -8,7 +8,7 @@ export function validatePage(result:any,options?:{generation?:string;projects?:b
 export function validateDossier(result:any,dossier:string,generation:string):any;
 export const scopedSiteKeys:string[];
 export function applyScopedEdits(project:any,changes:unknown):any;
-export function prepareScopedAssetEdits(project:any,changes:unknown):Promise<{project:any;assets:Map<string,string>;mappings:{site:string;key:string;index:number;hash:string}[]}>;
+export function prepareScopedAssetEdits(project:any,changes:unknown):Promise<{project:any;assets:Map<string,string>;mappings:{site:string;key:string;index:number;hash:string;field?:'thumbnail'}[]}>;
 export function updateSite(snapshot:any,project:string,site:string,key:string,value:string):any;
 export function attachmentRefs(value:unknown):string[];
 export function loadAttachment(snapshot:any,h:string,request:(path:string)=>Promise<any>):Promise<unknown>;
