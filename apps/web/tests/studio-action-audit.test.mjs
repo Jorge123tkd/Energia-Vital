@@ -99,7 +99,11 @@ test('global action menus close outside, on selection and Escape without touchin
 test('contract center separates quote approval, contractual approval and optional web issue',()=>{
  const read=p=>readFileSync(new URL('../src/components/'+p,import.meta.url),'utf8');
  const q=read('QuoteManager.svelte'),c=read('ServiceContract.svelte'),s=read('StudioContracts.svelte');
- assert.match(q,/async function approveDraft[\s\S]*?await api\.submitQuoteReview\(token,v.id\);const r=await api\.reviewQuote\(token,v.id,'approve'/);
+ assert.match(q,/async function approveDraft[\s\S]*?await apiRequest\([^\n]*?\/submit'\+scopeQuery[^\n]*?;const r=await apiRequest\([^\n]*?\/review'\+scopeQuery[^\n]*?decision:'approve'/);
+ assert.match(q,/if\(scopeQuery\|\|!canReview\|\|busy\|\|v.issued_at\)return/);
+ assert.match(c,/body!==undefined\?scopeQuery/);
+ assert.match(c,/NO AUTORIZADA PARA ENTREGA NI FIRMA/);
+ assert.match(s,/capabilities.can_edit_drafts===true&&capabilities.request_id===link.request_id/);
  assert.match(q,/if\(!linked.customer_id\)throw Error/);
  assert.match(q,/v.valid_until<info.today/);
  assert.match(q,/Usar presupuesto y preparar contrato/);
