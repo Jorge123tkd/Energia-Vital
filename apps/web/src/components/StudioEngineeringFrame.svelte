@@ -389,6 +389,7 @@
 </script>
 <div class="ev-workspace" aria-label="EV Pro Studio">
  {#if inspection}<div class="ev-inspection" role="status"><span>QA · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.projectEdits&&inspection.project?'Edición técnica limitada QA.':inspection.catalogWrites&&!inspection.project?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?(inspection.projectOutputs?'Vista previa QA y copia privada individual.':'Entregas y respaldos deshabilitados.'):inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span><button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
+ <div class="ev-workspace-body">
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
  {:else if opened}
@@ -405,10 +406,12 @@
  {:else}
   <div class="grid h-full place-items-center p-5"><section class="w-full max-w-lg border rounded-xl bg-white p-6 space-y-4"><h1 class="text-2xl font-bold">EV Pro Studio</h1>{#if error}<p role="alert" class="text-amber-900">{error}</p><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={open}>Reintentar conexión</button>{:else}<p role="status">{startupProgress.total?'Recuperando adjuntos de ingeniería…':'Consultando tu espacio de ingeniería…'}</p>{#if startupProgress.total}<progress class="w-full" max={startupProgress.total} value={startupProgress.done}></progress><p class="text-sm text-slate-600">{startupProgress.done} de {startupProgress.total} adjuntos verificados</p>{/if}{#if startupElapsed>=5}<p class="text-xs text-slate-500">Tiempo de carga: {startupElapsed} s. {startupProgress.total?'Verificando los archivos del espacio.':'Esperando la estructura de los expedientes.'} Los datos no se modifican durante esta consulta.</p>{/if}{/if}<button type="button" class="border rounded-lg px-3 py-2" onclick={()=>requestClose('exit')}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" onclick={()=>requestClose('logout')}>Cerrar sesión</button></section></div>
  {/if}
+ </div>
 </div>
 <style>
- .ev-workspace{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;background:#f1f6f5;color:#18323a;z-index:100}
-  .ev-inspection{position:absolute;top:0;left:0;right:0;z-index:5;background:#fff3d8;border-bottom:1px solid #c9a260;color:#583b0a;padding:7px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px;min-height:40px;flex-wrap:wrap}.ev-inspection button{border:1px solid #a48750;border-radius:6px;padding:4px 8px;background:white}.ev-inspection~iframe{margin-top:64px;height:calc(100% - 64px)}
+ .ev-workspace{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;background:#f1f6f5;color:#18323a;z-index:100;display:flex;flex-direction:column}
+ .ev-workspace-body{position:relative;flex:1;min-height:0;overflow:hidden}
+  .ev-inspection{position:relative;flex:none;z-index:5;background:#fff3d8;border-bottom:1px solid #c9a260;color:#583b0a;padding:7px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px;min-height:40px;flex-wrap:wrap}.ev-inspection button{border:1px solid #a48750;border-radius:6px;padding:4px 8px;background:white}
  .ev-workspace iframe{display:block;width:100%;height:100%;border:0}
  .ev-business{position:absolute;inset:0 0 0 246px;overflow:auto;background:#f1f6f5}
  .ev-business-header{position:sticky;top:0;z-index:2;background:white;border-bottom:1px solid #d9e5e4;min-height:65px;padding:13px 30px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:#62767b}
