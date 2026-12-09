@@ -467,13 +467,15 @@ try{
  // review, PDF, visible messaging before PDF and acceptance without leaving.
  const flow=await context.newPage();flow.on('dialog',d=>d.accept());
  const simple={id:'simplificado-v1',title:'Contrato de suministro e instalación',digest:'qa-model-digest',sections:[{number:1,title:'Objeto',paragraphs:['Texto contractual QA']}],annexes:['Acta QA']};
- let draft=null,approved=null,decision=null,flowPdfCalls=0,flowReads=0;
+ let draft=null,approved=null,decision=null,flowPdfCalls=0,flowReads=0,scopeRevoked=false,scopeReads=0,scopeSigned=null;
  await flow.route('**/api/**',async route=>{
   const req=route.request(),path=new URL(req.url()).pathname,method=req.method(),reply=(json,status=200)=>route.fulfill({json,status});
   if(path==='/api/quotes/contracts/q1'&&method==='GET'){flowReads++;return reply({quote:{...qaQuote,customer_type:'persona',customer_decision:decision},draft,approved,today:'2026-01-01',model_catalog:{allowed:[simple.id],models:[simple]}})}
   if(path==='/api/quotes/contracts/q1'&&method==='POST'){const b=req.postDataJSON();assert.equal(b.template_id,simple.id);assert.equal(b.template_sha256,simple.digest);draft={reference:b.reference,revision:1,edit_token:'qa-edit',created_at:'2026-01-01',terms:b};return reply({draft},201)}
   if(path==='/api/quotes/contracts/q1/approve'){assert.equal(req.postDataJSON().reviewed,true);approved={revision:1};return reply({approved},201)}
   if(path==='/api/admin-customers/requests')return reply({requests:[]});
+  if(path==='/api/quotes/contracts/q1/delivery-capability'){scopeReads++;assert.deepEqual(Object.fromEntries(new URL(req.url()).searchParams),{dossier:'c1',generation:'g1',revision:'r1',project:'p1'});return scopeRevoked?reply({error:'Revisión revocada QA'},409):reply({can_deliver:true,quote_id:'q1',request_id:'r1',reference:draft.reference,revision:draft.revision,edit_token:draft.edit_token})}
+  if(path==='/api/quotes/contracts/q1/signed'&&method==='POST'){assert.deepEqual(Object.fromEntries(new URL(req.url()).searchParams),{dossier:'c1',generation:'g1',revision:'r1',project:'p1'});scopeSigned=req.postDataJSON();assert.equal(scopeSigned.revision,1);return reply({signed:{revision:1}},201)}
   if(path==='/api/studio/v1/engineering/pdf'&&method==='POST'){flowPdfCalls++;return reply({pdf:Buffer.from('%PDF-1.4\nQA').toString('base64')})}
   if(path==='/api/quotes/q1/customer-decision'){assert.equal(req.postDataJSON().decision,'accept');decision='accept';return reply({decision})}
   return reply({error:'Ruta no simulada'},404);
@@ -516,7 +518,14 @@ try{
  await flow.getByRole('button',{name:'Registrar aceptación documentada',exact:true}).click();
  await flow.getByRole('button',{name:'Registrar copia firmada',exact:true}).waitFor();
  await flow.reload();await flow.getByRole('button',{name:'Registrar copia firmada',exact:true}).waitFor();
- await flow.close();console.log('PASS guided contract flow: sequential steps, review, PDF, WhatsApp/Telegram readiness, inline documented acceptance and reload');
+ await flow.goto(docUrl+'document-contract&scoped=1');await flow.getByText('Revisión interna finalizada.',{exact:false}).waitFor();assert.equal(await flow.getByRole('button',{name:'Generar contrato PDF',exact:true}).count(),0);
+ await flow.goto(docUrl+'document-contract&scoped=1&delivery=1');await flow.getByRole('button',{name:'Generar contrato PDF',exact:true}).waitFor();
+ const beforeScopedPdf=flowPdfCalls;scopeRevoked=true;await flow.getByRole('button',{name:'Generar contrato PDF',exact:true}).click();await flow.getByText('Revisión revocada QA',{exact:false}).waitFor();assert.equal(flowPdfCalls,beforeScopedPdf);
+ scopeRevoked=false;await flow.getByRole('button',{name:'Generar contrato PDF',exact:true}).click();await flow.getByRole('button',{name:'Guardar PDF',exact:true}).waitFor();assert.equal(flowPdfCalls,beforeScopedPdf+1);assert.equal(scopeReads,3);
+ scopeRevoked=true;await flow.getByRole('button',{name:'Guardar PDF',exact:true}).click();await flow.getByText('Revisión revocada QA',{exact:false}).waitFor();assert.equal(scopeReads,4);
+ scopeRevoked=false;const scopeDownload=flow.waitForEvent('download');await flow.getByRole('button',{name:'Guardar PDF',exact:true}).click();assert.match((await scopeDownload).suggestedFilename(),/\.pdf$/);assert.equal(scopeReads,5);
+ await flow.getByLabel('Fecha de firma',{exact:true}).fill('2026-01-01');await flow.getByLabel('Evidencia y comprobación',{exact:true}).fill('Firma documental de prueba QA');await flow.getByLabel('Documento PDF firmado',{exact:true}).setInputFiles({name:'firmado-qa.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nQA firmado')});await flow.getByLabel('Revisé la identidad, ambas firmas',{exact:false}).check();await flow.getByRole('button',{name:'Registrar copia firmada',exact:true}).click();await flow.getByText('Copia firmada registrada con huella SHA-256.',{exact:false}).waitFor();assert.equal(scopeSigned.revision,1);
+ await flow.close();console.log('PASS guided contract flow: legacy and scoped delivery, revoked proof, confirmed PDF and exact signed revision');
 
  // Budget editor must center in the real viewport, start a fresh version empty,
  // preserve prior versions, and import only explicitly checked materials.
