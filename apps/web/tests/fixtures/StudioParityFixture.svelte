@@ -26,7 +26,7 @@
 {#if mode==='management'}<StudioManagement {token} {projects} onRefresh={async()=>{}}/>
 {:else if mode==='operations'}<StudioOperations {token} {projects}/>
 {:else if mode==='quote-editor'}<QuoteManager {token} requestId="r1" canReview={true} showContracts={false} projectHasAutomatic={true} projectMaterials={[{id:'m1',site:'Sede QA',description:'Panel seleccionado QA',quantity:3,source:'Sugerencia seleccionada'},{id:'m2',site:'Sede QA',description:'Cable QA',quantity:10,source:'Manual'},{id:'m3',site:'Sede QA',description:'Cantidad pendiente QA',quantity:null,source:'Catálogo técnico'}]}/>
-{:else if mode==='document-contract'}<ServiceContract {token} quoteId="q1" initiallyOpen={true}/>
+{:else if mode==='document-contract'}<ServiceContract {token} quoteId="q1" initiallyOpen={true} scopeQuery={params.has("scoped")?"?dossier=c1&generation=g1&revision=r1&project=p1":""} scopedRequestId={params.has("scoped")?"r1":""} deliveryEnabled={params.has("delivery")}/>
 {:else if mode==='document-delivery'}<ServiceDelivery {token} quoteId="q1"/>
 {:else if mode==='document-offer'}<button onclick={()=>{const url=URL.createObjectURL(new Blob([commercialQuoteHtml(qaQuote,true)],{type:'text/html'}));const a=document.createElement('a');a.href=url;a.download='offer-qa.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}}>Oferta QA</button>
 {:else if mode==='residential'}<StudioResidential {token} projectId="p1"/>
