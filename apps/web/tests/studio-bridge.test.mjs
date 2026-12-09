@@ -672,7 +672,7 @@ test('commercial correction keeps editable drafts and exposes historical contrac
  assert.match(contract,/reviewReady=\$derived\(reviewNote\.trim\(\)\.length>=15&&legalReviewed\)/);
  assert.match(contract,/disabled=\{busy\|\|!reviewReady\}/);
  assert.match(contract,/call\('\/approve',\{revision:data\.draft\.revision,expected_edit_token:data\.draft\.edit_token,review_note:reviewNote,reviewed:true\}\)/);
- assert.match(contract,/if\(historyOnly\|\|busy\|\|!data\?\.approved/);
+ assert.match(contract,/if\(scopeQuery\|\|historyOnly\|\|busy\|\|!data\?\.approved/);
 });
 
 
