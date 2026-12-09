@@ -209,6 +209,8 @@ export interface Env {
   WAREHOUSE_ENABLED?: string;
   /** Enlace interno a Studio, configurar solo al aprobar la entrega. */
   STUDIO_API?: Fetcher;
+  /** Disabled unless the exact V2 commercial candidate is approved on both Workers. */
+  STUDIO_COMMERCIAL_V2_ENABLED?: string;
   BUSINESS_FINANCE_ENABLED?: string;
   /** Solo QA: dominio de equipo Cloudflare Access, sin https:// */
   QA_ACCESS_TEAM_DOMAIN?: string;
