@@ -32,7 +32,7 @@ export async function verifyStudioCommercialProject(env:Pick<Env,'STUDIO_API'|'S
 export async function verifyStudioCommercialDraft(env:Env,request:Request,actor:string,target:{requestId:string}|{quoteId:string},allowInternal:boolean):Promise<Failure|Success>{
  const u=new URL(request.url),q=u.searchParams;
  if(!q.size)return {ok:true,mode:'legacy'};
- if(!allowInternal)return fail(403,'Entrega, aceptación y firma V2 no habilitadas');
+ if(!allowInternal&&env.STUDIO_COMMERCIAL_V2_DELIVERY_ENABLED!=='true')return fail(403,'Entrega, aceptación y firma V2 no habilitadas');
  const project=q.get('project');
  if(q.size!==4||q.getAll('project').length!==1||!id(project))return fail(400,'Proyecto comercial V2 inválido');
  if(env.STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED!=='true')return fail(403,'Edición comercial V2 no habilitada');
