@@ -8,6 +8,9 @@ const {verifyStudioCommercialProject,verifyStudioCommercialDraft}=m.exports;
  const request=(q='?dossier=c&generation=g&revision=r')=>new Request('https://qa.invalid/project/p/direct'+q,{headers:{Authorization:'Bearer QA'}});
  const check=(req=request(),options=env,requireV2=false)=>verifyStudioCommercialProject(options,req,'p','a',requireV2);
  assert.deepEqual(await check(),{ok:true,mode:'v2'});assert.equal(new URL(calls[0].url).searchParams.get('view'),'commercial-proof');assert.equal(calls[0].headers.get('Authorization'),'Bearer QA');
+ const reserve=()=>verifyStudioCommercialProject(env,request(),'p','a',true,true);
+ assert.equal((await reserve()).status,503);assert.equal(calls.at(-1).method,'POST');assert.equal(new URL(calls.at(-1).url).searchParams.get('view'),'commercial-reserve');
+ reply={...proof,purpose:'studio-commercial-reservation-v2'};assert.deepEqual(await reserve(),{ok:true,mode:'v2'});assert.equal((await check()).status,503);reply=proof;
  for(const q of ['?dossier=c&generation=g','?dossier=c&generation=g&revision=r&revision=x','?dossier=c&generation=g&revision=%2F','?foo=bar'])assert.equal((await check(request(q))).status,400);
  let before=calls.length;assert.equal((await check(request(),{...env,STUDIO_COMMERCIAL_V2_ENABLED:'false'})).status,403);assert.equal(calls.length,before);
  for(const wrong of [{actor:'b'},{scope:'private'},{dossier:'other'},{generation:'old'},{revision:'old'},{project:{id:'other',name:'QA'}},{purpose:'warehouse-link-v1'}]){reply={...proof,...wrong};assert.equal((await check()).status,503)}
