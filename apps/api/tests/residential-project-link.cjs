@@ -4,7 +4,9 @@ const src=fs.readFileSync(path.join(__dirname,'../src/routes/warehouse.ts'),'utf
 const m={exports:{}};
 const survey={exports:{}};
 new Function('module','exports',ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/residential-survey.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(survey,survey.exports);
-const fakeRequire=name=>name==='../residential-survey'?survey.exports:name==='hono'?{Hono:class{use(){}get(){}post(){}route(){}}}:name==='../middleware'?{requireAdminAuth(){}}:require(name);
+const proof={exports:{}};
+new Function('module','exports',ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/studio-commercial-proof.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(proof,proof.exports);
+const fakeRequire=name=>name==='../studio-commercial-proof'?proof.exports:name==='../residential-survey'?survey.exports:name==='hono'?{Hono:class{use(){}get(){}post(){}route(){}}}:name==='../middleware'?{requireAdminAuth(){}}:require(name);
 new Function('require','module','exports',ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(fakeRequire,m,m.exports);
 const {linkStudioProject}=m.exports;
 function fixture({kind='persona',proofActor='admin',proofStatus=200,existing=null,status='pending',binding=true}={}){
@@ -26,7 +28,7 @@ function fixture({kind='persona',proofActor='admin',proofStatus=200,existing=nul
   assert.equal(new URL(req.url).pathname,'/v1/projects/p/warehouse-link-proof');
   return Response.json({actor:proofActor,purpose:'warehouse-link-v1',project:{id:'p'}},{status:proofStatus});
  }}}:{})};
- const call=(body={requestId:'r'})=>linkStudioProject({env,var:{user:{user_id:'admin'}},req:{param:()=> 'p',header:()=> 'Bearer test',raw:new Request('https://test.invalid',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})},json:(data,code=200)=>({data,code})},true);
+ const call=(body={requestId:'r'})=>linkStudioProject({env,var:{user:{user_id:'admin'}},req:{param:()=> 'p',header:()=> 'Bearer test',raw:new Request('https://test.invalid',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer test'},body:JSON.stringify(body)})},json:(data,code=200)=>({data,code})},true);
  return {call,writes:()=>writes};
 }
 (async()=>{
