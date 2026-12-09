@@ -70,7 +70,7 @@ function checkScopedCollection(key,value,previous){
   if(key==='loads'&&(Number(row.sim)>100||Number(row.start)>23||Number(row.hours)>24)||key==='tasks'&&Number(row.progress)>100||key==='outages'&&(Number(row.start)>23||Number(row.hours)>24))throw Error('Rango de fila inválido');
  }
 }
-function checkedAssetMetadata(value,previous,grants=new Map()){
+function checkedAssetMetadata(value,previous,grants=new Map(),images=false){
  if(!Array.isArray(value)||value.length>512||previous!==undefined&&!Array.isArray(previous))throw Error('Lista de adjuntos inválida');
  const available=new Map();
  for(const row of previous||[]){if(!record(row)||!record(row.data)||Object.keys(row.data).length!==1||!hash(row.data.__evAsset))throw Error('Adjunto legado requiere migración');const h=row.data.__evAsset;available.set(h,(available.get(h)||0)+1)}
@@ -79,14 +79,15 @@ function checkedAssetMetadata(value,previous,grants=new Map()){
  for(const row of value){
   if(!record(row)||!record(row.data)||Object.keys(row.data).length!==1||!hash(row.data.__evAsset)||!(available.get(row.data.__evAsset)>0))throw Error('Solo se admiten referencias existentes de esta instalación');
   available.set(row.data.__evAsset,available.get(row.data.__evAsset)-1);
-  const {data,...meta}=row;plainScopedData(meta);
+  const {data,thumbnail,...meta}=row;plainScopedData(meta);
+  if(thumbnail!==undefined){if(!images||!record(thumbnail)||Object.keys(thumbnail).length!==1||!hash(thumbnail.__evAsset)||!id(row.assetId))throw Error('Miniatura inválida');const prior=(previous||[]).find(p=>p.assetId===row.assetId&&p.data?.__evAsset===data.__evAsset&&p.thumbnail?.__evAsset===thumbnail.__evAsset);const key='thumbnail:'+thumbnail.__evAsset;if(!prior){if(!(available.get(key)>0))throw Error('Miniatura ajena a la imagen');available.set(key,available.get(key)-1)}}
   if(typeof meta.name!=='string'||!meta.name.trim()||meta.name.length>300||meta.publish!==undefined&&typeof meta.publish!=='boolean')throw Error('Metadatos inválidos');
   if(meta.assetId!==undefined){if(!id(meta.assetId)||ids.has(meta.assetId))throw Error('Identificador de adjunto inválido');ids.add(meta.assetId)}
  }
  if(new TextEncoder().encode(JSON.stringify(value)).length>2*1024*1024)throw Error('Metadatos superiores a 2 MiB');
 }
 function validateScopedValue(key,value,previous,grants){
- if(key==='images'||key==='files'){checkedAssetMetadata(value,previous,grants);return}
+ if(key==='images'||key==='files'){checkedAssetMetadata(value,previous,grants,key==='images');return}
  if(Object.hasOwn(fields,key)){const rule=fields[key];if(typeof value!=='number'||!Number.isFinite(value)||value<rule.min||value>rule.max||rule.integer&&!Number.isInteger(value))throw Error('Parámetro técnico inválido');return}
  if(Object.hasOwn(scopedNumbers,key)){const [min,max,nullable]=scopedNumbers[key];if(value===null&&nullable)return;if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max)throw Error('Parámetro técnico inválido');return}
  if(scopedBooleans.includes(key)&&typeof value==='boolean'||Object.hasOwn(scopedEnums,key)&&scopedEnums[key].includes(value)||scopedTexts.includes(key)&&typeof value==='string'&&value.length<=100000&&!/^data:/i.test(value))return;
@@ -118,7 +119,12 @@ export async function prepareScopedAssetEdits(project,changes){
   if(!Array.isArray(c.value)||c.value.length>512)throw Error('Lista de adjuntos inválida');
   const grant=new Map();grants.set(c.site+':'+c.key,grant);
   for(let i=0;i<c.value.length;i++){
-   const row=c.value[i];if(!record(row)||typeof row.data!=='string')continue;
+   const row=c.value[i];if(!record(row))continue;
+   if(c.key==='images'&&typeof row.thumbnail==='string'){
+    const raw=row.thumbnail;total+=raw.length;if(raw.length>100000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(raw)||total>48*1024*1024)throw Error('Miniatura JPEG superior al límite o inválida');
+    const prepared=await pack({data:raw}),reference=prepared.snapshot.data,h=reference?.__evAsset;if(!hash(h)||prepared.assets.size!==1)throw Error('Miniatura inválida');assets.set(h,raw);const k='thumbnail:'+h;grant.set(k,(grant.get(k)||0)+1);row.thumbnail=reference;mappings.push({site:c.site,key:c.key,index:i,hash:h,field:'thumbnail'});
+   }
+   if(typeof row.data!=='string')continue;
    const raw=row.data;total+=raw.length;if(total>48*1024*1024)throw Error('Lote superior a 48 MiB codificados; guarda por grupos');
    if(c.key==='images'&&!/^data:image\/(png|jpeg|gif|webp|avif);base64,/i.test(raw))throw Error('Formato de imagen no admitido');
    if(/^data:(?:text\/html|image\/svg\+xml|(?:text|application)\/javascript);/i.test(raw))throw Error('Adjunto activo no admitido');
