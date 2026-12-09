@@ -8,6 +8,7 @@ const fail=(status:Failure['status'],error:string):Failure=>({ok:false,status,er
 export async function verifyStudioCommercialProject(env:Pick<Env,'STUDIO_API'|'STUDIO_COMMERCIAL_V2_ENABLED'>,request:Request,project:string,actor:string,requireV2=false):Promise<Failure|Success>{
  const q=new URL(request.url).searchParams,scoped=q.size!==0;
  if(!id(project)||!actor||requireV2&&!scoped)return fail(400,'Contexto comercial inválido');
+ if(!scoped&&env.STUDIO_COMMERCIAL_V2_ENABLED==='true')return fail(409,'Se requiere la revisión comercial V2 del proyecto');
  const dossier=q.get('dossier'),generation=q.get('generation'),revision=q.get('revision');
  if(scoped&&(q.size!==3||!id(dossier)||!id(generation)||!rev(revision)||['dossier','generation','revision'].some(k=>q.getAll(k).length!==1)))return fail(400,'Contexto comercial V2 inválido');
  if(scoped&&env.STUDIO_COMMERCIAL_V2_ENABLED!=='true')return fail(403,'Operaciones comerciales V2 no habilitadas');
