@@ -16,7 +16,7 @@
     internal_notes:string|null;status:string;created_by_email:string;
     issued_at?:string|null;reviewed_by_email?:string|null;review_reason?:string|null;created_at:string;updated_at:string};
   type ItemEdit={key:number;description:string;quantity:number;price_usd:number|undefined};
-  let {token,requestId,canReview=false,residentialProposal=null,startEditor=false,showContracts=true,manageContractHistory=false,onUseContract,projectMaterials=[],projectHasAutomatic=false,scopeQuery=''}:{scopeQuery?:string;token:string;requestId:string;canReview?:boolean;startEditor?:boolean;showContracts?:boolean;manageContractHistory?:boolean;projectMaterials?:ProjectMaterialChoice[];projectHasAutomatic?:boolean;onUseContract?: (id:string)=>Promise<void>|void;residentialProposal?:{revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];stockNotes:string;planningNotes:string;canImport:boolean}|null}=$props();
+  let {token,requestId,canReview=false,residentialProposal=null,startEditor=false,showContracts=true,manageContractHistory=false,onUseContract,projectMaterials=[],projectHasAutomatic=false,scopeQuery='',deliveryEnabled=false}:{scopeQuery?:string;deliveryEnabled?:boolean;token:string;requestId:string;canReview?:boolean;startEditor?:boolean;showContracts?:boolean;manageContractHistory?:boolean;projectMaterials?:ProjectMaterialChoice[];projectHasAutomatic?:boolean;onUseContract?: (id:string)=>Promise<void>|void;residentialProposal?:{revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];stockNotes:string;planningNotes:string;canImport:boolean}|null}=$props();
   let versions:Version[]=$state([]),loading=$state(false),busy=$state(false),
     editorOpen=$state(false),error=$state(''),success=$state(''),truncated=$state(false);
   let title=$state(''),items:ItemEdit[]=$state([]),validUntil=$state('');
@@ -26,7 +26,7 @@
   let reviewReason=$state('');
   let decisionsAvailable=$state(false),decisionId=$state(''),decisionValue=$state('changes'),decisionNote=$state(''),decisionEvidence=$state('');
   const decisions:Record<string,string>={accept:'Aceptada por el cliente',changes:'Modificaciones solicitadas',reject:'No aceptada por el cliente'};
-  async function recordDecision(v:Version){if(scopeQuery||busy||!canReview)return;if(!window.confirm('¿Registrar evidencia de la respuesta real del cliente? Esto no es firma de contrato.'))return;busy=true;error='';success='';try{await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/customer-decision',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({decision:decisionValue,note:decisionNote,evidence:decisionEvidence})});decisionId='';success='Respuesta documentada.';await reload()}catch(e){error=(e as Error).message}finally{busy=false}}
+  async function recordDecision(v:Version){if(scopeQuery&&!deliveryEnabled||busy||!canReview)return;if(!window.confirm('¿Registrar evidencia de la respuesta real del cliente? Esto no es firma de contrato.'))return;busy=true;error='';success='';try{await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/customer-decision'+scopeQuery,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({decision:decisionValue,note:decisionNote,evidence:decisionEvidence})});decisionId='';success='Respuesta documentada.';await reload()}catch(e){error=(e as Error).message}finally{busy=false}}
   let nextKey=0;
   let editingDraft=$state<{id:string;updated_at:string;version_no:number}|null>(null);
   let expectedLatest=$state<string|null>(null);
@@ -172,7 +172,7 @@
     busy=true;error='';try{await onUseContract(v.id)}catch(e){error=(e as Error).message}finally{busy=false}
   }
   async function issue(v:Version){
-    if(scopeQuery||!canReview||busy||v.issued_at)return;
+    if(scopeQuery&&!deliveryEnabled||!canReview||busy||v.issued_at)return;
     if(!window.confirm('¿Emitir esta cotización al titular del expediente? Será visible en su cuenta y Telegram.'))return;
     busy=true;error='';success='';
     try{
@@ -180,11 +180,11 @@
       // a guessed customer link. No new endpoint or server deployment needed.
       const info=await apiRequest('/api/quotes/contracts/'+encodeURIComponent(v.id)+'?contract_models=1',{headers:{Authorization:'Bearer '+token}});
       const linked=info?.quote;
-      if(!linked||linked.id!==v.id||typeof info.today!=='string')throw Error('No se pudo verificar el expediente. Actualiza antes de emitir.');
+      if(!linked||linked.id!==v.id||scopeQuery&&linked.request_id!==requestId||typeof info.today!=='string')throw Error('No se pudo verificar el expediente. Actualiza antes de emitir.');
       if(!linked.customer_id)throw Error('Este contacto no tiene cuenta web vinculada. El presupuesto ya puede usarse en el contrato; imprime o descarga el PDF para entregarlo directamente.');
       if(['cancelled','completed'].includes(linked.request_status))throw Error('La solicitud está cerrada. Revisa su estado antes de emitir.');
       if(!v.valid_until||v.valid_until<info.today)throw Error('El presupuesto está vencido o no tiene vigencia. Crea una copia editable, corrige la fecha y apruébala.');
-      const r=await api.issueQuote(token,v.id);success=r.message;await reload();
+      const r=await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/issue'+scopeQuery,{method:'POST',headers:{Authorization:'Bearer '+token},body:'{}'});success=r.message;await reload();
     }
     catch(e){error=e instanceof Error?e.message:'No se pudo emitir.';}
     finally{busy=false;}
@@ -205,7 +205,7 @@
 </script>
 
 <section class="rounded-2xl border border-slate-200 bg-white p-4 space-y-4" aria-label="Cotizaciones privadas">
- {#if scopeQuery}<p class="rounded-xl bg-amber-50 border p-3 text-sm">QA · Edición y revisión interna. No se autoriza emisión, entrega ni registro de respuesta del cliente.</p>{/if}
+ {#if scopeQuery}<p class="rounded-xl bg-amber-50 border p-3 text-sm">{deliveryEnabled?'Edición y entrega comercial autorizadas para la revisión confirmada. Cada operación verifica el permiso de nuevo.':'QA · Edición y revisión interna. No se autoriza emisión, entrega ni registro de respuesta del cliente.'}</p>{/if}
   <div class="flex flex-wrap justify-between items-start gap-3">
     <div>
       <h3 class="font-extrabold text-lg text-slate-900">Presupuestos del cliente</h3>
@@ -261,7 +261,7 @@
         </div>
       </details>
       {#if v.customer_decision}<div class="bg-teal-50 rounded p-2 text-sm"><strong>{decisions[v.customer_decision.decision]}</strong><p>{v.customer_decision.decided_at.slice(0,10)} · {v.customer_decision.source==='customer'?'Cuenta del cliente':'Evidencia registrada por administración'}</p><p class="whitespace-pre-wrap">{v.customer_decision.note}</p>{#if v.customer_decision.evidence}<p class="text-xs">{v.customer_decision.evidence}</p>{/if}</div>
-      {:else if !scopeQuery&&canReview&&decisionsAvailable&&v.status==='approved_internal'}<button type="button" disabled={busy} onclick={()=>{decisionId=v.id;decisionValue='changes';decisionNote='';decisionEvidence=''}} class="border rounded px-3 py-2 text-xs">Registrar respuesta documentada</button>
+      {:else if (!scopeQuery||deliveryEnabled)&&canReview&&decisionsAvailable&&v.status==='approved_internal'}<button type="button" disabled={busy} onclick={()=>{decisionId=v.id;decisionValue='changes';decisionNote='';decisionEvidence=''}} class="border rounded px-3 py-2 text-xs">Registrar respuesta documentada</button>
       {#if decisionId===v.id}<form class="space-y-2 border rounded p-3" onsubmit={e=>{e.preventDefault();void recordDecision(v)}}><label class="block text-sm">Decisión<select class="block w-full border rounded p-2" bind:value={decisionValue}><option value="accept">Acepta</option><option value="changes">Solicita modificaciones</option><option value="reject">No acepta</option></select></label><label class="block text-sm">Observaciones<textarea class="block w-full border rounded p-2" bind:value={decisionNote} required={decisionValue==='changes'} minlength={decisionValue==='changes'?3:0} maxlength="1000"></textarea></label><label class="block text-sm">Evidencia de la respuesta (referencia al documento o comunicación real)<textarea class="block w-full border rounded p-2" required minlength="12" maxlength="1000" bind:value={decisionEvidence}></textarea></label><button type="submit" disabled={busy} class="bg-teal-800 text-white rounded px-3 py-2">Registrar</button><button type="button" disabled={busy} onclick={()=>decisionId=''} class="ml-2">Cancelar</button></form>{/if}
       {/if}
       {#if onUseContract&&canReview&&v.status==='approved_internal'&&(!v.customer_decision||v.customer_decision.decision==='accept')}
@@ -274,7 +274,7 @@
       {/if}
       {#if v.issued_at}
         <p class="text-xs text-teal-800">Emitida: {v.issued_at.slice(0,10)}</p>
-      {:else if !scopeQuery&&v.status==='approved_internal' && canReview}
+      {:else if (!scopeQuery||deliveryEnabled)&&v.status==='approved_internal' && canReview}
         <button type="button" disabled={busy} onclick={()=>issue(v)} class="rounded-lg bg-teal-700 text-white font-semibold text-xs px-3 py-2">Emitir cotización al cliente</button>
       {/if}
       {#if v.status==='draft'}
