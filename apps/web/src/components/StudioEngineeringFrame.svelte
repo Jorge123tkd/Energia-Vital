@@ -202,8 +202,11 @@
    const {dossier,project,generation}=inspection!;
    const r=validateProject(await apiRequest(projectPath(dossier,project!,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,project!,generation);
    projectCapability(current,'outputs');
+   if(r.revision!==scopedProjectRevision)throw Error('La revisión del proyecto cambió. Vuelve a abrirla antes de respaldar.');
    const hydrated=await unpack(r.project,async(hash:string)=>{projectCapability(current,'outputs');progress();return (await apiRequest(route+'/assets/'+hash,{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(120000)})).data});
    projectCapability(current,'outputs');
+   const latest=validateProject(await apiRequest(projectPath(dossier,project!,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,project!,generation);
+   projectCapability(current,'outputs');if(latest.revision!==r.revision||scopedProjectRevision!==r.revision)throw Error('La revisión cambió durante la recuperación. No se generó una copia desactualizada.');
    const bytes=new TextEncoder().encode(JSON.stringify({kind:'studio-v2-private-project-copy',scope:'project-only',generation,dossier,revision:r.revision,project:hydrated}));
    const job=outputRequest('save-file',format==='zip'?{name:'QA-PRIVADO-proyecto-'+project+'.zip',bytes:privateProjectZip(bytes),mime:'application/zip'}:{name:'QA-proyecto-'+project+'.json',bytes,mime:'application/json'});
    return await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});
