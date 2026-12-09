@@ -1,7 +1,7 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
  import {requestDownload,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
- let {request,onFinish,pdfStatus,pdfRender,previewOnly=false}:{request:OutputRequest;onFinish:(result:OutputResult)=>void;pdfStatus?:()=>Promise<boolean>;pdfRender?:(html:string)=>Promise<Uint8Array>;previewOnly?:boolean}=$props();
+ let {request,onFinish,pdfStatus,pdfRender,previewOnly=false,privatePdf=false}:{request:OutputRequest;onFinish:(result:OutputResult)=>void;pdfStatus?:()=>Promise<boolean>;pdfRender?:(html:string)=>Promise<Uint8Array>;previewOnly?:boolean;privatePdf?:boolean}=$props();
  let approved=$state(false),ready=$state(false),error=$state(''),notice=$state('');
  let reportFrame:HTMLIFrameElement|undefined=$state(),closeButton:HTMLButtonElement|undefined=$state();
  let pdfAvailable=$state(false),pdfBusy=$state(false);let active=true;
@@ -25,14 +25,14 @@
   catch(e){error=(e as Error).message||'El navegador no pudo abrir la impresión. Descarga el HTML y ábrelo para imprimir.'}
  }
  function saveHTML(){
-  if(previewOnly||request.kind!=='preview'||!approved||!ready||pdfBusy)return;
+  if(previewOnly||privatePdf||request.kind!=='preview'||!approved||!ready||pdfBusy)return;
   try{requestDownload(request.name+'.html',new TextEncoder().encode(request.document),'text/html;charset=utf-8');notice='Descarga HTML solicitada. Comprueba la carpeta de descargas.';error=''}catch(e){error=(e as Error).message}
  }
  function saveFile(){
   if(request.kind!=='download')return;
   try{requestDownload(request.name,request.bytes,request.mime);onFinish({state:'requested'})}catch(e){error=(e as Error).message}
  }
- function close(){if(pdfBusy)return;onFinish(request.kind==='preview'?{opened:true,approved}:{state:'cancelled'})}
+ function close(){if(pdfBusy)return;onFinish(request.kind==='preview'?{opened:true,approved:privatePdf?false:approved}:{state:'cancelled'})}
 </script>
 <div class="output-overlay" role="dialog" aria-modal="true" aria-label={request.kind==='preview'?'Vista previa de informe':'Guardar archivo'}>
  <header>
@@ -42,12 +42,12 @@
  {#if request.kind==='preview'}
   <div class="output-actions">
    {#if previewOnly}<p>Inspección QA · vista previa privada. No es una entrega aprobada; impresión y descargas deshabilitadas.</p>{:else}
-   <label><input type="checkbox" disabled={pdfBusy} bind:checked={approved}/> He revisado y autorizo los textos e imágenes de esta entrega.</label>
+   <label><input type="checkbox" disabled={pdfBusy} bind:checked={approved}/> {privatePdf?'He revisado esta copia privada de prueba; no constituye una entrega al cliente.':'He revisado y autorizo los textos e imágenes de esta entrega.'}</label>
    <div class="buttons">
-    <button type="button" class="primary" disabled={!approved||!ready||pdfBusy} onclick={printReport}>Imprimir / guardar PDF</button>
-    {#if pdfAvailable}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={savePDF}>{pdfBusy?'Generando PDF…':'Descargar PDF directo'}</button>{/if}
-    <button type="button" disabled={!approved||!ready||pdfBusy} onclick={saveHTML}>Descargar HTML</button>
-    <button type="button" disabled={!approved||!ready||pdfBusy} onclick={close}>Confirmar revisión y volver</button>
+    <button type="button" class="primary" disabled={!approved||!ready||pdfBusy} onclick={printReport}>{privatePdf?'Imprimir / guardar PDF privado QA':'Imprimir / guardar PDF'}</button>
+    {#if pdfAvailable}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={savePDF}>{pdfBusy?'Generando PDF…':privatePdf?'Descargar PDF privado QA':'Descargar PDF directo'}</button>{/if}
+    {#if !privatePdf}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={saveHTML}>Descargar HTML</button>
+    <button type="button" disabled={!approved||!ready||pdfBusy} onclick={close}>Confirmar revisión y volver</button>{/if}
    </div>
    <p>Para obtener el PDF, selecciona «Guardar como PDF» en el diálogo de impresión del navegador.</p>
    {/if}

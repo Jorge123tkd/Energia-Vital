@@ -70,12 +70,12 @@
   applyRoute(next);
  }
  let reportOutput=$state.raw<OutputRequest|null>(null),finishOutput:((result:OutputResult)=>void)|null=null;
- function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;qaPreviewOnly=false;resolve?.(result)}
+ function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;qaPreviewOnly=false;qaPrivatePdf=false;resolve?.(result)}
  let attachmentCache=createCache();
  let scopedProjectSource:any=null,scopedProjectRevision='',scopedEditPending:{signature:string;payload:any;assets:Map<string,string>;uploaded:Set<string>;mappings:{site:string;key:string;index:number;hash:string}[]}|null=null,scopedEditBusy=false,scopedOutputBusy=false;
  let projectCatalogRevision='',projectCatalogPending='',projectCatalogBusy=false,projectCatalogBlocked=false;
  let scopedAlternativePending:{name:string;expected:string;id:string;payload:any}|null=null;
- let qaPreviewOnly=$state(false);
+ let qaPreviewOnly=$state(false),qaPrivatePdf=$state(false);
  let closeAction:'exit'|'logout'='exit',closeTimer:ReturnType<typeof setTimeout>|undefined;
  function finishClose(){const action=closeAction;close();if(action==='logout')void onLogout();else onExit()}
  const names:Record<string,string>={residential:'Gestión comercial residencial',contracts:'Contratos con clientes',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
@@ -339,8 +339,12 @@
     if(data.action==='project-preview'){
      projectCapability(current,'outputs');
      if(scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy||reportOutput||data.payload?.revision!==scopedProjectRevision)throw Error('Vista previa no disponible con operaciones pendientes.');
-     const job=outputRequest('preview',{html:data.payload.html,options:{name:'QA · Informe técnico de prueba',intent:'preview',approved:false}});
-     qaPreviewOnly=true;const result=await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});reply({ok:true,result});return;
+     if(data.payload.format!==undefined&&!['preview','pdf'].includes(data.payload.format))throw Error('Formato QA inválido');
+     const pdf=data.payload.format==='pdf';
+     const job=outputRequest('preview',{html:data.payload.html,options:{name:pdf?'QA-PRIVADO-informe-'+inspection!.project:'QA · Informe técnico de prueba',intent:pdf?'pdf':'preview',approved:false}});
+     // A trusted label in the sanitized document, including on printed pages.
+     if(pdf&&job.kind==='preview')job.document=job.document.replace('<body>','<body><div style="position:fixed;bottom:0;left:0;right:0;text-align:center;font:bold 10pt Arial;color:#8a2000;background:white;border-top:1px solid #8a2000;z-index:2147483647">QA · COPIA TÉCNICA PRIVADA · NO AUTORIZADA PARA ENTREGA</div>');
+     qaPreviewOnly=!pdf;qaPrivatePdf=pdf;const result=await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});reply({ok:true,result});return;
     }
     if(data.action==='asset-read'){
      if(!inspection?.project||!scopedProjectSource||account.role!=='admin'||section!=='engineering'||typeof data.payload?.hash!=='string'||!attachmentRefs(scopedProjectSource).includes(data.payload.hash))throw Object.assign(Error('Adjunto fuera del proyecto autorizado.'),{status:403});
@@ -388,14 +392,14 @@
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
  {:else if opened}
-  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-36" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
+  <iframe inert={!!reportOutput} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-selective-37" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
       <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>{if(!businessInputChanged||window.confirm('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>
       <main class="ev-business-main" oninput={markBusinessInput} onchange={markBusinessInput}><div class="ev-business-title"><p>ENERGÍA VITAL · GESTIÓN EMPRESARIAL</p><h1 class="text-2xl sm:text-3xl font-bold">{names[section]}</h1></div>{#if inspection?.project&&section==='contracts'}<StudioContracts {token} projectId={commercialProject} qaScope={{dossier:inspection.dossier,generation:inspection.generation,revision:scopedProjectRevision}}/>{:else}{@render business(section,commercialProject)}{/if}</main>
     </section>
   {/if}
-  {#if reportOutput}<StudioReportOutput request={reportOutput} onFinish={closeOutput} pdfStatus={checkPdf} pdfRender={renderPdf} previewOnly={qaPreviewOnly}/>{/if}
+  {#if reportOutput}<StudioReportOutput request={reportOutput} onFinish={closeOutput} pdfStatus={checkPdf} pdfRender={renderPdf} previewOnly={qaPreviewOnly} privatePdf={qaPrivatePdf}/>{/if}
   {#if workspaceError}<div role="alert" class="ev-error bg-amber-50 text-amber-900 px-4 py-2 text-sm flex items-center gap-3"><span class="flex-1">{workspaceError}</span><button type="button" onclick={()=>workspaceError=''}>Cerrar aviso</button></div>{/if}
   {#if closePending}<div role="status" class="ev-error bg-white p-3">Verificando guardado…</div>{/if}
  {:else}
