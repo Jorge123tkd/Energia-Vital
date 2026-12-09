@@ -116,7 +116,7 @@ test('contract center separates quote approval, contractual approval and optiona
 
 
 test('private contract messaging normalizes Cuban contacts, uses exact request, and does not publish PDFs',async()=>{
- const {internationalPhone,requestPhone,deliveryLink,contractPdfName,validPdfBytes}=await import('../src/lib/contract-delivery.js');
+ const {internationalPhone,requestPhone,deliveryLink,contractPdfName,validPdfBytes,contractEmail,contractEmailLink}=await import('../src/lib/contract-delivery.js');
  assert.equal(internationalPhone(' 5555-1234 '),'5355551234');
  assert.equal(internationalPhone('+1 (305) 555-1234'),'13055551234');
  assert.equal(internationalPhone('5355551234'),'5355551234');
@@ -130,6 +130,9 @@ test('private contract messaging normalizes Cuban contacts, uses exact request, 
  assert.equal(deliveryLink('telegram','+5355551234'),'https://t.me/+5355551234');
  assert.throws(()=>deliveryLink('other','+5355551234'));
  assert.equal(contractPdfName('CTR/QA',2),'Contrato-CTR-QA-R2.pdf');
+ assert.equal(contractEmail(' cliente+qa@example.com '),'cliente+qa@example.com');
+ for(const bad of ['a@example.com,b@example.com','a@example.com\r\nBcc:x@example.com','a@example.com?bcc=x','a..b@example.com','a@-example.com'])assert.equal(contractEmail(bad),'');
+ const mail=new URL(contractEmailLink('cliente+qa@example.com','CTR/QA',2));assert.equal(mail.protocol,'mailto:');assert.equal(decodeURIComponent(mail.pathname),'cliente+qa@example.com');assert.match(mail.searchParams.get('subject'),/CTR-QA-R2/);assert.equal(mail.searchParams.has('attachment'),false);assert.equal(mail.searchParams.has('bcc'),false);assert.throws(()=>contractEmailLink('a@example.com,b@example.com','x',1));
  assert.equal(validPdfBytes(new TextEncoder().encode('%PDF-1.4')),true);
  assert.equal(validPdfBytes(new TextEncoder().encode('<html>not pdf')),false);
  const source=readFileSync(new URL('../src/components/ServiceContract.svelte',import.meta.url),'utf8');
@@ -138,6 +141,8 @@ test('private contract messaging normalizes Cuban contacts, uses exact request, 
  assert.match(source,/requestPhone\(result.requests,requestId\)/);
  assert.match(source,/window.open\(url,'_blank','noopener,noreferrer'\)/);
  assert.match(source,/if\(!deliveryFileReady\(\)\|\|!deliveryChecked/);
+ assert.match(source,/currentDeliveryKey\(\)!==key\|\|contactEmail!==recipient\|\|!emailReviewed/);
+ assert.match(source,/Guardar PDF y abrir correo/);
 });
 
 
