@@ -5,7 +5,7 @@
  import ServiceExecution from './ServiceExecution.svelte';
  import {renderModelContract} from '../lib/contract-model-print.js';
  import {contractStepIssues} from '../lib/contract-flow.js';
- import {internationalPhone,requestPhone,deliveryLink,contractPdfName,validPdfBytes} from '../lib/contract-delivery.js';
+ import {internationalPhone,requestPhone,deliveryLink,contractPdfName,validPdfBytes,contractEmail,contractEmailLink} from '../lib/contract-delivery.js';
  let {token,quoteId,initiallyOpen=false,customerName='',customerPhone='',projectTitle='',projectCustomerType='',historyOnly=false,onStateChange,scopeQuery='',scopedRequestId=''}:{scopeQuery?:string;scopedRequestId?:string;token:string;quoteId:string;initiallyOpen?:boolean;customerName?:string;customerPhone?:string;projectTitle?:string;projectCustomerType?:string;historyOnly?:boolean;onStateChange?:(value:{quoteId:string;draft:boolean;approved:boolean;signed:boolean;issued:boolean})=>void}=$props();
  const groups=[
   {n:'01',title:'Identificación y objeto',description:'Identifica a las partes y el lugar de ejecución.',fields:[['supplier','Identificación legal de Bonaire','Razón social, representación y datos legales aplicables.'],['customer','Identificación legal del cliente o representante','Nombre legal y datos de identificación acordados.'],['site','Lugar de ejecución','Dirección del inmueble o instalación.']]},
@@ -50,9 +50,9 @@
  const money=(v:number)=>new Intl.NumberFormat('es-CU',{style:'currency',currency:'USD'}).format(v/100);
  let reviewPanel=$state<HTMLElement>(),deliveryPanel=$state<HTMLElement>();
  let contactPhone=$state(''),contactSource=$state(''),deliveryPdf=$state.raw<File|null>(null),deliveryRevision=$state(''),deliveryChecked=$state(false),deliveryBusy=$state(false),deliveryMessage=$state(''),deliveryError=$state('');
- let contactRun=0;
+ let contactRun=0,contactEmail=$state(''),emailReviewed=$state(false);
  const currentDeliveryKey=()=>data?.draft&&data?.approved&&data.draft.revision===data.approved.revision?quoteId+':'+data.draft.revision+':'+data.draft.edit_token:'';
- function resetDelivery(){contactRun++;deliveryPdf=null;deliveryRevision='';deliveryChecked=false;deliveryMessage='';deliveryError='';const normalized=internationalPhone(customerPhone);contactPhone=normalized?'+'+normalized:'';contactSource=normalized?'Teléfono del expediente (verifica el destinatario)':'';}
+ function resetDelivery(){contactRun++;contactEmail='';emailReviewed=false;deliveryPdf=null;deliveryRevision='';deliveryChecked=false;deliveryMessage='';deliveryError='';const normalized=internationalPhone(customerPhone);contactPhone=normalized?'+'+normalized:'';contactSource=normalized?'Teléfono del expediente (verifica el destinatario)':'';}
  async function loadDeliveryPhone(){
   const run=++contactRun,requestId=data?.quote?.request_id;
   if(historyOnly||!requestId||desktopStudioBridge())return;
@@ -65,7 +65,7 @@
  function deliveryFileReady(){return !scopeQuery&&!historyOnly&&!editing&&!!currentDeliveryKey()&&!!deliveryPdf&&deliveryRevision===currentDeliveryKey()}
  async function prepareDelivery(file?:File){
   const key=currentDeliveryKey();if(scopeQuery||historyOnly||editing||!key||busy||deliveryBusy)return;
-  deliveryBusy=true;deliveryError='';deliveryMessage='';deliveryPdf=null;deliveryRevision='';deliveryChecked=false;
+  deliveryBusy=true;deliveryError='';deliveryMessage='';deliveryPdf=null;deliveryRevision='';deliveryChecked=false;emailReviewed=false;
   try{
    let bytes:Uint8Array;
    if(file){if(file.size>8*1024*1024||!file.name.toLowerCase().endsWith('.pdf'))throw Error('Selecciona un PDF de hasta 8 MB.');bytes=new Uint8Array(await file.arrayBuffer())}
@@ -84,6 +84,10 @@
  function openDeliveryChat(channel:'whatsapp'|'telegram'){
   if(!deliveryFileReady()||!deliveryChecked||deliveryBusy||desktopStudioBridge())return;
   try{const url=deliveryLink(channel,contactPhone);window.open(url,'_blank','noopener,noreferrer');void download(deliveryPdf!,deliveryPdf!.name).catch(e=>deliveryError=(e as Error).message);deliveryMessage='Se solicitó abrir el chat y guardar el PDF. Adjunta el archivo descargado y confirma el envío en la aplicación.'}catch(e){deliveryError=(e as Error).message}
+ }
+ async function openDeliveryEmail(){
+  if(scopeQuery||!deliveryFileReady()||!emailReviewed||!contractEmail(contactEmail)||deliveryBusy||desktopStudioBridge())return;
+  deliveryBusy=true;deliveryError='';deliveryMessage='';try{const url=contractEmailLink(contactEmail,data.draft.reference,data.draft.revision);await download(deliveryPdf!,deliveryPdf!.name);if(!deliveryFileReady())throw Error('La revisión cambió; vuelve a preparar el PDF.');const link=document.createElement('a');link.href=url;document.body.appendChild(link);link.click();link.remove();deliveryMessage='PDF guardado y borrador de correo solicitado. Adjunta el archivo manualmente y verifica el destinatario. No se ha enviado ningún correo.'}catch(e){deliveryError=(e as Error).message}finally{deliveryBusy=false}
  }
  let reviewReady=$derived(reviewNote.trim().length>=15&&legalReviewed);
  function goReview(){reviewPanel?.scrollIntoView({behavior:'smooth',block:'start'});reviewPanel?.querySelector('textarea')?.focus({preventScroll:true})}
@@ -226,7 +230,7 @@
          {#if !data.quote.customer_id}<p class="rounded-xl bg-teal-50 p-3 text-sm">Cliente sin cuenta: no necesitas crear una cuenta. Prepara el PDF aprobado y compártelo por WhatsApp o Telegram.</p><button type="button" disabled={busy} onclick={printDraft} class="rounded-xl bg-teal-800 text-white px-4 py-3 font-bold">Ver / imprimir / guardar contrato PDF</button>{/if}
          {#if !data.signed&&data.approved&&data.draft?.revision===data.approved.revision}
           <section class="rounded-xl border border-teal-200 p-4 space-y-3 bg-white" aria-label="Compartir contrato privado por WhatsApp o Telegram">
-           <h5 class="font-extrabold text-teal-900">Entregar contrato PDF por WhatsApp o Telegram</h5><p class="text-sm text-slate-600">Funciona aunque el cliente no tenga cuenta en Bonaire. El PDF es privado: no se publica ningún enlace ni se registra una entrega automáticamente.</p>
+           <h5 class="font-extrabold text-teal-900">Entregar contrato PDF por WhatsApp, Telegram o correo</h5><p class="text-sm text-slate-600">Funciona aunque el cliente no tenga cuenta en Bonaire. El PDF es privado: no se publica ningún enlace ni se registra una entrega automáticamente.</p>
            <label class="block text-sm font-semibold">Teléfono del cliente (código de país)<input type="tel" maxlength="40" value={contactPhone} oninput={e=>editContactPhone(e.currentTarget.value)} placeholder="+53…" class="mt-1 block w-full border rounded-xl p-3"/></label>
            {#if contactSource}<p class="text-xs text-slate-600">{contactSource}</p>{/if}
            <div class="flex flex-wrap gap-2"><button type="button" disabled={busy||deliveryBusy} onclick={()=>prepareDelivery()} class="bg-teal-800 text-white rounded-xl px-4 py-3 font-bold disabled:opacity-50">{deliveryBusy?'Procesando…':deliveryPdf?'Generar de nuevo':'Generar contrato PDF'}</button><button type="button" disabled={busy||deliveryBusy} onclick={printDraft} class="border rounded-xl px-3 py-2 text-sm font-semibold">Ver / imprimir / guardar PDF</button></div>
@@ -236,6 +240,7 @@
            </div>{/if}
             {#if !desktopStudioBridge()}<div class="flex flex-wrap gap-2"><button type="button" disabled={busy||deliveryBusy||!deliveryFileReady()||!deliveryChecked||!internationalPhone(contactPhone)} onclick={()=>openDeliveryChat('whatsapp')} class="rounded-xl bg-green-700 text-white px-4 py-2 font-bold disabled:opacity-50">Guardar PDF y abrir WhatsApp</button><button type="button" disabled={busy||deliveryBusy||!deliveryFileReady()||!deliveryChecked||!internationalPhone(contactPhone)} onclick={()=>openDeliveryChat('telegram')} class="rounded-xl bg-sky-700 text-white px-4 py-2 font-bold disabled:opacity-50">Guardar PDF y abrir Telegram</button></div><p class="text-xs text-slate-600">Si el dispositivo no comparte archivos directamente, guarda el PDF, abre el chat y adjúntalo. Telegram requiere que el número sea localizable según su privacidad.</p>{:else}<p class="text-xs text-slate-600">En Windows, guarda el PDF y adjúntalo desde la aplicación de mensajería. El puente nativo no abre chats externos.</p>{/if}
            {#if !deliveryPdf}<p class="text-xs text-slate-600">Primero genera o selecciona el PDF aprobado. Después confirma el documento y el teléfono para habilitar los botones.</p>{:else if !internationalPhone(contactPhone)}<p class="text-xs text-amber-900">Confirma el número del cliente con código de país.</p>{/if}
+           {#if !desktopStudioBridge()}<div class="rounded-xl border p-3 space-y-2"><label class="block text-sm font-semibold">Correo del cliente<input type="email" maxlength="254" value={contactEmail} oninput={e=>{contactEmail=e.currentTarget.value;emailReviewed=false;deliveryMessage=''}} placeholder="cliente@ejemplo.com" class="mt-1 block w-full border rounded-xl p-3"/></label><label class="flex gap-2 text-sm items-start"><input type="checkbox" bind:checked={emailReviewed} disabled={!deliveryFileReady()||!contractEmail(contactEmail)||deliveryBusy} class="mt-1"/> Confirmo el destinatario y la revisión del PDF.</label><button type="button" disabled={busy||deliveryBusy||!deliveryFileReady()||!emailReviewed||!contractEmail(contactEmail)} onclick={openDeliveryEmail} class="rounded-xl bg-slate-700 text-white px-4 py-2 font-bold disabled:opacity-50">Guardar PDF y abrir correo</button><p class="text-xs text-slate-600">El correo se abre en tu aplicación habitual. Adjunta el PDF descargado; no se envía automáticamente ni se publica un enlace.</p></div>{/if}
            {#if deliveryError}<p role="alert" class="text-sm text-red-800">{deliveryError}</p>{/if}{#if deliveryMessage}<p role="status" class="text-sm text-teal-900">{deliveryMessage}</p>{/if}
           </section>
          {/if}
