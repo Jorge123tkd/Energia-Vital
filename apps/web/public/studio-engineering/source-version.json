@@ -2,10 +2,10 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "4a8eab7c465068342e6fdd68e6dd1f1ea957ed41",
+    "app.js": "fe64ee47402a7d5a76246b31f0ca76e962c4efb4",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
-    "style.css": "33ba0fc55e9f7592de1635899f742dd18fc34277",
+    "style.css": "0b681d087d74fbd68db715acc5e050d18ef902a9",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
     "index.html": "f58f98f72fa55680990b1cee19f00804a747988b",
@@ -25,6 +25,13 @@
     "imageViewerScope": "Private image lightbox shared across gallery, before/after, stage and report selection",
     "selectiveInspectionScope": "QA project deltas, attachments, autosave, on-demand catalog, alternatives, dossier history and verified private ZIP; Windows unchanged",
     "selectiveOutputFix": "3c1a20113118025fb5331054c079c1bcea2535b1",
-    "thumbnailQaScope": "Independent JPEG asset references on new import or explicit generation; legacy images open original only on demand"
+    "thumbnailQaScope": "Independent JPEG asset references on new import or explicit generation; legacy images open original only on demand",
+    "inventoryMobile": {
+      "webApp": "f17b74147f624394c0e62e2d194e9c92ba7c398a",
+      "webCss": "abd9931de90c46f41334b6992c1590f3d8f18bb6",
+      "webCache": "24b6973bfe7d6115e0385fa141f7e1349d662bcd",
+      "native": "19c0971844225d983f4a55bdf2787fb1702a9462",
+      "scope": "Readable suggestions table; independent renderer sources; desktop resources synced; not an installer certification."
+    }
   }
 }
