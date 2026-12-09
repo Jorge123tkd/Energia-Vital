@@ -28,10 +28,23 @@ export async function verifyStudioCommercialProject(env:Pick<Env,'STUDIO_API'|'S
 }
 
 // Scoped draft operations are deliberately separate from initial customer linkage.
-// No query means the pre-existing commercial workflow; a partial scope never falls back.
+// Unlinked legacy requests retain their workflow; a linked request cannot remove the scope during the V2 transition.
 export async function verifyStudioCommercialDraft(env:Env,request:Request,actor:string,target:{requestId:string}|{quoteId:string},allowInternal:boolean):Promise<Failure|Success>{
  const u=new URL(request.url),q=u.searchParams;
- if(!q.size)return {ok:true,mode:'legacy'};
+ if(!q.size){
+  // Once the V2 commercial transition starts, removing query parameters must
+  // not reopen the legacy mutation path for a Studio-linked request.
+  if([env.STUDIO_COMMERCIAL_V2_ENABLED,env.STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED,env.STUDIO_COMMERCIAL_V2_DELIVERY_ENABLED].includes('true')){
+   const sql='requestId' in target?
+    'SELECT project_id FROM warehouse_project_links WHERE request_id=?':
+    'SELECT l.project_id FROM warehouse_project_links l JOIN commercial_quote_versions v ON v.request_id=l.request_id WHERE v.id=?';
+   try{
+    const linked=await env.DB.prepare(sql).bind('requestId' in target?target.requestId:target.quoteId).first();
+    if(linked)return fail(409,'La solicitud pertenece a Studio. Abre el proyecto y confirma su revisión V2.');
+   }catch{return fail(503,'No se pudo verificar la vinculación comercial')}
+  }
+  return {ok:true,mode:'legacy'};
+ }
  if(!allowInternal&&env.STUDIO_COMMERCIAL_V2_DELIVERY_ENABLED!=='true')return fail(403,'Entrega, aceptación y firma V2 no habilitadas');
  const project=q.get('project');
  if(q.size!==4||q.getAll('project').length!==1||!id(project))return fail(400,'Proyecto comercial V2 inválido');
