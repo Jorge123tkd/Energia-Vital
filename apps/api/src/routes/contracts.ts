@@ -70,6 +70,15 @@ contractRoutes.get('/project/:id',async c=>{
  const row=await c.env.DB.prepare("SELECT l.project_id,l.request_id,r.title,r.status,ri.customer_type,cu.name AS customer_name FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id LEFT JOIN request_intake ri ON ri.request_id=r.id LEFT JOIN customers cu ON cu.id=r.customer_id WHERE l.project_id=?").bind(projectId).first();
  return row?c.json(row):c.json({error:'Proyecto sin solicitud comercial vinculada.'},404);
 });
+// Read-only preflight for sharing a specific approved contract outside Bonaire.
+contractRoutes.get('/:id/delivery-capability',async c=>{
+ const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
+ if(!new URL(c.req.raw.url).searchParams.size)return c.json({error:'Se requiere contexto V2'},400);
+ const proof=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId},false);if(!proof.ok)return c.json({error:proof.error},proof.status);
+ const row=await c.env.DB.prepare("SELECT q.request_id,d.reference,d.revision,d.created_at,d.updated_at FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id JOIN service_contract_approvals p ON p.quote_id=q.id JOIN service_contract_drafts d ON d.quote_id=q.id AND d.revision=p.revision WHERE q.id=? AND q.status='approved_internal' AND r.status NOT IN ('cancelled','completed') AND NOT EXISTS(SELECT 1 FROM service_contract_signatures s WHERE s.quote_id=q.id) AND NOT EXISTS(SELECT 1 FROM commercial_quote_decisions a WHERE a.quote_id=q.id AND a.decision<>'accept') AND (EXISTS(SELECT 1 FROM commercial_quote_decisions a WHERE a.quote_id=q.id AND a.decision='accept') OR NOT EXISTS(SELECT 1 FROM commercial_quote_versions v WHERE v.request_id=q.request_id AND v.version_no>q.version_no AND v.status='approved_internal'))").bind(quoteId).first<{request_id:string;reference:string;revision:number;created_at:string;updated_at:string|null}>();
+ if(!row)return c.json({error:'No existe una revisión contractual vigente disponible para entrega.'},409);
+ return c.json({quote_id:quoteId,request_id:row.request_id,reference:row.reference,revision:row.revision,edit_token:row.updated_at||row.created_at,can_deliver:true});
+});
 contractRoutes.get('/:id',async c=>{
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const q=await c.env.DB.prepare(baseQuote).bind(quoteId).first<{items_json:string;[key:string]:unknown}>();
