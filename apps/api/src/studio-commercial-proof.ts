@@ -38,7 +38,7 @@ export async function verifyStudioCommercialDraft(env:Env,request:Request,actor:
  if(env.STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED!=='true')return fail(403,'Edición comercial V2 no habilitada');
  if(!await env.DB.prepare("SELECT id FROM admin_users WHERE id=? AND role='admin' AND is_active=1").bind(actor).first())return fail(403,'Solo administrador');
  q.delete('project');
- const proof=await verifyStudioCommercialProject(env,new Request(u,{headers:request.headers}),project,actor,true);
+ const proof=await verifyStudioCommercialProject(env,new Request(u.toString(),{headers:request.headers}),project,actor,true);
  if(!proof.ok)return proof;
  const sql='requestId' in target?
   "SELECT l.request_id FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND l.request_id=? AND r.status NOT IN ('cancelled','completed')":
