@@ -2,7 +2,7 @@ import type {Env} from './types';
 const id=(v:string|null):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(v);
 const rev=(v:string|null):v is string=>typeof v==='string'&&/^[A-Za-z0-9_:.-]{1,160}$/.test(v);
 type Failure={ok:false;status:400|403|409|503;error:string};
-type Success={ok:true;mode:'legacy'|'v2'};
+type Success={ok:true;mode:'legacy'|'v2';registered?:boolean};
 const fail=(status:Failure['status'],error:string):Failure=>({ok:false,status,error});
 // Never accept a browser-provided proof; only the authenticated service binding can attest.
 export async function verifyStudioCommercialProject(env:Pick<Env,'STUDIO_API'|'STUDIO_COMMERCIAL_V2_ENABLED'>,request:Request,project:string,actor:string,requireV2=false,reserve=false):Promise<Failure|Success>{
@@ -19,12 +19,12 @@ export async function verifyStudioCommercialProject(env:Pick<Env,'STUDIO_API'|'S
   if([401,403,404].includes(response.status))return fail(403,'Proyecto no autorizado');
   if(response.status===409)return fail(409,'Proyecto o revisión desactualizada');
   if(!response.ok)return fail(503,'Studio no pudo verificar el proyecto');
-  const p=await response.json() as {actor?:string;purpose?:string;scope?:string;dossier?:string;generation?:string;revision?:string;project?:{id?:string;name?:string}};
+  const p=await response.json() as {actor?:string;purpose?:string;scope?:string;dossier?:string;generation?:string;revision?:string;registered?:boolean;project?:{id?:string;name?:string}};
   if(p?.actor!==actor||p?.project?.id!==project)return fail(503,'Verificación incompatible');
   if(scoped){
-   if(p.purpose!==(reserve?'studio-commercial-reservation-v2':'studio-commercial-v2')||p.scope!=='@company'||p.dossier!==dossier||p.generation!==generation||p.revision!==revision||typeof p.project.name!=='string'||!p.project.name.trim())return fail(503,'Verificación V2 incompatible');
+   if(p.purpose!==(reserve?'studio-commercial-reservation-v2':'studio-commercial-v2')||p.scope!=='@company'||p.dossier!==dossier||p.generation!==generation||p.revision!==revision||typeof p.registered!=='boolean'||reserve&&p.registered!==true||typeof p.project.name!=='string'||!p.project.name.trim())return fail(503,'Verificación V2 incompatible');
   }else if(p.purpose!=='warehouse-link-v1')return fail(503,'Verificación incompatible');
-  return {ok:true,mode:scoped?'v2':'legacy'};
+  return scoped?{ok:true,mode:'v2',registered:p.registered}:{ok:true,mode:'legacy'};
  }catch{return fail(503,'Studio no pudo verificar el proyecto')}
 }
 
@@ -54,6 +54,7 @@ export async function verifyStudioCommercialDraft(env:Env,request:Request,actor:
  q.delete('project');
  const proof=await verifyStudioCommercialProject(env,new Request(u.toString(),{headers:request.headers}),project,actor,true);
  if(!proof.ok)return proof;
+ if(proof.registered!==true)return fail(409,'La vinculación no está protegida en Studio. Confirma su registro antes de modificar documentos.');
  const sql='requestId' in target?
   "SELECT l.request_id FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND l.request_id=? AND r.status NOT IN ('cancelled','completed')":
   "SELECT l.request_id FROM warehouse_project_links l JOIN commercial_quote_versions v ON v.request_id=l.request_id JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND v.id=? AND r.status NOT IN ('cancelled','completed')";
