@@ -5,7 +5,7 @@ import {cubaToday,validCubanWorkDate} from '../brigade-policy';
 import {documentFormat,maxDocumentBytes,saveRequestDocument} from '../request-documents';
 import {executionRoutes} from './execution';
 import {linkStudioProject} from './warehouse';
-import {verifyStudioCommercialProject} from '../studio-commercial-proof';
+import {verifyStudioCommercialProject,verifyStudioCommercialDraft} from '../studio-commercial-proof';
 import {modelIds,knownModel,modelDigest,modelCatalog} from '../contract-models';
 export const contractRoutes=new Hono<{Bindings:Env;Variables:{user?:any}}>();
 contractRoutes.route('/execution',executionRoutes);
@@ -83,6 +83,7 @@ contractRoutes.get('/:id',async c=>{
 // Explicit, audited classification of legacy requests lacking a type. Existing
 // classifications and historical documents are never silently rewritten.
 contractRoutes.post('/:id/classify',async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const b=await readBody(c.req.raw,2048);
  if(!b||Object.keys(b).sort().join(',')!=='customer_type,reviewed'||b.reviewed!==true||!['persona','mipyme','empresa_privada','estatal'].includes(b.customer_type))return c.json({error:'Confirma el tipo real del cliente.'},400);
@@ -98,6 +99,7 @@ contractRoutes.post('/:id/classify',async c=>{
  return result[0]?.meta?.changes?c.json({customer_type:b.customer_type}):c.json({error:'La solicitud cambió. Actualiza antes de continuar.'},409);
 });
 contractRoutes.post('/:id',async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const b=await readBody(c.req.raw,48000);
  const extraFields=['equipment_customer','technical_conditions','guarantee_installation','guarantee_service','guarantee_equipment','notices_supplier','notices_customer','coordinator_supplier','coordinator_customer','cost_materials','cost_labor','cost_fuel','cost_other'] as const;
@@ -142,6 +144,7 @@ contractRoutes.post('/:id',async c=>{
  return c.json(await read(c.env,quoteId),prior.draft?200:201);
 });
 contractRoutes.post('/:id/delete-draft',async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const b=await readBody(c.req.raw,2048);
  if(!b||!Number.isSafeInteger(b.revision)||!str(b.expected_edit_token,1,100))return c.json({error:'Confirma el borrador que deseas eliminar.'},400);
@@ -158,6 +161,7 @@ contractRoutes.post('/:id/delete-draft',async c=>{
  return c.json({deleted:true,message:'Borrador eliminado. El presupuesto y los documentos aprobados se conservan.'});
 });
 contractRoutes.post('/:id/approve',async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const b=await readBody(c.req.raw,8192);
  if(!b||Object.keys(b).some(k=>!['review_note','reviewed','revision','expected_edit_token'].includes(k))||b.reviewed!==true||!Number.isSafeInteger(b.revision)||!str(b.review_note,15,900))return c.json({error:'Confirma la revisión jurídica y administrativa del contenido.'},400);
@@ -171,6 +175,7 @@ contractRoutes.post('/:id/approve',async c=>{
  return c.json(await read(c.env,quoteId),201);
 });
 contractRoutes.post('/:id/signed',async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},false);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const b=await readBody(c.req.raw,Math.ceil(maxDocumentBytes/3)*4+4096);
  if(!b||Object.keys(b).sort().join(',')!=='evidence,filename,pdf,reviewed,signed_on'||b.reviewed!==true||!validCubanWorkDate(b.signed_on)||b.signed_on>cubaToday()||!str(b.evidence,15,900)||!str(b.filename,5,120)||typeof b.pdf!=='string'||b.pdf.length>Math.ceil(maxDocumentBytes/3)*4)return c.json({error:'Adjunta el PDF firmado y confirma la comprobación presencial/documental.'},400);
@@ -199,6 +204,7 @@ contractRoutes.get('/:id/signed',async c=>{
 /** Publish only a manually reviewed PDF of the approved, immutable contract revision.
  * Reuse private request documents; no public links, signature or work authorization. */
 contractRoutes.post('/:id/send',async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},false);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const b=await readBody(c.req.raw,Math.ceil(maxDocumentBytes/3)*4+4096);
  if(!b||Object.keys(b).sort().join(',')!=='pdf,reviewed,revision'||b.reviewed!==true||!Number.isSafeInteger(b.revision)||typeof b.pdf!=='string')return c.json({error:'Confirma la revisión del PDF y la versión contractual.'},400);
