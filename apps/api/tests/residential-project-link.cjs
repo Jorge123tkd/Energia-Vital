@@ -9,9 +9,9 @@ new Function('module','exports',ts.transpileModule(fs.readFileSync(path.join(__d
 const fakeRequire=name=>name==='../studio-commercial-proof'?proof.exports:name==='../residential-survey'?survey.exports:name==='hono'?{Hono:class{use(){}get(){}post(){}route(){}}}:name==='../middleware'?{requireAdminAuth(){}}:require(name);
 new Function('require','module','exports',ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(fakeRequire,m,m.exports);
 const {linkStudioProject}=m.exports;
-function fixture({kind='persona',proofActor='admin',proofStatus=200,existing=null,status='pending',binding=true}={}){
+function fixture({kind='persona',proofActor='admin',proofStatus=200,existing=null,status='pending',binding=true,scoped=false,scopeEnabled=true,proofRevision='r1'}={}){
  let row=existing,writes=0;
- const env={DB:{prepare(sql){return {bind(...args){return {
+ const env={...(scopeEnabled?{STUDIO_COMMERCIAL_V2_ENABLED:'true'}:{}),DB:{prepare(sql){return {bind(...args){return {
   async first(){
    if(sql.startsWith('SELECT request_id FROM request_intake'))return kind==='persona'?{request_id:'r'}:null;
    if(sql.startsWith('SELECT project_id,request_id,linked_by'))return row;
@@ -25,10 +25,11 @@ function fixture({kind='persona',proofActor='admin',proofStatus=200,existing=nul
   }
  }}}}},...(binding?{STUDIO_API:{async fetch(req){
   assert.equal(req.headers.get('Authorization'),'Bearer test');
-  assert.equal(new URL(req.url).pathname,'/v1/projects/p/warehouse-link-proof');
+  const u=new URL(req.url);assert.equal(u.pathname,scoped?'/v2/engineering/dossiers/c/projects/p':'/v1/projects/p/warehouse-link-proof');
+  if(scoped){assert.deepEqual(Object.fromEntries(u.searchParams),{generation:'g1',view:'commercial-proof',revision:'r1'});return Response.json({actor:proofActor,purpose:'studio-commercial-v2',scope:'@company',dossier:'c',generation:'g1',revision:proofRevision,project:{id:'p',name:'QA'}},{status:proofStatus})}
   return Response.json({actor:proofActor,purpose:'warehouse-link-v1',project:{id:'p'}},{status:proofStatus});
  }}}:{})};
- const call=(body={requestId:'r'})=>linkStudioProject({env,var:{user:{user_id:'admin'}},req:{param:()=> 'p',header:()=> 'Bearer test',raw:new Request('https://test.invalid',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer test'},body:JSON.stringify(body)})},json:(data,code=200)=>({data,code})},true);
+ const call=(body={requestId:'r'})=>linkStudioProject({env,var:{user:{user_id:'admin'}},req:{param:()=> 'p',header:()=> 'Bearer test',raw:new Request('https://test.invalid'+(scoped?'?dossier=c&generation=g1&revision=r1':''),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer test'},body:JSON.stringify(body)})},json:(data,code=200)=>({data,code})},true);
  return {call,writes:()=>writes};
 }
 (async()=>{
@@ -36,6 +37,8 @@ function fixture({kind='persona',proofActor='admin',proofStatus=200,existing=nul
  for(const [options,code] of [[{kind:'estatal'},409],[{proofActor:'other'},503],[{proofStatus:403},403],[{binding:false},503],[{status:'completed'},409],[{existing:{request_id:'other'}},409]]){
   const f=fixture(options);assert.equal((await f.call()).code,code);assert.equal(f.writes(),0);
  }
+ const scoped=fixture({scoped:true});assert.equal((await scoped.call()).code,201);assert.equal((await scoped.call()).data.replayed,true);assert.equal(scoped.writes(),1);
+ for(const [options,code] of [[{scopeEnabled:false},403],[{proofRevision:'old'},503],[{proofStatus:409},409],[{proofActor:'other'},503]]){const f=fixture({scoped:true,...options});assert.equal((await f.call()).code,code);assert.equal(f.writes(),0)}
  const invalid=fixture();assert.equal((await invalid.call({requestId:'r',extra:true})).code,400);assert.equal(invalid.writes(),0);
  console.log('PASS residential project link: trusted service proof, residential type, idempotency, closed requests and conflicting links');
 })().catch(e=>{console.error(e);process.exitCode=1});
