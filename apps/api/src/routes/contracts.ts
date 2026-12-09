@@ -180,13 +180,15 @@ contractRoutes.post('/:id/signed',async c=>{
  const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},false);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  const b=await readBody(c.req.raw,Math.ceil(maxDocumentBytes/3)*4+4096);
- if(!b||Object.keys(b).sort().join(',')!=='evidence,filename,pdf,reviewed,signed_on'||b.reviewed!==true||!validCubanWorkDate(b.signed_on)||b.signed_on>cubaToday()||!str(b.evidence,15,900)||!str(b.filename,5,120)||typeof b.pdf!=='string'||b.pdf.length>Math.ceil(maxDocumentBytes/3)*4)return c.json({error:'Adjunta el PDF firmado y confirma la comprobación presencial/documental.'},400);
- const old=await read(c.env,quoteId);if(!old.draft||!old.approved)return c.json({error:'Primero genera y aprueba el contrato para firma.'},409);
+ if(!b||Object.keys(b).sort().join(',')!==(scopeGuard.mode==='v2'?'evidence,filename,pdf,reviewed,revision,signed_on':'evidence,filename,pdf,reviewed,signed_on')||b.reviewed!==true||!validCubanWorkDate(b.signed_on)||b.signed_on>cubaToday()||!str(b.evidence,15,900)||!str(b.filename,5,120)||typeof b.pdf!=='string'||b.pdf.length>Math.ceil(maxDocumentBytes/3)*4)return c.json({error:'Adjunta el PDF firmado y confirma la comprobación presencial/documental.'},400);
+ const old=await read(c.env,quoteId);if(!old.draft||!old.approved||old.draft.revision!==old.approved.revision)return c.json({error:'Primero genera y aprueba el contrato para firma.'},409);
+ if(scopeGuard.mode==='v2'&&(!Number.isSafeInteger(b.revision)||b.revision!==old.approved.revision))return c.json({error:'La revisión contractual aprobada cambió.'},409);
  if(!await c.env.DB.prepare("SELECT quote_id FROM commercial_quote_decisions WHERE quote_id=? AND decision='accept'").bind(quoteId).first())return c.json({error:'Registra primero la aceptación real de la cotización. No se registra la firma antes de la aceptación.'},409);
  let bytes:Uint8Array;try{bytes=Uint8Array.from(atob(b.pdf),s=>s.charCodeAt(0))}catch{return c.json({error:'PDF inválido'},400)}
  const format=documentFormat(b.filename,bytes);if(format?.contentType!=='application/pdf')return c.json({error:'Solo PDF de hasta 8 MB.'},400);
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
  if(old.signed)return old.signed.sha256===hash&&old.signed.signed_on===b.signed_on&&old.signed.evidence_note===b.evidence.trim()?c.json(old):c.json({error:'Ya existe evidencia firmada. No se reemplaza.'},409);
+ if(scopeGuard.mode==='v2'){const fresh=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId},false);if(!fresh.ok)return c.json({error:fresh.error},fresh.status);}
  const key='private-documents/contract-'+crypto.randomUUID(),actor=c.var.user!.user_id;
  await c.env.BUCKET.put(key,bytes,{httpMetadata:{contentType:'application/octet-stream'}});
  try{await c.env.DB.prepare('INSERT INTO service_contract_signatures(quote_id,signed_on,evidence_note,r2_key,filename,sha256,size_bytes,reviewed_by,recorded_at,recorded_cuba_date) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(quoteId,b.signed_on,b.evidence.trim(),key,format.filename,hash,bytes.length,actor,new Date().toISOString(),cubaToday()).run()}catch(e){await c.env.BUCKET.delete(key).catch(()=>{});if(conflict(e))return c.json({error:'Contrato cerrado, fecha incompatible o firma ya registrada.'},409);throw e}
@@ -215,6 +217,7 @@ contractRoutes.post('/:id/send',async c=>{
  let bytes:Uint8Array;try{bytes=Uint8Array.from(atob(b.pdf),x=>x.charCodeAt(0))}catch{return c.json({error:'PDF inválido'},400)}
  const filename='Contrato-'+q.reference+'-R'+q.revision+'.pdf';
  if(!documentFormat(filename,bytes))return c.json({error:'Solo PDF válido de hasta 8 MB.'},400);
+ if(scopeGuard.mode==='v2'){const fresh=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId},false);if(!fresh.ok)return c.json({error:fresh.error},fresh.status);}
  const documentId='contract-issued-'+quoteId+'-r'+q.revision;
  const prior=await c.env.DB.prepare("SELECT id,r2_key,size_bytes FROM request_documents WHERE id=? AND request_id=? AND customer_id=?").bind(documentId,q.request_id,q.customer_id).first<{id:string;r2_key:string;size_bytes:number}>();
  if(prior){
