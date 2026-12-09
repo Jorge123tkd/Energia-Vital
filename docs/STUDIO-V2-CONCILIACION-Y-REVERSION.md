@@ -34,10 +34,16 @@ WHERE p.scope='@company'
 ORDER BY p.id;
 ```
 
+Extraer además todos los IDs del registro Studio (pueden corresponder a asignaciones, no solo vínculos comerciales):
+
+```sql
+SELECT id FROM studio_projects ORDER BY id;
+```
+
 3. Confirmar que la captura está completa, sin truncar ni omitir páginas, y que la generación no cambió. Normalizar los indicadores SQLite 0/1 a booleanos. Una revisión ausente invalida la captura. Usar el mismo identificador único de captura en ambos archivos; no marcar complete=true hasta verificarlo. Formatos:
    - enlaces.json: format=bonaire-links-v1, capture, complete, items (project_id, request_id, status).
-   - indice.json: format=studio-index-v2, capture, complete, scope=@company, generation, items (project_id, dossier_id, generation, revision, archived, deleted).
-4. Ejecutar `node scripts/studio-reconcile-links.mjs enlaces.json indice.json`. Código 0: sin discrepancias bloqueantes en la captura; 1: entrada inválida; 2: vínculos activos incompatibles. Un vínculo histórico a un expediente retirado no se elimina automáticamente. Guardar el reporte en almacenamiento privado; contiene identificadores internos.
+   - indice.json: format=studio-index-v2, capture, complete, scope=@company, generation, items (project_id, dossier_id, generation, revision, archived, deleted), registrations (array completo de IDs de studio_projects).
+4. Ejecutar `node scripts/studio-reconcile-links.mjs enlaces.json indice.json`. Código 0: sin discrepancias bloqueantes en la captura; 1: entrada inválida; 2: vínculos activos incompatibles. Un vínculo activo sin registro de protección en Studio bloquea la revisión. Los registros sin vínculo se reportan como unlinkedRegistrations: pueden ser reservas pendientes o asignaciones legítimas; requieren revisión humana, nunca eliminación automática. Un vínculo histórico a un expediente retirado no se elimina automáticamente. Guardar el reporte en almacenamiento privado; contiene identificadores internos.
 5. Repetir al restaurar, antes y después del cambio de generación. No resolver discrepancias mediante borrado masivo ni creación automática de solicitudes. Revisión humana y evidencia de la reconciliación obligatorias.
 
 ## Reversión propuesta y prohibiciones
@@ -46,3 +52,6 @@ ORDER BY p.id;
 - Registrar IDs de despliegues previos de Pages y ambos Workers, migraciones D1, estado del cliente Windows, copias cifradas externas y huellas. Ensayar restauración en recursos separados y probar permisos y revisión, conflictos, reintentos, descarga privada, documentos aprobados e integridad.
 - Si hay operaciones posteriores no reconciliadas, la reversión automática queda bloqueada. Mantener lectura/consulta segura y conservar evidencia. Requerir aprobación del operador para el candidato exacto y para cualquier reversión efectiva.
 - El gate sigue BLOQUEADO hasta certificar ambas implementaciones, D1/R2 real, paridad Windows, escala, visual y recuperación. Este documento no es evidencia de restauración remota ni de rollback ejecutado.
+
+## Reserva y reconciliación de la vinculación V2
+La vinculación inicial verifica el contexto, solicita la reserva persistente de ID en Studio con la revisión y digest confirmados, y solo después escribe en Bonaire. Si la solicitud falla tras reservar, la fila se conserva; la misma operación se puede reintentar. Las operaciones comerciales de un vínculo existente requieren prueba de registro. Para un vínculo activo sin protección, el administrador puede confirmar el mismo vínculo en la UI V2, sin crear otra solicitud. La reserva usa el registro existente de proyectos que comprueba la retirada de expedientes; no representa una transacción distribuida ni una autorización de pago, entrega o trabajo. No retirar reservas automáticamente. Falta comprobar ambos Workers y conciliación sobre capturas QA reales.
