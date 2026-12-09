@@ -211,6 +211,7 @@ export interface Env {
   STUDIO_API?: Fetcher;
   /** Disabled unless the exact V2 commercial candidate is approved on both Workers. */
   STUDIO_COMMERCIAL_V2_ENABLED?: string;
+  STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED?: string;
   BUSINESS_FINANCE_ENABLED?: string;
   /** Solo QA: dominio de equipo Cloudflare Access, sin https:// */
   QA_ACCESS_TEAM_DOMAIN?: string;
