@@ -9,7 +9,7 @@ new Function('module','exports',ts.transpileModule(fs.readFileSync(path.join(__d
 const fakeRequire=name=>name==='../studio-commercial-proof'?proof.exports:name==='../residential-survey'?survey.exports:name==='hono'?{Hono:class{use(){}get(){}post(){}route(){}}}:name==='../middleware'?{requireAdminAuth(){}}:require(name);
 new Function('require','module','exports',ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(fakeRequire,m,m.exports);
 const {linkStudioProject}=m.exports;
-function fixture({kind='persona',proofActor='admin',proofStatus=200,existing=null,status='pending',binding=true,scoped=false,scopeEnabled=true,proofRevision='r1'}={}){
+function fixture({kind='persona',proofActor='admin',proofStatus=200,existing=null,status='pending',binding=true,scoped=false,scopeEnabled=scoped,proofRevision='r1'}={}){
  let row=existing,writes=0;
  const env={...(scopeEnabled?{STUDIO_COMMERCIAL_V2_ENABLED:'true'}:{}),DB:{prepare(sql){return {bind(...args){return {
   async first(){
@@ -37,6 +37,7 @@ function fixture({kind='persona',proofActor='admin',proofStatus=200,existing=nul
  for(const [options,code] of [[{kind:'estatal'},409],[{proofActor:'other'},503],[{proofStatus:403},403],[{binding:false},503],[{status:'completed'},409],[{existing:{request_id:'other'}},409]]){
   const f=fixture(options);assert.equal((await f.call()).code,code);assert.equal(f.writes(),0);
  }
+ const legacyBlocked=fixture({scopeEnabled:true});assert.equal((await legacyBlocked.call()).code,409);assert.equal(legacyBlocked.writes(),0);
  const scoped=fixture({scoped:true});assert.equal((await scoped.call()).code,201);assert.equal((await scoped.call()).data.replayed,true);assert.equal(scoped.writes(),1);
  for(const [options,code] of [[{scopeEnabled:false},403],[{proofRevision:'old'},503],[{proofStatus:409},409],[{proofActor:'other'},503]]){const f=fixture({scoped:true,...options});assert.equal((await f.call()).code,code);assert.equal(f.writes(),0)}
  const invalid=fixture();assert.equal((await invalid.call({requestId:'r',extra:true})).code,400);assert.equal(invalid.writes(),0);
