@@ -589,7 +589,13 @@ test('customer contracts are project scoped and require administrator approval',
  assert.match(app,/function openCustomerContract/);
  assert.match(bridge,/verifiedAccount\?\.role!=='admin'/);
  assert.match(frame,/data.section==='contracts'/);
- assert.match(component,/customer_decision\?\.decision==='accept'/);
+ assert.match(component,/decision\(v\.customer_decision\)==='accept'/);
+ assert.match(component,/typeof v==='string'\?v:v\?\.decision\|\|null/);
+ assert.match(component,/qaScope&&!qaLinkAllowed/);
+ assert.match(component,/capabilities\.can_link===true&&capabilities\.can_create_contact===true/);
+ assert.match(component,/projectRoute\(\)\+'\/direct'\+qaQuery\(\)/);
+ assert.match(component,/projectRoute\(\)\+'\/link'\+qaQuery\(\)/);
+ assert.match(component,/\{#if !qaScope\}\s*\{#if link\}/);
  assert.match(component,/ServiceContract/);
  assert.match(read('src/components/ServiceContract.svelte'),/Enviar contrato al cliente/);
 });
