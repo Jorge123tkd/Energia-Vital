@@ -278,3 +278,22 @@ input,select,textarea{scroll-margin-top:110px}button.open{border-color:var(--lin
 .report-pick>.ev-image-thumb{border-radius:0}.report-pick>.report-pick-choice{padding:9px;display:grid;grid-template-columns:20px 1fr;gap:5px;align-items:start;cursor:pointer}
 @media(max-width:570px){.ev-image-viewer{width:calc(100% - 12px);max-width:calc(100% - 12px);height:calc(100dvh - 12px);max-height:calc(100dvh - 12px)}.ev-image-viewer-tools small{width:100%;text-align:center;font-size:11px}.ev-image-viewer-tools{gap:6px;padding:8px}.ev-image-viewer-head{padding:8px}}
 @media(prefers-reduced-motion:reduce){.ev-image-thumb img{transition:none}}
+
+/* Keep complex inventories readable: horizontal scrolling stays inside the panel. */
+@media screen {
+ .ev-inventory-scroll{width:100%;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+ .ev-inventory-scroll table{min-width:830px;table-layout:auto}
+ .ev-inventory-scroll th,.ev-inventory-scroll td{vertical-align:top;word-break:normal;overflow-wrap:normal}
+ .ev-inventory-scroll td:first-child{min-width:195px;width:24%}
+ .ev-inventory-scroll td:nth-child(2){min-width:70px}
+ .ev-inventory-scroll td:nth-child(3){min-width:118px}
+ .ev-inventory-scroll td:nth-child(4){min-width:225px}
+ .ev-inventory-scroll td:last-child{min-width:180px}
+ .ev-inventory-scroll td:last-child button{display:block;margin:0 0 6px;white-space:normal;max-width:100%}
+ .ev-inventory-scroll td b,.ev-inventory-scroll td small{overflow-wrap:break-word}
+ .ev-inventory-scroll:focus-visible{outline:3px solid #79c6b5;outline-offset:2px}
+ .ev-inventory-hint{display:none}
+}
+@media screen and (max-width:980px){
+ .ev-inventory-hint{display:block;font-size:12px;color:var(--muted);margin:7px 0}
+}
