@@ -3,7 +3,7 @@
  import {downloadApprovedQuoteZip} from '../lib/commercial-quote-zip';
  import {projectMaterialChoices,type ProjectMaterialChoice} from '../lib/quote-materials.js';
  import ServiceContract from './ServiceContract.svelte';
- import {dossierPath,validateDossier} from '../lib/studio-v2-editor.js';
+ import {projectPath,validateProject} from '../lib/studio-v2-editor.js';
  import QuoteManager from './QuoteManager.svelte';
  let {token,projectId,qaScope}:{token:string;projectId:string;qaScope?:{dossier:string;generation:string;revision:string}}=$props();
  type Entry={id:string;title:string;customer_name?:string;customer_type?:string;location?:string;status:string};
@@ -16,10 +16,19 @@
  const projectRoute=()=>'/api/quotes/contracts/project/'+encodeURIComponent(projectId);
  async function load(){const run=++loadSequence;const current=()=>run===loadSequence;busy=true;error='';link=null;versions=[];selected='';verified=false;missingLink=false;projectMaterials=[];projectHasAutomatic=false;qaContract=null;qaContractError='';projectName='';directName='';directPhone='';directLocation='';directType='';try{
   // Explicit QA commercial inspection, metadata only, without attachment hydration.
-  const r=qaScope?validateDossier(await apiRequest(dossierPath(qaScope.dossier,qaScope.generation),{headers:auth(),cache:'no-store'}),qaScope.dossier,qaScope.generation):await apiRequest('/api/studio/v1/engineering/manifest',{headers:auth()});
-  if(!current())return;
-  if(qaScope&&r.revision!==qaScope.revision)throw Error('El expediente cambió. Vuelve al directorio para abrir su revisión vigente.');
-  const p=r.snapshot?.projects?.find((x:any)=>x.id===projectId),c=qaScope?r.snapshot?.company:r.snapshot?.companies?.find((x:any)=>x.id===p?.companyId);
+  let p:any,c:any;
+  if(qaScope){
+   const detail=await apiRequest(projectPath(qaScope.dossier,projectId,qaScope.generation)+'&view=commercial',{headers:auth(),cache:'no-store'});
+   if(!current())return;
+   const {company,...projectDetail}=detail;
+   const r=validateProject(projectDetail,qaScope.dossier,projectId,qaScope.generation);
+   if(r.revision!==qaScope.revision)throw Error('El expediente cambió. Vuelve al directorio para abrir su revisión vigente.');
+   if(!company||company.id!==qaScope.dossier||typeof company.name!=='string'||typeof company.archived!=='boolean')throw Error('Contexto comercial inválido.');
+   p=r.project;c=company;
+  }else{
+   const r=await apiRequest('/api/studio/v1/engineering/manifest',{headers:auth()});if(!current())return;
+   p=r.snapshot?.projects?.find((x:any)=>x.id===projectId);c=r.snapshot?.companies?.find((x:any)=>x.id===p?.companyId);
+  }
   if(!p||!c||c.id!==p.companyId||c.archived)throw Error('Guarda el proyecto en ingeniería y comprueba que su expediente está activo.');
   projectMaterials=projectMaterialChoices(p);projectHasAutomatic=p.sites?.some((site:any)=>site.autoMaterials!==false)||false;
   projectName=p.name;directName=(c.name||'').slice(0,120);directPhone=c.phone||'';directLocation=[c.address,c.municipality,c.province].filter(Boolean).join(', ').slice(0,500);directType=({'Residencial':'persona','Empresa estatal':'estatal','Empresa privada':'empresa_privada','MIPYME':'mipyme'} as Record<string,string>)[c.type]||'';verified=true;
