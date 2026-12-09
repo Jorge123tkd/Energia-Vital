@@ -72,6 +72,17 @@
       "electron": "PASS",
       "distribution": "HTTP 403 al guardar borrador de Release; no disponible confirmado"
     },
-    "pendingWorkerValidation": "3ac469135ff06b74bb3409e806dc19e0fcee6638"
+    "pendingWorkerValidation": "3ac469135ff06b74bb3409e806dc19e0fcee6638",
+    "latestDevelopment": {
+      "date": "2026-12-08",
+      "webVerifiedCommit": "1ac25cb8e3e065ce23a59b927b469d9d2cd22879",
+      "webChromiumRun": 48229608457,
+      "webQaRun": 48229608572,
+      "scope": "Pruebas Chromium con servicios simulados: navegación, galería, PDF privado simulado, ZIP, contrato selectivo, alta comercial condicionada y conflicto. No corresponde a aprobación visual individual ni a certificación remota.",
+      "newerWork": "Protección por proyecto, revisión y solicitud vinculada para edición y aprobación comercial interna V2, flags desactivados. Pruebas nuevas pendientes de confirmación.",
+      "worker": "Run 48229345978 failure; registros de diagnóstico no disponibles en ejecuciones anteriores; diagnóstico local preparado, no ejecutado.",
+      "recovery": "No se ha acreditado copia externa ni restauración real. Conservar el gate y las versiones productivas; ensayar en QA aislada antes de cambiar flags.",
+      "decision": "NO-GO"
+    }
   }
 }
