@@ -72,7 +72,7 @@
  let reportOutput=$state.raw<OutputRequest|null>(null),finishOutput:((result:OutputResult)=>void)|null=null;
  function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;qaPreviewOnly=false;qaPrivatePdf=false;resolve?.(result)}
  let attachmentCache=createCache();
- let scopedProjectSource:any=null,scopedProjectRevision='',scopedEditPending:{signature:string;payload:any;assets:Map<string,string>;uploaded:Set<string>;mappings:{site:string;key:string;index:number;hash:string}[]}|null=null,scopedEditBusy=false,scopedOutputBusy=false;
+ let scopedProjectSource:any=null,scopedProjectRevision='',scopedEditPending:{signature:string;payload:any;assets:Map<string,string>;uploaded:Set<string>;mappings:{site:string;key:string;index:number;hash:string;field?:'thumbnail'}[]}|null=null,scopedEditBusy=false,scopedOutputBusy=false;
  let projectCatalogRevision='',projectCatalogPending='',projectCatalogBusy=false,projectCatalogBlocked=false;
  let scopedAlternativePending:{name:string;expected:string;id:string;payload:any}|null=null;
  let qaPreviewOnly=$state(false),qaPrivatePdf=$state(false);
