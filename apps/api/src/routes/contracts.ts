@@ -44,6 +44,11 @@ contractRoutes.post('/project/:id/direct',async c=>{
  if(!proof.ok)return c.json({error:proof.error},proof.status);
  const lookup=()=>db.prepare("SELECT l.project_id,l.request_id,r.status FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=?").bind(project).first<{project_id:string;request_id:string;status:string}>();
  const previous=await lookup();
+ if(proof.mode==='v2'){
+  if(previous&&['cancelled','completed'].includes(previous.status))return c.json({error:'Solicitud comercial cerrada'},409);
+  const reserved=await verifyStudioCommercialProject(c.env,c.req.raw,project,actor,true,true);
+  if(!reserved.ok)return c.json({error:reserved.error},reserved.status);
+ }
  if(previous)return c.json({link:previous,replayed:true});
  const requestId=crypto.randomUUID(),now=new Date().toISOString();
  const details='[Contacto directo desde EV Pro Studio - sin cuenta]\nNombre: '+b.name.trim()+'\nTeléfono: '+(b.phone.trim()||'No informado')+'\nProyecto: '+project;
