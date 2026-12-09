@@ -10,6 +10,18 @@ db.execute("INSERT INTO warehouse_project_links(project_id,request_id,linked_by)
 db.execute("INSERT INTO commercial_quote_versions(id,request_id,version_no,title,items_json,subtotal_cents,total_cents,valid_until,created_by,created_at,updated_at) VALUES('q','r',1,'QA offer','[]',100,100,'2026-12-31','a','2026-11-27','2026-11-27')")
 db.execute("UPDATE commercial_quote_versions SET status='in_review' WHERE id='q'")
 db.execute("UPDATE commercial_quote_versions SET status='approved_internal',reviewed_by='a',reviewed_at='2026-11-27' WHERE id='q'")
+# Verify the real SELECT projections, not the browser fixture's assumed fields.
+import re
+route=(root.parent/'src'/'routes'/'contracts.ts').read_text()
+query=re.search(r'const baseQuote="([^"]+)"',route).group(1)
+db.row_factory=sqlite3.Row
+quote=db.execute(query,('q',)).fetchone()
+assert quote['status']=='approved_internal' and quote['request_id']=='r'
+link_query=re.search(r'"(SELECT l\.project_id,l\.request_id,[^"]+WHERE l\.project_id=\?)"',route).group(1)
+link=db.execute(link_query,('p',)).fetchone()
+assert link['project_id']=='p' and link['request_id']=='r'
+assert db.execute(link_query,('foreign',)).fetchone() is None
+db.row_factory=None
 def reject(fn):
  try: fn()
  except sqlite3.IntegrityError: return
