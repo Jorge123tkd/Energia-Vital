@@ -1,3 +1,4 @@
+import {verifyStudioCommercialDraft} from '../studio-commercial-proof';
 /**
  * Cotizaciones Bonaire — gestión interna, sin envío o emisión al cliente.
  * Borrador -> revisión -> aprobación interna/rechazo por administrador activo.
@@ -135,6 +136,7 @@ quoteRoutes.get('/requests/:requestId',async c=>{
 });
 
 quoteRoutes.post('/requests/:requestId/versions',async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{requestId:c.req.param('requestId')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
   const requestId=c.req.param('requestId');
   if(!validId(requestId))return c.json({error:'Solicitud inválida.'},400);
   const body=await c.req.json().catch(()=>null);
@@ -195,6 +197,7 @@ quoteRoutes.post('/requests/:requestId/versions',async c=>{
 
 const editableQuote=async(db:Env['DB'],id:string)=>db.prepare("SELECT q.request_id,q.version_no,q.status,q.updated_at FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id WHERE q.id=? AND r.status NOT IN ('cancelled','completed') AND NOT EXISTS(SELECT 1 FROM commercial_quote_versions v WHERE v.request_id=q.request_id AND v.version_no>q.version_no)").bind(id).first<{request_id:string;version_no:number;status:string;updated_at:string}>();
 quoteRoutes.patch('/:id/draft',async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const id=c.req.param('id');if(!validId(id))return c.json({error:'Cotización inválida.'},400);
  const raw=await c.req.json().catch(()=>null);
  if(!isObject(raw)||typeof raw.expected_updated_at!=='string'||raw.expected_updated_at.length>100)return c.json({error:'Actualiza el borrador antes de editar.'},400);
@@ -213,6 +216,7 @@ quoteRoutes.patch('/:id/draft',async c=>{
  return c.json({id,version_no:prior.version_no,status:'draft',message:'Cambios guardados en el mismo borrador.'});
 });
 quoteRoutes.post('/:id/delete-draft',requireAdminAuth,async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const id=c.req.param('id');if(!validId(id))return c.json({error:'Cotización inválida.'},400);
  const body=await c.req.json().catch(()=>null);
  if(!isObject(body)||typeof body.expected_updated_at!=='string')return c.json({error:'Confirma el borrador actual.'},400);
@@ -230,6 +234,7 @@ quoteRoutes.post('/:id/delete-draft',requireAdminAuth,async c=>{
  return c.json({deleted:true,message:'Borrador eliminado. Se conserva el historial comercial.'});
 });
 quoteRoutes.post('/:id/withdraw-review',requireAdminAuth,async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const id=c.req.param('id');if(!validId(id))return c.json({error:'Cotización inválida.'},400);
  const body=await c.req.json().catch(()=>null);
  const db=c.env.DB,prior=await editableQuote(db,id);
@@ -243,6 +248,7 @@ quoteRoutes.post('/:id/withdraw-review',requireAdminAuth,async c=>{
  return c.json({status:'draft',message:'Revisión retirada. Puedes editar el mismo presupuesto.'});
 });
 quoteRoutes.patch('/:id/submit',async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
   const id=c.req.param('id');
   if(!validId(id))return c.json({error:'Identificador inválido.'},400);
   const q=await c.env.DB.prepare(
@@ -274,6 +280,7 @@ quoteRoutes.patch('/:id/submit',async c=>{
 });
 
 quoteRoutes.patch('/:id/review',requireAdminAuth,async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
   const id=c.req.param('id');
   if(!validId(id))return c.json({error:'Identificador inválido.'},400);
   const body=await c.req.json().catch(()=>null);
@@ -316,6 +323,7 @@ quoteRoutes.patch('/:id/review',requireAdminAuth,async c=>{
 // Emitir es una acción explícita del administrador, distinta de aprobar internamente.
 // La notificación persistida es el registro de emisión visible para el titular.
 quoteRoutes.post('/:id/issue',requireAdminAuth,async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},false);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
   const id=c.req.param('id');
   if(!validId(id))return c.json({error:'Cotización inválida.'},400);
   const q=await c.env.DB.prepare(
@@ -345,6 +353,7 @@ quoteRoutes.post('/:id/issue',requireAdminAuth,async c=>{
 });
 
 quoteRoutes.post('/:id/customer-decision',requireAdminAuth,async c=>{
+ const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},false);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const id=c.req.param('id')||'';const r=await recordQuoteDecision(c.env,id,await c.req.json().catch(()=>null),c.var.user!.user_id,'staff_evidence');
  return c.json(r,r.status as 200|400|404|409|503);
 });
