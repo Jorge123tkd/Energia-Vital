@@ -87,6 +87,10 @@ try{
    await page.setViewportSize({width,height});
    for(const [kind,keys] of [['main',routes.main],['sub',routes.sub]])for(const key of keys){
     await frame.evaluate(({kind,key,project})=>kind==='main'?nav(key):openProject(project,key),{kind,key,project:routes.project});
+    if(kind==='sub'&&key==='materials'&&width===390){
+     const layout=await frame.evaluate(()=>{const r=document.querySelector('.ev-inventory-scroll'),table=r?.querySelector('table'),name=table?.querySelector('td:first-child');if(!r||!table||!name)return null;const original=r.scrollLeft;r.scrollLeft=r.scrollWidth;const reached=r.scrollLeft;r.scrollLeft=original;return {viewport:document.documentElement.clientWidth,region:r.clientWidth,table:table.getBoundingClientRect().width,name:name.getBoundingClientRect().width,overflow:r.scrollWidth-r.clientWidth,reached}});
+     assert.ok(layout,'mobile suggestions table is present');assert.ok(layout.region<=layout.viewport+1,'scroll must remain inside the mobile viewport');assert.ok(layout.table>=829&&layout.name>=194,'readable material columns must not collapse');assert.ok(layout.overflow>0&&layout.reached>=layout.overflow-2,'last inventory action column must be reachable horizontally');
+    }
     await captureView(width+'x'+height+'-'+kind+'-'+key,width);
    }
    await frame.evaluate(()=>showCompany(state.companies[0].id));
