@@ -61,7 +61,9 @@ contractRoutes.post('/project/:id/direct',async c=>{
 // Read-only eligibility probe; actual writes recheck the binding independently.
 contractRoutes.get('/project/:id/capabilities',async c=>{
  const project=c.req.param('id'),proof=await verifyStudioCommercialProject(c.env,c.req.raw,project,c.var.user!.user_id,true);
- return proof.ok?c.json({project_id:project,mode:proof.mode,can_link:true,can_create_contact:true}):c.json({error:proof.error},proof.status);
+ if(!proof.ok)return c.json({error:proof.error},proof.status);
+ const link=await c.env.DB.prepare("SELECT l.request_id FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND r.status NOT IN ('cancelled','completed')").bind(project).first<{request_id:string}>();
+ return c.json({project_id:project,mode:proof.mode,can_link:true,can_create_contact:true,can_edit_drafts:!!link&&c.env.STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED==='true',request_id:link?.request_id||null});
 });
 contractRoutes.get('/project/:id',async c=>{
  const projectId=c.req.param('id');if(!id(projectId))return c.json({error:'Proyecto inválido'},400);
