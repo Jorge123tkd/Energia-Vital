@@ -36,7 +36,18 @@ def finance():
  db.execute("INSERT INTO business_project_contracts(project_id,quote_id,contract_reference,acceptance_evidence,accepted_on,recorded_by) VALUES('p','q','CTR-Q','Signed evidence reviewed','2026-11-27','a')")
 reject(draft);reject(sign);reject(finance)
 db.execute("INSERT INTO commercial_quote_decisions VALUES('q','accept','','staff_evidence',NULL,'a','Written proposal acceptance','2026-11-27','2026-11-27')")
-reject(lambda:draft('o'));draft();reject(draft);reject(finance);draft(revision=2);reject(sign);reject(lambda:approve(revision=1));reject(lambda:approve(actor='o'));approve();reject(lambda:draft(revision=3));reject(lambda:sign('o'));reject(lambda:sign(day='2026-11-26'));sign();reject(sign);finance()
+reject(lambda:draft('o'));draft();reject(draft);reject(finance);draft(revision=2);reject(sign);reject(lambda:approve(revision=1));reject(lambda:approve(actor='o'));approve();reject(lambda:draft(revision=3));reject(lambda:sign('o'));reject(lambda:sign(day='2026-11-26'))
+# The current editable draft schema is required for the delivery preflight.
+for n in range(33,36): db.executescript(next(root.glob(f'{n:03}_*.sql')).read_text())
+delivery_query=re.search(r'"(SELECT q\.request_id,d\.reference,d\.revision,d\.created_at,d\.updated_at FROM commercial_quote_versions q[^"]+)"',route).group(1)
+db.row_factory=sqlite3.Row
+ready=db.execute(delivery_query,('q',)).fetchone()
+assert ready['request_id']=='r' and ready['revision']==2 and ready['reference']=='CTR-Q'
+assert db.execute(delivery_query,('foreign',)).fetchone() is None
+db.row_factory=None
+sign();reject(sign);finance()
+assert db.execute(delivery_query,('q',)).fetchone() is None
+print('PASS delivery preflight: exact approved contract revision, unknown quote, signed contract denied')
 reject(lambda:db.execute("UPDATE service_contract_signatures SET sha256='x'"))
 reject(lambda:db.execute("DELETE FROM service_contract_drafts"))
 assert db.execute('SELECT count(*) FROM business_project_contracts').fetchone()==(1,)
