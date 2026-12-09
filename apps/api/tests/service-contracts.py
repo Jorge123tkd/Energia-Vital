@@ -17,7 +17,7 @@ query=re.search(r'const baseQuote="([^"]+)"',route).group(1)
 db.row_factory=sqlite3.Row
 quote=db.execute(query,('q',)).fetchone()
 assert quote['status']=='approved_internal' and quote['request_id']=='r'
-link_query=re.search(r'"(SELECT l\.project_id,l\.request_id,[^"]+WHERE l\.project_id=\?)"',route).group(1)
+link_query=re.search(r'"(SELECT l\.project_id,l\.request_id,r\.title,r\.status,ri\.customer_type,[^"]+WHERE l\.project_id=\?)"',route).group(1)
 link=db.execute(link_query,('p',)).fetchone()
 assert link['project_id']=='p' and link['request_id']=='r'
 assert db.execute(link_query,('foreign',)).fetchone() is None
