@@ -38,6 +38,17 @@ test('V2 new attachment preparation hashes bytes before admitting new references
  await assert.rejects(()=>prepareScopedAssetEdits(project,[{site:'s1',key:'files',value:[{name:'HTML',data:'data:text/html;base64,AA=='}]}]));
  await assert.rejects(()=>prepareScopedAssetEdits(project,[{site:'s1',key:'files',value:[{name:'Invalido',data:'data:text/plain;base64,!'}]}]));
 });
+test('V2 private thumbnail is a separately hashed image asset and cannot borrow a reference',async()=>{
+ const old='a'.repeat(64),raw='data:image/jpeg;base64,/9j/2Q==';
+ const original={id:'p1',sites:[{id:'s1',images:[{name:'Original',assetId:'image1',data:{__evAsset:old}},{name:'Otra',assetId:'image2',data:{__evAsset:'b'.repeat(64)}}]}]};
+ const changes=[{site:'s1',key:'images',value:[{...original.sites[0].images[0],thumbnail:raw},original.sites[0].images[1]]}];
+ const out=await prepareScopedAssetEdits(original,changes),h=out.mappings[0].hash;
+ assert.equal(out.mappings[0].field,'thumbnail');assert.equal(out.assets.get(h),raw);assert.notEqual(h,old);assert.deepEqual(out.project.sites[0].images[0].data,{__evAsset:old});assert.deepEqual(out.project.sites[0].images[0].thumbnail,{__evAsset:h});
+ assert.doesNotThrow(()=>applyScopedEdits(out.project,[{site:'s1',key:'images',value:out.project.sites[0].images}]));
+ await assert.rejects(()=>prepareScopedAssetEdits(original,[{site:'s1',key:'images',value:[{...original.sites[0].images[0],thumbnail:{__evAsset:h}}]}]));
+ assert.throws(()=>applyScopedEdits(out.project,[{site:'s1',key:'images',value:[{...out.project.sites[0].images[1],thumbnail:{__evAsset:h}}]}]));
+ await assert.rejects(()=>prepareScopedAssetEdits(original,[{site:'s1',key:'images',value:[{...original.sites[0].images[0],thumbnail:'data:image/svg+xml;base64,AA=='}]}]));
+});
 test('V2 alternative and history isolate metadata and private ZIP contains fixed entries',()=>{
  let n=0;const source={company:{id:'c1',name:'Empresa'},projects:[{id:'p1',companyId:'c1',name:'Original',sites:[{id:'s1',work:12,files:[{name:'privado'}],budget:[{cost:100}],docs:{x:'privado'}}],commercialOffers:[{id:'issued'}]}]};
  const result=prepareScopedAlternative(source,'c1','p1','Alternativa','r0',()=> 'new-'+(++n));
