@@ -124,7 +124,7 @@
     <form class="p-5 space-y-4" onsubmit={startDirect}>
      <div class="grid sm:grid-cols-2 gap-4">
       <label class="block text-sm font-semibold sm:col-span-2">Nombre del cliente o entidad<input class="mt-1 block w-full border border-slate-300 rounded-xl p-3 focus:border-teal-600 focus:outline-teal-600" bind:value={directName} required minlength="3" maxlength="120"/></label>
-      <label class="block text-sm font-semibold">Tipo de cliente<select class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directType} required><option value="">Seleccionar</option><option value="persona">Residencial</option><option value="estatal">Empresa estatal</option><option value="empresa_privada">Empresa privada</option><option value="mipyme">MIPYME</option></select></label>
+      <label class="block text-sm font-semibold">Tipo de cliente<select aria-label="Tipo de cliente" class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directType} required><option value="">Seleccionar</option><option value="persona">Residencial</option><option value="estatal">Empresa estatal</option><option value="empresa_privada">Empresa privada</option><option value="mipyme">MIPYME</option></select></label>
       <label class="block text-sm font-semibold">Teléfono <span class="font-normal text-slate-500">(opcional)</span><input class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directPhone} maxlength="22"/></label>
       <label class="block text-sm font-semibold sm:col-span-2">Lugar de instalación / dirección<textarea rows="2" class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directLocation} maxlength="500"></textarea></label>
      </div>
