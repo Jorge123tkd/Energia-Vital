@@ -211,9 +211,15 @@ export async function linkStudioProject(c:Context<{Bindings:Env;Variables:{user?
  if(residentialOnly&&!await db.prepare("SELECT request_id FROM request_intake WHERE request_id=? AND customer_type='persona'").bind(b.requestId).first())return c.json({error:'La solicitud no es residencial'},409);
  const lookup=()=>db.prepare('SELECT project_id,request_id,linked_by FROM warehouse_project_links WHERE project_id=? AND '+actorGuard).bind(project,actor).first();
  const previous=await lookup();
- if(previous)return previous.request_id===b.requestId?c.json({link:previous,replayed:true}):c.json({error:'Proyecto ya vinculado a otra solicitud'},409);
+ if(previous&&previous.request_id!==b.requestId)return c.json({error:'Proyecto ya vinculado a otra solicitud'},409);
+ if(proof.mode==='v2'){
+  if(!await db.prepare("SELECT id FROM requests WHERE id=? AND status NOT IN ('cancelled','completed') AND "+actorGuard).bind(b.requestId,actor).first())return c.json({error:'Solicitud comercial no disponible'},409);
+  const reserved=await verifyStudioCommercialProject(c.env,c.req.raw,project,actor,true,true);
+  if(!reserved.ok)return c.json({error:reserved.error},reserved.status);
+ }
+ if(previous)return c.json({link:previous,replayed:true});
  try{
-  const result=await db.prepare("INSERT INTO warehouse_project_links(project_id,request_id,linked_by) SELECT ?,r.id,? FROM requests r WHERE r.id=? AND r.status<>'cancelled' AND "+actorGuard+(residentialOnly?" AND r.status<>'completed' AND EXISTS(SELECT 1 FROM request_intake ri WHERE ri.request_id=r.id AND ri.customer_type='persona')":"")+" ON CONFLICT(project_id) DO NOTHING").bind(project,actor,b.requestId,actor).run();
+  const result=await db.prepare("INSERT INTO warehouse_project_links(project_id,request_id,linked_by) SELECT ?,r.id,? FROM requests r WHERE r.id=? AND r.status<>'cancelled' AND "+actorGuard+(residentialOnly?" AND r.status<>'completed' AND EXISTS(SELECT 1 FROM request_intake ri WHERE ri.request_id=r.id AND ri.customer_type='persona')":proof.mode==='v2'?" AND r.status<>'completed'":"")+" ON CONFLICT(project_id) DO NOTHING").bind(project,actor,b.requestId,actor).run();
   const row=await lookup();
   return row?.request_id===b.requestId?c.json({link:row,replayed:result.meta.changes!==1},result.meta.changes===1?201:200):c.json({error:'Solicitud no disponible o vínculo incompatible'},409);
  }catch(e){if(knownConstraint(e))return c.json({error:'La solicitud ya pertenece a otro proyecto'},409);throw e}
