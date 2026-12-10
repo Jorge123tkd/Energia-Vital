@@ -297,3 +297,14 @@ input,select,textarea{scroll-margin-top:110px}button.open{border-color:var(--lin
 @media screen and (max-width:980px){
  .ev-inventory-hint{display:block;font-size:12px;color:var(--muted);margin:7px 0}
 }
+
+/* Web multidisciplinary workspace: preserve the canonical section routes. */
+.ev-discipline-group{margin:3px 0}
+.ev-discipline-toggle{display:flex!important;align-items:center;gap:8px;width:100%;text-align:left;white-space:normal;line-height:1.35}
+.ev-discipline-toggle b{flex:1;font-size:inherit}
+.ev-discipline-chevron{margin-left:auto;flex:none}
+.ev-discipline-children{padding:2px 0 4px 11px;border-left:1px solid rgba(167,206,202,.32);margin-left:12px}
+.ev-discipline-children[hidden]{display:none!important}
+.ev-discipline-link{font-size:.9em!important;white-space:normal;line-height:1.4}
+.ev-discipline-shortcuts{display:flex;flex-direction:column;align-items:stretch;gap:7px}
+.ev-discipline-shortcuts button{white-space:normal;text-align:left}
