@@ -153,3 +153,13 @@ El propietario establece que no realizará más tareas de Windows hasta que Bona
 - QA de commit anterior 0029f5c: 73 pruebas del bloque de disciplina pasaron, el Chromium de sincronización real pasó y el preflight Pages se compiló. La ejecución falló después por un texto obsoleto que aún exigía 35/35 en el gate PowerShell; ya se actualizó a 36/36. QA/validación del commit 3454715 en ejecución al documentar. No declarar certificación final hasta terminar ambas.
 - Worker EV-Pro-Estudio commit 0319d27: se actualizó la proyección comercial para marcar despieces civiles desactualizados y se reforzaron pruebas. La ejecución base de GitHub Actions volvió a fallar sin pasos ni logs recuperables (BlobNotFound); se solicitó reintento. No hay evidencia de fallo de código ni de PASS hasta obtener un job ejecutado con logs.
 - Gate general de producción sigue BLOQUEADO: no tocar D1 remota, Worker, Pages, R2 ni Windows hasta terminar la certificación completa y revisión humana.
+
+
+## Certificación posterior — 10-12-2026
+- QA code-check 48483634567 (commit 8f26a69): PASS. Incluye gates de migración 029-036, restauración cifrada SQLite 24/28/35, análisis PowerShell 036, release Pages/Worker/full production 36/36, tabla y cuatro triggers, Python migration 036, almacén/compras/finanzas, service-contracts.py con la proyección baseQuote revisada, API/Svelte typecheck, build, Chromium aislado, Pages Functions y manifiesto prepublicación. No se ejecutó Cloudflare remoto.
+- Validate-feature 48483277008 (commit 41a9feb): PASS. Typecheck API y Svelte, build y pruebas de rama sin despliegue.
+- Chromium Studio 48482759738 (commit c8691a9): PASS. Auditoría real del navegador para los cambios web; eliminación múltiple había pasado en la ejecución previa 48476547393.
+- Se corrigió el fixture service-contracts.py: conservaba sqlite3.Row para la consulta del vínculo, aplica ahora migraciones 033-036 antes de probar baseQuote y comprueba que el vínculo de revisión legado sea NULL. La ejecución posterior de QA pasó.
+- El Worker EV-Pro-Estudio permanece sin certificación de ejecución: el reintento de GitHub Actions quedó en cola sin runner asignado (runner_id null) al consultar; intentos previos fallaron con runner_id 0 y sin steps/logs (BlobNotFound). No atribuirlo a código ni declararlo PASS. El test actualizado espera perfil civil vigente, soporte civil obsoleto, disciplina civil y ausencia de costo privado y del objeto de despiece.
+- Manifiesto source-version.json actualizado con los commits y el estado real de esta integración.
+- Estado final: código web/API validado; gate de migración 036 preparado y probado en memoria; Worker CI pendiente de runner; migración remota, despliegue Worker/Pages/R2 y build Windows NO ejecutados.
