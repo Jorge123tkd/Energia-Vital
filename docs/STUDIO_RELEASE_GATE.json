@@ -21,7 +21,7 @@
       "id": "scoped-editor",
       "description": "Edición y guardado por expediente con revisiones y conflictos independientes",
       "approved": false,
-      "blocker": "Worker and web tests passed in local isolated/simulated environments; cross-service QA and Windows parity still required."
+      "blocker": "Web and isolated Worker/Windows tests PASS, including real Electron. Remote cross-service QA and exact packaged installer still unverified."
     },
     {
       "id": "scale",
@@ -33,7 +33,7 @@
       "id": "visual",
       "description": "Aprobación visual individual web y Windows",
       "approved": false,
-      "blocker": "Falta revisión visual individual de la integración V2 completa en ambas plataformas."
+      "blocker": "22 Windows screens and 823 controls inspected automatically; native PDF rendered. Individual visual inspection in Windows and complete integrated QA web still pending."
     },
     {
       "id": "recovery",
@@ -85,7 +85,7 @@
       "recovery": "PASS local SQLite/file restoration and isolated V2 migration/reconstruction/rollback. External real D1/R2 backup and isolated remote restoration still pending.",
       "decision": "NO-GO",
       "workerLocalVerifiedCommit": "2eca59bb88370ed383fcd759486604d5c10e4117",
-      "windows": "Installer source omissions corrected at 2106dbe, f62a770, 75d42d9; build and verification pending."
+      "windows": "Operator local PASS on 77dfed1adcc1e6954e6949286972d929e3776e35: 187/187 unit tests, 8 shared renderer assets identical, real Electron 45.4.1 on Windows, 22 engineering screens/823 inspected controls with zero unresolved actions, native PDF, encrypted recovery, scoped storage and preferences. Deprecation warnings safeStorage synchronous API and console-message. Installer build and ASAR/NSIS upgrade smoke still pending; CI 48452007460 failed with logs inaccessible."
     }
   }
 }
