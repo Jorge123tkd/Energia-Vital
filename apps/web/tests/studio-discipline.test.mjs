@@ -59,7 +59,7 @@ test('V2 civil takeoff fields reject invalid counts, dimensions and unknown fiel
 });
 
 test('discipline cost groups keep currencies, missing prices and duplicate keys separate',()=>{
- const start=source.indexOf('function disciplineCostGroups('),end=source.indexOf('function disciplineCostSummary(',start);
+ const start=source.indexOf('function directCostAmount('),end=source.indexOf('function disciplineCostSummary(',start);
  const disciplines={electrical:'Eléctrica',civil:'Civil',development:'Desarrollo',shared:'Compartido',unclassified:'Sin clasificar'};
  const group=vm.runInNewContext(source.slice(start,end)+'\ndisciplineCostGroups',{DISCIPLINES:disciplines,disciplineValue:v=>Object.hasOwn(disciplines,v)?v:'unclassified'});
  const result=group([{key:'a',discipline:'civil',qty:4,cost:25,currency:'USD'},{key:'b',discipline:'civil',qty:2,cost:10,currency:'EUR'},{key:'c',discipline:'shared',qty:1,cost:5,currency:'USD'},{key:'d',discipline:'electrical',qty:1,cost:'',currency:'USD'},{key:'e',discipline:'civil',qty:1,cost:7,currency:'USD'},{key:'e',discipline:'electrical',qty:1,cost:7,currency:'USD'}]);
