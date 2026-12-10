@@ -2,13 +2,13 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "a0afd63cdb6ae85ff63197d3ed707b27da04b351",
+    "app.js": "72da1133aaeaf118dd7bc416394539dbb47c1e65",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "871aab73c1105359b673b6a8989e6d16d767ef91",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
-    "index.html": "0da1da874b00dfa3b662116b523b69161e6bd63b",
+    "index.html": "c96713d2cdd53a2d83bb115493584bbd08e88dff",
     "business-menu.js": "a0901ab8410b7e9554594164a95b065334e7cc9e"
   },
   "release": "3.9.0-beta.16",
@@ -34,10 +34,10 @@
       "scope": "Readable suggestions table; independent renderer sources; desktop resources synced; not an installer certification."
     },
     "multidisciplinary": {
-      "app": "e9811029ba231054c81f6ceec6226cdc188c0e76",
+      "app": "f5f82af663f12f24c317dbe0e0d211baf5406124",
       "css": "ac9f0c7acaca56ef221d322938319afe6d0d2314",
-      "cache": "ba2b9a7b283261608d070b1c1159fd5998a6d2aa",
-      "scope": "Web only. Grouped canonical routes, civil/development records, material and asset classification. Windows deferred. Accessible review controls; filters for gallery, complementary documents and material library. Comparison by zone retains all linked images."
+      "cache": "b7ae4ca01b8864f57dab3da5898b8ce13f076903",
+      "scope": "Web only. Grouped canonical routes, civil/development records, material and asset classification. Windows deferred. Accessible review controls; filters for gallery, complementary documents and material library. Comparison by zone retains all linked images. Preliminary civil takeoff and documentary coordination; explicit inventory confirmation only."
     }
   }
 }
