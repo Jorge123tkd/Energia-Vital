@@ -82,4 +82,14 @@ test('quote material selection shows discipline and preliminary state without co
  assert.match(choices[0].source,/Ingeniería civil/);assert.match(choices[0].source,/Cantidad preliminar/);
  assert.doesNotMatch(JSON.stringify(choices),/800|SECRET-NOTE/);
  assert.deepEqual(selectedQuoteMaterials(choices,[choices[0].id],60),[{description:'Perfil QA · (m)',quantity:2}]);
+ const civilSite={id:'civil',name:'Sede civil',civilTakeoff:{profileCount:4,profileLength:6,reserve:10,source:'Plano QA'},materials:[{id:'p',name:'Perfiles estructurales',civilTakeoffKey:'profiles',discipline:'civil',dataStatus:'Calculado preliminar',qty:26.4,unit:'m'}]};
+ const current=projectMaterialChoices({sites:[civilSite]});assert.equal(current[0].quantity,26.4);assert.match(current[0].source,/Cantidad preliminar/);
+ civilSite.civilTakeoff.profileLength=5;
+ const stale=projectMaterialChoices({sites:[civilSite]});assert.equal(stale[0].quantity,null);assert.match(stale[0].source,/Desactualizado/);assert.match(stale[0].quantityNote,/recalcular/);
+ assert.throws(()=>selectedQuoteMaterials(stale,[stale[0].id],60),/cantidad válida/);
+ civilSite.civilTakeoff.profileLength=6;civilSite.materials.push({...civilSite.materials[0],id:'duplicate'});
+ assert.equal(projectMaterialChoices({sites:[civilSite]})[0].quantity,null);
+ civilSite.materials.pop();civilSite.disciplineScope={civil:false};
+ assert.equal(projectMaterialChoices({sites:[civilSite]})[0].quantity,null);
+
 });
