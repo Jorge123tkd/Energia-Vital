@@ -210,6 +210,11 @@ contractRoutes.post('/:id/signed',async c=>{
  if(scopeGuard.mode==='v2'){const fresh=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId},false);if(!fresh.ok)return c.json({error:fresh.error},fresh.status);}
  const key='private-documents/contract-'+crypto.randomUUID(),actor=c.var.user!.user_id;
  await c.env.BUCKET.put(key,bytes,{httpMetadata:{contentType:'application/octet-stream'}});
+ // The upload may take long enough for access or the technical revision to change.
+ // Until the signature row is inserted, this unique object is not published.
+ const finalGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,actor,{quoteId},false);
+ const finalBinding=finalGuard.ok?await verifyStudioQuoteRevisionBinding(c.env,quoteId,finalGuard):finalGuard;
+ if(finalBinding){await c.env.BUCKET.delete(key).catch(()=>{});return c.json({error:finalBinding.error},finalBinding.status);}
  try{await c.env.DB.prepare('INSERT INTO service_contract_signatures(quote_id,signed_on,evidence_note,r2_key,filename,sha256,size_bytes,reviewed_by,recorded_at,recorded_cuba_date) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(quoteId,b.signed_on,b.evidence.trim(),key,format.filename,hash,bytes.length,actor,new Date().toISOString(),cubaToday()).run()}catch(e){await c.env.BUCKET.delete(key).catch(()=>{});if(conflict(e))return c.json({error:'Contrato cerrado, fecha incompatible o firma ya registrada.'},409);throw e}
  return c.json(await read(c.env,quoteId),201);
 });
