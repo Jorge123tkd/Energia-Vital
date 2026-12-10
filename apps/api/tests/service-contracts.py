@@ -13,10 +13,6 @@ db.execute("UPDATE commercial_quote_versions SET status='approved_internal',revi
 # Verify the real SELECT projections, not the browser fixture's assumed fields.
 import re
 route=(root.parent/'src'/'routes'/'contracts.ts').read_text()
-query=re.search(r'const baseQuote="([^"]+)"',route).group(1)
-db.row_factory=sqlite3.Row
-quote=db.execute(query,('q',)).fetchone()
-assert quote['status']=='approved_internal' and quote['request_id']=='r'
 link_query=re.search(r'"(SELECT l\.project_id,l\.request_id,r\.title,r\.status,ri\.customer_type,[^"]+WHERE l\.project_id=\?)"',route).group(1)
 link=db.execute(link_query,('p',)).fetchone()
 assert link['project_id']=='p' and link['request_id']=='r'
@@ -38,7 +34,13 @@ reject(draft);reject(sign);reject(finance)
 db.execute("INSERT INTO commercial_quote_decisions VALUES('q','accept','','staff_evidence',NULL,'a','Written proposal acceptance','2026-11-27','2026-11-27')")
 reject(lambda:draft('o'));draft();reject(draft);reject(finance);draft(revision=2);reject(sign);reject(lambda:approve(revision=1));reject(lambda:approve(actor='o'));approve();reject(lambda:draft(revision=3));reject(lambda:sign('o'));reject(lambda:sign(day='2026-11-26'))
 # The current editable draft schema is required for the delivery preflight.
-for n in range(33,36): db.executescript(next(root.glob(f'{n:03}_*.sql')).read_text())
+for n in range(33,37): db.executescript(next(root.glob(f'{n:03}_*.sql')).read_text())
+# The base quote projection now carries its verified Studio revision when one exists.
+query=re.search(r'const baseQuote="([^"]+)"',route).group(1)
+db.row_factory=sqlite3.Row
+quote=db.execute(query,('q',)).fetchone()
+assert quote['status']=='approved_internal' and quote['request_id']=='r'
+assert quote['studio_revision'] is None and quote['studio_project_id'] is None
 delivery_query=re.search(r'"(SELECT q\.request_id,d\.reference,d\.revision,d\.created_at,d\.updated_at FROM commercial_quote_versions q[^"]+)"',route).group(1)
 db.row_factory=sqlite3.Row
 ready=db.execute(delivery_query,('q',)).fetchone()
