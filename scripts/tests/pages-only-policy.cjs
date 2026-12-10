@@ -13,7 +13,7 @@ assert.match(pages,/param\(\[switch\]\$Publicar,\[string\]\$Confirmacion='',\[sw
 assert.match(pages,/\$total -ne 36 -or \$last -ne 36/);
 assert.match(pages,/\$requiredConfirmation=if\(\$HabilitarStudio\)\{'PUBLICAR_PAGES_STUDIO_PRIVADO'\}elseif\(\$RestaurarStudioActual\)\{'RESTAURAR_STUDIO_ACTUAL_PAGES'\}else\{'PUBLICAR_SOLO_PAGES_BONAIRE'\}/);
 assert.match(pages,/if\(\$Confirmacion -cne \$requiredConfirmation\)/);
-assert.match(pages,/if\(\$total -ne 36 -or \$last -ne 36 -or \[int\]\$r\.editable_column -ne 1 -or \[int\]\$r\.migration36 -ne 1 -or \[int\]\$r\.revision_bindings -ne 1\)/);
+assert.match(pages,/if\(\$total -ne 36 -or \$last -ne 36 -or \[int\]\$r\.editable_column -ne 1 -or \[int\]\$r\.migration36 -ne 1 -or \[int\]\$r\.revision_bindings -ne 1 -or \[int\]\$r\.revision_binding_triggers -ne 4\)/);
 assert.match(pages,/\$env:VITE_STUDIO_UI_ENABLED=if\(\$studioVisible\)\{'true'\}else\{'false'\}/);
 assert.match(pages,/\$studioVisible=\$HabilitarStudio -or \$RestaurarStudioActual/);
 assert.match(pages,/if\(\$RestaurarStudioActual -and \$HabilitarStudio\)\{throw/);
