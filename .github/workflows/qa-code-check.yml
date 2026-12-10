@@ -27,7 +27,7 @@ jobs:
       - name: Probar conversaciones con empresas y proveedores en Telegram y web
         run: node apps/api/tests/business-assistant-phase-a.cjs
       - name: Probar certificacion web independiente y conciliacion V2
-        run: node --test scripts/tests/studio-release-web.test.mjs scripts/tests/studio-reconcile-links.test.mjs
+        run: node --test scripts/tests/studio-release-web.test.mjs scripts/tests/studio-reconcile-links.test.mjs apps/web/tests/studio-discipline.test.mjs
       - name: Probar gates de migracion y respaldo 029-034
         run: node scripts/tests/migrations-029-034-release.cjs
       - name: Probar generacion de acta PDF y recuperacion de acta firmada
