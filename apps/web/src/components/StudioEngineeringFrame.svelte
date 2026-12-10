@@ -6,7 +6,7 @@
  import {transport} from '../lib/engineering-assets.js';
  import {createCache,unpack,pack} from '../lib/engineering-assets.js';
  import {STUDIO_RELEASE} from '../lib/studio-release';
- import {dossierPath,validateDossier,projectPath,validateProject,attachmentRefs,loadAttachment,prepareScopedAssetEdits,scopedSiteKeys,prepareProjectWrite,confirmedWrite,prepareScopedAlternative,mutationPath,historyPath,validateScopedHistory,privateProjectZip} from '../lib/studio-v2-editor.js';
+ import {dossierPath,validateDossier,projectPath,validateProject,attachmentRefs,loadAttachment,prepareScopedAssetEdits,scopedSiteKeys,prepareProjectWrite,confirmedWrite,prepareScopedAlternative,mutationPath,historyPath,validateScopedHistory,privateProjectZip,privateDisciplineReport} from '../lib/studio-v2-editor.js';
  import StudioReportOutput from './StudioReportOutput.svelte';
  import StudioQuickDirectory from './StudioQuickDirectory.svelte';
  import {engineeringHash,parseStudioRoute,studioHash,type StudioRoute} from '../lib/studio-route.js';
@@ -70,13 +70,14 @@
   applyRoute(next);
  }
  let reportOutput=$state.raw<OutputRequest|null>(null),finishOutput:((result:OutputResult)=>void)|null=null;
- function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;qaPreviewOnly=false;qaPrivatePdf=false;resolve?.(result)}
+ function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;qaPreviewOnly=false;qaPrivatePdf=false;verifyOutput=undefined;resolve?.(result)}
  let attachmentCache=createCache();
  let scopedProjectRevision=$state('');
  let scopedProjectSource:any=null,scopedEditPending:{signature:string;payload:any;assets:Map<string,string>;uploaded:Set<string>;mappings:{site:string;key:string;index:number;hash:string;field?:'thumbnail'}[]}|null=null,scopedEditBusy=false,scopedOutputBusy=false;
  let projectCatalogRevision='',projectCatalogPending='',projectCatalogBusy=false,projectCatalogBlocked=false;
  let scopedAlternativePending:{name:string;expected:string;id:string;payload:any}|null=null;
  let qaPreviewOnly=$state(false),qaPrivatePdf=$state(false);
+ let verifyOutput:(()=>Promise<void>)|undefined=$state(undefined);
  let closeAction:'exit'|'logout'='exit',closeTimer:ReturnType<typeof setTimeout>|undefined;
  function finishClose(){const action=closeAction;close();if(action==='logout')void onLogout();else onExit()}
  const names:Record<string,string>={residential:'Gestión comercial residencial',contracts:'Contratos con clientes',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
@@ -341,6 +342,21 @@
     if(data.action==='project-edits'){reply({ok:true,result:await scopedEdits(current,data.payload,()=>reply({progress:true}))});return}
     if(data.action==='project-backup'){reply({ok:true,result:await scopedBackup(current,()=>reply({progress:true}),data.payload?.format==='zip'?'zip':'json')});return}
     if(data.action==='project-preview'){
+     if(data.payload?.discipline!==undefined){
+      projectCapability(current,'outputs');
+      const {discipline,revision,format}=data.payload;
+      if(Object.keys(data.payload).sort().join(',')!=='discipline,format,revision'||!['pdf','zip'].includes(format)||revision!==scopedProjectRevision||projectCatalogBusy||projectCatalogPending||scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy||reportOutput)throw Error('Informe privado no disponible con operaciones pendientes.');
+      const {dossier,project,generation}=inspection!;
+      scopedOutputBusy=true;
+      try{
+       const verify=async()=>{projectCapability(current,'outputs');const latest=validateProject(await apiRequest(projectPath(dossier,project!,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,project!,generation);projectCapability(current,'outputs');if(latest.revision!==revision||scopedProjectRevision!==revision)throw Error('La revisión cambió. Vuelve a abrir el proyecto antes de descargar.');return latest.project};
+       const confirmed=await verify(),report=privateDisciplineReport(confirmed,revision,discipline),name='QA-PRIVADO-disciplina-'+project+'-'+discipline;
+       const job=format==='zip'?outputRequest('save-file',{name:name+'.zip',bytes:report.bytes,mime:'application/zip'}):outputRequest('preview',{html:report.html,options:{name,intent:'pdf',approved:false}});
+       if(job.kind==='preview')job.document=job.document.replace('<body>','<body><div style="position:fixed;bottom:0;left:0;right:0;text-align:center;font:bold 10pt Arial;color:#8a2000;background:white;border-top:1px solid #8a2000">QA · COPIA TÉCNICA PRIVADA · NO AUTORIZADA PARA ENTREGA</div>');
+       verifyOutput=async()=>{await verify()};qaPreviewOnly=false;qaPrivatePdf=format==='pdf';
+       const result=await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});reply({ok:true,result});return;
+      }finally{if(current===epoch)scopedOutputBusy=false}
+     }
      projectCapability(current,'outputs');
      if(scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy||reportOutput||data.payload?.revision!==scopedProjectRevision)throw Error('Vista previa no disponible con operaciones pendientes.');
      if(data.payload.format!==undefined&&!['preview','pdf'].includes(data.payload.format))throw Error('Formato QA inválido');
@@ -404,7 +420,7 @@
       <main class="ev-business-main" oninput={markBusinessInput} onchange={markBusinessInput}><div class="ev-business-title"><p>ENERGÍA VITAL · GESTIÓN EMPRESARIAL</p><h1 class="text-2xl sm:text-3xl font-bold">{names[section]}</h1></div>{#if inspection?.project&&section==='contracts'}<StudioContracts {token} projectId={commercialProject} qaScope={{dossier:inspection.dossier,generation:inspection.generation,revision:scopedProjectRevision}}/>{:else}{@render business(section,commercialProject)}{/if}</main>
     </section>
   {/if}
-  {#if reportOutput}<StudioReportOutput request={reportOutput} onFinish={closeOutput} pdfStatus={checkPdf} pdfRender={renderPdf} previewOnly={qaPreviewOnly} privatePdf={qaPrivatePdf}/>{/if}
+  {#if reportOutput}<StudioReportOutput request={reportOutput} onFinish={closeOutput} pdfStatus={checkPdf} pdfRender={renderPdf} previewOnly={qaPreviewOnly} privatePdf={qaPrivatePdf} beforeDownload={verifyOutput}/>{/if}
   {#if workspaceError}<div role="alert" class="ev-error bg-amber-50 text-amber-900 px-4 py-2 text-sm flex items-center gap-3"><span class="flex-1">{workspaceError}</span><button type="button" onclick={()=>workspaceError=''}>Cerrar aviso</button></div>{/if}
   {#if closePending}<div role="status" class="ev-error bg-white p-3">Verificando guardado…</div>{/if}
  {:else}
