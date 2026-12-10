@@ -2,13 +2,13 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "9bc6e6784514aff196f592cbd8f9a73e3a48bdbb",
+    "app.js": "4fc6f63b918a462fb9c13166fb2d309863cb86b9",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "871aab73c1105359b673b6a8989e6d16d767ef91",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
-    "index.html": "908ba1b21c5038ea5685614363a9981d5eacdf01",
+    "index.html": "3da0685a6f104c93f4ee452d838a6f3708cf9619",
     "business-menu.js": "a0901ab8410b7e9554594164a95b065334e7cc9e"
   },
   "release": "3.9.0-beta.16",
@@ -34,9 +34,9 @@
       "scope": "Readable suggestions table; independent renderer sources; desktop resources synced; not an installer certification."
     },
     "multidisciplinary": {
-      "app": "0adeb80237152210a0238cff4447a038d723d5cf",
+      "app": "6e8e005504a160d60b340ea6db960a1a8fe7092b",
       "css": "ac9f0c7acaca56ef221d322938319afe6d0d2314",
-      "cache": "1c2f563c86b64603432380bc25ba6e908a3ea5b7",
+      "cache": "544b55977cea7a01eff46772d5a7550ebd2906d5",
       "scope": "Web only. Grouped canonical routes, civil/development records, material and asset classification. Windows deferred. Accessible review controls; filters for gallery, complementary documents and material library. Comparison by zone retains all linked images. Preliminary civil takeoff and documentary coordination; explicit inventory confirmation only. Internal discipline technical previews and private linked material cost groups."
     }
   }
