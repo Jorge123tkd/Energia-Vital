@@ -93,3 +93,12 @@ test('quote material selection shows discipline and preliminary state without co
  assert.equal(projectMaterialChoices({sites:[civilSite]})[0].quantity,null);
 
 });
+
+test('internal discipline CSV export is an allowlisted materials-only artifact',()=>{
+ const start=source.indexOf('function disciplineReportRows('),end=source.indexOf('function disciplineReportPanel(',start);
+ assert.ok(start>=0&&end>start);
+ const disciplines={electrical:'Eléctrica',civil:'Civil',development:'Desarrollo',shared:'Compartido',unclassified:'Sin clasificar'};
+ const fn=vm.runInNewContext(source.slice(start,end)+'\\ndisciplineReportCsvRows',{DISCIPLINES:disciplines,TECH_DISCIPLINES:['electrical','civil','development'],disciplineValue:v=>Object.hasOwn(disciplines,v)?v:'unclassified',matchesDiscipline:(r,f)=>f==='all'||(Object.hasOwn(disciplines,r.discipline)?r.discipline:'unclassified')===f,inventory:s=>s.materials,E:v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')});
+ const p={sites:[{name:'Sede QA',materials:[{name:'Perfil QA',discipline:'civil',unit:'m',qty:12,dataStatus:'Calculado preliminar',cost:'SECRET-COST',note:'SECRET-NOTE'},{name:'Panel QA',discipline:'electrical',unit:'ud',qty:4,cost:'SECRET-COST'}]},{name:'Sucursal QA',materials:[{name:'Anclaje QA',discipline:'civil',unit:'ud',qty:8}]}]};
+ const rows=fn(p,'civil');assert.deepEqual(Array.from(rows[0]),['Instalación','Disciplina','Material','Unidad','Cantidad','Estado']);assert.equal(rows.length,3);assert.equal(rows[1][0],'Sede QA');assert.equal(rows[2][0],'Sucursal QA');assert.doesNotMatch(JSON.stringify(rows),/SECRET-COST|SECRET-NOTE/);
+});
