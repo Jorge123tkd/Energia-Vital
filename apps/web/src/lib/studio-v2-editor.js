@@ -37,6 +37,7 @@ const scopedCollections=['loads','materials','tasks','budget','outages','scenari
 const disciplineSchemas={
  disciplineScope:{electrical:'boolean',civil:'boolean',development:'boolean'},
  civilEngineering:{length:10000,width:10000,height:1000,obstacles:'text',support:'text',anchorage:'text',wind:'text',corrosion:'text',source:'text',review:'review'},
+ civilTakeoff:{profileCount:'count',profileLength:1000,supportCount:'count',anchorsPerSupport:'count',concreteLength:10000,concreteWidth:10000,concreteDepth:100,concreteCount:'count',reserve:100,source:'text'},
  developmentEngineering:{requirements:'text',interfaces:'text',logistics:'text',safety:'text',commissioning:'text',responsible:'text',review:'review'}
 };
 const disciplineReview=['Pendiente','Preliminar','Medido / documentado','Revisado por especialista'];
@@ -102,6 +103,7 @@ function validateScopedValue(key,value,previous,grants){
   for(const [k,v] of Object.entries(value)){
    const rule=schema[k];
    if(typeof rule==='number'){if(v!==null&&(typeof v!=='number'||!Number.isFinite(v)||v<0||v>rule))throw Error('Medida civil inválida')}
+   else if(rule==='count'){if(v!==null&&(!Number.isSafeInteger(v)||v<0||v>1000000))throw Error('Cantidad civil inválida')}
    else if(rule==='review'){if(!disciplineReview.includes(v))throw Error('Estado de revisión inválido')}
    else if(rule==='boolean'){if(typeof v!=='boolean')throw Error('Alcance de disciplina inválido')}
    else if(typeof v!=='string'||v.length>10000||/^data:/i.test(v))throw Error('Texto de disciplina inválido');
