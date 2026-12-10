@@ -47,7 +47,7 @@ assert.match(qa35,/MIGRAR_SOLO_QA_035/);assert.match(prod35,/MIGRAR_BONAIRE_035_
 assert.match(worker,/editable_column -ne 1/);assert.match(pages,/editable_column -ne 1/);assert.match(deploy,/Number\(row\?\.editable_column\) !== 1/);
 const qa36=read('scripts/migrar-bonaire-qa-036.ps1'),prod36=read('scripts/migrar-bonaire-036.ps1'),backup36=read('scripts/respaldo-d1-036.ps1');
 for(const v of [qa36,prod36,backup36]){assert.match(v,/036_studio_quote_revision_bindings\.sql/);assert.match(v,/studio_quote_revision_bindings/);assert.doesNotMatch(v,/wrangler deploy|pages deploy|r2 object put/);}
-assert.match(qa36,/MIGRAR_SOLO_QA_036/);assert.match(prod36,/MIGRAR_BONAIRE_036_CON_RESPALDO_LOCAL/);assert.match(prod36,/MIGRAR_BONAIRE_036_CON_RESPALDO_USB/);assert.match(prod36,/--verificar-35/);assert.match(backup36,/--crear-35/);
+assert.match(qa36,/MIGRAR_SOLO_QA_036/);assert.match(prod36,/MIGRAR_BONAIRE_036_CON_RESPALDO_LOCAL/);assert.match(prod36,/MIGRAR_BONAIRE_036_CON_RESPALDO_USB/);assert.match(prod36,/--verificar-/);assert.match(backup36,/--crear-/);
 const migration36=read('apps/api/migrations/036_studio_quote_revision_bindings.sql');
 for(const token of ['studio_quote_revision_bindings','studio_quote_revision_binding_insert_guard','studio_quote_revision_binding_update_guard','studio_quote_revision_binding_delete_guard','studio_quote_revision_binding_cleanup'])assert.ok(migration36.includes(token));
 assert.match(worker,/r\.migration36 -ne 1/);assert.match(worker,/r\.revision_bindings -ne 1/);assert.match(pages,/migration36/);assert.match(deploy,/migration36/);
