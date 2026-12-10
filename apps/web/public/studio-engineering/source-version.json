@@ -2,13 +2,13 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "863289fa603cde467e9d448fac54162b9edf840d",
+    "app.js": "babfe7cffea292905f133baf4e86abecd6d412c9",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "871aab73c1105359b673b6a8989e6d16d767ef91",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
-    "index.html": "f4f673056d0808a553ce390ae294ff691093daff",
+    "index.html": "897596a8aee11e2b06da2f8250f7989133e649d8",
     "business-menu.js": "a0901ab8410b7e9554594164a95b065334e7cc9e"
   },
   "release": "3.9.0-beta.16",
@@ -34,10 +34,10 @@
       "scope": "Readable suggestions table; independent renderer sources; desktop resources synced; not an installer certification."
     },
     "multidisciplinary": {
-      "app": "763d40853aec31eae966a4c741da459fac5bbed2",
+      "app": "ab3b0a10bfcd003d1b466a9491a7c12fb12a06c5",
       "css": "ac9f0c7acaca56ef221d322938319afe6d0d2314",
-      "cache": "1e211827e0c0910562519af4e1ef070eb6cfc7ac",
-      "scope": "Web only. Grouped canonical routes, civil/development records, material and asset classification. Windows deferred. Accessible review controls; filters for gallery, complementary documents and material library. Comparison by zone retains all linked images. Preliminary civil takeoff and documentary coordination; explicit inventory confirmation only. Internal discipline technical previews and private linked material cost groups. Commercial quote picker blocks stale or duplicated civil takeoff quantities; approved quote revisions are bound server-side by D1 migration 036. Separate administrator-only internal PDF and ZIP per discipline; the ZIP contains an allowlisted HTML report and materials CSV, never private costs or attachments."
+      "cache": "ca82348de0b64147d0ad77eb457b9a076efcbc4e",
+      "scope": "Web only. Grouped canonical routes, civil/development records, material and asset classification. Windows deferred. Accessible review controls; filters for gallery, complementary documents and material library. Comparison by zone retains all linked images. Preliminary civil takeoff and documentary coordination; explicit inventory confirmation only. Internal discipline technical previews and private linked material cost groups. Commercial quote picker blocks stale or duplicated civil takeoff quantities; approved quote revisions are bound server-side by D1 migration 036. Separate administrator-only internal PDF and ZIP per discipline; the ZIP contains an allowlisted HTML report and materials CSV, never private costs or attachments. Selective QA private PDF and ZIP are generated from confirmed server metadata, include saved materials only, and recheck revision before download."
     },
     "commercialRevisionBinding": {
       "webCommit": "1e211827e0c0910562519af4e1ef070eb6cfc7ac",
