@@ -420,7 +420,7 @@
       <main class="ev-business-main" oninput={markBusinessInput} onchange={markBusinessInput}><div class="ev-business-title"><p>ENERGÍA VITAL · GESTIÓN EMPRESARIAL</p><h1 class="text-2xl sm:text-3xl font-bold">{names[section]}</h1></div>{#if inspection?.project&&section==='contracts'}<StudioContracts {token} projectId={commercialProject} qaScope={{dossier:inspection.dossier,generation:inspection.generation,revision:scopedProjectRevision}}/>{:else}{@render business(section,commercialProject)}{/if}</main>
     </section>
   {/if}
-  {#if reportOutput}<StudioReportOutput request={reportOutput} onFinish={closeOutput} pdfStatus={checkPdf} pdfRender={renderPdf} previewOnly={qaPreviewOnly} privatePdf={qaPrivatePdf} beforeDownload={verifyOutput}/>{/if}
+  {#if reportOutput}<StudioReportOutput request={reportOutput} onFinish={closeOutput} pdfStatus={checkPdf} pdfRender={renderPdf} previewOnly={qaPreviewOnly} privatePdf={qaPrivatePdf} internalPdf={reportOutput.kind==='preview'&&reportOutput.internalPdf===true} beforeDownload={verifyOutput}/>{/if}
   {#if workspaceError}<div role="alert" class="ev-error bg-amber-50 text-amber-900 px-4 py-2 text-sm flex items-center gap-3"><span class="flex-1">{workspaceError}</span><button type="button" onclick={()=>workspaceError=''}>Cerrar aviso</button></div>{/if}
   {#if closePending}<div role="status" class="ev-error bg-white p-3">Verificando guardado…</div>{/if}
  {:else}
