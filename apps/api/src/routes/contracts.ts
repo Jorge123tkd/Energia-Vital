@@ -5,7 +5,7 @@ import {cubaToday,validCubanWorkDate} from '../brigade-policy';
 import {documentFormat,maxDocumentBytes,saveRequestDocument} from '../request-documents';
 import {executionRoutes} from './execution';
 import {linkStudioProject} from './warehouse';
-import {verifyStudioCommercialProject,verifyStudioCommercialDraft} from '../studio-commercial-proof';
+import {verifyStudioCommercialProject,verifyStudioCommercialDraft,verifyStudioQuoteRevisionBinding} from '../studio-commercial-proof';
 import {modelIds,knownModel,modelDigest,modelCatalog} from '../contract-models';
 export const contractRoutes=new Hono<{Bindings:Env;Variables:{user?:any}}>();
 contractRoutes.route('/execution',executionRoutes);
@@ -80,6 +80,7 @@ contractRoutes.get('/:id/delivery-capability',async c=>{
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
  if(!new URL(c.req.raw.url).searchParams.size)return c.json({error:'Se requiere contexto V2'},400);
  const proof=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId},false);if(!proof.ok)return c.json({error:proof.error},proof.status);
+ const binding=await verifyStudioQuoteRevisionBinding(c.env,quoteId,proof);if(binding)return c.json({error:binding.error},binding.status);
  const row=await c.env.DB.prepare("SELECT q.request_id,d.reference,d.revision,d.created_at,d.updated_at FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id JOIN service_contract_approvals p ON p.quote_id=q.id JOIN service_contract_drafts d ON d.quote_id=q.id AND d.revision=p.revision WHERE q.id=? AND q.status='approved_internal' AND r.status NOT IN ('cancelled','completed') AND NOT EXISTS(SELECT 1 FROM service_contract_signatures s WHERE s.quote_id=q.id) AND NOT EXISTS(SELECT 1 FROM commercial_quote_decisions a WHERE a.quote_id=q.id AND a.decision<>'accept') AND (EXISTS(SELECT 1 FROM commercial_quote_decisions a WHERE a.quote_id=q.id AND a.decision='accept') OR NOT EXISTS(SELECT 1 FROM commercial_quote_versions v WHERE v.request_id=q.request_id AND v.version_no>q.version_no AND v.status='approved_internal'))").bind(quoteId).first<{request_id:string;reference:string;revision:number;created_at:string;updated_at:string|null}>();
  if(!row)return c.json({error:'No existe una revisión contractual vigente disponible para entrega.'},409);
  return c.json({quote_id:quoteId,request_id:row.request_id,reference:row.reference,revision:row.revision,edit_token:row.updated_at||row.created_at,can_deliver:true});
@@ -101,6 +102,7 @@ contractRoutes.get('/:id',async c=>{
 contractRoutes.post('/:id/classify',async c=>{
  const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
+ const binding=await verifyStudioQuoteRevisionBinding(c.env,quoteId,scopeGuard);if(binding)return c.json({error:binding.error},binding.status);
  const b=await readBody(c.req.raw,2048);
  if(!b||Object.keys(b).sort().join(',')!=='customer_type,reviewed'||b.reviewed!==true||!['persona','mipyme','empresa_privada','estatal'].includes(b.customer_type))return c.json({error:'Confirma el tipo real del cliente.'},400);
  const row=await c.env.DB.prepare("SELECT r.id,r.status,ri.customer_type FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id LEFT JOIN request_intake ri ON ri.request_id=r.id WHERE q.id=? AND q.status='approved_internal'").bind(quoteId).first<{id:string;status:string;customer_type:string|null}>();
@@ -117,6 +119,7 @@ contractRoutes.post('/:id/classify',async c=>{
 contractRoutes.post('/:id',async c=>{
  const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
+ const binding=await verifyStudioQuoteRevisionBinding(c.env,quoteId,scopeGuard);if(binding)return c.json({error:binding.error},binding.status);
  const b=await readBody(c.req.raw,48000);
  const extraFields=['equipment_customer','technical_conditions','guarantee_installation','guarantee_service','guarantee_equipment','notices_supplier','notices_customer','coordinator_supplier','coordinator_customer','cost_materials','cost_labor','cost_fuel','cost_other'] as const;
  if(!b||Object.keys(b).some(k=>![...fields,...extraFields,'template_id','template_sha256','reference','expected_revision','expected_edit_token','subject','document_date'].includes(k as any))||!Number.isSafeInteger(b.expected_revision)||b.expected_revision<0||b.expected_revision>=1000000||!str(b.reference,3,80)||!fields.every(k=>str(b[k],3,k==='supplier'||k==='customer'?(b.template_id?2000:500):1200))||(b.subject!==undefined&&!str(b.subject,3,180))||(b.document_date!==undefined&&!validCubanWorkDate(b.document_date)))return c.json({error:'Completa identificación de las partes, asunto, fecha, alcance y condiciones del contrato.'},400);
@@ -179,6 +182,7 @@ contractRoutes.post('/:id/delete-draft',async c=>{
 contractRoutes.post('/:id/approve',async c=>{
  const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},true);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
+ const binding=await verifyStudioQuoteRevisionBinding(c.env,quoteId,scopeGuard);if(binding)return c.json({error:binding.error},binding.status);
  const b=await readBody(c.req.raw,8192);
  if(!b||Object.keys(b).some(k=>!['review_note','reviewed','revision','expected_edit_token'].includes(k))||b.reviewed!==true||!Number.isSafeInteger(b.revision)||!str(b.review_note,15,900))return c.json({error:'Confirma la revisión jurídica y administrativa del contenido.'},400);
  const old=await read(c.env,quoteId);
@@ -193,6 +197,7 @@ contractRoutes.post('/:id/approve',async c=>{
 contractRoutes.post('/:id/signed',async c=>{
  const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},false);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
+ const binding=await verifyStudioQuoteRevisionBinding(c.env,quoteId,scopeGuard);if(binding)return c.json({error:binding.error},binding.status);
  const b=await readBody(c.req.raw,Math.ceil(maxDocumentBytes/3)*4+4096);
  if(!b||Object.keys(b).sort().join(',')!==(scopeGuard.mode==='v2'?'evidence,filename,pdf,reviewed,revision,signed_on':'evidence,filename,pdf,reviewed,signed_on')||b.reviewed!==true||!validCubanWorkDate(b.signed_on)||b.signed_on>cubaToday()||!str(b.evidence,15,900)||!str(b.filename,5,120)||typeof b.pdf!=='string'||b.pdf.length>Math.ceil(maxDocumentBytes/3)*4)return c.json({error:'Adjunta el PDF firmado y confirma la comprobación presencial/documental.'},400);
  const old=await read(c.env,quoteId);if(!old.draft||!old.approved||old.draft.revision!==old.approved.revision)return c.json({error:'Primero genera y aprueba el contrato para firma.'},409);
@@ -224,6 +229,7 @@ contractRoutes.get('/:id/signed',async c=>{
 contractRoutes.post('/:id/send',async c=>{
  const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')},false);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
  const quoteId=c.req.param('id');if(!id(quoteId))return c.json({error:'Cotización inválida'},400);
+ const binding=await verifyStudioQuoteRevisionBinding(c.env,quoteId,scopeGuard);if(binding)return c.json({error:binding.error},binding.status);
  const b=await readBody(c.req.raw,Math.ceil(maxDocumentBytes/3)*4+4096);
  if(!b||Object.keys(b).sort().join(',')!=='pdf,reviewed,revision'||b.reviewed!==true||!Number.isSafeInteger(b.revision)||typeof b.pdf!=='string')return c.json({error:'Confirma la revisión del PDF y la versión contractual.'},400);
  const q=await c.env.DB.prepare("SELECT r.id AS request_id,cu.id AS customer_id,d.reference,d.revision FROM commercial_quote_versions q JOIN requests r ON r.id=q.request_id JOIN customers cu ON cu.id=r.customer_id JOIN service_contract_approvals p ON p.quote_id=q.id JOIN service_contract_drafts d ON d.quote_id=q.id AND d.revision=p.revision WHERE q.id=? AND q.status='approved_internal' AND cu.is_active=1 AND r.status NOT IN ('cancelled','completed') AND d.revision=? AND NOT EXISTS(SELECT 1 FROM commercial_quote_decisions a WHERE a.quote_id=q.id AND a.decision<>'accept') AND (EXISTS(SELECT 1 FROM commercial_quote_decisions a WHERE a.quote_id=q.id AND a.decision='accept') OR NOT EXISTS(SELECT 1 FROM commercial_quote_versions v WHERE v.request_id=q.request_id AND v.version_no>q.version_no AND v.status='approved_internal'))").bind(quoteId,b.revision).first<{request_id:string;customer_id:string;reference:string;revision:number}>();
