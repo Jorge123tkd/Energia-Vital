@@ -57,3 +57,29 @@ test('V2 civil takeoff fields reject invalid counts, dimensions and unknown fiel
  const result=apply(value);assert.deepEqual(result.sites[0].civilTakeoff,value);assert.deepEqual(result.sites[1],project.sites[1]);assert.equal(project.sites[0].civilTakeoff,undefined);
  for(const bad of [{profileCount:1.2},{supportCount:-1},{anchorsPerSupport:1000001},{reserve:101},{concreteDepth:'1'},{source:'data:text/plain,abc'},{unsafe:true}])assert.throws(()=>apply(bad));
 });
+
+test('discipline cost groups keep currencies, missing prices and duplicate keys separate',()=>{
+ const start=source.indexOf('function disciplineCostGroups('),end=source.indexOf('function disciplineCostSummary(',start);
+ const disciplines={electrical:'Eléctrica',civil:'Civil',development:'Desarrollo',shared:'Compartido',unclassified:'Sin clasificar'};
+ const group=vm.runInNewContext(source.slice(start,end)+'\ndisciplineCostGroups',{DISCIPLINES:disciplines,disciplineValue:v=>Object.hasOwn(disciplines,v)?v:'unclassified'});
+ const result=group([{key:'a',discipline:'civil',qty:4,cost:25,currency:'USD'},{key:'b',discipline:'civil',qty:2,cost:10,currency:'EUR'},{key:'c',discipline:'shared',qty:1,cost:5,currency:'USD'},{key:'d',discipline:'electrical',qty:1,cost:'',currency:'USD'},{key:'e',discipline:'civil',qty:1,cost:7,currency:'USD'},{key:'e',discipline:'electrical',qty:1,cost:7,currency:'USD'}]);
+ const civil=result.find(g=>g.key==='civil');assert.equal(civil.count,3);assert.equal(civil.pending,1);assert.equal(civil.totals.get('USD'),100);assert.equal(civil.totals.get('EUR'),20);
+ assert.equal(result.find(g=>g.key==='electrical').pending,2);assert.equal(result.find(g=>g.key==='shared').totals.get('USD'),5);
+ assert.equal(result.reduce((n,g)=>n+g.count,0),6);
+});
+test('internal discipline report uses an allowlist, retains installations and excludes financial fields',()=>{
+ const start=source.indexOf('function disciplineReportRows('),end=source.indexOf('function disciplineReportPanel(',start);
+ const disciplines={electrical:'Eléctrica',civil:'Civil',development:'Desarrollo',shared:'Compartido',unclassified:'Sin clasificar'};
+ const label=v=>Object.hasOwn(disciplines,v)?v:'unclassified';
+ const fn=vm.runInNewContext(source.slice(start,end)+'\n({disciplineReportRows,disciplineReportBody})',{DISCIPLINES:disciplines,TECH_DISCIPLINES:['electrical','civil','development'],disciplineValue:label,matchesDiscipline:(r,f)=>f==='all'||label(r.discipline)===f,inventory:s=>s.materials,disciplineScope:s=>s.disciplineScope||{},disciplineCoordinationResults:()=>'<p>Estado documental</p>',E:v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')});
+ const project={name:'Proyecto QA',privateFinance:'SECRET-FINANCE',sites:[{name:'Sede 1',disciplineScope:{civil:true},civilEngineering:{length:12,source:'SECRET-SOURCE'},materials:[{name:'Perfil <script>',discipline:'civil',qty:4,unit:'m',cost:'SECRET-COST',note:'SECRET-NOTE'},{name:'Panel QA',discipline:'electrical',qty:2,unit:'ud'}],files:[{name:'SECRET-FILE'}]},{name:'Sede 2',materials:[{name:'Perfil QA',discipline:'civil',qty:3,unit:'m'}]}]};
+ const civil=fn.disciplineReportBody(project,'civil');assert.match(civil,/NO AUTORIZADO PARA ENTREGA/);assert.match(civil,/Perfil &lt;script&gt;/);assert.match(civil,/Sede 2/);assert.doesNotMatch(civil,/Panel QA|SECRET-|<script>/);
+ const all=fn.disciplineReportBody(project,'all');assert.match(all,/Panel QA/);assert.doesNotMatch(all,/SECRET-/);
+});
+test('quote material selection shows discipline and preliminary state without copying private costs',async()=>{
+ const {projectMaterialChoices,selectedQuoteMaterials}=await import('../src/lib/quote-materials.js');
+ const choices=projectMaterialChoices({sites:[{id:'s1',name:'Sede QA',materials:[{id:'m1',name:'Perfil QA',discipline:'civil',dataStatus:'Calculado preliminar',qty:2,unit:'m',privateCost:800,note:'SECRET-NOTE'}]}]});
+ assert.match(choices[0].source,/Ingeniería civil/);assert.match(choices[0].source,/Cantidad preliminar/);
+ assert.doesNotMatch(JSON.stringify(choices),/800|SECRET-NOTE/);
+ assert.deepEqual(selectedQuoteMaterials(choices,[choices[0].id],60),[{description:'Perfil QA · (m)',quantity:2}]);
+});
