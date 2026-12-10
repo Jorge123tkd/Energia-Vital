@@ -11,7 +11,7 @@
   try{await Promise.race([Promise.all([...doc.images].map(i=>i.decode().catch(()=>{}))).then(()=>doc.fonts?.ready),new Promise(resolve=>setTimeout(resolve,10000))]);if(active&&reportFrame?.contentDocument===doc)ready=true}catch{if(active)error='No se pudo preparar la vista previa.'}
  }
  onDestroy(()=>{active=false});
- onMount(()=>{if(request.kind==='preview'){approved=!previewOnly&&request.approved;if(!previewOnly)void pdfStatus?.().then(value=>{if(active)pdfAvailable=value}).catch(()=>{})}closeButton?.focus()});
+ onMount(()=>{if(request.kind==='preview'){approved=!previewOnly&&!privatePdf&&!internalPdf&&request.approved;if(!previewOnly)void pdfStatus?.().then(value=>{if(active)pdfAvailable=value}).catch(()=>{})}closeButton?.focus()});
  async function savePDF(){
   if(previewOnly||request.kind!=='preview'||!approved||!ready||!pdfAvailable||!pdfRender||pdfBusy)return;
   pdfBusy=true;error='';notice='';
