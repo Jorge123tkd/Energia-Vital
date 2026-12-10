@@ -39,15 +39,19 @@ test('civil takeoff is explicit, bounded, preliminary and does not duplicate inv
  const site={disciplineScope:{civil:true},materials:[],civilTakeoff:{profileCount:4,profileLength:6,supportCount:100,anchorsPerSupport:2,concreteCount:2,concreteLength:1,concreteWidth:0.5,concreteDepth:0.2,reserve:10,source:'Plano QA'}};
  let writes=0,confirmations=0,confirmed=false;
  const context={site:()=>site,disciplineScope:s=>s.disciplineScope,uid:()=> 'm'+(site.materials.length+1),touch:()=>writes++,render:()=>{},toast:()=>{},confirm:()=>{confirmations++;return confirmed},E:String,fmt:(n)=>String(n),arg:JSON.stringify,B:(label)=>label};
- const fn=vm.runInNewContext(source.slice(start,end)+'\n({civilTakeoffRows,addCivilTakeoff,civilTakeoffResults})',context);
+ const fn=vm.runInNewContext(source.slice(start,end)+'\n({civilTakeoffRows,addCivilTakeoff,civilTakeoffResults,refreshCivilTakeoff,civilInventoryStale})',context);
  const rows=fn.civilTakeoffRows(site);assert.deepEqual(Array.from(rows,r=>r.qty),[26.4,110,220,0.22]);
  assert.equal(site.materials.length,0);
  fn.addCivilTakeoff('profiles');assert.equal(writes,0);
  confirmed=true;fn.addCivilTakeoff('profiles');assert.equal(writes,1);assert.equal(site.materials[0].qty,26.4);assert.equal(site.materials[0].discipline,'civil');assert.equal(site.materials[0].dataStatus,'Calculado preliminar');
  fn.addCivilTakeoff('profiles');assert.equal(writes,1);assert.equal(confirmations,2);
  site.civilTakeoff.profileLength=5;assert.match(fn.civilTakeoffResults(site),/Cantidad\/unidad diferente/);assert.equal(site.materials[0].qty,26.4);
- site.civilTakeoff.source='';fn.addCivilTakeoff('anchors');assert.equal(writes,1);
- site.civilTakeoff.source='Plano QA';site.disciplineScope.civil=false;fn.addCivilTakeoff('anchors');assert.equal(writes,1);
+ assert.equal(fn.civilInventoryStale(site,site.materials[0]),true);
+ confirmed=false;fn.refreshCivilTakeoff('profiles');assert.equal(writes,1);
+ confirmed=true;site.privateFinance={confirmed:true};const oldId=site.materials[0].id;
+ fn.refreshCivilTakeoff('profiles');assert.equal(writes,2);assert.equal(site.materials[0].qty,22);assert.equal(site.materials[0].id,oldId);assert.equal(site.privateFinance.confirmed,false);assert.equal(fn.civilInventoryStale(site,site.materials[0]),false);
+ site.civilTakeoff.source='';fn.addCivilTakeoff('anchors');assert.equal(writes,2);assert.equal(fn.civilInventoryStale(site,site.materials[0]),true);
+ site.civilTakeoff.source='Plano QA';site.disciplineScope.civil=false;fn.addCivilTakeoff('anchors');assert.equal(writes,2);
  site.civilTakeoff.supportCount=1.5;assert.equal(fn.civilTakeoffRows(site)[1].qty,null);
 });
 test('V2 civil takeoff fields reject invalid counts, dimensions and unknown fields',()=>{
@@ -71,7 +75,7 @@ test('internal discipline report uses an allowlist, retains installations and ex
  const start=source.indexOf('function disciplineReportRows('),end=source.indexOf('function disciplineReportPanel(',start);
  const disciplines={electrical:'Eléctrica',civil:'Civil',development:'Desarrollo',shared:'Compartido',unclassified:'Sin clasificar'};
  const label=v=>Object.hasOwn(disciplines,v)?v:'unclassified';
- const fn=vm.runInNewContext(source.slice(start,end)+'\n({disciplineReportRows,disciplineReportBody})',{DISCIPLINES:disciplines,TECH_DISCIPLINES:['electrical','civil','development'],disciplineValue:label,matchesDiscipline:(r,f)=>f==='all'||label(r.discipline)===f,inventory:s=>s.materials,disciplineScope:s=>s.disciplineScope||{},disciplineCoordinationResults:()=>'<p>Estado documental</p>',E:v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')});
+ const fn=vm.runInNewContext(source.slice(start,end)+'\n({disciplineReportRows,disciplineReportBody})',{DISCIPLINES:disciplines,TECH_DISCIPLINES:['electrical','civil','development'],disciplineValue:label,matchesDiscipline:(r,f)=>f==='all'||label(r.discipline)===f,inventory:s=>s.materials,civilInventoryStale:()=>false,disciplineScope:s=>s.disciplineScope||{},disciplineCoordinationResults:()=>'<p>Estado documental</p>',E:v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')});
  const project={name:'Proyecto QA',privateFinance:'SECRET-FINANCE',sites:[{name:'Sede 1',disciplineScope:{civil:true},civilEngineering:{length:12,source:'SECRET-SOURCE'},materials:[{name:'Perfil <script>',discipline:'civil',qty:4,unit:'m',cost:'SECRET-COST',note:'SECRET-NOTE'},{name:'Panel QA',discipline:'electrical',qty:2,unit:'ud'}],files:[{name:'SECRET-FILE'}]},{name:'Sede 2',materials:[{name:'Perfil QA',discipline:'civil',qty:3,unit:'m'}]}]};
  const civil=fn.disciplineReportBody(project,'civil');assert.match(civil,/NO AUTORIZADO PARA ENTREGA/);assert.match(civil,/Perfil &lt;script&gt;/);assert.match(civil,/Sede 2/);assert.doesNotMatch(civil,/Panel QA|SECRET-|<script>/);
  const all=fn.disciplineReportBody(project,'all');assert.match(all,/Panel QA/);assert.doesNotMatch(all,/SECRET-/);
@@ -98,7 +102,7 @@ test('internal discipline CSV export is an allowlisted materials-only artifact',
  const start=source.indexOf('function disciplineReportRows('),end=source.indexOf('function disciplineReportPanel(',start);
  assert.ok(start>=0&&end>start);
  const disciplines={electrical:'Eléctrica',civil:'Civil',development:'Desarrollo',shared:'Compartido',unclassified:'Sin clasificar'};
- const fn=vm.runInNewContext(source.slice(start,end)+'\ndisciplineReportCsvRows',{DISCIPLINES:disciplines,TECH_DISCIPLINES:['electrical','civil','development'],disciplineValue:v=>Object.hasOwn(disciplines,v)?v:'unclassified',matchesDiscipline:(r,f)=>f==='all'||(Object.hasOwn(disciplines,r.discipline)?r.discipline:'unclassified')===f,inventory:s=>s.materials,E:v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')});
+ const fn=vm.runInNewContext(source.slice(start,end)+'\ndisciplineReportCsvRows',{DISCIPLINES:disciplines,TECH_DISCIPLINES:['electrical','civil','development'],disciplineValue:v=>Object.hasOwn(disciplines,v)?v:'unclassified',matchesDiscipline:(r,f)=>f==='all'||(Object.hasOwn(disciplines,r.discipline)?r.discipline:'unclassified')===f,inventory:s=>s.materials,civilInventoryStale:()=>false,E:v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')});
  const p={sites:[{name:'Sede QA',materials:[{name:'Perfil QA',discipline:'civil',unit:'m',qty:12,dataStatus:'Calculado preliminar',cost:'SECRET-COST',note:'SECRET-NOTE'},{name:'Panel QA',discipline:'electrical',unit:'ud',qty:4,cost:'SECRET-COST'}]},{name:'Sucursal QA',materials:[{name:'Anclaje QA',discipline:'civil',unit:'ud',qty:8}]}]};
  const rows=fn(p,'civil');assert.deepEqual(Array.from(rows[0]),['Instalación','Disciplina','Material','Unidad','Cantidad','Estado']);assert.equal(rows.length,3);assert.equal(rows[1][0],'Sede QA');assert.equal(rows[2][0],'Sucursal QA');assert.doesNotMatch(JSON.stringify(rows),/SECRET-COST|SECRET-NOTE/);
 });
@@ -138,4 +142,10 @@ test('internal PDF is never preapproved or automatically printed',()=>{
  const from=source.indexOf('async function exportDisciplinePdf()'),end=source.indexOf('async function exportDisciplineZip()',from);
  const fn=vm.runInNewContext(source.slice(from,end)+'\nexportDisciplinePdf',{canSeeFinance:()=>true,project:()=>({name:'QA'}),selectiveAssets:false,dirty:false,copy:v=>v,disciplineReportFilter:'civil',clientPage:()=>'<p>QA</p>',disciplineReportBody:()=>'',slug:v=>v,openPrintable:(html,autoPrint,options)=>({autoPrint,options})});
  return fn().then(r=>{assert.equal(r.autoPrint,false);assert.equal(r.options.approved,false);assert.equal(r.options.internalPdf,true);assert.equal(r.options.intent,'pdf')});
+});
+
+test('confirmed discipline archive labels stale civil rows without changing the saved amount',async()=>{
+ const {privateDisciplineReport}=await import('../src/lib/studio-v2-editor.js');
+ const p={id:'p1',name:'QA',sites:[{id:'s1',name:'Sede',civilTakeoff:{profileCount:4,profileLength:5,reserve:10,source:'Plano QA'},materials:[{id:'m1',civilTakeoffKey:'profiles',discipline:'civil',name:'Perfil QA',unit:'m',qty:26.4,dataStatus:'Calculado preliminar'}]}]};
+ const r=privateDisciplineReport(p,'r1','civil');assert.match(r.html,/Desactualizado · recalcular/);assert.match(r.html,/26.4/);assert.equal(p.sites[0].materials[0].qty,26.4);
 });
