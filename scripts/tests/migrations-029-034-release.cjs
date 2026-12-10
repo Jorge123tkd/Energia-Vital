@@ -50,5 +50,5 @@ for(const v of [qa36,prod36,backup36]){assert.match(v,/036_studio_quote_revision
 assert.match(qa36,/MIGRAR_SOLO_QA_036/);assert.match(prod36,/MIGRAR_BONAIRE_036_CON_RESPALDO_LOCAL/);assert.match(prod36,/MIGRAR_BONAIRE_036_CON_RESPALDO_USB/);assert.match(prod36,/--verificar-/);assert.match(backup36,/--crear-/);
 const migration36=read('apps/api/migrations/036_studio_quote_revision_bindings.sql');
 for(const token of ['studio_quote_revision_bindings','studio_quote_revision_binding_insert_guard','studio_quote_revision_binding_update_guard','studio_quote_revision_binding_delete_guard','studio_quote_revision_binding_cleanup'])assert.ok(migration36.includes(token));
-assert.match(worker,/r\.migration36 -ne 1/);assert.match(worker,/r\.revision_bindings -ne 1/);assert.match(pages,/migration36/);assert.match(deploy,/migration36/);
+assert.match(worker,/r\.migration36 -ne 1/);assert.match(worker,/r\.revision_bindings -ne 1/);assert.match(worker,/r\.revision_binding_triggers -ne 4/);assert.match(pages,/migration36/);assert.match(pages,/revision_binding_triggers -ne 4/);assert.match(deploy,/migration36/);assert.match(deploy,/revision_binding_triggers/);
 
