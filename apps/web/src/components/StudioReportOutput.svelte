@@ -1,7 +1,7 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
  import {requestDownload,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
- let {request,onFinish,pdfStatus,pdfRender,previewOnly=false,privatePdf=false,beforeDownload}:{request:OutputRequest;onFinish:(result:OutputResult)=>void;pdfStatus?:()=>Promise<boolean>;pdfRender?:(html:string)=>Promise<Uint8Array>;previewOnly?:boolean;privatePdf?:boolean;beforeDownload?:()=>Promise<void>}=$props();
+ let {request,onFinish,pdfStatus,pdfRender,previewOnly=false,privatePdf=false,internalPdf=false,beforeDownload}:{request:OutputRequest;onFinish:(result:OutputResult)=>void;pdfStatus?:()=>Promise<boolean>;pdfRender?:(html:string)=>Promise<Uint8Array>;previewOnly?:boolean;privatePdf?:boolean;internalPdf?:boolean;beforeDownload?:()=>Promise<void>}=$props();
  let approved=$state(false),ready=$state(false),error=$state(''),notice=$state('');
  let reportFrame:HTMLIFrameElement|undefined=$state(),closeButton:HTMLButtonElement|undefined=$state();
  let pdfAvailable=$state(false),pdfBusy=$state(false);let active=true;
@@ -32,21 +32,21 @@
   if(request.kind!=='download'||pdfBusy)return;
   pdfBusy=true;error='';try{await beforeDownload?.();if(!active)return;requestDownload(request.name,request.bytes,request.mime);onFinish({state:'requested'})}catch(e){if(active)error=(e as Error).message}finally{if(active)pdfBusy=false}
  }
- function close(){if(pdfBusy)return;onFinish(request.kind==='preview'?{opened:true,approved:privatePdf?false:approved}:{state:'cancelled'})}
+ function close(){if(pdfBusy)return;onFinish(request.kind==='preview'?{opened:true,approved:privatePdf||internalPdf?false:approved}:{state:'cancelled'})}
 </script>
 <div class="output-overlay" role="dialog" aria-modal="true" aria-label={request.kind==='preview'?'Vista previa de informe':'Guardar archivo'}>
  <header>
-  <div><strong>{request.kind==='preview'?'Vista previa · '+request.name:'Guardar archivo'}</strong><p>{request.kind==='preview'?'Revisa el informe antes de imprimir o entregar.':'Confirma la descarga desde Bonaire.'}</p></div>
+  <div><strong>{request.kind==='preview'?'Vista previa · '+request.name:'Guardar archivo'}</strong><p>{request.kind==='preview'?(internalPdf?'Revisa el informe interno antes de imprimir.':'Revisa el informe antes de imprimir o entregar.'):'Confirma la descarga desde Bonaire.'}</p></div>
   <button bind:this={closeButton} type="button" disabled={pdfBusy} onclick={close}>Cerrar / volver</button>
  </header>
  {#if request.kind==='preview'}
   <div class="output-actions">
    {#if previewOnly}<p>Inspección QA · vista previa privada. No es una entrega aprobada; impresión y descargas deshabilitadas.</p>{:else}
-   <label><input type="checkbox" disabled={pdfBusy} bind:checked={approved}/> {privatePdf?'He revisado esta copia privada de prueba; no constituye una entrega al cliente.':'He revisado y autorizo los textos e imágenes de esta entrega.'}</label>
+   <label><input type="checkbox" disabled={pdfBusy} bind:checked={approved}/> {privatePdf?'He revisado esta copia privada de prueba; no constituye una entrega al cliente.':internalPdf?'He revisado que este informe es interno y no contiene costos ni adjuntos.':'He revisado y autorizo los textos e imágenes de esta entrega.'}</label>
    <div class="buttons">
-    <button type="button" class="primary" disabled={!approved||!ready||pdfBusy} onclick={printReport}>{privatePdf?'Imprimir / guardar PDF privado QA':'Imprimir / guardar PDF'}</button>
-    {#if pdfAvailable}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={savePDF}>{pdfBusy?'Generando PDF…':privatePdf?'Descargar PDF privado QA':'Descargar PDF directo'}</button>{/if}
-    {#if !privatePdf}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={saveHTML}>Descargar HTML</button>
+    <button type="button" class="primary" disabled={!approved||!ready||pdfBusy} onclick={printReport}>{privatePdf?'Imprimir / guardar PDF privado QA':internalPdf?'Imprimir / guardar PDF interno':'Imprimir / guardar PDF'}</button>
+    {#if pdfAvailable}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={savePDF}>{pdfBusy?'Generando PDF…':privatePdf?'Descargar PDF privado QA':internalPdf?'Descargar PDF interno':'Descargar PDF directo'}</button>{/if}
+    {#if !privatePdf&&!internalPdf}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={saveHTML}>Descargar HTML</button>
     <button type="button" disabled={!approved||!ready||pdfBusy} onclick={close}>Confirmar revisión y volver</button>{/if}
    </div>
    <p>Para obtener el PDF, selecciona «Guardar como PDF» en el diálogo de impresión del navegador.</p>
