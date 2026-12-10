@@ -2,8 +2,8 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "f96fcd38dc525b2268610ebb2588d8b799d40250",
-    "windows": "3ac469135ff06b74bb3409e806dc19e0fcee6638"
+    "web": "25cfe096743ba2339fc4d30af6729a26529d7254",
+    "worker": "77dfed1adcc1e6954e6949286972d929e3776e35"
   },
   "validated": {
     "web": [
@@ -19,39 +19,45 @@
   "requirements": [
     {
       "id": "scoped-editor",
-      "description": "Edición y guardado por expediente con revisiones y conflictos independientes",
+      "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Web and isolated Worker/Windows tests PASS, including real Electron. Remote cross-service QA and exact packaged installer still unverified."
+      "blocker": "Falta conectar entrada productiva V2 sin perder funciones V1; pruebas integradas de ambos servicios en QA.",
+      "scope": "web"
     },
     {
       "id": "scale",
-      "description": "Prueba de volumen completo, adjuntos y red lenta",
+      "description": "Volumen web, adjuntos y red lenta",
       "approved": false,
-      "blocker": "Prueba sintética aprobada; falta QA remota con adjuntos realistas, red lenta, tráfico y costes."
+      "blocker": "Pruebas sintéticas aprobadas; falta QA remota con adjuntos realistas y red lenta.",
+      "scope": "web"
     },
     {
       "id": "visual",
-      "description": "Aprobación visual individual web y Windows",
+      "description": "Aprobación visual y funcional web",
       "approved": false,
-      "blocker": "22 Windows screens and 823 controls inspected automatically; native PDF rendered. Individual visual inspection in Windows and complete integrated QA web still pending."
+      "blocker": "Chromium aprobado sobre fixtures; falta revisión web integrada del candidato definitivo.",
+      "scope": "web"
     },
     {
       "id": "recovery",
-      "description": "Respaldo externo actual y restauración ensayada de D1/R2 de ambos servicios",
+      "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "approved": false,
-      "blocker": "Ensayo SQLite/archivos locales superado; faltan respaldo externo vigente y restauración real D1/R2 de ambos servicios."
+      "blocker": "Ensayos locales aprobados; falta respaldo vigente y restauración remota aislada.",
+      "scope": "web"
     },
     {
       "id": "rollback",
-      "description": "Versiones productivas actuales, reversión y compatibilidad de esquema verificadas",
+      "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Isolated runtime rollback PASS; remote state, external recovery and controlled reversal still unverified."
+      "blocker": "Falta procedimiento productivo, conciliación y bloqueo de escritores legacy/nativos incompatibles.",
+      "scope": "web"
     },
     {
       "id": "operator",
-      "description": "Aprobación explícita del operador para el candidato exacto",
+      "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Falta aprobación humana vinculada a los tres commits exactos (web, Worker y Windows). No se ha fijado candidato certificado nuevo."
+      "blocker": "No existe candidato final aprobado; Windows no condiciona este release.",
+      "scope": "web"
     }
   ],
   "review": {
@@ -86,6 +92,12 @@
       "decision": "NO-GO",
       "workerLocalVerifiedCommit": "2eca59bb88370ed383fcd759486604d5c10e4117",
       "windows": "Operator local PASS on 77dfed1adcc1e6954e6949286972d929e3776e35: 187/187 unit tests, 8 shared renderer assets identical, real Electron 45.4.1 on Windows, 22 engineering screens/823 inspected controls with zero unresolved actions, native PDF, encrypted recovery, scoped storage and preferences. Deprecation warnings safeStorage synchronous API and console-message. Installer build and ASAR/NSIS upgrade smoke still pending; CI 48452007460 failed with logs inaccessible."
-    }
-  }
+    },
+    "previousCandidate": {
+      "web": "f96fcd38dc525b2268610ebb2588d8b799d40250",
+      "windows": "3ac469135ff06b74bb3409e806dc19e0fcee6638"
+    },
+    "releaseScope": "web only; Windows deferred; candidate provisional, not certified"
+  },
+  "scope": "web"
 }
