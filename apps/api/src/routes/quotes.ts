@@ -373,6 +373,13 @@ quoteRoutes.post('/:id/issue',requireAdminAuth,async c=>{
 
 quoteRoutes.post('/:id/customer-decision',requireAdminAuth,async c=>{
  const scopeGuard=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:c.req.param('id')||''},false);if(!scopeGuard.ok)return c.json({error:scopeGuard.error},scopeGuard.status);
- const id=c.req.param('id')||'';const r=await recordQuoteDecision(c.env,id,await c.req.json().catch(()=>null),c.var.user!.user_id,'staff_evidence');
+ const id=c.req.param('id')||'';if(!validId(id))return c.json({error:'Cotización inválida.'},400);
+ const binding=await verifyStudioQuoteRevisionBinding(c.env,id,scopeGuard);if(binding)return c.json({error:binding.error},binding.status);
+ const decision=await c.req.json().catch(()=>null);
+ if(scopeGuard.mode==='v2'){
+  const fresh=await verifyStudioCommercialDraft(c.env,c.req.raw,c.var.user!.user_id,{quoteId:id},false);if(!fresh.ok)return c.json({error:fresh.error},fresh.status);
+  const current=await verifyStudioQuoteRevisionBinding(c.env,id,fresh);if(current)return c.json({error:current.error},current.status);
+ }
+ const r=await recordQuoteDecision(c.env,id,decision,c.var.user!.user_id,'staff_evidence');
  return c.json(r,r.status as 200|400|404|409|503);
 });
