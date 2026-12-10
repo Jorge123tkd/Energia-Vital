@@ -25,7 +25,7 @@ function Read-Schema {
  try{$obj=($raw -join [Environment]::NewLine)|ConvertFrom-Json;$r=@($obj)[0].results[0]}catch{throw 'D1 devolvio esquema JSON inesperado'}
  if([int]$r.total -ne 36 -or [int]$r.last_id -ne 36 -or [int]$r.warehouse -ne 1 -or
     [int]$r.links -ne 1 -or [int]$r.procurement -ne 1 -or [int]$r.obligations -ne 1 -or
-    [int]$r.residential_flow -ne 9 -or [int]$r.tariffs_view -ne 1 -or [int]$r.editable_column -ne 1 -or [int]$r.migration36 -ne 1 -or [int]$r.revision_bindings -ne 1){
+    [int]$r.residential_flow -ne 9 -or [int]$r.tariffs_view -ne 1 -or [int]$r.editable_column -ne 1 -or [int]$r.migration36 -ne 1 -or [int]$r.revision_bindings -ne 1 -or [int]$r.revision_binding_triggers -ne 4){
   throw 'Worker nuevo requiere D1 36/36, almacen, compras, finanzas, tarifas, contratos, ejecucion y entrega; no publicar'
  }
  Write-Host '[OK] D1 de produccion 36/36 y todos los modulos comerciales detectados.'
