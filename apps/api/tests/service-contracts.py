@@ -13,6 +13,7 @@ db.execute("UPDATE commercial_quote_versions SET status='approved_internal',revi
 # Verify the real SELECT projections, not the browser fixture's assumed fields.
 import re
 route=(root.parent/'src'/'routes'/'contracts.ts').read_text()
+db.row_factory=sqlite3.Row
 link_query=re.search(r'"(SELECT l\.project_id,l\.request_id,r\.title,r\.status,ri\.customer_type,[^"]+WHERE l\.project_id=\?)"',route).group(1)
 link=db.execute(link_query,('p',)).fetchone()
 assert link['project_id']=='p' and link['request_id']=='r'
