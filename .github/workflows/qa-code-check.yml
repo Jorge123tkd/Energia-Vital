@@ -182,7 +182,7 @@ jobs:
           }
           if ($src -match 'wrangler deploy|pages deploy|r2 object put|d1 export') { throw "El script de migracion no debe desplegar ni crear nuevas copias" }
           Write-Host '[OK] Migraciones 025-028 preparadas sin ejecucion productiva.'
-      - name: Analizar scripts de migracion 029-034 sin ejecutar operaciones remotas
+      - name: Analizar scripts de migracion 029-036 sin ejecutar operaciones remotas
         shell: pwsh
         run: |
           $files=@('scripts/migrar-bonaire-qa-029-034.ps1','scripts/respaldo-d1-029-034.ps1','scripts/verificar-respaldo-usb-029-034.ps1','scripts/migrar-bonaire-029-034.ps1')
