@@ -22,7 +22,7 @@ export function unseal(blob,p){
  return Buffer.concat([c.update(blob.subarray(HEADER,blob.length-TAG)),c.final()])}finally{key.fill(0)}
 }
 export function checkRestoration(sql,expected=24){
- check([24,28,34].includes(expected),'Historial esperado no autorizado')
+ check([24,28,34,35].includes(expected),'Historial esperado no autorizado')
  check(Buffer.isBuffer(sql)&&sql.length>100&&sql.length<=MAX,'SQL no valido')
  const script=resolve(ROOT,'scripts/verificar-exportacion-d1.py')
  const tools=process.platform==='win32'?[['py',['-3',script]],['python',[script]]]:[['python3',[script]],['python',[script]]]
@@ -63,7 +63,7 @@ async function main(){
   return
  }
  if((op==='--crear'||op==='--crear-28'||op==='--crear-34')&&process.argv.length===5){
-  const expectedMigrations=op==='--crear-34'?34:op==='--crear-28'?28:24
+  const expectedMigrations=op==='--crear-35'?35:op==='--crear-34'?34:op==='--crear-28'?28:24
   const source=target(arg1,'.sql'),dest=target(arg2,'.evbackup')
   check(!existsSync(dest),'No sobrescribir la copia cifrada')
   check(statSync(dirname(dest)).isDirectory(),'Directorio inexistente')
@@ -87,7 +87,7 @@ async function main(){
   return
  }
  if((op==='--verificar'||op==='--verificar-28'||op==='--verificar-34')&&process.argv.length===4){
-  const expectedMigrations=op==='--verificar-34'?34:op==='--verificar-28'?28:24
+  const expectedMigrations=op==='--verificar-35'?35:op==='--verificar-34'?34:op==='--verificar-28'?28:24
   const blob=readFileSync(target(arg1,'.evbackup'))
   const p=await prompt('Frase de respaldo (oculta): ')
   checkRestoration(unseal(blob,p),expectedMigrations)
@@ -95,7 +95,7 @@ async function main(){
   console.log(createHash('sha256').update(blob).digest('hex'))
   return
  }
- throw Error('Uso: --plan | --crear EXPORTACION.sql CIFRADO.evbackup | --verificar CIFRADO.evbackup | --crear-28 EXPORTACION.sql CIFRADO.evbackup | --verificar-28 CIFRADO.evbackup | --crear-34 EXPORTACION.sql CIFRADO.evbackup | --verificar-34 CIFRADO.evbackup')
+ throw Error('Uso: --plan | --crear EXPORTACION.sql CIFRADO.evbackup | --verificar CIFRADO.evbackup | --crear-28 EXPORTACION.sql CIFRADO.evbackup | --verificar-28 CIFRADO.evbackup | --crear-34 EXPORTACION.sql CIFRADO.evbackup | --verificar-34 CIFRADO.evbackup | --crear-35 EXPORTACION.sql CIFRADO.evbackup | --verificar-35 CIFRADO.evbackup')
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  main().catch(()=>{console.error('[BLOQUEADO] Respaldo no validado, datos privados omitidos.');process.exitCode=1})
