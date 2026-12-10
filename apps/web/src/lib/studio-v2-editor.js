@@ -240,6 +240,10 @@ export function validateScopedHistory(value,generation){
 export function privateProjectZip(json){
  if(!(json instanceof Uint8Array)||!json.length||json.length>200*1024*1024)throw Error('Copia privada superior al límite ZIP');
  const enc=new TextEncoder(),files=[['LEEME.txt',enc.encode('EV Pro Studio — QA. Copia privada de un proyecto confirmado, incluye datos confidenciales. No entregar a clientes. No es un respaldo de expediente completo ni un formato de restauración aprobado.\n')],['Proyecto_privado.json',json]];
+ return privateOutputZip(files);
+}
+function privateOutputZip(files){
+ const enc=new TextEncoder();
  const parts=[],central=[];let offset=0,centralSize=0;
  const table=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i>>>1)^((i&1)?0xedb88320:0);return i>>>0});
  for(const [name,bytes] of files){const n=enc.encode(name);let crc=0xffffffff;for(const byte of bytes)crc=(crc>>>8)^table[(crc^byte)&255];crc=(crc^0xffffffff)>>>0;
@@ -248,4 +252,34 @@ export function privateProjectZip(json){
  }
  const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);
  const result=new Uint8Array(offset+centralSize+22);let pos=0;for(const part of [...parts,...central,end]){result.set(part,pos);pos+=part.length}return result;
+}
+
+const privateDisciplineLabels={electrical:'Ingeniería eléctrica',civil:'Ingeniería civil',development:'Desarrollo de ingeniería',shared:'Compartido',unclassified:'Sin clasificar'};
+export function privateDisciplineReport(project,revision,filter){
+ if(!rev(revision)||!id(project?.id)||!Array.isArray(project.sites)||filter!=='all'&&!Object.hasOwn(privateDisciplineLabels,filter))throw Error('Informe de disciplina inválido');
+ const text=v=>typeof v==='string'?v.slice(0,1000):typeof v==='number'&&Number.isFinite(v)?String(v):'';
+ const esc=v=>text(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const csvCell=v=>{let t=text(v);if(/^[\s\u0000-\u001f]*[=+@-]/u.test(t)||/^[\t\r\n]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+ const heading=['Instalación','Disciplina','Material','Unidad','Cantidad','Estado registrado'];
+ const rows=[heading],sections=[];let count=0;
+ for(const site of project.sites){
+  if(!id(site?.id)||!Array.isArray(site.materials??[]))throw Error('Instalación inválida');
+  const lines=[];
+  for(const m of site.materials||[]){
+   if(!m||typeof m!=='object'||Array.isArray(m))throw Error('Material inválido');
+   const key=Object.hasOwn(privateDisciplineLabels,m.discipline)?m.discipline:'unclassified';
+   if(filter!=='all'&&filter!==key)continue;
+   if(++count>20000)throw Error('Informe superior al límite de 20.000 partidas');
+   const qty=(typeof m.qty==='number'||typeof m.qty==='string'&&m.qty.trim()!=='')&&Number.isFinite(Number(m.qty))&&Number(m.qty)>=0?text(m.qty):'Pendiente';
+   const row=[text(site.name)||'Instalación',privateDisciplineLabels[key],text(m.name),text(m.unit),qty,text(m.dataStatus)||'Pendiente'];
+   rows.push(row);lines.push('<tr>'+row.slice(1).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>');
+  }
+  sections.push('<section><h2>'+esc(site.name||'Instalación')+'</h2><p>'+(site.autoMaterials!==false?'Modo automático: las sugerencias no confirmadas no se incluyen.':'Inventario guardado.')+'</p><table><thead><tr>'+heading.slice(1).map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+lines.join('')+'</tbody></table></section>');
+ }
+ const warning='QA · COPIA TÉCNICA PRIVADA · NO AUTORIZADA PARA ENTREGA';
+ const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe interno por disciplina</title><style>body{font:14px Arial;color:#173840;margin:20px}h1,h2{color:#10343b}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #cad8d6;padding:7px;overflow-wrap:anywhere;text-align:left}th{background:#e5f1ee}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4;margin:15mm}</style></head><body><h1>Informe interno por disciplina</h1><p><b>'+warning+'</b></p><p>Proyecto: '+esc(project.name)+' · Revisión: '+esc(revision)+' · '+esc(filter==='all'?'Consolidado':privateDisciplineLabels[filter])+'</p><p>Solo partidas guardadas. No incluye sugerencias automáticas sin confirmar, costos, notas ni adjuntos. Las cantidades no constituyen una aprobación técnica.</p>'+sections.join('')+'</body></html>';
+ const enc=new TextEncoder(),csv=enc.encode('\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')),htmlBytes=enc.encode(html);
+ if(htmlBytes.length+csv.length>30*1024*1024)throw Error('Informe superior a 30 MiB');
+ const bytes=privateOutputZip([['index.html',htmlBytes],['materiales.csv',csv],['LEEME.txt',enc.encode(warning+'\nRevisión: '+revision+'\nSolo partidas guardadas; no es una entrega comercial ni respaldo del proyecto.\n')]]);
+ return {html,bytes,count};
 }
