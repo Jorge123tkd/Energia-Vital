@@ -1,6 +1,6 @@
 const disciplines={electrical:'Ingeniería eléctrica',civil:'Ingeniería civil',development:'Desarrollo de ingeniería',shared:'Compartido',unclassified:'Sin clasificar'};
 
-function civilTakeoffStale(site,row){
+export function civilTakeoffStale(site,row){
  if(typeof row?.civilTakeoffKey!=='string'||!row.civilTakeoffKey)return String(row?.dataStatus||'').startsWith('Desactualizado');
  const c=site?.civilTakeoff;if(!c||typeof c.source!=='string'||!c.source.trim()||site?.disciplineScope?.civil===false)return true;
  const valid=(k,max,integer=false)=>typeof c[k]==='number'&&Number.isFinite(c[k])&&c[k]>=0&&c[k]<=max&&(!integer||Number.isSafeInteger(c[k]));
