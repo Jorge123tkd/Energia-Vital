@@ -197,6 +197,7 @@ export function copyTechnicalProject(source,dossier,name,alternative=false,uuid=
   const site={...out.sites[0],id:uuid(),name:typeof s.name==='string'?s.name:'Instalación'};
   for(const k of technicalKeys){const v=s[k];if(v===null||typeof v==='boolean'||typeof v==='string'||typeof v==='number'&&Number.isFinite(v)||k==='workDays'&&Array.isArray(v)&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=6))site[k]=structuredClone(v)}
   if(Array.isArray(s.modules)&&s.modules.every(x=>typeof x==='string'))site.modules=[...s.modules];
+  if(record(s.disciplineScope)){const keys=['electrical','civil','development'];if(keys.every(k=>typeof s.disciplineScope[k]==='boolean'))site.disciplineScope=Object.fromEntries(keys.map(k=>[k,s.disciplineScope[k]]));}
   return site;
  });
  return out;
