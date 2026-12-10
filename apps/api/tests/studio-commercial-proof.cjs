@@ -16,12 +16,18 @@ const {verifyStudioCommercialProject,verifyStudioCommercialDraft,verifyStudioQuo
  for(const wrong of [{actor:'b'},{scope:'private'},{dossier:'other'},{generation:'old'},{revision:'old'},{project:{id:'other',name:'QA'}},{purpose:'warehouse-link-v1'}]){reply={...proof,...wrong};assert.equal((await check()).status,503)}
  reply=proof;for(const code of [401,403,404,409,503]){status=code;assert.equal((await check()).status,[401,403,404].includes(code)?403:code)}
  status=200;reply={purpose:'warehouse-link-v1',actor:'a',project:{id:'p'}};before=calls.length;assert.equal((await check(request(''))).status,409);assert.equal(calls.length,before);assert.deepEqual(await check(request(''),{...env,STUDIO_COMMERCIAL_V2_ENABLED:'false'}),{ok:true,mode:'legacy'});assert.equal((await check(request(''),env,true)).status,400);
- reply=proof;status=200;let admin=true,linked=true,revisionBound=false;const dbCalls=[];
- const draftEnv={...env,STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED:'true',DB:{prepare(sql){return {bind(...args){dbCalls.push({sql,args});return {first:async()=>sql.includes('admin_users')?(admin?{id:'a'}:null):sql.includes('studio_quote_revision_bindings')?(revisionBound?{quote_id:'q'}:null):(linked?{request_id:'req'}:null)}}}}}};
+ reply=proof;status=200;let admin=true,linked=true,revisionBound=false,revokeOnProof=false,revokeOnLink=false,dbFailure='';const dbCalls=[];
+ const draftEnv={...env,STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED:'true',STUDIO_API:{fetch:async req=>{const response=await env.STUDIO_API.fetch(req);if(revokeOnProof)admin=false;return response}},DB:{prepare(sql){return {bind(...args){dbCalls.push({sql,args});return {first:async()=>{
+  if(sql.includes('admin_users')){if(dbFailure==='admin')throw Error('DB unavailable');return admin?{id:'a'}:null}
+  if(sql.includes('studio_quote_revision_bindings'))return revisionBound?{quote_id:'q'}:null;
+  if(dbFailure==='link')throw Error('DB unavailable');
+  if(revokeOnLink)admin=false;
+  return linked?{request_id:'req'}:null;
+ }}}}}}};
  const scopedRequest=request('?project=p&dossier=c&generation=g&revision=r');
  const draft=(target={requestId:'req'},allowed=true,req=scopedRequest,e=draftEnv)=>verifyStudioCommercialDraft(e,req,'a',target,allowed);
- assert.deepEqual(await draft(),{ok:true,mode:'v2',registered:true,projectId:'p',dossier:'c',generation:'g',revision:'r'});assert.deepEqual(dbCalls.at(-1).args,['p','req']);
- assert.deepEqual(await draft({quoteId:'q'}),{ok:true,mode:'v2',registered:true,projectId:'p',dossier:'c',generation:'g',revision:'r'});assert.deepEqual(dbCalls.at(-1).args,['p','q']);assert.match(dbCalls.at(-1).sql,/commercial_quote_versions/);
+ assert.deepEqual(await draft(),{ok:true,mode:'v2',registered:true,projectId:'p',dossier:'c',generation:'g',revision:'r'});assert.deepEqual(dbCalls.at(-2).args,['p','req']);assert.match(dbCalls.at(-1).sql,/admin_users/);
+ assert.deepEqual(await draft({quoteId:'q'}),{ok:true,mode:'v2',registered:true,projectId:'p',dossier:'c',generation:'g',revision:'r'});assert.deepEqual(dbCalls.at(-2).args,['p','q']);assert.match(dbCalls.at(-2).sql,/commercial_quote_versions/);assert.match(dbCalls.at(-1).sql,/admin_users/);
  assert.equal((await draft({quoteId:'q'},false)).status,403);
  const deliveryEnv={...draftEnv,STUDIO_COMMERCIAL_V2_DELIVERY_ENABLED:'true'};
  assert.deepEqual(await draft({quoteId:'q'},false,scopedRequest,deliveryEnv),{ok:true,mode:'v2',registered:true,projectId:'p',dossier:'c',generation:'g',revision:'r'});
@@ -31,6 +37,11 @@ const {verifyStudioCommercialProject,verifyStudioCommercialDraft,verifyStudioQuo
  assert.equal((await draft({quoteId:'q'},true,scopedRequest,{...draftEnv,STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED:'false'})).status,403);
  assert.equal((await draft({quoteId:'q'},true,request('?project=p'))).status,400);
  admin=false;assert.equal((await draft()).status,403);admin=true;
+ for(const target of [{quoteId:'q'},{requestId:'req'}]){
+  revokeOnProof=true;assert.equal((await draft(target)).status,403);revokeOnProof=false;admin=true;
+  revokeOnLink=true;assert.equal((await draft(target)).status,403);revokeOnLink=false;admin=true;
+  for(const failure of ['admin','link']){dbFailure=failure;assert.equal((await draft(target)).status,503)}dbFailure='';
+ }
  reply={...proof,registered:false};assert.equal((await draft()).status,409);reply=proof;
  linked=false;assert.equal((await draft()).status,409);linked=true;
  reply={...proof,revision:'old'};assert.equal((await draft()).status,503);reply=proof;
