@@ -701,7 +701,7 @@ async function exportDisciplinePdf(){
  if(selectiveAssets)return exportScopedDiscipline('pdf');
  if(dirty)return toast('Guarda los cambios antes de imprimir el informe interno.');
  const p=copy(project()),filter=disciplineReportFilter,html=clientPage('Informe interno por disciplina',disciplineReportBody(p,filter),false);
- return openPrintable(html,true,{name:'INTERNO_'+slug(p.name)+'_'+slug(filter),approved:false,internalPdf:true});
+ return openPrintable(html,false,{name:'INTERNO_'+slug(p.name)+'_'+slug(filter),intent:'pdf',approved:false,internalPdf:true});
 }
 async function exportDisciplineZip(){
  if(!canSeeFinance()||!project())return toast('Informe interno restringido al administrador.');
