@@ -37,7 +37,14 @@
       "app": "6e8e005504a160d60b340ea6db960a1a8fe7092b",
       "css": "ac9f0c7acaca56ef221d322938319afe6d0d2314",
       "cache": "544b55977cea7a01eff46772d5a7550ebd2906d5",
-      "scope": "Web only. Grouped canonical routes, civil/development records, material and asset classification. Windows deferred. Accessible review controls; filters for gallery, complementary documents and material library. Comparison by zone retains all linked images. Preliminary civil takeoff and documentary coordination; explicit inventory confirmation only. Internal discipline technical previews and private linked material cost groups."
+      "scope": "Web only. Grouped canonical routes, civil/development records, material and asset classification. Windows deferred. Accessible review controls; filters for gallery, complementary documents and material library. Comparison by zone retains all linked images. Preliminary civil takeoff and documentary coordination; explicit inventory confirmation only. Internal discipline technical previews and private linked material cost groups. Commercial quote picker blocks stale or duplicated civil takeoff quantities; approved quote revisions are bound server-side by D1 migration 036."
+    },
+    "commercialRevisionBinding": {
+      "webCommit": "e07a19020d3319d467a4ce94a3d5d47076ab65d4",
+      "workerCommit": "0319d279da359d4961738fdd558674704095fd2e",
+      "migration": "036_studio_quote_revision_bindings.sql",
+      "releaseGate": "D1 36/36, binding table and four immutable-history triggers",
+      "status": "Code and tests added; remote QA migration, final CI and deployment remain pending; Windows deferred."
     }
   }
 }
