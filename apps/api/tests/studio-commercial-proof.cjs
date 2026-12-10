@@ -16,8 +16,8 @@ const {verifyStudioCommercialProject,verifyStudioCommercialDraft,verifyStudioQuo
  for(const wrong of [{actor:'b'},{scope:'private'},{dossier:'other'},{generation:'old'},{revision:'old'},{project:{id:'other',name:'QA'}},{purpose:'warehouse-link-v1'}]){reply={...proof,...wrong};assert.equal((await check()).status,503)}
  reply=proof;for(const code of [401,403,404,409,503]){status=code;assert.equal((await check()).status,[401,403,404].includes(code)?403:code)}
  status=200;reply={purpose:'warehouse-link-v1',actor:'a',project:{id:'p'}};before=calls.length;assert.equal((await check(request(''))).status,409);assert.equal(calls.length,before);assert.deepEqual(await check(request(''),{...env,STUDIO_COMMERCIAL_V2_ENABLED:'false'}),{ok:true,mode:'legacy'});assert.equal((await check(request(''),env,true)).status,400);
- reply=proof;status=200;let admin=true,linked=true;const dbCalls=[];
- const draftEnv={...env,STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED:'true',DB:{prepare(sql){return {bind(...args){dbCalls.push({sql,args});return {first:async()=>sql.includes('admin_users')?(admin?{id:'a'}:null):(linked?{request_id:'req'}:null)}}}}}};
+ reply=proof;status=200;let admin=true,linked=true,revisionBound=false;const dbCalls=[];
+ const draftEnv={...env,STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED:'true',DB:{prepare(sql){return {bind(...args){dbCalls.push({sql,args});return {first:async()=>sql.includes('admin_users')?(admin?{id:'a'}:null):sql.includes('studio_quote_revision_bindings')?(revisionBound?{quote_id:'q'}:null):(linked?{request_id:'req'}:null)}}}}}};
  const scopedRequest=request('?project=p&dossier=c&generation=g&revision=r');
  const draft=(target={requestId:'req'},allowed=true,req=scopedRequest,e=draftEnv)=>verifyStudioCommercialDraft(e,req,'a',target,allowed);
  assert.deepEqual(await draft(),{ok:true,mode:'v2',registered:true,projectId:'p',dossier:'c',generation:'g',revision:'r'});assert.deepEqual(dbCalls.at(-1).args,['p','req']);
@@ -37,7 +37,15 @@ const {verifyStudioCommercialProject,verifyStudioCommercialDraft,verifyStudioQuo
  assert.equal((await draft({quoteId:'q'},false,request(''))).status,409);
  assert.equal((await draft({requestId:'req'},true,request(''))).status,409);
  linked=false;assert.deepEqual(await draft({quoteId:'unlinked'},false,request('')),{ok:true,mode:'legacy'});linked=true;
- assert.deepEqual(await draft({quoteId:'q'},false,request(''),{...draftEnv,STUDIO_COMMERCIAL_V2_ENABLED:'false',STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED:'false'}),{ok:true,mode:'legacy'});
+ const disabledEnv={...draftEnv,STUDIO_COMMERCIAL_V2_ENABLED:'false',STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED:'false',STUDIO_COMMERCIAL_V2_DELIVERY_ENABLED:'false'};
+ assert.deepEqual(await draft({quoteId:'q'},false,request(''),disabledEnv),{ok:true,mode:'legacy'});
+ for(const target of [{quoteId:'q'},{requestId:'req'}]){
+  revisionBound=true;assert.equal((await draft(target,false,request(''),disabledEnv)).status,409);
+  linked=false;assert.equal((await draft(target,true,request(''),draftEnv)).status,409);
+  revisionBound=false;assert.deepEqual(await draft(target,false,request(''),disabledEnv),{ok:true,mode:'legacy'});
+  assert.equal((await draft(target,false,request(''),{...disabledEnv,DB:{prepare(){throw Error('DB unavailable')}}})).status,503);
+  linked=true;
+ }
  assert.equal((await draft({quoteId:'q'},false,request(''),{...draftEnv,STUDIO_COMMERCIAL_V2_ENABLED:'false',STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED:'false',STUDIO_COMMERCIAL_V2_DELIVERY_ENABLED:'true'})).status,409);
  assert.equal((await draft({quoteId:'q'},false,request(''),{...draftEnv,DB:{prepare(){throw Error('DB unavailable')}}})).status,503);
 
@@ -47,6 +55,9 @@ const {verifyStudioCommercialProject,verifyStudioCommercialDraft,verifyStudioQuo
  assert.equal(await verifyStudioQuoteRevisionBinding(bindingEnv,'q',current),null);
  for(const change of [{project_id:'other'},{dossier_id:'other'},{generation:'old'},{revision:'old'},null]){bound=change;const result=await verifyStudioQuoteRevisionBinding(bindingEnv,'q',current);assert.equal(result.status,409)}
  assert.equal(await verifyStudioQuoteRevisionBinding(bindingEnv,'q',{ok:true,mode:'legacy'}),null);
+ bound={project_id:'p',dossier_id:'c',generation:'g',revision:'r'};
+ assert.equal((await verifyStudioQuoteRevisionBinding(bindingEnv,'q',{ok:true,mode:'legacy'})).status,409);
+ assert.equal((await verifyStudioQuoteRevisionBinding({DB:{prepare(){throw Error('DB unavailable')}}},'q',{ok:true,mode:'legacy'})).status,503);
  assert.equal((await verifyStudioQuoteRevisionBinding(bindingEnv,'bad id',current)).status,503);
  console.log('PASS commercial draft proof: active administrator, project/request/quote ownership, separate draft gate, independent delivery gate and exact ownership');
  console.log('PASS studio commercial proof: flags, scoped service, no fallback, exact identity, revision and legacy');
