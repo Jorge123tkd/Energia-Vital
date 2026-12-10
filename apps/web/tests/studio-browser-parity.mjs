@@ -845,6 +845,25 @@ try{
  assert.deepEqual(await manualPanel.getByLabel('Material',{exact:true}).evaluateAll(nodes=>nodes.map(n=>n.value)),['Panel QA']);
  await originalEditFrame.getByLabel('Filtrar partidas manuales').selectOption('all');
  assert.equal(await manualPanel.getByLabel('Material',{exact:true}).count(),2);
+ // Discipline filters are view-only: keep source indexes and historical unclassified assets.
+ const writesBeforeFilters=originalEditWrites.length;
+ await originalEditFrame.evaluate(()=>openProject(state.projects[0].id,'visuals'));
+ const imageFilter=originalEditFrame.getByLabel('Filtrar imágenes por disciplina',{exact:true});
+ await imageFilter.selectOption('civil');
+ assert.equal(await originalEditFrame.locator('.ev-gallery-grid [data-ev-gallery-image]').count(),0);
+ await imageFilter.selectOption('unclassified');
+ assert.deepEqual(await originalEditFrame.locator('.ev-gallery-grid [data-ev-gallery-image]').evaluateAll(nodes=>nodes.map(n=>n.dataset.evGalleryImage)),['0']);
+ await imageFilter.selectOption('all');
+ await originalEditFrame.evaluate(()=>openProject(state.projects[0].id,'docs'));
+ const documentFilter=originalEditFrame.getByLabel('Filtrar documentos por disciplina',{exact:true});
+ await documentFilter.selectOption('civil');
+ assert.equal(await originalEditFrame.getByText('Documento selectivo QA.txt',{exact:true}).count(),0);
+ await documentFilter.selectOption('unclassified');
+ assert.equal(await originalEditFrame.getByText('Documento selectivo QA.txt',{exact:true}).count(),1);
+ await documentFilter.selectOption('all');
+ assert.equal(originalEditWrites.length,writesBeforeFilters);
+ assert.equal(await originalEditFrame.evaluate(()=>dirty),false);
+
  const commercialToggle=originalEditFrame.locator('#nav button[aria-controls="discipline-nav-commercial"]');if(await commercialToggle.getAttribute('aria-expanded')!=='true')await commercialToggle.click();
  await originalEditFrame.locator('#discipline-nav-commercial').getByRole('button',{name:/Presentación y ZIP/}).click();
  assert.equal(await originalEditFrame.getByRole('button',{name:'Guardar PDF',exact:true}).count(),0);assert.equal(await originalEditFrame.getByRole('button',{name:'Descargar ZIP',exact:true}).count(),0);
