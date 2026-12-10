@@ -1111,7 +1111,7 @@ function civilTakeoffRows(s){
  ['supports','Soportes estructurales','ud',valid('supportCount',true)?c.supportCount:null],
  ['anchors','Anclajes previstos','ud',valid('supportCount',true)&&valid('anchorsPerSupport',true)?c.supportCount*c.anchorsPerSupport:null],
  ['concrete','Hormigón (volumen geométrico)','m³',['concreteLength','concreteWidth','concreteDepth'].every(k=>valid(k))&&valid('concreteCount',true)?c.concreteLength*c.concreteWidth*c.concreteDepth*c.concreteCount:null]];
- return baseRows.map(([key,name,unit,base])=>{const raw=base===null||reserve===null?null:base*(1+reserve/100);const qty=raw===null||!Number.isFinite(raw)||raw>1e9?null:unit==='ud'?Math.ceil(raw):Math.ceil(raw*1000-1e-8)/1000;return {key,name,unit,base,qty}})
+ return baseRows.map(([key,name,unit,base])=>{const raw=base===null||reserve===null?null:base*(1+reserve/100);const qty=raw===null||!Number.isFinite(raw)||raw>1e9?null:unit==='ud'?Math.ceil(raw-Number.EPSILON*Math.max(1,raw)*2):Math.ceil(raw*1000-Number.EPSILON*Math.max(1,raw*1000)*2)/1000;return {key,name,unit,base,qty}})
 }
 function civilTakeoffResults(s){
  const source=typeof s.civilTakeoff?.source==='string'&&s.civilTakeoff.source.trim().length>0,active=disciplineScope(s).civil;
