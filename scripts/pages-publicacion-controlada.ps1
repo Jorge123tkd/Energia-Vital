@@ -45,7 +45,7 @@ function CheckCloudflare {
   $total=[int]$r.total; $last=[int]$r.last_id
  }catch{throw 'Historial D1 con formato inesperado; no publicar.'}
  Write-Host "[LECTURA] D1 Bonaire: $total migraciones registradas; ultima ID $last."
- if($total -ne 36 -or $last -ne 36 -or [int]$r.editable_column -ne 1 -or [int]$r.migration36 -ne 1 -or [int]$r.revision_bindings -ne 1){
+ if($total -ne 36 -or $last -ne 36 -or [int]$r.editable_column -ne 1 -or [int]$r.migration36 -ne 1 -or [int]$r.revision_bindings -ne 1 -or [int]$r.revision_binding_triggers -ne 4){
   throw 'La version actual de Pages requiere D1 36/36. No publicar con esquema anterior o parcial.'
  }
  Write-Host '[OK] Esquema comercial 36/36 compatible con Pages: ningun dato ni migracion modificados.'
