@@ -56,6 +56,11 @@ function plainScopedData(value){
  }
  visit(value);if(new TextEncoder().encode(JSON.stringify(value)).length>2*1024*1024)throw Error('Colección superior a 2 MiB');
 }
+function validateDisciplineRows(before,after){
+ const allowed=new Set(['electrical','civil','development','shared','unclassified']),legacy=new Map();
+ for(const row of Array.isArray(before)?before:[])if(record(row)&&Object.hasOwn(row,'discipline')&&!allowed.has(row.discipline)){const k=JSON.stringify(row);legacy.set(k,(legacy.get(k)||0)+1)}
+ for(const row of after){if(!record(row)||!Object.hasOwn(row,'discipline')||allowed.has(row.discipline))continue;const k=JSON.stringify(row),n=legacy.get(k)||0;if(!n)throw Error('Clasificación de disciplina inválida');legacy.set(k,n-1)}
+}
 function checkScopedCollection(key,value,previous){
  plainScopedData(value);
  // A legacy binary nested in a collection cannot be silently dropped by a metadata update.
@@ -71,6 +76,7 @@ function checkScopedCollection(key,value,previous){
  if(key==='modules'){if(value.length>20||new Set(value).size!==value.length||value.some(n=>typeof n!=='string'||n.length>100))throw Error('Módulos inválidos');return}
  if(['pvHourly','pvHourlyTemp'].includes(key)){if(value.length>168||value.some(n=>n!==null&&typeof n!=='number'))throw Error('Perfil inválido');return}
  if(value.some(v=>!record(v)))throw Error('Fila inválida');
+ if(key==='materials')validateDisciplineRows(previous,value);
  const ids=value.filter(v=>v.id!==undefined).map(v=>v.id);if(ids.some(v=>!id(v))||new Set(ids).size!==ids.length)throw Error('Identificador de fila inválido');
  const nonnegative={loads:['kw','qty','sim','start','hours'],materials:['qty','installed','spare','weightKg','cbm'],tasks:['progress','weight'],budget:['qty','cost'],outages:['start','hours'],genIntervals:['start','hours']};
  for(const row of value){for(const k of nonnegative[key]||[]){const v=row[k];if(v==null||v==='')continue;if(!['number','string'].includes(typeof v)||!Number.isFinite(Number(v))||Number(v)<0)throw Error('Cantidad inválida')}
@@ -79,6 +85,7 @@ function checkScopedCollection(key,value,previous){
 }
 function checkedAssetMetadata(value,previous,grants=new Map(),images=false){
  if(!Array.isArray(value)||value.length>512||previous!==undefined&&!Array.isArray(previous))throw Error('Lista de adjuntos inválida');
+ validateDisciplineRows(previous,value);
  const available=new Map();
  for(const row of previous||[]){if(!record(row)||!record(row.data)||Object.keys(row.data).length!==1||!hash(row.data.__evAsset))throw Error('Adjunto legado requiere migración');const h=row.data.__evAsset;available.set(h,(available.get(h)||0)+1)}
  for(const [h,n] of grants)available.set(h,(available.get(h)||0)+n);
