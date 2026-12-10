@@ -139,7 +139,7 @@ jobs:
         run: |
           set -euo pipefail
           npx wrangler d1 execute energia-vital-db --remote --json \
-            --command "SELECT (SELECT COUNT(*) FROM d1_migrations) AS migrations, (SELECT COALESCE(MAX(id),0) FROM d1_migrations) AS last_migration, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('brigades','brigade_members','brigade_work','request_activities','commercial_quote_versions','request_financial_declarations','request_payment_reports','technical_work_reports','service_followup_cases','service_case_notes','brigade_chief_accounts','brigade_chief_sessions','brigade_chief_reports','brigade_evidence_images','chief_completion_reviews','commercial_tariff_versions','residential_survey_versions','commercial_quote_decisions','service_contract_drafts','service_contract_approvals','service_contract_signatures','service_work_orders','service_work_assignments','service_deliveries','studio_quote_revision_bindings')) AS present, (SELECT COUNT(*) FROM sqlite_master WHERE type='view' AND name='commercial_tariffs') AS tariffs_view, (SELECT COUNT(*) FROM pragma_table_info('service_contract_drafts') WHERE name='updated_at') AS editable_column, (SELECT COUNT(*) FROM d1_migrations WHERE id=36 AND name='036_studio_quote_revision_bindings.sql') AS migration36" \
+            --command "SELECT (SELECT COUNT(*) FROM d1_migrations) AS migrations, (SELECT COALESCE(MAX(id),0) FROM d1_migrations) AS last_migration, (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('brigades','brigade_members','brigade_work','request_activities','commercial_quote_versions','request_financial_declarations','request_payment_reports','technical_work_reports','service_followup_cases','service_case_notes','brigade_chief_accounts','brigade_chief_sessions','brigade_chief_reports','brigade_evidence_images','chief_completion_reviews','commercial_tariff_versions','residential_survey_versions','commercial_quote_decisions','service_contract_drafts','service_contract_approvals','service_contract_signatures','service_work_orders','service_work_assignments','service_deliveries','studio_quote_revision_bindings')) AS present, (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name LIKE 'studio_quote_revision_binding_%') AS revision_binding_triggers, (SELECT COUNT(*) FROM sqlite_master WHERE type='view' AND name='commercial_tariffs') AS tariffs_view, (SELECT COUNT(*) FROM pragma_table_info('service_contract_drafts') WHERE name='updated_at') AS editable_column, (SELECT COUNT(*) FROM d1_migrations WHERE id=36 AND name='036_studio_quote_revision_bindings.sql') AS migration36" \
             > "$RUNNER_TEMP/bonaire-schema-count.json"
           node -e '
             const fs = require("fs");
@@ -147,11 +147,11 @@ jobs:
             const result = Array.isArray(raw) ? raw[0] : raw;
             const row = result?.results?.[0];
             const count = Number(row?.present);
-            if (Number(row?.migrations) !== 36 || Number(row?.last_migration) !== 36 || count !== 25 || Number(row?.tariffs_view) !== 1 || Number(row?.editable_column) !== 1 || Number(row?.migration36) !== 1) {
+            if (Number(row?.migrations) !== 36 || Number(row?.last_migration) !== 36 || count !== 25 || Number(row?.tariffs_view) !== 1 || Number(row?.editable_column) !== 1 || Number(row?.migration36) !== 1 || Number(row?.revision_binding_triggers) !== 4) {
               console.error("D1 remota NO cumple 36/36 o faltan tablas de tarifas, contratos, ejecucion y entrega. Detenido antes de deploy.");
               process.exit(1);
             }
-            console.log("Verificación de estructura D1 remota correcta: 36/36, 25 tablas y vista de tarifas.");
+            console.log("Verificación de estructura D1 remota correcta: 36/36, 25 tablas, 4 triggers de revision y vista de tarifas.");
           ' "$RUNNER_TEMP/bonaire-schema-count.json"
       - name: Bloquear publicación si falta la columna de rotación en D1 remota (solo SELECT)
         working-directory: apps/api
