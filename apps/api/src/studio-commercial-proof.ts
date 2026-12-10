@@ -44,6 +44,15 @@ export async function verifyStudioCommercialDraft(env:Env,request:Request,actor:
     if(linked)return fail(409,'La solicitud pertenece a Studio. Abre el proyecto y confirma su revisión V2.');
    }catch{return fail(503,'No se pudo verificar la vinculación comercial')}
   }
+  // Disabling the feature flags must not reopen legacy mutations on a
+  // document already bound to an immutable technical revision.
+  try{
+   const sql='requestId' in target?
+    'SELECT b.quote_id FROM studio_quote_revision_bindings b JOIN commercial_quote_versions v ON v.id=b.quote_id WHERE v.request_id=? LIMIT 1':
+    'SELECT quote_id FROM studio_quote_revision_bindings WHERE quote_id=?';
+   const bound=await env.DB.prepare(sql).bind('requestId' in target?target.requestId:target.quoteId).first();
+   if(bound)return fail(409,'Existe un presupuesto vinculado a una revisión técnica de Studio. Reactiva la verificación V2 antes de modificar documentos.');
+  }catch{return fail(503,'No se pudo comprobar si existe una revisión técnica vinculada')}
   return {ok:true,mode:'legacy'};
  }
  if(!allowInternal&&env.STUDIO_COMMERCIAL_V2_DELIVERY_ENABLED!=='true')return fail(403,'Entrega, aceptación y firma V2 no habilitadas');
@@ -63,7 +72,13 @@ export async function verifyStudioCommercialDraft(env:Env,request:Request,actor:
 }
 
 export async function verifyStudioQuoteRevisionBinding(env:Pick<Env,'DB'>,quoteId:string,proof:Success):Promise<Failure|null>{
- if(proof.mode!=='v2')return null;
+ if(proof.mode!=='v2'){
+  // Defence in depth for callers that use the binding guard independently.
+  try{
+   const bound=await env.DB.prepare('SELECT quote_id FROM studio_quote_revision_bindings WHERE quote_id=?').bind(quoteId).first();
+   return bound?fail(409,'El presupuesto requiere verificación de la revisión técnica V2'):null;
+  }catch{return fail(503,'No se pudo comprobar la revisión técnica vinculada al presupuesto')}
+ }
  if(!id(quoteId)||!proof.projectId||!proof.dossier||!proof.generation||!proof.revision)return fail(503,'Contexto de revisión técnica incompleto');
  try{
   const binding=await env.DB.prepare('SELECT project_id,dossier_id,generation,revision FROM studio_quote_revision_bindings WHERE quote_id=?').bind(quoteId).first<{project_id:string;dossier_id:string;generation:string;revision:string}>();
