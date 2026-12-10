@@ -13,7 +13,7 @@
     discount_cents:number;total_cents:number;valid_until:string|null;
     delivery_terms:string|null;warranty_terms:string|null;payment_terms:string|null;
     stock_notes:string|null;tax_notes:string|null;freight_notes:string|null;
-    internal_notes:string|null;status:string;created_by_email:string;
+    internal_notes:string|null;status:string;created_by_email:string;studio_project_id?:string|null;studio_dossier_id?:string|null;studio_generation?:string|null;studio_revision?:string|null;
     issued_at?:string|null;reviewed_by_email?:string|null;review_reason?:string|null;created_at:string;updated_at:string};
   type ItemEdit={key:number;description:string;quantity:number;price_usd:number|undefined};
   let {token,requestId,canReview=false,residentialProposal=null,startEditor=false,showContracts=true,manageContractHistory=false,onUseContract,projectMaterials=[],projectHasAutomatic=false,scopeQuery='',deliveryEnabled=false}:{scopeQuery?:string;deliveryEnabled?:boolean;token:string;requestId:string;canReview?:boolean;startEditor?:boolean;showContracts?:boolean;manageContractHistory?:boolean;projectMaterials?:ProjectMaterialChoice[];projectHasAutomatic?:boolean;onUseContract?: (id:string)=>Promise<void>|void;residentialProposal?:{revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];stockNotes:string;planningNotes:string;canImport:boolean}|null}=$props();
@@ -233,6 +233,7 @@
         <div>
           <h4 class="font-extrabold">Versión {v.version_no} · {v.title}</h4>
           <p class="text-xs text-slate-500 mt-1">Preparó: {v.created_by_email} · {v.created_at.slice(0,10)}</p>
+          {#if v.studio_revision}<p class="text-xs text-slate-600 mt-1">Origen técnico verificado: proyecto {v.studio_project_id} · revisión {v.studio_revision}</p>{/if}
         </div>
         <div class="text-right">
           <p class="font-extrabold text-teal-900">{amount(v.total_cents)}</p>
