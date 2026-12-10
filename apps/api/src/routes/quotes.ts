@@ -1,4 +1,4 @@
-import {verifyStudioCommercialDraft} from '../studio-commercial-proof';
+import {verifyStudioCommercialDraft,verifyStudioQuoteRevisionBinding} from '../studio-commercial-proof';
 /**
  * Cotizaciones Bonaire — gestión interna, sin envío o emisión al cliente.
  * Borrador -> revisión -> aprobación interna/rechazo por administrador activo.
@@ -120,10 +120,12 @@ quoteRoutes.get('/requests/:requestId',async c=>{
     'v.valid_until,v.delivery_terms,v.warranty_terms,v.payment_terms,v.stock_notes,'+
     'v.tax_notes,v.freight_notes,v.internal_notes,v.status,v.created_at,v.updated_at,'+
     'v.reviewed_at,v.review_reason,author.email AS created_by_email,'+
+    'sb.project_id AS studio_project_id,sb.dossier_id AS studio_dossier_id,sb.generation AS studio_generation,sb.revision AS studio_revision,'+
     "(SELECT n.created_at FROM notifications n WHERE n.id='quote-issued-'||v.id AND n.user_type='customer') AS issued_at,"+
     'reviewer.email AS reviewed_by_email FROM commercial_quote_versions v '+
     'JOIN admin_users author ON author.id=v.created_by '+
     'LEFT JOIN admin_users reviewer ON reviewer.id=v.reviewed_by '+
+    'LEFT JOIN studio_quote_revision_bindings sb ON sb.quote_id=v.id '+
     'WHERE v.request_id=? ORDER BY v.version_no DESC LIMIT 101'
   ).bind(id).all();
   const raw=rows.results||[];
@@ -180,12 +182,19 @@ quoteRoutes.post('/requests/:requestId/versions',async c=>{
       "UPDATE commercial_quote_versions SET status='superseded',updated_at=? WHERE id=? AND status='draft'"
     ).bind(now,previous.id));
   }
+  const createIndex=writes.length;
   writes.push(c.env.DB.prepare(insert).bind(...values,requestId,requestId,num-1,requestId));
-  writes.push(audit(c.env.DB,actor,'quote_version_drafted',requestId,id,{version_no:num},now));
+  if(scopeGuard.mode==='v2'){
+    if(!scopeGuard.projectId||!scopeGuard.dossier||!scopeGuard.generation||!scopeGuard.revision)return c.json({error:'No se pudo fijar la revisión técnica del presupuesto.'},503);
+    writes.push(c.env.DB.prepare("INSERT INTO studio_quote_revision_bindings (quote_id,project_id,dossier_id,generation,revision,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM commercial_quote_versions WHERE id=? AND status='draft')")
+      .bind(id,scopeGuard.projectId,scopeGuard.dossier,scopeGuard.generation,scopeGuard.revision,now,now,id));
+  }
+  writes.push(audit(c.env.DB,actor,'quote_version_drafted',requestId,id,{version_no:num,studio_revision:scopeGuard.mode==='v2'?scopeGuard.revision:null},now));
   try{
     const result=await c.env.DB.batch(writes);
-    const created=result[previous?.status==='draft'?1:0];
+    const created=result[createIndex];
     if(!created?.meta?.changes)return c.json({error:'Los datos cambiaron. Actualiza el expediente.'},409);
+    if(scopeGuard.mode==='v2'&&!result[createIndex+1]?.meta?.changes)return c.json({error:'No se pudo vincular el borrador a la revisión técnica.'},409);
   }catch(e){
     if(conflict(e))return c.json({error:'Otra versión fue guardada simultáneamente. Actualiza el expediente.'},409);
     throw e;
@@ -207,11 +216,18 @@ quoteRoutes.patch('/:id/draft',async c=>{
  if(!prior||prior.status!=='draft'||prior.updated_at!==expected_updated_at||body.expected_latest_id!==id)return c.json({error:'El borrador cambió o ya no es editable.'},409);
  const v=parsed.data!,actor=c.var.user!.user_id as string,now=new Date().toISOString();
  try{
-  const result=await db.batch([
-   db.prepare("UPDATE commercial_quote_versions SET title=?,items_json=?,subtotal_cents=?,taxes_cents=?,freight_cents=?,discount_cents=?,total_cents=?,valid_until=?,delivery_terms=?,warranty_terms=?,payment_terms=?,stock_notes=?,tax_notes=?,freight_notes=?,internal_notes=?,updated_at=? WHERE id=? AND status='draft' AND updated_at=? AND EXISTS(SELECT 1 FROM requests r WHERE r.id=commercial_quote_versions.request_id AND r.status NOT IN ('cancelled','completed')) AND NOT EXISTS(SELECT 1 FROM commercial_quote_versions v WHERE v.request_id=commercial_quote_versions.request_id AND v.version_no>commercial_quote_versions.version_no)").bind(v.title,JSON.stringify(v.items),v.subtotal_cents,v.taxes_cents,v.freight_cents,v.discount_cents,v.total_cents,v.valid_until,v.delivery_terms,v.warranty_terms,v.payment_terms,v.stock_notes,v.tax_notes,v.freight_notes,v.internal_notes,now,id,expected_updated_at),
-   audit(db,actor,'quote_draft_updated',prior.request_id,id,{version_no:prior.version_no},now,{status:'draft',updated_at:now})
-  ]);
+  const writes=[
+   db.prepare("UPDATE commercial_quote_versions SET title=?,items_json=?,subtotal_cents=?,taxes_cents=?,freight_cents=?,discount_cents=?,total_cents=?,valid_until=?,delivery_terms=?,warranty_terms=?,payment_terms=?,stock_notes=?,tax_notes=?,freight_notes=?,internal_notes=?,updated_at=? WHERE id=? AND status='draft' AND updated_at=? AND EXISTS(SELECT 1 FROM requests r WHERE r.id=commercial_quote_versions.request_id AND r.status NOT IN ('cancelled','completed')) AND NOT EXISTS(SELECT 1 FROM commercial_quote_versions v WHERE v.request_id=commercial_quote_versions.request_id AND v.version_no>commercial_quote_versions.version_no)").bind(v.title,JSON.stringify(v.items),v.subtotal_cents,v.taxes_cents,v.freight_cents,v.discount_cents,v.total_cents,v.valid_until,v.delivery_terms,v.warranty_terms,v.payment_terms,v.stock_notes,v.tax_notes,v.freight_notes,v.internal_notes,now,id,expected_updated_at)
+  ];
+  if(scopeGuard.mode==='v2'){
+   if(!scopeGuard.projectId||!scopeGuard.dossier||!scopeGuard.generation||!scopeGuard.revision)return c.json({error:'No se pudo fijar la revisión técnica del presupuesto.'},503);
+   writes.push(db.prepare("INSERT INTO studio_quote_revision_bindings (quote_id,project_id,dossier_id,generation,revision,created_at,updated_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM commercial_quote_versions WHERE id=? AND status='draft' AND updated_at=?) ON CONFLICT(quote_id) DO UPDATE SET project_id=excluded.project_id,dossier_id=excluded.dossier_id,generation=excluded.generation,revision=excluded.revision,updated_at=excluded.updated_at WHERE EXISTS(SELECT 1 FROM commercial_quote_versions WHERE id=? AND status='draft' AND updated_at=?)")
+    .bind(id,scopeGuard.projectId,scopeGuard.dossier,scopeGuard.generation,scopeGuard.revision,now,now,id,now,id,now));
+  }
+  writes.push(audit(db,actor,'quote_draft_updated',prior.request_id,id,{version_no:prior.version_no,studio_revision:scopeGuard.mode==='v2'?scopeGuard.revision:null},now,{status:'draft',updated_at:now}));
+  const result=await db.batch(writes);
   if(!result[0].meta.changes)return c.json({error:'El borrador cambió. Actualiza antes de guardar.'},409);
+  if(scopeGuard.mode==='v2'&&!result[1]?.meta?.changes)return c.json({error:'No se pudo actualizar la revisión técnica vinculada.'},409);
  }catch(e){if(conflict(e))return c.json({error:'El presupuesto ya no se puede modificar.'},409);throw e}
  return c.json({id,version_no:prior.version_no,status:'draft',message:'Cambios guardados en el mismo borrador.'});
 });
@@ -262,6 +278,7 @@ quoteRoutes.patch('/:id/submit',async c=>{
     total_cents:number
   }>();
   if(!q)return c.json({error:'Cotización inexistente.'},404);
+  const binding=await verifyStudioQuoteRevisionBinding(c.env,id,scopeGuard);if(binding)return c.json({error:binding.error},binding.status);
   if(q.status!=='draft')return c.json({error:'Esta versión ya no es un borrador activo.'},409);
   if(!q.valid_until||q.valid_until<cubaToday()||
     !q.delivery_terms||!q.warranty_terms||!q.payment_terms||
@@ -295,6 +312,7 @@ quoteRoutes.patch('/:id/review',requireAdminAuth,async c=>{
     "SELECT request_id,status,updated_at,valid_until,total_cents FROM commercial_quote_versions WHERE id=?"
   ).bind(id).first<{request_id:string;status:string;updated_at:string;valid_until:string|null;total_cents:number}>();
   if(!q)return c.json({error:'Versión inexistente.'},404);
+  const binding=await verifyStudioQuoteRevisionBinding(c.env,id,scopeGuard);if(binding)return c.json({error:binding.error},binding.status);
   if(q.status!=='in_review')return c.json({error:'La versión ya no está pendiente de revisión.'},409);
   if(body.decision==='approve'&&(!q.valid_until||q.valid_until<cubaToday()||q.total_cents<=0))
     return c.json({error:'La cotización venció o no tiene importe válido; crea otra versión.'},409);
@@ -333,6 +351,7 @@ quoteRoutes.post('/:id/issue',requireAdminAuth,async c=>{
     "AND r.status NOT IN ('cancelled','completed') AND cu.is_active=1"
   ).bind(id).first<{id:string;title:string;total_cents:number;valid_until:string|null;customer_id:string}>();
   if(!q||!q.valid_until||q.valid_until<cubaToday())return c.json({error:'La oferta debe estar aprobada, vigente y asociada a un cliente activo.'},409);
+  const binding=await verifyStudioQuoteRevisionBinding(c.env,id,scopeGuard);if(binding)return c.json({error:binding.error},binding.status);
   const time=new Date().toISOString(),notificationId='quote-issued-'+id;
   const data=JSON.stringify({quote_version_id:id,kind:'quote_issued'});
   const result=await c.env.DB.prepare(
