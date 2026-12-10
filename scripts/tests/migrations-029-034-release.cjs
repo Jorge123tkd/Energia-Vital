@@ -39,7 +39,7 @@ assert.match(prod,/\$age -gt 24/);
 assert.match(prod,/--verificar-28 \$source\.FullName/);
 assert.match(prod,/if\(\$SoloRespaldoLocal\)\{\s*Verify-LocalBackup/);
 assert.match(prod,/if\(\$confirm -cne \$requiredConfirmation\)/);
-console.log('PASS release 029-034: QA first, encrypted restore test required (USB or explicitly local), schema gates 36/36, no implicit deploy.');
+console.log('PASS release 029-036: QA first, encrypted restore test required (USB or explicitly local), schema gates 36/36, no implicit deploy.');
 
 const qa35=read('scripts/migrar-bonaire-qa-035.ps1'),prod35=read('scripts/migrar-bonaire-035.ps1'),backup35=read('scripts/respaldo-d1-035.ps1');
 for(const v of [qa35,prod35]){assert.match(v,/035_editable_commercial_drafts\.sql/);assert.match(v,/editable_column/);assert.match(v,/Is-35/);assert.doesNotMatch(v,/wrangler deploy|pages deploy|r2 object put/);}
