@@ -31,8 +31,6 @@
  let active=true;
  let previewDialog:HTMLDialogElement,previewSequence=0;
  let previewName=$state(''),previewData=$state(''),previewError=$state(''),previewLoading=$state(false),previewZoom=$state(1);
- let visualImages=$derived((Array.isArray(site?.images)?site.images:[]).filter((a:any)=>['Propuesta','Plano','Evidencia','Original','Inspección'].includes(a?.type)&&typeof a?.data?.__evAsset==='string'));
- let canManage=$derived(!individualProject&&indexRevision!==null&&!historyOpen&&!busy&&!assetLoading&&!dirty&&!pending&&!conflict&&!mutationPending&&!denied);
  let modalTitle=$derived(({create:'Nuevo expediente',rename:'Editar expediente',archive:'Cambiar archivo del expediente','project-add':'Nuevo proyecto','project-edit':'Editar proyecto','project-remove':'Eliminar proyectos seleccionados',delete:'Eliminar expediente completo','project-copy':'Duplicar diseño técnico','project-variant':'Crear alternativa técnica','dossier-copy':'Duplicar diseños del expediente'})[mode]);
  let project=$derived(snapshot?.projects?.find((p:any)=>p.id===projectId));
  let site=$derived(project?.sites?.find((s:any)=>s.id===siteId));
@@ -40,6 +38,8 @@
  let documents=$derived((Array.isArray(site?.files)?site.files:[]).filter((a:any)=>typeof a?.data?.__evAsset==='string'&&typeof a.name==='string'&&a.name.trim()));
  let otherRefs=$derived(refs.filter(h=>!documents.some((a:any)=>a.data.__evAsset===h)));
  let assetLoading=$state(false),assetError=$state(''),assetNotice=$state('');
+ let visualImages=$derived((Array.isArray(site?.images)?site.images:[]).filter((a:any)=>['Propuesta','Plano','Evidencia','Original','Inspección'].includes(a?.type)&&typeof a?.data?.__evAsset==='string'));
+ let canManage=$derived(!individualProject&&indexRevision!==null&&!historyOpen&&!busy&&!assetLoading&&!dirty&&!pending&&!conflict&&!mutationPending&&!denied);
  let assetSequence=0,assetController:AbortController|null=null;
  function verify(){if(!active||account.role!=='admin'||!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambiada.'),{status:401})}
  async function request(path:string,method='GET',payload?:unknown,signal?:AbortSignal){verify();const result=await apiRequest(path,{method,headers:{Authorization:'Bearer '+token},cache:'no-store',signal:signal||AbortSignal.timeout(path.startsWith('/api/studio/v1/engineering/assets/')?120000:30000),...(payload===undefined?{}:{body:JSON.stringify(payload)})});verify();return result}
