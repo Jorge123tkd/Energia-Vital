@@ -4,7 +4,8 @@
  import StudioV2Catalog from './StudioV2Catalog.svelte';
  import {apiRequest,ADMIN_TOKEN_KEY} from '../lib/api';
  import {fields,dossierPath,projectPath,validateProject,prepareProjectWrite,indexPath,validatePage,validateDossier,updateSite,attachmentRefs,loadAttachment,prepareWrite,confirmedWrite,mutationPath,prepareMutation,newDossier,newScopedProject,copyTechnicalProject,copyTechnicalDossier,historyPath,prepareRestore} from '../lib/studio-v2-editor.js';
- let {token,account,onExit,onLogout,catalogQa=false}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;catalogQa?:boolean}=$props();
+ type TechnicalTarget={dossier:string;generation:string;project:string;companyName:string};
+ let {token,account,onExit,onLogout,catalogQa=false,onOpenTechnical}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;catalogQa?:boolean;onOpenTechnical?:(target:TechnicalTarget)=>void}=$props();
  let catalogOpen=$state(false);
  type Row={id:string;name:string;type:string;archived:number;projectCount:number};
  type ProjectRow={id:string;name:string;status:string};
@@ -72,6 +73,11 @@
    projectRows=r.items;projectNext=r.next;projectCursor=after;projectPrevious=back;projectIndexRevision=r.indexRevision??null;projectQuery=q;
   }catch(e){const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){report(e);return}projectDirectoryError=err.message||'No se pudo consultar los proyectos.'}
   finally{if(active)busy=false}
+ }
+ function openFromDirectory(row:Row,p:ProjectRow){
+  if(busy||denied||historyOpen||mutationPending||dirty||pending||!generation||projectDirectory?.id!==row.id||!projectRows.some(v=>v.id===p.id))return;
+  if(onOpenTechnical){onOpenTechnical({dossier:row.id,generation,project:p.id,companyName:row.name});return}
+  void open(row,p.id);
  }
  async function open(row:Row,requestedProject=''){
   if(busy||denied||mutationPending||historyOpen)return;closeHistory();busy=true;error='';notice='';clearEditor();
@@ -205,7 +211,7 @@
 <section class="ev-studio-business h-full min-h-screen overflow-auto" aria-label="Editor selectivo V2">
  <header class="ev-business-header-common sticky top-0 z-10 px-4 sm:px-6 py-3"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / Expedientes V2</span><div class="ev-business-session"><span class="ev-business-identity"><small>Administrador · QA</small>{account.email}</span><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={()=>leave(onExit)}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={()=>leave(()=>void onLogout())}>Cerrar sesión</button></div></header>
  <main class="max-w-[1540px] mx-auto p-4 sm:p-8 space-y-4">
- <div class="ev-business-title"><p>ENERGÍA VITAL · INGENIERÍA</p><h1 class="text-2xl font-bold">{individualProject?project?.name:selected?selected.name:'Expedientes V2'}</h1><p class="text-sm">Piloto de edición técnica selectiva. Gestiona datos técnicos y metadatos del expediente sin cargar el espacio global. Biblioteca y editor integral aún en desarrollo.</p></div>
+ <div class="ev-business-title"><p>ENERGÍA VITAL · INGENIERÍA</p><h1 class="text-2xl font-bold">{individualProject?project?.name:selected?selected.name:'Expedientes V2'}</h1><p class="text-sm">{onOpenTechnical?'Directorio de pruebas V2. Abre el proyecto seleccionado en la interfaz integral sin recuperar el espacio global.':'Piloto de edición técnica selectiva. Gestiona datos técnicos y metadatos del expediente sin cargar el espacio global. Biblioteca y editor integral aún en desarrollo.'}</p></div>
  <p class="text-sm" role="status">{online?'Red disponible · los guardados requieren confirmación del servidor':'Sin conexión · los cambios abiertos permanecen en memoria; no recargues ni cierres la página.'}</p>
  {#if error}<p role="alert" class="bg-amber-50 p-3 rounded-lg break-words">{error}</p>{/if}
  {#if notice}<p role="status" class="bg-teal-50 p-3 rounded-lg">{notice}</p>{/if}
@@ -232,7 +238,7 @@
   <p class="text-sm">Consulta de nombres y estados, sin datos técnicos ni adjuntos. Abrir un proyecto consulta exclusivamente sus datos.</p>
   <form class="flex flex-wrap gap-2" onsubmit={e=>{e.preventDefault();if(projectDirectory)void projectPage(projectDirectory,'',projectSearch,[],true)}}><input aria-label="Buscar proyecto V2" maxlength="80" class="min-w-0 flex-1 border rounded p-2" bind:value={projectSearch} disabled={busy}/><button type="submit" class="border rounded px-3 py-2" disabled={busy}>Buscar proyectos</button><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={()=>projectDirectory&&projectPage(projectDirectory,'',projectQuery,[],true)}>Actualizar proyectos</button></form>
   {#if projectDirectoryError}<p role="alert" class="bg-amber-50 rounded p-2 break-words">{projectDirectoryError}</p>{:else if !busy&&!projectRows.length}<p>No hay proyectos en esta página.</p>{/if}
-  {#each projectRows as p (p.id)}<div class="flex flex-wrap items-center justify-between gap-2 border-t py-2"><div class="min-w-0 break-words"><span class="font-medium">{p.name}</span><small class="block text-slate-600">{p.status}</small></div><button type="button" class="border rounded px-3 py-2" disabled={busy} aria-label={'Abrir proyecto: '+p.name} onclick={()=>projectDirectory&&open(projectDirectory,p.id)}>Abrir proyecto</button></div>{/each}
+  {#each projectRows as p (p.id)}<div class="flex flex-wrap items-center justify-between gap-2 border-t py-2"><div class="min-w-0 break-words"><span class="font-medium">{p.name}</span><small class="block text-slate-600">{p.status}</small></div><button type="button" class="border rounded px-3 py-2" disabled={busy} aria-label={'Abrir proyecto: '+p.name} onclick={()=>projectDirectory&&openFromDirectory(projectDirectory,p)}>Abrir proyecto</button></div>{/each}
   <div class="flex gap-2"><button type="button" class="border rounded px-3 py-2" disabled={busy||!projectPrevious.length||!!projectDirectoryError} onclick={()=>projectDirectory&&projectPage(projectDirectory,projectPrevious.at(-1)||'',projectQuery,projectPrevious.slice(0,-1))}>Proyectos anteriores</button><button type="button" class="border rounded px-3 py-2" disabled={busy||!projectNext} onclick={()=>projectDirectory&&projectNext&&projectPage(projectDirectory,projectNext,projectQuery,[...projectPrevious,projectCursor])}>Proyectos siguientes</button></div>
  </section>
  {/if}
