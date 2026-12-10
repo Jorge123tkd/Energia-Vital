@@ -41,7 +41,7 @@ test('private export restoration accepts the verified 28/28 pre-migration snapsh
 });
 
 test('private export restoration accepts the verified 35/35 pre-migration snapshot for schema 036',()=>{
- const sql35=Buffer.from('BEGIN TRANSACTION;\\nCREATE TABLE d1_migrations(id INTEGER PRIMARY KEY);\\n'+Array.from({length:35},(_,i)=>'INSERT INTO d1_migrations(id) VALUES('+(i+1)+');\\n').join('')+['admin_users','requests','customers','auth_sessions','products'].map(n=>'CREATE TABLE '+n+'(id TEXT PRIMARY KEY);\\n').join('')+'COMMIT;\\n');
+ const sql35=Buffer.from('BEGIN TRANSACTION;\nCREATE TABLE d1_migrations(id INTEGER PRIMARY KEY);\n'+Array.from({length:35},(_,i)=>'INSERT INTO d1_migrations(id) VALUES('+(i+1)+');\n').join('')+['admin_users','requests','customers','auth_sessions','products'].map(n=>'CREATE TABLE '+n+'(id TEXT PRIMARY KEY);\n').join('')+'COMMIT;\n');
  assert.equal(checkRestoration(sql35,35),true);
  assert.throws(()=>checkRestoration(sql35,34));
 });
