@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "25cfe096743ba2339fc4d30af6729a26529d7254",
+    "web": "09ac12e87a54f6958f42b45be0a18348f717a0f3",
     "worker": "77dfed1adcc1e6954e6949286972d929e3776e35"
   },
   "validated": {
@@ -21,7 +21,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Falta conectar entrada productiva V2 sin perder funciones V1; pruebas integradas de ambos servicios en QA.",
+      "blocker": "Directorio V2 conectado al editor integral selectivo en QA. Falta confirmar pruebas nuevas, completar flujos comerciales restantes y certificar QA remota; entrada productiva sigue V1.",
       "scope": "web"
     },
     {
@@ -91,7 +91,21 @@
       "recovery": "PASS local SQLite/file restoration and isolated V2 migration/reconstruction/rollback. External real D1/R2 backup and isolated remote restoration still pending.",
       "decision": "NO-GO",
       "workerLocalVerifiedCommit": "2eca59bb88370ed383fcd759486604d5c10e4117",
-      "windows": "Operator local PASS on 77dfed1adcc1e6954e6949286972d929e3776e35: 187/187 unit tests, 8 shared renderer assets identical, real Electron 45.4.1 on Windows, 22 engineering screens/823 inspected controls with zero unresolved actions, native PDF, encrypted recovery, scoped storage and preferences. Deprecation warnings safeStorage synchronous API and console-message. Installer build and ASAR/NSIS upgrade smoke still pending; CI 48452007460 failed with logs inaccessible."
+      "windows": "Operator local PASS on 77dfed1adcc1e6954e6949286972d929e3776e35: 187/187 unit tests, 8 shared renderer assets identical, real Electron 45.4.1 on Windows, 22 engineering screens/823 inspected controls with zero unresolved actions, native PDF, encrypted recovery, scoped storage and preferences. Deprecation warnings safeStorage synchronous API and console-message. Installer build and ASAR/NSIS upgrade smoke still pending; CI 48452007460 failed with logs inaccessible.",
+      "webOnly": {
+        "gateCode": "25cfe096743ba2339fc4d30af6729a26529d7254",
+        "gateAndReconciliationQa": {
+          "run": 48463018197,
+          "result": "success"
+        },
+        "integration": "QA-only directory and original project-scoped renderer wired through StudioV2Workspace; production still V1.",
+        "integrationCommit": "ec6355517a61eda9f58115d454e76ddc06e4b815",
+        "browserRun": 48463355523,
+        "browserStatus": "in_progress",
+        "candidateQaRun": 48463387316,
+        "candidateQaStatus": "in_progress",
+        "decision": "NO-GO"
+      }
     },
     "previousCandidate": {
       "web": "f96fcd38dc525b2268610ebb2588d8b799d40250",
