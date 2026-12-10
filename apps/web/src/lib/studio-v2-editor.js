@@ -1,5 +1,6 @@
 // Scoped V2 transport: never reads or writes /v1/engineering/manifest.
 import {unpack,pack} from './engineering-assets.js';
+import {civilTakeoffStale} from './quote-materials.js';
 const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(x);
 const rev=x=>typeof x==='string'&&/^[A-Za-z0-9_:.-]{1,160}$/.test(x);
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
@@ -278,7 +279,7 @@ export function privateDisciplineReport(project,revision,filter){
    if(filter!=='all'&&filter!==key)continue;
    if(++count>20000)throw Error('Informe superior al límite de 20.000 partidas');
    const qty=(typeof m.qty==='number'||typeof m.qty==='string'&&m.qty.trim()!=='')&&Number.isFinite(Number(m.qty))&&Number(m.qty)>=0?text(m.qty):'Pendiente';
-   const row=[text(site.name)||'Instalación',privateDisciplineLabels[key],text(m.name),text(m.unit),qty,text(m.dataStatus)||'Pendiente'];
+   const row=[text(site.name)||'Instalación',privateDisciplineLabels[key],text(m.name),text(m.unit),qty,civilTakeoffStale(site,m)?'Desactualizado · recalcular':text(m.dataStatus)||'Pendiente'];
    rows.push(row);lines.push('<tr>'+row.slice(1).map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>');
   }
   sections.push('<section><h2>'+esc(site.name||'Instalación')+'</h2><p>'+(site.autoMaterials!==false?'Modo automático: las sugerencias no confirmadas no se incluyen.':'Inventario guardado.')+'</p><table><thead><tr>'+heading.slice(1).map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+lines.join('')+'</tbody></table></section>');
