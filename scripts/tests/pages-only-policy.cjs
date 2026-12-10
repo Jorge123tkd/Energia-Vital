@@ -62,3 +62,5 @@ assert.match(full,/row\.editable_column -ne 1/);
 assert.match(full,/row\.migration36 -ne 1/);
 assert.match(pages,/studio_quote_revision_bindings/);
 assert.match(full,/row\.revision_bindings -ne 1/);
+assert.match(pages,/revision_binding_triggers -ne 4/);
+assert.match(full,/row\.revision_binding_triggers -ne 4/);
