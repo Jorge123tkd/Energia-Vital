@@ -102,6 +102,14 @@ jobs:
           $parseErrors=$null
           [System.Management.Automation.Language.Parser]::ParseFile("scripts/pages-publicacion-controlada.ps1",[ref]$tokens,[ref]$parseErrors) | Out-Null
           if ($parseErrors.Count -ne 0) { throw "Error de sintaxis en publicador Pages" }
+          foreach($script in @('scripts/migrar-bonaire-qa-036.ps1','scripts/migrar-bonaire-036.ps1','scripts/respaldo-d1-036.ps1')){
+            $scriptErrors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile($script,[ref]$tokens,[ref]$scriptErrors) | Out-Null
+            if($scriptErrors.Count -ne 0){throw "Error de sintaxis en $script"}
+            $scriptText=Get-Content $script -Raw
+            if($scriptText -match '[^\x00-\x7F]'){throw "El script 036 debe ser ASCII para Windows PowerShell 5.1"}
+          }
+
           $src=Get-Content scripts/pages-publicacion-controlada.ps1 -Raw
           if ($src -match '[^\x00-\x7F]') { throw "El publicador para Windows PowerShell 5.1 debe usar solo caracteres ASCII" }
           foreach($expected in @('PUBLICAR_SOLO_PAGES_BONAIRE','$total -ne 35 -or $last -ne 35','migrations','pages deploy dist','--branch main','/api/studio/v1/me','/api/studio/native/v1/me','--environment production --json', 'ConvertFrom-Json','VITE_STUDIO_UI_ENABLED')){
