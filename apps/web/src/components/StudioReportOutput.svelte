@@ -1,7 +1,7 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
  import {requestDownload,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
- let {request,onFinish,pdfStatus,pdfRender,previewOnly=false,privatePdf=false}:{request:OutputRequest;onFinish:(result:OutputResult)=>void;pdfStatus?:()=>Promise<boolean>;pdfRender?:(html:string)=>Promise<Uint8Array>;previewOnly?:boolean;privatePdf?:boolean}=$props();
+ let {request,onFinish,pdfStatus,pdfRender,previewOnly=false,privatePdf=false,beforeDownload}:{request:OutputRequest;onFinish:(result:OutputResult)=>void;pdfStatus?:()=>Promise<boolean>;pdfRender?:(html:string)=>Promise<Uint8Array>;previewOnly?:boolean;privatePdf?:boolean;beforeDownload?:()=>Promise<void>}=$props();
  let approved=$state(false),ready=$state(false),error=$state(''),notice=$state('');
  let reportFrame:HTMLIFrameElement|undefined=$state(),closeButton:HTMLButtonElement|undefined=$state();
  let pdfAvailable=$state(false),pdfBusy=$state(false);let active=true;
@@ -15,22 +15,22 @@
  async function savePDF(){
   if(previewOnly||request.kind!=='preview'||!approved||!ready||!pdfAvailable||!pdfRender||pdfBusy)return;
   pdfBusy=true;error='';notice='';
-  try{const bytes=await pdfRender(request.document);if(!active)return;requestDownload(request.name+'.pdf',bytes,'application/pdf');notice='Descarga PDF solicitada. Comprueba la carpeta de descargas.'}
+  try{await beforeDownload?.();if(!active)return;const bytes=await pdfRender(request.document);if(!active)return;await beforeDownload?.();if(!active)return;requestDownload(request.name+'.pdf',bytes,'application/pdf');notice='Descarga PDF solicitada. Comprueba la carpeta de descargas.'}
   catch(e){if(active)error=(e as Error).message||'No se pudo generar el PDF. Puedes imprimir o guardar PDF desde el navegador.'}
   finally{if(active)pdfBusy=false}
  }
- function printReport(){
+ async function printReport(){
   if(previewOnly||request.kind!=='preview'||!approved||!ready||pdfBusy)return;
-  try{const w=reportFrame?.contentWindow;if(!w)throw Error('La vista previa todavía no está lista.');w.focus();w.print();notice='Diálogo de impresión solicitado. Elige impresora o Guardar como PDF.';error=''}
-  catch(e){error=(e as Error).message||'El navegador no pudo abrir la impresión. Descarga el HTML y ábrelo para imprimir.'}
+  pdfBusy=true;try{await beforeDownload?.();if(!active)return;const w=reportFrame?.contentWindow;if(!w)throw Error('La vista previa todavía no está lista.');w.focus();w.print();notice='Diálogo de impresión solicitado. Elige impresora o Guardar como PDF.';error=''}
+  catch(e){error=(e as Error).message||'El navegador no pudo abrir la impresión. Descarga el HTML y ábrelo para imprimir.'}finally{if(active)pdfBusy=false}
  }
  function saveHTML(){
   if(previewOnly||privatePdf||request.kind!=='preview'||!approved||!ready||pdfBusy)return;
   try{requestDownload(request.name+'.html',new TextEncoder().encode(request.document),'text/html;charset=utf-8');notice='Descarga HTML solicitada. Comprueba la carpeta de descargas.';error=''}catch(e){error=(e as Error).message}
  }
- function saveFile(){
-  if(request.kind!=='download')return;
-  try{requestDownload(request.name,request.bytes,request.mime);onFinish({state:'requested'})}catch(e){error=(e as Error).message}
+ async function saveFile(){
+  if(request.kind!=='download'||pdfBusy)return;
+  pdfBusy=true;error='';try{await beforeDownload?.();if(!active)return;requestDownload(request.name,request.bytes,request.mime);onFinish({state:'requested'})}catch(e){if(active)error=(e as Error).message}finally{if(active)pdfBusy=false}
  }
  function close(){if(pdfBusy)return;onFinish(request.kind==='preview'?{opened:true,approved:privatePdf?false:approved}:{state:'cancelled'})}
 </script>
@@ -57,8 +57,8 @@
   <div class="file-confirm">
    <h2>{request.name}</h2>
    <p>{(request.bytes.byteLength/1024/1024).toFixed(2)} MiB. El navegador administra el destino de descarga.</p>
-   <button type="button" class="primary" onclick={saveFile}>Descargar archivo</button>
-   <button type="button" onclick={close}>Cancelar</button>
+   <button type="button" class="primary" disabled={pdfBusy} onclick={saveFile}>Descargar archivo</button>
+   <button type="button" disabled={pdfBusy} onclick={close}>Cancelar</button>
   </div>
  {/if}
  {#if notice}<p class="message" role="status">{notice}</p>{/if}
