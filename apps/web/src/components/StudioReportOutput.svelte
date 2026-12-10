@@ -25,7 +25,7 @@
   catch(e){error=(e as Error).message||'El navegador no pudo abrir la impresión. Descarga el HTML y ábrelo para imprimir.'}finally{if(active)pdfBusy=false}
  }
  function saveHTML(){
-  if(previewOnly||privatePdf||request.kind!=='preview'||!approved||!ready||pdfBusy)return;
+  if(previewOnly||privatePdf||internalPdf||request.kind!=='preview'||!approved||!ready||pdfBusy)return;
   try{requestDownload(request.name+'.html',new TextEncoder().encode(request.document),'text/html;charset=utf-8');notice='Descarga HTML solicitada. Comprueba la carpeta de descargas.';error=''}catch(e){error=(e as Error).message}
  }
  async function saveFile(){
