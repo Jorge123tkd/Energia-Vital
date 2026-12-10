@@ -34,7 +34,12 @@ const scopedBooleans=['useLoads','loadCalendarMode','evOnRest','autoMaterials','
 const scopedEnums={restMode:['included','additional'],pvMode:['legacy','advanced','hourly'],genMode:['deficit','schedule'],genTarget:['loads','battery','both']};
 const scopedTexts=['location','gridNotes','roof','risks','notes','compatibility','surveyStatus'];
 const scopedCollections=['loads','materials','tasks','budget','outages','scenarios','genIntervals','workDays','pvHourly','pvHourlyTemp','modules','overrides','materialCosts','privateFinance'];
-export const scopedSiteKeys=[...Object.keys(fields),...Object.keys(scopedNumbers),...scopedBooleans,...Object.keys(scopedEnums),...scopedTexts,...scopedCollections,'images','files'];
+const disciplineSchemas={
+ civilEngineering:{length:10000,width:10000,height:1000,obstacles:'text',support:'text',anchorage:'text',wind:'text',corrosion:'text',source:'text',review:'review'},
+ developmentEngineering:{requirements:'text',interfaces:'text',logistics:'text',safety:'text',commissioning:'text',responsible:'text',review:'review'}
+};
+const disciplineReview=['Pendiente','Preliminar','Medido / documentado','Revisado por especialista'];
+export const scopedSiteKeys=[...Object.keys(fields),...Object.keys(scopedNumbers),...scopedBooleans,...Object.keys(scopedEnums),...scopedTexts,...scopedCollections,...Object.keys(disciplineSchemas),'images','files'];
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 function plainScopedData(value){
  let nodes=0;
@@ -91,6 +96,17 @@ function validateScopedValue(key,value,previous,grants){
  if(Object.hasOwn(fields,key)){const rule=fields[key];if(typeof value!=='number'||!Number.isFinite(value)||value<rule.min||value>rule.max||rule.integer&&!Number.isInteger(value))throw Error('Parámetro técnico inválido');return}
  if(Object.hasOwn(scopedNumbers,key)){const [min,max,nullable]=scopedNumbers[key];if(value===null&&nullable)return;if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max)throw Error('Parámetro técnico inválido');return}
  if(scopedBooleans.includes(key)&&typeof value==='boolean'||Object.hasOwn(scopedEnums,key)&&scopedEnums[key].includes(value)||scopedTexts.includes(key)&&typeof value==='string'&&value.length<=100000&&!/^data:/i.test(value))return;
+ if(Object.hasOwn(disciplineSchemas,key)){
+  const schema=disciplineSchemas[key];if(!record(value)||Object.keys(value).some(k=>!Object.hasOwn(schema,k)))throw Error('Registro de disciplina inválido');
+  for(const [k,v] of Object.entries(value)){
+   const rule=schema[k];
+   if(typeof rule==='number'){if(v!==null&&(typeof v!=='number'||!Number.isFinite(v)||v<0||v>rule))throw Error('Medida civil inválida')}
+   else if(rule==='review'){if(!disciplineReview.includes(v))throw Error('Estado de revisión inválido')}
+   else if(typeof v!=='string'||v.length>10000||/^data:/i.test(v))throw Error('Texto de disciplina inválido');
+  }
+  if(previous!==undefined&&(!record(previous)||Object.keys(previous).some(k=>!Object.hasOwn(value,k))))throw Error('No se permite eliminar campos de disciplina existentes');
+  return;
+ }
  if(scopedCollections.includes(key)){checkScopedCollection(key,value,previous);return}
  throw Error('Campo fuera del alcance QA');
 }
