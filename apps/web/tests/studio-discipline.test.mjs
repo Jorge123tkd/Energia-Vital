@@ -127,3 +127,15 @@ test('scoped classification accepts canonical values and unchanged legacy rows o
  const edit=discipline=>applyScopedEdits(imageProject,[{site:'s1',key:'images',value:[{...asset,discipline}]}]);
  assert.equal(edit('civil').sites[0].images[0].discipline,'civil');assert.throws(()=>edit('all'),/Clasificación/);
 });
+
+test('ordinary discipline CSV also protects leading whitespace and spreadsheet formulas',()=>{
+ const line=source.split('\n').find(l=>l.startsWith('function csv(rows)'));
+ assert.ok(line);
+ const csv=vm.runInNewContext(line+'\ncsv');
+ assert.equal(csv([['=1+2','  +1','\t@SUM(A1)','Normal']]),'"\'=1+2","\'  +1","\'\t@SUM(A1)","Normal"');
+});
+test('internal PDF is never preapproved or automatically printed',()=>{
+ const from=source.indexOf('async function exportDisciplinePdf()'),end=source.indexOf('async function exportDisciplineZip()',from);
+ const fn=vm.runInNewContext(source.slice(from,end)+'\nexportDisciplinePdf',{canSeeFinance:()=>true,project:()=>({name:'QA'}),selectiveAssets:false,dirty:false,copy:v=>v,disciplineReportFilter:'civil',clientPage:()=>'<p>QA</p>',disciplineReportBody:()=>'',slug:v=>v,openPrintable:(html,autoPrint,options)=>({autoPrint,options})});
+ return fn().then(r=>{assert.equal(r.autoPrint,false);assert.equal(r.options.approved,false);assert.equal(r.options.internalPdf,true);assert.equal(r.options.intent,'pdf')});
+});
