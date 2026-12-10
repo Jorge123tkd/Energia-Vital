@@ -24,7 +24,7 @@ try {
   if($LASTEXITCODE -ne 0){throw 'Falló lectura remota D1. NO desplegar.'}
   $parsed=$raw | ConvertFrom-Json
   $row=@($parsed)[0].results[0]
-  if([int]$row.total -ne 36 -or [int]$row.ultimo -ne 36 -or [int]$row.refresh_hash -ne 1 -or [int]$row.telegram_verified -ne 1 -or [int]$row.documents -ne 1 -or [int]$row.telegram_notices -ne 1 -or [int]$row.attachment_quota -ne 1 -or [int]$row.visitor_profiles -ne 1 -or [int]$row.onboarding_drafts -ne 1 -or [int]$row.customer_link_codes -ne 1 -or [int]$row.warehouse_items -ne 1 -or [int]$row.warehouse_links -ne 1 -or [int]$row.procurement_orders -ne 1 -or [int]$row.business_obligations -ne 1 -or [int]$row.residential_flow -ne 9 -or [int]$row.tariffs_view -ne 1 -or [int]$row.editable_column -ne 1 -or [int]$row.migration36 -ne 1 -or [int]$row.revision_bindings -ne 1){
+  if([int]$row.total -ne 36 -or [int]$row.ultimo -ne 36 -or [int]$row.refresh_hash -ne 1 -or [int]$row.telegram_verified -ne 1 -or [int]$row.documents -ne 1 -or [int]$row.telegram_notices -ne 1 -or [int]$row.attachment_quota -ne 1 -or [int]$row.visitor_profiles -ne 1 -or [int]$row.onboarding_drafts -ne 1 -or [int]$row.customer_link_codes -ne 1 -or [int]$row.warehouse_items -ne 1 -or [int]$row.warehouse_links -ne 1 -or [int]$row.procurement_orders -ne 1 -or [int]$row.business_obligations -ne 1 -or [int]$row.residential_flow -ne 9 -or [int]$row.tariffs_view -ne 1 -or [int]$row.editable_column -ne 1 -or [int]$row.migration36 -ne 1 -or [int]$row.revision_bindings -ne 1 -or [int]$row.revision_binding_triggers -ne 4){
     throw 'D1 requiere migraciones 001-036, sesiones seguras, tarifas, contratos, ejecucion, entrega, almacen, compras y finanzas. NO desplegar.'
   }
 } finally {Pop-Location}
