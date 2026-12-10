@@ -21,7 +21,7 @@
       "id": "scoped-editor",
       "description": "Edición y guardado por expediente con revisiones y conflictos independientes",
       "approved": false,
-      "blocker": "Pruebas funcionales web y flujo comercial simulado avanzadas; falta certificación Worker, concurrencia entre bases, paridad Windows y verificación de candidato exacto."
+      "blocker": "Worker and web tests passed in local isolated/simulated environments; cross-service QA and Windows parity still required."
     },
     {
       "id": "scale",
@@ -45,7 +45,7 @@
       "id": "rollback",
       "description": "Versiones productivas actuales, reversión y compatibilidad de esquema verificadas",
       "approved": false,
-      "blocker": "Falta protocolo durable de transición y conciliación de escrituras posteriores; no se ha verificado estado productivo."
+      "blocker": "Isolated runtime rollback PASS; remote state, external recovery and controlled reversal still unverified."
     },
     {
       "id": "operator",
@@ -75,15 +75,17 @@
     "pendingWorkerValidation": "3ac469135ff06b74bb3409e806dc19e0fcee6638",
     "latestDevelopment": {
       "date": "2026-12-09",
-      "webVerifiedCommit": "e34265c39bba639507125d78bc7dcb43614da773",
-      "webChromiumRun": 48232328741,
-      "webChromiumCommit": "a1ff9211d693af8d6e32abc5a9a726bb4e5a8a31",
-      "webQaRun": 48232622686,
-      "webBranchRun": 48232622634,
+      "webVerifiedCommit": "f5b0ed3caf512161f1817b1d0617069a506d0207",
+      "webChromiumRun": 48408016892,
+      "webChromiumCommit": "52afbad97d0324664299e7b6ed00c99577f7b850",
+      "webQaRun": 48448379206,
+      "webBranchRun": 48448379558,
       "scope": "Pruebas funcionales con servicios simulados; preflight SQL aislado y entrega/firma simuladas. No certificación remota ni visual individual.",
-      "worker": "Código de almacenamiento f623a06d69ee8126f32356809358788bf67434c7 y ensayo 6d5abaf26346fd9c534c647d6b50b230ebca3871 ejecutados localmente con Node 22.16.0, SQLite real y adaptador de archivos. CI del Worker independiente sigue sin certificar.",
-      "recovery": "PASS local: restauración de base y objetos, historial, reintentos, conflictos, retirada concurrente e integridad. No respaldo actual externo ni restore D1/R2 real.",
-      "decision": "NO-GO"
+      "worker": "PASS local report from operator: Node 24.22.0, Miniflare 4.20260730.0, five runtime suites, seven PASS summaries; actual workerd with isolated D1/R2. GitHub run 48448341329 failure, not replaced by this evidence. No remote Cloudflare certification.",
+      "recovery": "PASS local SQLite/file restoration and isolated V2 migration/reconstruction/rollback. External real D1/R2 backup and isolated remote restoration still pending.",
+      "decision": "NO-GO",
+      "workerLocalVerifiedCommit": "2eca59bb88370ed383fcd759486604d5c10e4117",
+      "windows": "Installer source omissions corrected at 2106dbe, f62a770, 75d42d9; build and verification pending."
     }
   }
 }
