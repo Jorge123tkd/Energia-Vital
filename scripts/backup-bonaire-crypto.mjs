@@ -62,7 +62,7 @@ async function main(){
   console.log('La copia externa real debe estar fuera de Cloudflare y del SSD. No se suben archivos automaticamente.')
   return
  }
- if((op==='--crear'||op==='--crear-28'||op==='--crear-34')&&process.argv.length===5){
+ if((op==='--crear'||op==='--crear-28'||op==='--crear-34'||op==='--crear-35')&&process.argv.length===5){
   const expectedMigrations=op==='--crear-35'?35:op==='--crear-34'?34:op==='--crear-28'?28:24
   const source=target(arg1,'.sql'),dest=target(arg2,'.evbackup')
   check(!existsSync(dest),'No sobrescribir la copia cifrada')
@@ -86,7 +86,7 @@ async function main(){
   console.log('[PENDIENTE] Copiar fuera de Cloudflare y SSD y verificar archivo recuperado antes de migrar.')
   return
  }
- if((op==='--verificar'||op==='--verificar-28'||op==='--verificar-34')&&process.argv.length===4){
+ if((op==='--verificar'||op==='--verificar-28'||op==='--verificar-34'||op==='--verificar-35')&&process.argv.length===4){
   const expectedMigrations=op==='--verificar-35'?35:op==='--verificar-34'?34:op==='--verificar-28'?28:24
   const blob=readFileSync(target(arg1,'.evbackup'))
   const p=await prompt('Frase de respaldo (oculta): ')
