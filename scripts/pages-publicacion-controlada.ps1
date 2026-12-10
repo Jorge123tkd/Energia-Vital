@@ -108,6 +108,7 @@ try{
  MustSucceed 'Compartir publicaciones no paso pruebas.'
  $env:VITE_API_URL='https://energia-vital-api.astrustrus.workers.dev'
  $env:VITE_QA_MODE='false'
+ $env:VITE_STUDIO_V2_QA_ENABLED='false'
  # Explicit UI activation only; existing server-side authorization remains in force.
  $env:VITE_STUDIO_UI_ENABLED=if($studioVisible){'true'}else{'false'}
  Write-Host "[BUILD] VITE_STUDIO_UI_ENABLED=$env:VITE_STUDIO_UI_ENABLED"
@@ -211,6 +212,7 @@ try{
 }finally{
  Remove-Item Env:VITE_API_URL -ErrorAction SilentlyContinue
  Remove-Item Env:VITE_QA_MODE -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_STUDIO_V2_QA_ENABLED -ErrorAction SilentlyContinue
  Remove-Item Env:VITE_STUDIO_UI_ENABLED -ErrorAction SilentlyContinue
  Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
