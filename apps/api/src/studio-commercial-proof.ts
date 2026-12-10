@@ -59,16 +59,21 @@ export async function verifyStudioCommercialDraft(env:Env,request:Request,actor:
  const project=q.get('project');
  if(q.size!==4||q.getAll('project').length!==1||!id(project))return fail(400,'Proyecto comercial V2 inválido');
  if(env.STUDIO_COMMERCIAL_V2_DRAFTS_ENABLED!=='true')return fail(403,'Edición comercial V2 no habilitada');
- if(!await env.DB.prepare("SELECT id FROM admin_users WHERE id=? AND role='admin' AND is_active=1").bind(actor).first())return fail(403,'Solo administrador');
- q.delete('project');
- const proof=await verifyStudioCommercialProject(env,new Request(u.toString(),{headers:request.headers}),project,actor,true);
- if(!proof.ok)return proof;
- if(proof.registered!==true)return fail(409,'La vinculación no está protegida en Studio. Confirma su registro antes de modificar documentos.');
- const sql='requestId' in target?
-  "SELECT l.request_id FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND l.request_id=? AND r.status NOT IN ('cancelled','completed')":
-  "SELECT l.request_id FROM warehouse_project_links l JOIN commercial_quote_versions v ON v.request_id=l.request_id JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND v.id=? AND r.status NOT IN ('cancelled','completed')";
- const linked=await env.DB.prepare(sql).bind(project,'requestId' in target?target.requestId:target.quoteId).first();
- return linked?proof:fail(409,'Presupuesto o solicitud fuera del proyecto activo');
+ const authorized=()=>env.DB.prepare("SELECT id FROM admin_users WHERE id=? AND role='admin' AND is_active=1").bind(actor).first();
+ try{
+  if(!await authorized())return fail(403,'Solo administrador');
+  q.delete('project');
+  const proof=await verifyStudioCommercialProject(env,new Request(u.toString(),{headers:request.headers}),project,actor,true);
+  if(!proof.ok)return proof;
+  if(proof.registered!==true)return fail(409,'La vinculación no está protegida en Studio. Confirma su registro antes de modificar documentos.');
+  const sql='requestId' in target?
+   "SELECT l.request_id FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND l.request_id=? AND r.status NOT IN ('cancelled','completed')":
+   "SELECT l.request_id FROM warehouse_project_links l JOIN commercial_quote_versions v ON v.request_id=l.request_id JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND v.id=? AND r.status NOT IN ('cancelled','completed')";
+  const linked=await env.DB.prepare(sql).bind(project,'requestId' in target?target.requestId:target.quoteId).first();
+  // Studio is a separate service: the Bonaire role can be revoked while awaiting proof.
+  if(!await authorized())return fail(403,'Permiso retirado');
+  return linked?proof:fail(409,'Presupuesto o solicitud fuera del proyecto activo');
+ }catch{return fail(503,'No se pudo verificar la autorización comercial del proyecto')}
 }
 
 export async function verifyStudioQuoteRevisionBinding(env:Pick<Env,'DB'>,quoteId:string,proof:Success):Promise<Failure|null>{
