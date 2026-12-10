@@ -687,9 +687,34 @@ function disciplineReportBody(p,filter){
  return '<section><h2>'+E(s.name)+'</h2><p>'+selected.filter(k=>TECH_DISCIPLINES.includes(k)).map(k=>E(DISCIPLINES[k])+': '+(scope[k]?'En alcance':'Fuera de alcance')).join(' · ')+'</p>'+electrical+civil+development+'<h3>Materiales · '+rows.length+' partidas</h3><table><thead><tr><th>Disciplina</th><th>Material</th><th>Unidad</th><th>Cantidad</th><th>Estado registrado</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+E(DISCIPLINES[r.discipline])+'</td><td>'+E(r.name)+'</td><td>'+E(r.unit)+'</td><td>'+E(r.qty??'Pendiente')+'</td><td>'+E(r.status)+'</td></tr>').join('')+'</tbody></table></section>'
  }).join('')
 }
+function disciplineReportCsvRows(p,filter){
+ const rows=[['Instalación','Disciplina','Material','Unidad','Cantidad','Estado']];
+ for(const s of p.sites)for(const r of disciplineReportRows(s,filter))rows.push([s.name,DISCIPLINES[r.discipline],r.name,r.unit,r.qty??'Pendiente',r.status]);
+ return rows;
+}
+async function exportDisciplinePdf(){
+ if(!canSeeFinance()||!project())return toast('Informe interno restringido al administrador.');
+ if(selectiveAssets)return toast('La inspección QA solo permite vista previa; no emite PDF.');
+ if(dirty)return toast('Guarda los cambios antes de imprimir el informe interno.');
+ const p=copy(project()),filter=disciplineReportFilter,html=clientPage('Informe interno por disciplina',disciplineReportBody(p,filter),false);
+ return openPrintable(html,true,{name:'INTERNO_'+slug(p.name)+'_'+slug(filter),approved:false});
+}
+async function exportDisciplineZip(){
+ if(!canSeeFinance()||!project())return toast('Informe interno restringido al administrador.');
+ if(selectiveAssets)return toast('La inspección QA solo permite vista previa; no genera ZIP.');
+ if(dirty)return toast('Guarda los cambios antes de generar el ZIP interno.');
+ const p=copy(project()),filter=disciplineReportFilter,title='Informe interno · '+(filter==='all'?'Consolidado':DISCIPLINES[filter]);
+ const files={
+  'index.html':clientPage(title,disciplineReportBody(p,filter),false),
+  'materiales.csv':'\ufeff'+csv(disciplineReportCsvRows(p,filter)),
+  'LEEME.txt':'DOCUMENTO INTERNO DE INGENIERIA\nNo enviar al cliente. No incluye costos, precios, adjuntos ni fotografias.\nLas cantidades preliminares requieren revision tecnica antes de compra o ejecucion.\n'
+ };
+ try{await download('INTERNO_'+slug(p.name)+'_'+slug(filter)+'.zip',zip(files),'application/zip')}
+ catch(e){toast('No se pudo generar el ZIP interno: '+e.message)}
+}
 function disciplineReportPanel(){
  if(!canSeeFinance()||selectiveAssets&&!selectiveOutputs)return '';
- return panel('Informe interno por disciplina','<p class="notice">Resumen técnico preliminar de todas las instalaciones del proyecto. No sustituye informes aprobados ni se incluye en el ZIP comercial.</p><label class="field">Alcance del informe<select aria-label="Alcance del informe interno" onchange="setDisciplineReportFilter(this.value)">'+disciplineFilterOptions(disciplineReportFilter)+'</select></label>'+B('Vista previa interna por disciplina','previewDisciplineReport()','secondary'))
+ return panel('Informe interno por disciplina','<p class="notice">Resumen técnico preliminar de todas las instalaciones del proyecto. No sustituye informes aprobados ni se incluye en el ZIP comercial.</p><label class="field">Alcance del informe<select aria-label="Alcance del informe interno" onchange="setDisciplineReportFilter(this.value)">'+disciplineFilterOptions(disciplineReportFilter)+'</select></label>'+B('Vista previa interna por disciplina','previewDisciplineReport()','secondary')+(selectiveAssets?'':B('Imprimir / guardar PDF interno','exportDisciplinePdf()','secondary')+B('Descargar ZIP interno por disciplina','exportDisciplineZip()','secondary')))
 }
 async function previewDisciplineReport(){
  if(!canSeeFinance()||!project()||selectiveAssets&&!selectiveOutputs)return toast('Informe interno no disponible');
