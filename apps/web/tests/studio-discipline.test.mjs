@@ -113,3 +113,17 @@ test('QA private discipline archive uses confirmed metadata, escapes HTML and ne
  assert.throws(()=>privateDisciplineReport(p,'r1','../../unsafe'));
  assert.throws(()=>privateDisciplineReport(p,'','civil'));
 });
+
+test('scoped classification accepts canonical values and unchanged legacy rows only',()=>{
+ const legacy={id:'m1',name:'Legado',qty:1,discipline:'old-custom'};
+ const p={id:'p1',sites:[{id:'s1',materials:[legacy]}]};
+ const apply=value=>applyScopedEdits(p,[{site:'s1',key:'materials',value}]);
+ assert.equal(apply([legacy,{id:'m2',name:'Perfil',qty:2,discipline:'civil'}]).sites[0].materials.length,2);
+ assert.throws(()=>apply([{...legacy,qty:3}]),/Clasificación/);
+ assert.throws(()=>apply([legacy,{id:'m2',name:'Nuevo',qty:1,discipline:'all'}]),/Clasificación/);
+ assert.equal(apply([{...legacy,qty:3,discipline:'unclassified'}]).sites[0].materials[0].qty,3);
+ const asset={assetId:'a1',name:'Imagen QA',data:{__evAsset:'a'.repeat(64)}};
+ const imageProject={id:'p1',sites:[{id:'s1',images:[asset]}]};
+ const edit=discipline=>applyScopedEdits(imageProject,[{site:'s1',key:'images',value:[{...asset,discipline}]}]);
+ assert.equal(edit('civil').sites[0].images[0].discipline,'civil');assert.throws(()=>edit('all'),/Clasificación/);
+});
