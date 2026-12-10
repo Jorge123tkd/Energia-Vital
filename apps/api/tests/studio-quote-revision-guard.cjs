@@ -1,12 +1,12 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-
-const root=new URL('../src/routes/',import.meta.url);
-const quotes=readFileSync(new URL('quotes.ts',root),'utf8');
-const contracts=readFileSync(new URL('contracts.ts',root),'utf8');
-const proof=readFileSync(new URL('../src/studio-commercial-proof.ts',import.meta.url),'utf8');
-const migration=readFileSync(new URL('../migrations/036_studio_quote_revision_bindings.sql',import.meta.url),'utf8');
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const path=require('node:path');
+const root=__dirname;
+const quotes=readFileSync(path.join(root,'../src/routes/quotes.ts'),'utf8');
+const contracts=readFileSync(path.join(root,'../src/routes/contracts.ts'),'utf8');
+const proof=readFileSync(path.join(root,'../src/studio-commercial-proof.ts'),'utf8');
+const migration=readFileSync(path.join(root,'../migrations/036_studio_quote_revision_bindings.sql'),'utf8');
 
 function route(source,signature,nextPrefix){
  const start=source.indexOf(signature);
