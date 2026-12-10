@@ -58,3 +58,42 @@ test('revision proof compares project, dossier, generation and revision; reviewe
  assert.match(migration,/q\.status='draft'/);
  assert.match(migration,/q\.status<>'draft'/);
 });
+
+const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+const currentProof={ok:true,mode:'v2'},legacyProof={ok:true,mode:'legacy'};
+const staleProof={ok:false,status:409,error:'stale'},revokedProof={ok:false,status:403,error:'revoked'};
+test('staff decisions check exact revision before and after reading the response',async()=>{
+ const start=quotes.indexOf("quoteRoutes.post('/:id/customer-decision'");
+ assert.ok(start>=0);
+ const body=quotes.slice(quotes.indexOf("async c=>{",start)+10,quotes.indexOf("\n});",start)).replaceAll('c.var.user!.user_id','c.var.user.user_id').replace('r.status as 200|400|404|409|503','r.status');
+ const run=new AsyncFunction('c','verifyStudioCommercialDraft','verifyStudioQuoteRevisionBinding','validId','recordQuoteDecision',body);
+ for(const [label,proofs,bindings,status,writes] of [
+  ['valid V2',[currentProof,currentProof],[null,null],200,1],
+  ['stale at entry',[currentProof],[staleProof],409,0],
+  ['stale after body',[currentProof,currentProof],[null,staleProof],409,0],
+  ['revoked after body',[currentProof,revokedProof],[null],403,0],
+  ['legacy bound',[legacyProof],[staleProof],409,0],
+  ['legacy unbound',[legacyProof],[null],200,1]
+ ]){
+  let i=0,j=0,n=0;
+  const c={env:{},req:{raw:{},param:()=>'q',json:async()=>({decision:'accept'})},var:{user:{user_id:'a'}},json:(v,status)=>({v,status})};
+  const result=await run(c,async()=>proofs[i++],async()=>bindings[j++],()=>true,async()=>{n++;return {status:200}});
+  assert.equal(result.status,status,label);assert.equal(n,writes,label);
+ }
+});
+test('signed upload rechecks scope and binding before publishing the signature row',async()=>{
+ const signed=route(contracts,"contractRoutes.post('/:id/signed'","\ncontractRoutes.");
+ const start=signed.indexOf(' const finalGuard=await verifyStudioCommercialDraft');
+ const end=signed.indexOf("\n try{await c.env.DB.prepare('INSERT INTO service_contract_signatures",start);
+ assert.ok(start>signed.indexOf('await c.env.BUCKET.put(key,bytes')&&end>start);
+ const run=new AsyncFunction('c','actor','quoteId','key','verifyStudioCommercialDraft','verifyStudioQuoteRevisionBinding',signed.slice(start,end)+'\nreturn {status:201};');
+ for(const [label,proof,binding,status,deletes] of [
+  ['valid',currentProof,null,201,0],['revision changed',currentProof,staleProof,409,1],
+  ['permission revoked',revokedProof,null,403,1],['legacy bound',legacyProof,staleProof,409,1],
+  ['legacy unbound',legacyProof,null,201,0],['DB unavailable',{ok:false,status:503,error:'unavailable'},null,503,1]
+ ]){
+  const deleted=[];const c={env:{BUCKET:{delete:async key=>{deleted.push(key)}}},req:{raw:{}},json:(v,status)=>({v,status})};
+  const result=await run(c,'a','q','private-test',async()=>proof,async()=>binding);
+  assert.equal(result.status,status,label);assert.deepEqual(deleted,deletes?['private-test']:[],label);
+ }
+});
