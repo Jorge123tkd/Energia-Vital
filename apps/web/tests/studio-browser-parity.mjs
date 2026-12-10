@@ -887,6 +887,26 @@ try{
  assert.equal(await disciplinePreview.getByRole('button',{name:'Imprimir / guardar PDF',exact:true}).count(),0);
  assert.equal(originalEditCalls.filter(([,p])=>p.includes('/assets/')).length,internalReportCalls);
  await disciplinePreview.getByRole('button',{name:'Cerrar / volver',exact:true}).click();
+ await originalEditFrame.getByRole('button',{name:'ZIP privado por disciplina QA',exact:true}).click();
+ const disciplineZipDialog=originalEdit.getByRole('dialog',{name:'Guardar archivo',exact:true});await disciplineZipDialog.waitFor();
+ const priorRevision=originalRev;originalRev='qa-conflict-discipline';
+ await disciplineZipDialog.getByRole('button',{name:'Descargar archivo',exact:true}).click();
+ await disciplineZipDialog.getByRole('alert').getByText('La revisión cambió. Vuelve a abrir el proyecto antes de descargar.',{exact:true}).waitFor();
+ originalRev=priorRevision;await disciplineZipDialog.getByRole('button',{name:'Cancelar',exact:true}).click();
+ await originalEditFrame.waitForFunction(()=>!selectiveBusy);
+ await originalEditFrame.getByRole('button',{name:'ZIP privado por disciplina QA',exact:true}).click();await disciplineZipDialog.waitFor();
+ const disciplineZipDownload=originalEdit.waitForEvent('download');await disciplineZipDialog.getByRole('button',{name:'Descargar archivo',exact:true}).click();
+ const disciplineZip=await disciplineZipDownload;assert.equal(disciplineZip.suggestedFilename(),'QA-PRIVADO-disciplina-inspection-p-civil.zip');
+ const disciplineBytes=await readFile(await disciplineZip.path());assert.ok(disciplineBytes.includes(Buffer.from('Perfil QA')));assert.ok(!disciplineBytes.includes(Buffer.from('Panel QA')));assert.ok(!disciplineBytes.includes(Buffer.from('Mano de obra QA')));assert.ok(disciplineBytes.includes(Buffer.from(originalRev)));
+ await originalEditFrame.waitForFunction(()=>!selectiveBusy);
+ await originalEditFrame.getByRole('button',{name:'PDF privado por disciplina QA',exact:true}).click();
+ const disciplinePdfDialog=originalEdit.getByRole('dialog',{name:'Vista previa de informe',exact:true});await disciplinePdfDialog.waitFor();
+ assert.equal(await disciplinePdfDialog.getByRole('button',{name:'Descargar HTML',exact:true}).count(),0);
+ await disciplinePdfDialog.getByRole('checkbox').check();const disciplinePdfDownload=originalEdit.waitForEvent('download');await disciplinePdfDialog.getByRole('button',{name:'Descargar PDF privado QA',exact:true}).click();
+ assert.equal((await disciplinePdfDownload).suggestedFilename(),'QA-PRIVADO-disciplina-inspection-p-civil.pdf');await disciplinePdfDialog.getByRole('button',{name:'Cerrar / volver',exact:true}).click();
+ await originalEditFrame.waitForFunction(()=>!selectiveBusy);
+ assert.equal(originalEditCalls.filter(([,p])=>p.includes('/assets/')).length,internalReportCalls);
+
  const privatePdfButton=originalEditFrame.getByRole('button',{name:'PDF técnico privado QA',exact:true});try{await privatePdfButton.click({timeout:10000})}catch(e){console.error('SELECTIVE PDF UI DIAGNOSTIC',JSON.stringify(await originalEditFrame.evaluate(()=>({page,selectiveOutputs,selectiveBusy,dirty,pid,sid,heading:document.querySelector('#main h1')?.textContent,buttons:[...document.querySelectorAll('#main button')].map(b=>({text:b.textContent,hidden:b.getClientRects().length===0,disabled:b.disabled}))}))), 'iframe inert:',await originalEdit.locator('iframe[title="EV Pro Ingeniería original"]').getAttribute('inert'));throw e}const privatePdfDialog=originalEdit.getByRole('dialog',{name:'Vista previa de informe',exact:true});await privatePdfDialog.waitFor();assert.equal(await privatePdfDialog.getByRole('button',{name:'Descargar HTML',exact:true}).count(),0);await privatePdfDialog.getByRole('checkbox').check();const qaPdfDownload=originalEdit.waitForEvent('download');await privatePdfDialog.getByRole('button',{name:'Descargar PDF privado QA',exact:true}).click();assert.equal((await qaPdfDownload).suggestedFilename(),'QA-PRIVADO-informe-inspection-p.pdf');await privatePdfDialog.getByRole('button',{name:'Cerrar / volver',exact:true}).click();
  await originalEditFrame.evaluate(()=>openProject(state.projects[0].id,'projectBackup'));await originalEditFrame.getByRole('button',{name:'Copia ZIP privada QA',exact:true}).click();await originalEdit.getByRole('dialog',{name:'Guardar archivo',exact:true}).waitFor();const zipCopy=originalEdit.waitForEvent('download');await originalEdit.getByRole('button',{name:'Descargar archivo',exact:true}).click();const zipped=await zipCopy;assert.equal(zipped.suggestedFilename(),'QA-PRIVADO-proyecto-inspection-p.zip');const privateZipBytes=await readFile(await zipped.path());assert.equal(privateZipBytes.readUInt32LE(0),0x04034b50);assert.ok(privateZipBytes.includes(Buffer.from('Proyecto_privado.json')));assert.ok(privateZipBytes.includes(Buffer.from(addedRaw)));
  await originalEditFrame.evaluate(()=>openProject(state.projects[0].id,'versions'));await originalEditFrame.getByRole('button',{name:'Crear alternativa técnica QA',exact:true}).click();
