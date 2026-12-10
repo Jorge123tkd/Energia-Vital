@@ -27,6 +27,7 @@
  let indexRevision=$state<number|null>(null),needsRefresh=$state(false),checked=$state<string[]>([]),mutationPending=$state.raw<{dossier:string;payload:any}|null>(null);
  type Mode='create'|'rename'|'archive'|'project-add'|'project-edit'|'project-remove'|'delete'|'project-copy'|'project-variant'|'dossier-copy';
  let modal:HTMLDialogElement,mode=$state<Mode>('create'),formName=$state(''),formType=$state('Residencial'),formStatus=$state('Borrador'),formProject=$state(''),formError=$state('');
+ let formElectrical=$state(true),formCivil=$state(true),formDevelopment=$state(true);
  let historyOpen=$state(false),historyDossier=$state(''),historyList=$state.raw<any>(null),historyDetail=$state.raw<any>(null),historyChecked=$state<string[]>([]),historyError=$state('');
  let active=true;
  let previewDialog:HTMLDialogElement,previewSequence=0;
@@ -130,6 +131,7 @@
   verify();mode=nextMode;formError='';formProject=id;
   formName=nextMode==='rename'?snapshot.company.name:nextMode==='dossier-copy'?snapshot.company.name.slice(0,165)+' · copia':['project-edit','project-copy','project-variant'].includes(nextMode)?(snapshot.projects.find((p:any)=>p.id===id)?.name||'').slice(0,165)+(nextMode==='project-copy'?' · copia':nextMode==='project-variant'?' · alternativa':''):'';
   formType=['rename','dossier-copy'].includes(nextMode)?snapshot.company.type||'Residencial':'Residencial';
+  formElectrical=true;formCivil=true;formDevelopment=true;
   formStatus=nextMode==='project-edit'?snapshot.projects.find((p:any)=>p.id===id)?.status||'Borrador':'Borrador';
   await tick();modal.showModal();
  }
@@ -149,7 +151,7 @@
      next=structuredClone(snapshot);
      if(mode==='rename'){if(!formName.trim()||formName.trim().length>180||!formType)throw Error('Completa nombre y tipo');next.company.name=formName.trim();next.company.type=formType}
      if(mode==='archive')next.company.archived=!next.company.archived;
-     if(mode==='project-add'){if(next.projects.length>=500)throw Error('Límite de proyectos alcanzado');next.projects.push(newScopedProject(dossier,formName))}
+     if(mode==='project-add'){if(next.projects.length>=500)throw Error('Límite de proyectos alcanzado');const newProject=newScopedProject(dossier,formName);newProject.sites[0]=Object.assign(newProject.sites[0],{disciplineScope:{electrical:formElectrical,civil:formCivil,development:formDevelopment}});next.projects.push(newProject)}
      if(mode==='project-copy'||mode==='project-variant'){if(next.projects.length>=500)throw Error('Límite de proyectos alcanzado');next.projects.push(copyTechnicalProject(snapshot.projects.find((p:any)=>p.id===formProject),dossier,formName,mode==='project-variant'))}
      if(mode==='project-edit'){const p=next.projects.find((p:any)=>p.id===formProject);if(!p||!formName.trim()||formName.trim().length>180||!formStatus.trim()||formStatus.length>100)throw Error('Completa los datos del proyecto');p.name=formName.trim();p.status=formStatus}
      if(mode==='project-remove'){if(!checked.length)throw Error('Selecciona proyectos');next.projects=next.projects.filter((p:any)=>!checked.includes(p.id))}
@@ -277,6 +279,7 @@
   {#if formError}<p role="alert" class="bg-amber-50 rounded p-3 break-words">{formError}</p>{/if}
   {#if mode==='create'||mode==='rename'||mode==='project-add'||mode==='project-edit'||mode==='project-copy'||mode==='project-variant'||mode==='dossier-copy'}<label class="block text-sm font-semibold">Nombre<input aria-label="Nombre del registro" class="block w-full border rounded-lg p-2" maxlength="180" required bind:value={formName} disabled={busy||!!mutationPending}/></label>{/if}
   {#if mode==='create'||mode==='rename'||mode==='dossier-copy'}<label class="block text-sm font-semibold">Tipo<select aria-label="Tipo de expediente" class="block w-full border rounded-lg p-2" bind:value={formType} disabled={busy||!!mutationPending}>{#each [...new Set(['Residencial','Empresa privada','Empresa estatal',formType])] as type}<option value={type}>{type}</option>{/each}</select></label>{/if}
+  {#if mode==='project-add'}<fieldset class="border rounded-lg p-3 space-y-2"><legend class="text-sm font-semibold px-1">Alcance de la instalación principal</legend><label class="flex items-center gap-2"><input type="checkbox" bind:checked={formElectrical} disabled={busy||!!mutationPending}/> Ingeniería eléctrica</label><label class="flex items-center gap-2"><input type="checkbox" bind:checked={formCivil} disabled={busy||!!mutationPending}/> Ingeniería civil</label><label class="flex items-center gap-2"><input type="checkbox" bind:checked={formDevelopment} disabled={busy||!!mutationPending}/> Desarrollo de ingeniería</label><p class="text-sm text-slate-600">Puedes cambiar el alcance más adelante. Desmarcar una disciplina no elimina datos ni impide consultarlos.</p></fieldset>{/if}
   {#if mode==='project-edit'}<label class="block text-sm font-semibold">Estado<select aria-label="Estado del proyecto" class="block w-full border rounded-lg p-2" bind:value={formStatus} disabled={busy||!!mutationPending}>{#each [...new Set(['Borrador','En revisión','Aprobado','Entregado','Archivado',formStatus])] as status}<option value={status}>{status}</option>{/each}</select></label>{/if}
   {#if ['project-copy','project-variant','dossier-copy'].includes(mode)}<p class="text-sm">Copia solamente parámetros técnicos compatibles. No incluye documentos, adjuntos, costos, contactos, contratos, aprobaciones ni historial. Revisa cargas y materiales antes de utilizar el nuevo diseño.</p>{/if}
   {#if mode==='archive'}<p>¿Confirmas {snapshot?.company?.archived?'reactivar':'archivar'} el expediente {selected?.name}?</p>{/if}
