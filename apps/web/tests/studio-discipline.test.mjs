@@ -149,3 +149,12 @@ test('confirmed discipline archive labels stale civil rows without changing the 
  const p={id:'p1',name:'QA',sites:[{id:'s1',name:'Sede',civilTakeoff:{profileCount:4,profileLength:5,reserve:10,source:'Plano QA'},materials:[{id:'m1',civilTakeoffKey:'profiles',discipline:'civil',name:'Perfil QA',unit:'m',qty:26.4,dataStatus:'Calculado preliminar'}]}]};
  const r=privateDisciplineReport(p,'r1','civil');assert.match(r.html,/Desactualizado · recalcular/);assert.match(r.html,/26.4/);assert.equal(p.sites[0].materials[0].qty,26.4);
 });
+
+test('stale civil cost stays pending rather than contributing to private totals',()=>{
+ const start=source.indexOf('function costKey('),end=source.indexOf('function editLinked(',start);
+ const p={materials:[{id:'m1',name:'Perfil',qty:26.4,discipline:'civil',civilTakeoffKey:'profiles'}],materialCosts:{'manual:m1':{cost:10,currency:'USD'}}};
+ let stale=true;
+ const fn=vm.runInNewContext(source.slice(start,end)+'\nlinkedCosts',{inventory:s=>s.materials,quoteSignature:()=>'',civilInventoryStale:()=>stale,disciplineValue:v=>v});
+ assert.equal(fn(p)[0].qty,'');assert.equal(fn(p)[0].cost,10);
+ stale=false;assert.equal(fn(p)[0].qty,26.4);assert.equal(p.materials[0].qty,26.4);
+});
