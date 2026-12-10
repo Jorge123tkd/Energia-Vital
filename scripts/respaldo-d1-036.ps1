@@ -9,6 +9,8 @@ if((git branch --show-current).Trim() -cne $branch){throw 'Rama de Git no autori
 if(git status --porcelain){throw 'Hay cambios locales sin guardar'}
 $head=(git rev-parse HEAD).Trim()
 if($head -cne (git rev-parse "origin/$branch").Trim()){throw 'Actualizar Git con pull --ff-only antes de continuar'}
+$files=@(Get-ChildItem (Join-Path $root 'apps/api/migrations') -File -Filter '*.sql' | Sort-Object Name | ForEach-Object {$_.Name})
+if($files.Count -ne 36 -or $files[-1] -cne '036_studio_quote_revision_bindings.sql'){throw 'El candidato debe contener exactamente 36 migraciones y terminar en 036.'}
 $cfg=Get-Content (Join-Path $root 'apps/api/wrangler.toml') -Raw
 if($cfg -notmatch '(?m)^name\s*=\s*"energia-vital-api"\s*$' -or
  $cfg -notmatch '(?m)^database_name\s*=\s*"energia-vital-db"\s*$' -or
