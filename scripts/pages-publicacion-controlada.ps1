@@ -50,7 +50,7 @@ function CheckCloudflare {
  }
  Write-Host '[OK] Esquema comercial 36/36 compatible con Pages: ningun dato ni migracion modificados.'
  if($studioVisible){
-  if($total -ne 36 -or $last -ne 36){throw 'Studio requiere el esquema comercial 35/35.'}
+  if($total -ne 36 -or $last -ne 36){throw 'Studio requiere el esquema comercial 36/36.'}
   foreach($path in @('/v1/me','/v1/engineering/manifest')){
    $status=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}|%{content_type}' ('https://evpro-sync.bnergiv.com'+$path)
    MustSucceed 'No se pudo consultar el Worker Studio.'
