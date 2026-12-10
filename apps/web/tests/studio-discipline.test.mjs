@@ -98,7 +98,18 @@ test('internal discipline CSV export is an allowlisted materials-only artifact',
  const start=source.indexOf('function disciplineReportRows('),end=source.indexOf('function disciplineReportPanel(',start);
  assert.ok(start>=0&&end>start);
  const disciplines={electrical:'Eléctrica',civil:'Civil',development:'Desarrollo',shared:'Compartido',unclassified:'Sin clasificar'};
- const fn=vm.runInNewContext(source.slice(start,end)+'\\ndisciplineReportCsvRows',{DISCIPLINES:disciplines,TECH_DISCIPLINES:['electrical','civil','development'],disciplineValue:v=>Object.hasOwn(disciplines,v)?v:'unclassified',matchesDiscipline:(r,f)=>f==='all'||(Object.hasOwn(disciplines,r.discipline)?r.discipline:'unclassified')===f,inventory:s=>s.materials,E:v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')});
+ const fn=vm.runInNewContext(source.slice(start,end)+'\ndisciplineReportCsvRows',{DISCIPLINES:disciplines,TECH_DISCIPLINES:['electrical','civil','development'],disciplineValue:v=>Object.hasOwn(disciplines,v)?v:'unclassified',matchesDiscipline:(r,f)=>f==='all'||(Object.hasOwn(disciplines,r.discipline)?r.discipline:'unclassified')===f,inventory:s=>s.materials,E:v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')});
  const p={sites:[{name:'Sede QA',materials:[{name:'Perfil QA',discipline:'civil',unit:'m',qty:12,dataStatus:'Calculado preliminar',cost:'SECRET-COST',note:'SECRET-NOTE'},{name:'Panel QA',discipline:'electrical',unit:'ud',qty:4,cost:'SECRET-COST'}]},{name:'Sucursal QA',materials:[{name:'Anclaje QA',discipline:'civil',unit:'ud',qty:8}]}]};
  const rows=fn(p,'civil');assert.deepEqual(Array.from(rows[0]),['Instalación','Disciplina','Material','Unidad','Cantidad','Estado']);assert.equal(rows.length,3);assert.equal(rows[1][0],'Sede QA');assert.equal(rows[2][0],'Sucursal QA');assert.doesNotMatch(JSON.stringify(rows),/SECRET-COST|SECRET-NOTE/);
+});
+
+test('QA private discipline archive uses confirmed metadata, escapes HTML and neutralizes spreadsheet formulas',async()=>{
+ const {privateDisciplineReport}=await import('../src/lib/studio-v2-editor.js');
+ const p={id:'p1',name:'Proyecto QA',privateFinance:'SECRET-FINANCE',sites:[{id:'s1',name:'Sede QA',autoMaterials:true,materials:[{name:'=HYPERLINK("bad")',discipline:'civil',qty:12,unit:'m',cost:'SECRET-COST',note:'SECRET-NOTE'},{name:'<script>unsafe</script>',discipline:'civil',qty:2,unit:'ud'},{name:'Panel QA',discipline:'electrical',qty:3,unit:'ud'}],images:[{data:'SECRET-IMAGE'}]}]};
+ const report=privateDisciplineReport(p,'r1','civil');
+ assert.equal(report.count,2);assert.match(report.html,/Revisión: r1/);assert.match(report.html,/&lt;script&gt;unsafe/);assert.match(report.html,/sugerencias no confirmadas/);
+ assert.doesNotMatch(report.html,/SECRET-|Panel QA|<script>/);
+ const bytes=Buffer.from(report.bytes);assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(bytes.includes(Buffer.from('materiales.csv')));assert.ok(bytes.includes(Buffer.from("'=HYPERLINK")));assert.ok(!bytes.includes(Buffer.from('SECRET-')));
+ assert.throws(()=>privateDisciplineReport(p,'r1','../../unsafe'));
+ assert.throws(()=>privateDisciplineReport(p,'','civil'));
 });
