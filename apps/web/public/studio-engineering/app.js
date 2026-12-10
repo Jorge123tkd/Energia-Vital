@@ -692,16 +692,20 @@ function disciplineReportCsvRows(p,filter){
  for(const s of p.sites)for(const r of disciplineReportRows(s,filter))rows.push([s.name,DISCIPLINES[r.discipline],r.name,r.unit,r.qty??'Pendiente',r.status]);
  return rows;
 }
+async function exportScopedDiscipline(format){
+ if(!selectiveOutputs||!canSeeFinance()||!project()||selectiveBusy||selectivePending||selectiveAlternativePending||scopedCatalogDirty||scopedCatalogBusy||dirty||selectiveConflict)return toast('Guarda el proyecto confirmado antes de preparar la copia privada.');
+ selectiveBusy=true;try{await globalThis.EVEngineeringStore.projectPreview({revision:offlineRev,discipline:disciplineReportFilter,format})}catch(e){toast(e.message)}finally{selectiveBusy=false}
+}
 async function exportDisciplinePdf(){
  if(!canSeeFinance()||!project())return toast('Informe interno restringido al administrador.');
- if(selectiveAssets)return toast('La inspección QA solo permite vista previa; no emite PDF.');
+ if(selectiveAssets)return exportScopedDiscipline('pdf');
  if(dirty)return toast('Guarda los cambios antes de imprimir el informe interno.');
  const p=copy(project()),filter=disciplineReportFilter,html=clientPage('Informe interno por disciplina',disciplineReportBody(p,filter),false);
  return openPrintable(html,true,{name:'INTERNO_'+slug(p.name)+'_'+slug(filter),approved:false});
 }
 async function exportDisciplineZip(){
  if(!canSeeFinance()||!project())return toast('Informe interno restringido al administrador.');
- if(selectiveAssets)return toast('La inspección QA solo permite vista previa; no genera ZIP.');
+ if(selectiveAssets)return exportScopedDiscipline('zip');
  if(dirty)return toast('Guarda los cambios antes de generar el ZIP interno.');
  const p=copy(project()),filter=disciplineReportFilter,title='Informe interno · '+(filter==='all'?'Consolidado':DISCIPLINES[filter]);
  const files={
@@ -714,7 +718,7 @@ async function exportDisciplineZip(){
 }
 function disciplineReportPanel(){
  if(!canSeeFinance()||selectiveAssets&&!selectiveOutputs)return '';
- return panel('Informe interno por disciplina','<p class="notice">Resumen técnico preliminar de todas las instalaciones del proyecto. No sustituye informes aprobados ni se incluye en el ZIP comercial.</p><label class="field">Alcance del informe<select aria-label="Alcance del informe interno" onchange="setDisciplineReportFilter(this.value)">'+disciplineFilterOptions(disciplineReportFilter)+'</select></label>'+B('Vista previa interna por disciplina','previewDisciplineReport()','secondary')+(selectiveAssets?'':B('Imprimir / guardar PDF interno','exportDisciplinePdf()','secondary')+B('Descargar ZIP interno por disciplina','exportDisciplineZip()','secondary')))
+ return panel('Informe interno por disciplina','<p class="notice">Resumen técnico preliminar de todas las instalaciones del proyecto. No sustituye informes aprobados ni se incluye en el ZIP comercial.</p><label class="field">Alcance del informe<select aria-label="Alcance del informe interno" onchange="setDisciplineReportFilter(this.value)">'+disciplineFilterOptions(disciplineReportFilter)+'</select></label>'+B('Vista previa interna por disciplina','previewDisciplineReport()','secondary')+(selectiveAssets?'<p class="muted">QA: PDF y ZIP privados de partidas guardadas; las sugerencias automáticas no confirmadas no se incluyen.</p>':'')+B(selectiveAssets?'PDF privado por disciplina QA':'Imprimir / guardar PDF interno','exportDisciplinePdf()','secondary')+B(selectiveAssets?'ZIP privado por disciplina QA':'Descargar ZIP interno por disciplina','exportDisciplineZip()','secondary'))
 }
 async function previewDisciplineReport(){
  if(!canSeeFinance()||!project()||selectiveAssets&&!selectiveOutputs)return toast('Informe interno no disponible');
