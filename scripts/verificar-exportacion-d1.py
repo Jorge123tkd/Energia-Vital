@@ -7,7 +7,7 @@ def main():
     expected = 24
     if len(sys.argv) == 3 and sys.argv[1] == '--expected':
         expected = int(sys.argv[2])
-    if expected not in (24, 28, 34):
+    if expected not in (24, 28, 34, 35):
         raise ValueError('Historial esperado no autorizado')
     raw = sys.stdin.buffer.read()
     if len(raw) < 100 or len(raw) > 256 * 1024 * 1024:
