@@ -120,7 +120,7 @@ jobs:
       - name: Probar recuperacion acotada de errores temporales Pages sin Cloudflare
         shell: pwsh
         run: ./scripts/tests/pages-read-retry.test.ps1
-      - name: Probar politica de release Pages aislado con D1 035
+      - name: Probar politica de release Pages aislado con D1 036
         run: node scripts/tests/pages-only-policy.cjs
       - name: Ensayar migraciones en memoria con registros ficticios
         run: python3 apps/api/tests/migration-preservation.py
@@ -213,19 +213,19 @@ jobs:
           if ($err.Count -ne 0) { throw "Error de sintaxis publicador Worker" }
           $src=Get-Content scripts/publicar-solo-worker-bonaire.ps1 -Raw
           if ($src -match '[^\x00-\x7F]') { throw "Script PowerShell 5.1 debe usar ASCII" }
-          foreach($required in @('param([switch]$Publicar,[switch]$HabilitarAlmacen)','PUBLICAR_SOLO_WORKER_BONAIRE','HABILITAR_ALMACEN_BONAIRE','Read-WarehouseGate','WAREHOUSE_ENABLED:true','BONAIRE_EXPECT_WAREHOUSE_ENABLED',"'wrangler@4.151.2','deploy','--config','wrangler.toml','--keep-vars'",'r.total -ne 35','r.last_id -ne 35','r.residential_flow -ne 9','/health')){
+          foreach($required in @('param([switch]$Publicar,[switch]$HabilitarAlmacen)','PUBLICAR_SOLO_WORKER_BONAIRE','HABILITAR_ALMACEN_BONAIRE','Read-WarehouseGate','WAREHOUSE_ENABLED:true','BONAIRE_EXPECT_WAREHOUSE_ENABLED',"'wrangler@4.151.2','deploy','--config','wrangler.toml','--keep-vars'",'r.total -ne 36','r.last_id -ne 36','r.migration36 -ne 1','r.revision_bindings -ne 1','r.revision_binding_triggers -ne 4','r.residential_flow -ne 9','/health')){
             if (!$src.Contains($required)) { throw "Falta control de release Worker: $required" }
           }
           if ($src -match 'pages deploy|d1 migrations apply|d1 export|r2 object put') { throw "Worker-only no debe publicar Pages ni modificar D1" }
           Write-Host '[OK] Publicador Worker sin mutaciones automaticas.'
-      - name: Impedir publicar versión empresarial con esquema anterior a 035
+      - name: Impedir publicar versión empresarial con esquema anterior a 036
         shell: pwsh
         run: |
           $src=Get-Content scripts/publicar-produccion.ps1 -Raw
-          foreach($required in @('row.total -ne 35','row.ultimo -ne 35','row.residential_flow','row.tariffs_view','row.warehouse_items','row.warehouse_links','row.procurement_orders','row.business_obligations')){
+          foreach($required in @('row.total -ne 36','row.ultimo -ne 36','row.migration36 -ne 1','row.revision_bindings -ne 1','row.revision_binding_triggers -ne 4','row.residential_flow','row.tariffs_view','row.warehouse_items','row.warehouse_links','row.procurement_orders','row.business_obligations')){
             if (!$src.Contains($required)) { throw "Falta el control de migraciones: $required" }
           }
-          Write-Host '[OK] Release exige esquema comercial 035, sin aplicar D1.'
+          Write-Host '[OK] Release exige esquema comercial 036/36, tabla y triggers de revision; sin aplicar D1.'
 
       - name: Revisar sintaxis del comprobador de Pages publicada sin ejecutarlo
         shell: pwsh
