@@ -1,7 +1,7 @@
 // Local report/output capability. No credentials, remote upload, or executable preview.
 export const MAX_REPORT_HTML=30*1024*1024;
 export const MAX_OUTPUT_BYTES=280*1024*1024;
-export type PreviewRequest={kind:'preview';name:string;html:string;document:string;approved:boolean;intent:'preview'|'print'|'pdf'};
+export type PreviewRequest={kind:'preview';name:string;html:string;document:string;approved:boolean;internalPdf?:boolean;intent:'preview'|'print'|'pdf'};
 export type DownloadRequest={kind:'download';name:string;bytes:Uint8Array;mime:string};
 export type OutputRequest=PreviewRequest|DownloadRequest;
 export type OutputResult={opened?:boolean;approved?:boolean;state?:'requested'|'cancelled'};
@@ -26,8 +26,8 @@ export function outputRequest(action:string,payload:any):OutputRequest{
  if(action==='preview'){
   const {html,options}=payload;
   if(typeof html!=='string'||!html.trim()||new TextEncoder().encode(html).byteLength>MAX_REPORT_HTML)throw Error('Informe vacío o superior a 30 MiB.');
-  if(!options||typeof options!=='object'||!['preview','print','pdf'].includes(options.intent)||typeof options.approved!=='boolean')throw Error('Opciones de informe inválidas.');
-  return {kind:'preview',name:safeOutputName(options.name||'EV-Pro-Studio-informe'),html,document:staticReport(html),approved:options.approved,intent:options.intent};
+  if(!options||typeof options!=='object'||!['preview','print','pdf'].includes(options.intent)||typeof options.approved!=='boolean'||(options.internalPdf!==undefined&&typeof options.internalPdf!=='boolean'))throw Error('Opciones de informe inválidas.');
+  return {kind:'preview',name:safeOutputName(options.name||'EV-Pro-Studio-informe'),html,document:staticReport(html),approved:options.approved,internalPdf:options.internalPdf===true,intent:options.intent};
  }
  if(action==='save-file'){
   const {name,bytes,mime}=payload;
