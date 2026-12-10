@@ -2,7 +2,7 @@ import type {Env} from './types';
 const id=(v:string|null):v is string=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(v);
 const rev=(v:string|null):v is string=>typeof v==='string'&&/^[A-Za-z0-9_:.-]{1,160}$/.test(v);
 type Failure={ok:false;status:400|403|409|503;error:string};
-type Success={ok:true;mode:'legacy'|'v2';registered?:boolean};
+type Success={ok:true;mode:'legacy'|'v2';registered?:boolean;projectId?:string;dossier?:string;generation?:string;revision?:string};
 const fail=(status:Failure['status'],error:string):Failure=>({ok:false,status,error});
 // Never accept a browser-provided proof; only the authenticated service binding can attest.
 export async function verifyStudioCommercialProject(env:Pick<Env,'STUDIO_API'|'STUDIO_COMMERCIAL_V2_ENABLED'>,request:Request,project:string,actor:string,requireV2=false,reserve=false):Promise<Failure|Success>{
@@ -24,7 +24,7 @@ export async function verifyStudioCommercialProject(env:Pick<Env,'STUDIO_API'|'S
   if(scoped){
    if(p.purpose!==(reserve?'studio-commercial-reservation-v2':'studio-commercial-v2')||p.scope!=='@company'||p.dossier!==dossier||p.generation!==generation||p.revision!==revision||typeof p.registered!=='boolean'||reserve&&p.registered!==true||typeof p.project.name!=='string'||!p.project.name.trim())return fail(503,'Verificación V2 incompatible');
   }else if(p.purpose!=='warehouse-link-v1')return fail(503,'Verificación incompatible');
-  return scoped?{ok:true,mode:'v2',registered:p.registered}:{ok:true,mode:'legacy'};
+  return scoped?{ok:true,mode:'v2',registered:p.registered,projectId:project,dossier:dossier!,generation:generation!,revision:revision!}:{ok:true,mode:'legacy'};
  }catch{return fail(503,'Studio no pudo verificar el proyecto')}
 }
 
@@ -60,4 +60,14 @@ export async function verifyStudioCommercialDraft(env:Env,request:Request,actor:
   "SELECT l.request_id FROM warehouse_project_links l JOIN commercial_quote_versions v ON v.request_id=l.request_id JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND v.id=? AND r.status NOT IN ('cancelled','completed')";
  const linked=await env.DB.prepare(sql).bind(project,'requestId' in target?target.requestId:target.quoteId).first();
  return linked?proof:fail(409,'Presupuesto o solicitud fuera del proyecto activo');
+}
+
+export async function verifyStudioQuoteRevisionBinding(env:Pick<Env,'DB'>,quoteId:string,proof:Success):Promise<Failure|null>{
+ if(proof.mode!=='v2')return null;
+ if(!id(quoteId)||!proof.projectId||!proof.dossier||!proof.generation||!proof.revision)return fail(503,'Contexto de revisión técnica incompleto');
+ try{
+  const binding=await env.DB.prepare('SELECT project_id,dossier_id,generation,revision FROM studio_quote_revision_bindings WHERE quote_id=?').bind(quoteId).first<{project_id:string;dossier_id:string;generation:string;revision:string}>();
+  if(!binding||binding.project_id!==proof.projectId||binding.dossier_id!==proof.dossier||binding.generation!==proof.generation||binding.revision!==proof.revision)return fail(409,'El presupuesto pertenece a otra revisión técnica. Actualiza el borrador y vuelve a solicitar su aprobación.');
+  return null;
+ }catch{return fail(503,'No se pudo comprobar la revisión técnica vinculada al presupuesto')}
 }
