@@ -2,13 +2,13 @@
   "repository": "Jorge123tkd/EV-Pro-Estudio",
   "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
   "files": {
-    "app.js": "4fc6f63b918a462fb9c13166fb2d309863cb86b9",
+    "app.js": "863289fa603cde467e9d448fac54162b9edf840d",
     "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
     "library.js": "1ad12efb40dfb8799849e1685404466679437995",
     "style.css": "871aab73c1105359b673b6a8989e6d16d767ef91",
     "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
     "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
-    "index.html": "3da0685a6f104c93f4ee452d838a6f3708cf9619",
+    "index.html": "f4f673056d0808a553ce390ae294ff691093daff",
     "business-menu.js": "a0901ab8410b7e9554594164a95b065334e7cc9e"
   },
   "release": "3.9.0-beta.16",
@@ -34,13 +34,13 @@
       "scope": "Readable suggestions table; independent renderer sources; desktop resources synced; not an installer certification."
     },
     "multidisciplinary": {
-      "app": "6e8e005504a160d60b340ea6db960a1a8fe7092b",
+      "app": "763d40853aec31eae966a4c741da459fac5bbed2",
       "css": "ac9f0c7acaca56ef221d322938319afe6d0d2314",
-      "cache": "544b55977cea7a01eff46772d5a7550ebd2906d5",
-      "scope": "Web only. Grouped canonical routes, civil/development records, material and asset classification. Windows deferred. Accessible review controls; filters for gallery, complementary documents and material library. Comparison by zone retains all linked images. Preliminary civil takeoff and documentary coordination; explicit inventory confirmation only. Internal discipline technical previews and private linked material cost groups. Commercial quote picker blocks stale or duplicated civil takeoff quantities; approved quote revisions are bound server-side by D1 migration 036."
+      "cache": "1e211827e0c0910562519af4e1ef070eb6cfc7ac",
+      "scope": "Web only. Grouped canonical routes, civil/development records, material and asset classification. Windows deferred. Accessible review controls; filters for gallery, complementary documents and material library. Comparison by zone retains all linked images. Preliminary civil takeoff and documentary coordination; explicit inventory confirmation only. Internal discipline technical previews and private linked material cost groups. Commercial quote picker blocks stale or duplicated civil takeoff quantities; approved quote revisions are bound server-side by D1 migration 036. Separate administrator-only internal PDF and ZIP per discipline; the ZIP contains an allowlisted HTML report and materials CSV, never private costs or attachments."
     },
     "commercialRevisionBinding": {
-      "webCommit": "9a0d75fd17856bcfc85b4aa2ae16a2f1c18de021",
+      "webCommit": "1e211827e0c0910562519af4e1ef070eb6cfc7ac",
       "workerCommit": "b376de677f02869a4db8e3c6bcab2b7ae8102eec",
       "migration": "036_studio_quote_revision_bindings.sql",
       "releaseGate": "D1 36/36, binding table and four immutable-history triggers",
