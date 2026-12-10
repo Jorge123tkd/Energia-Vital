@@ -154,7 +154,7 @@
  {#if qaScope&&qaDraftAllowed&&link&&!error}
  <section class="rounded-xl border bg-white p-4 space-y-4" aria-label="Edición comercial V2 QA"><h3 class="font-bold text-lg">Preparación comercial interna V2</h3><div class="flex flex-wrap gap-2"><button type="button" class="rounded-xl border px-4 py-2 font-semibold" onclick={()=>showQuotes=true}>Gestionar presupuesto QA</button>{#if selected}<button type="button" class="rounded-xl border px-4 py-2 font-semibold" onclick={()=>showQuotes=false}>Preparar contrato QA</button>{/if}</div>
  {#if showQuotes||!selected}{#key link.request_id+draftQuery()}<QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length||versions[0]?.status==='draft'} projectMaterials={projectMaterials} projectHasAutomatic={projectHasAutomatic} showContracts={false} onUseContract={useContract} scopeQuery={draftQuery()} projectRevision={qaScope.revision} deliveryEnabled={qaDeliveryAllowed}/>{/key}
- {:else}{#key selected+draftQuery()}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} customerPhone={directPhone} projectTitle={projectName} projectCustomerType={directType} scopeQuery={draftQuery()} scopedRequestId={link.request_id} deliveryEnabled={qaDeliveryAllowed}/>{/key}{/if}</section>
+ {:else}{#key selected+draftQuery()}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} customerPhone={directPhone} projectTitle={projectName} projectCustomerType={directType} scopeQuery={draftQuery()} scopedRequestId={link.request_id} projectRevision={qaScope.revision} deliveryEnabled={qaDeliveryAllowed}/>{/key}{/if}</section>
  {/if}
  {#if !qaScope}
  {#if link}
