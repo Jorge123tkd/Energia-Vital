@@ -35,6 +35,7 @@ const scopedEnums={restMode:['included','additional'],pvMode:['legacy','advanced
 const scopedTexts=['location','gridNotes','roof','risks','notes','compatibility','surveyStatus'];
 const scopedCollections=['loads','materials','tasks','budget','outages','scenarios','genIntervals','workDays','pvHourly','pvHourlyTemp','modules','overrides','materialCosts','privateFinance'];
 const disciplineSchemas={
+ disciplineScope:{electrical:'boolean',civil:'boolean',development:'boolean'},
  civilEngineering:{length:10000,width:10000,height:1000,obstacles:'text',support:'text',anchorage:'text',wind:'text',corrosion:'text',source:'text',review:'review'},
  developmentEngineering:{requirements:'text',interfaces:'text',logistics:'text',safety:'text',commissioning:'text',responsible:'text',review:'review'}
 };
@@ -102,6 +103,7 @@ function validateScopedValue(key,value,previous,grants){
    const rule=schema[k];
    if(typeof rule==='number'){if(v!==null&&(typeof v!=='number'||!Number.isFinite(v)||v<0||v>rule))throw Error('Medida civil inválida')}
    else if(rule==='review'){if(!disciplineReview.includes(v))throw Error('Estado de revisión inválido')}
+   else if(rule==='boolean'){if(typeof v!=='boolean')throw Error('Alcance de disciplina inválido')}
    else if(typeof v!=='string'||v.length>10000||/^data:/i.test(v))throw Error('Texto de disciplina inválido');
   }
   if(previous!==undefined&&(!record(previous)||Object.keys(previous).some(k=>!Object.hasOwn(value,k))))throw Error('No se permite eliminar campos de disciplina existentes');
