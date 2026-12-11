@@ -6,7 +6,11 @@
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
-    "web": [],
+    "web": [
+      48811246420,
+      48811334550,
+      48811334481
+    ],
     "windows": [
       47526491738,
       47526169307
@@ -17,7 +21,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "QA Bonaire 036 aplicada y verificada 36/36; Worker local real Miniflare PASS con log revisado. Nuevo candidato cambia únicamente scripts de publicación y prueba estática; CI y validación local pendientes. Falta QA remota integrada.",
+      "blocker": "QA Bonaire 36/36 y nueva certificación local PASS reportada; CI QA candidato y ambas CI del HEAD documental PASS. Falta identificar y verificar R2/Studio/Access QA aislados y ejecutar flujo integrado remoto.",
       "scope": "web"
     },
     {
@@ -52,7 +56,7 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Disco local lleno causó fallo de Git ignorado por PowerShell; corregido en seis scripts, 18 aserciones estáticas PASS. Liberar espacio, verificar Git y certificar candidato actualizado antes de desplegar. Aprobación final pendiente.",
+      "blocker": "Git limpio y revalidación local PASS reportados tras reinstalar Miniflare. Pendiente comprobar capacidad de disco para build y QA remota, archivar evidencia final y aprobación explícita.",
       "scope": "web"
     }
   ],
@@ -275,8 +279,8 @@
         "prepared": "Independent V2 flag behind exact release gate; no remote activation"
       },
       "remaining": [
-        "Resolve disk space and verify clean local Git status",
-        "Revalidate release-script-only web candidate and archive raw logs",
+        "Inventory isolated remote QA resources and Access; current checked-in Bonaire QA config has D1 only, no R2 or STUDIO_API service binding",
+        "Verify remaining disk space before build, archive latest local JSON and logs",
         "Remote QA of both deployed services, integrated browser/role/delivery and representative scale",
         "External backups and isolated restoration, activation/rollback, operator approval"
       ],
@@ -310,7 +314,36 @@
           48811246277,
           48811246420
         ],
-        "priorLocalEvidence": "PASS exact previous web candidate f023213 and unchanged Worker 9bbf074; repeat local certification after freeing disk with existing runtime if retained."
+        "priorLocalEvidence": "PASS exact previous web candidate f023213 and unchanged Worker 9bbf074; repeat local certification after freeing disk with existing runtime if retained.",
+        "revalidation": {
+          "date": "2026-12-11",
+          "webCheckout": "1ccd5f982a8c66c72c01dc26cb5c9d83220f5294",
+          "candidate": {
+            "web": "5956f0f1cf9b8ac156dd2b38a1b52223a759153d",
+            "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+          },
+          "gitStatus": "Clean, exit 0 per operator",
+          "qa": "36/36 read-only verified using corrected script",
+          "initialRetry": "All non-runtime tests PASS; Miniflare module missing after disk cleanup",
+          "finalRetry": "PASS LOCAL after --install-runtime; five steps PASS, operator console evidence",
+          "limits": "Latest JSON/log files not yet reviewed; no remote runtime or production approval."
+        },
+        "ci": {
+          "candidateQa": {
+            "run": 48811246420,
+            "result": "success"
+          },
+          "candidateBranch": {
+            "run": 48811246277,
+            "result": "cancelled"
+          },
+          "documentedHead": {
+            "commit": "1ccd5f982a8c66c72c01dc26cb5c9d83220f5294",
+            "branch": 48811334550,
+            "qa": 48811334481,
+            "result": "success both"
+          }
+        }
       }
     }
   },
