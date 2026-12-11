@@ -70,6 +70,36 @@ const {verifyStudioCommercialProject,verifyStudioCommercialDraft,verifyStudioQuo
  assert.equal((await verifyStudioQuoteRevisionBinding(bindingEnv,'q',{ok:true,mode:'legacy'})).status,409);
  assert.equal((await verifyStudioQuoteRevisionBinding({DB:{prepare(){throw Error('DB unavailable')}}},'q',{ok:true,mode:'legacy'})).status,503);
  assert.equal((await verifyStudioQuoteRevisionBinding(bindingEnv,'bad id',current)).status,503);
+
+ // Test the actual warehouse scope adapter with real URL/Request, simulated D1 and proof.
+ const warehouse=fs.readFileSync(path.join(__dirname,'../src/routes/warehouse.ts'),'utf8');
+ const start=warehouse.indexOf('async function materialProjectProof('),end=warehouse.indexOf('// The public catalog',start);
+ assert.ok(start>=0&&end>start);
+ const helper=ts.transpileModule(warehouse.slice(start,end),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+ const cases=[
+  ['exact scoped','?project=p&dossier=c&generation=g&revision=r',{},200],
+  ['page cursor','?project=p&dossier=c&generation=g&revision=r&after=last',{paged:true},200],
+  ['wrong project','?project=other&dossier=c&generation=g&revision=r',{},409],
+  ['missing project','?dossier=c&generation=g&revision=r',{},409],
+  ['missing link','?project=p',{missing:true},409],
+  ['database error','?project=p',{dbError:true},503],
+  ['revoked proof','?project=p',{proof:{ok:false,status:403}},403],
+  ['stale proof','?project=p',{proof:{ok:false,status:409}},409],
+  ['wrong proof','?project=p',{proof:{ok:true,mode:'v2',projectId:'x'}},409],
+  ['legacy downgrade','?project=p',{proof:{ok:true,mode:'legacy'}},409],
+  ['legacy enabled','',{proof:{ok:true,mode:'legacy'}},200],
+  ['legacy blocked','',{proof:{ok:false,status:409}},409]
+ ];
+ for(const [name,q,cfg,expected] of cases){
+  let received=null;
+  const local={DB:{prepare(sql){if(cfg.dbError)throw Error('db');return {bind(p,actor){assert.equal(p,'p');assert.equal(actor,'a');return {first:async()=>cfg.missing?null:{request_id:'req'}}}}}}};
+  const verify=async(_,req,actor,target,internal)=>{received=req.url;assert.equal(target.requestId,'req');assert.equal(actor,'a');assert.equal(internal,true);return cfg.proof??{ok:true,mode:'v2',projectId:'p'}};
+  const material=new Function('actorGuard','verifyStudioCommercialDraft',helper+';return materialProjectProof;')('admin guard',verify);
+  const result=await material(local,new Request('https://qa.invalid'+q),'p','a',!!cfg.paged);
+  assert.equal(result.ok?200:result.status,expected,name);
+  if(cfg.paged)assert.equal(new URL(received).searchParams.has('after'),false);
+ }
+ console.log('PASS 12/12 warehouse scope adapter cases (mock D1/proof)');
  console.log('PASS commercial draft proof: active administrator, project/request/quote ownership, separate draft gate, independent delivery gate and exact ownership');
  console.log('PASS studio commercial proof: flags, scoped service, no fallback, exact identity, revision and legacy');
 })().catch(e=>{console.error(e);process.exitCode=1});
