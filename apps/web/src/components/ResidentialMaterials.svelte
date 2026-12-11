@@ -2,7 +2,7 @@
  import {onMount} from 'svelte';
  import {apiRequest} from '../lib/api';
  import StudioCommercialActions from './StudioCommercialActions.svelte';
- let {token,projectId,projectName,requestId}:{token:string;projectId:string;projectName:string;requestId:string}=$props();
+ let {token,projectId,projectName,requestId,scopeQuery=''}:{token:string;projectId:string;projectName:string;requestId:string;scopeQuery?:string}=$props();
  type Material={name:string;unit:string;required_milli:number;client_milli:number;warehouse_milli:number;kind:string;warehouse_item_id?:string};
  type Requirement={item_id:string;name:string;unit:string;required_milli:number;reserved_milli:number;uncovered_milli:number;shared_available_milli:number;ordered_not_received_milli:number};
  let survey=$state<Material[]>([]),revision=$state<number|null>(null),requirements=$state<Requirement[]>([]),busy=$state(false),surveyError=$state(''),stockError=$state(''),stockReady=$state(false),closed=$state(false),cursor=$state<string|null>(null);
@@ -12,9 +12,9 @@
  async function load(more=false){
   const run=++generation;busy=true;stockError='';surveyError='';
   if(!more){stockReady=false;requirements=[];cursor=null;revision=null;survey=[];}
-  try{const r=await get('/api/quotes/residential/requests/'+encodeURIComponent(requestId));if(run!==generation)return;revision=r.survey?r.revision:null;survey=(r.survey?.lines||[]).filter((l:Material)=>l.kind==='material');closed=['cancelled','completed'].includes(r.request?.status)}
-  catch(e){if(run===generation)surveyError=(e as Error).message}
-  try{const r=await get('/api/warehouse/procurement/shortages/'+encodeURIComponent(projectId)+(more&&cursor?'?after='+encodeURIComponent(cursor):''));if(run!==generation)return;if(!Array.isArray(r.requirements))throw Error('No se confirmó la consulta de materiales.');requirements=more?[...requirements,...r.requirements]:r.requirements;cursor=r.next||null;stockReady=true}
+  try{const r=await get('/api/quotes/residential/requests/'+encodeURIComponent(requestId)+scopeQuery);if(run!==generation)return;revision=r.survey?r.revision:null;survey=(r.survey?.lines||[]).filter((l:Material)=>l.kind==='material');closed=['cancelled','completed'].includes(r.request?.status)}
+  catch(e){if(run===generation){surveyError=(e as Error).message;stockReady=false;revision=null;survey=[];if(scopeQuery){busy=false;return}}}
+  try{const r=await get('/api/warehouse/procurement/shortages/'+encodeURIComponent(projectId)+scopeQuery+(more&&cursor?(scopeQuery?'&':'?')+'after='+encodeURIComponent(cursor):''));if(run!==generation)return;if(!Array.isArray(r.requirements))throw Error('No se confirmó la consulta de materiales.');requirements=more?[...requirements,...r.requirements]:r.requirements;cursor=r.next||null;stockReady=true}
   catch(e){if(run===generation){stockReady=false;stockError=(e as Error).message}}
   finally{if(run===generation)busy=false}
  }
@@ -32,6 +32,6 @@
  {#if stockReady}
  {#each requirements as r (r.item_id)}<div class="border-b py-2 text-sm"><strong>{r.name}</strong> · {r.unit}<p>Necesidad: {qty(r.required_milli)} · Reservado: {qty(r.reserved_milli)} · Faltante: {qty(r.uncovered_milli)}</p><p>Libre compartido: {qty(r.shared_available_milli)} · Pedido sin recibir: {qty(r.ordered_not_received_milli)}</p></div>{:else}<p class="text-sm">Aún no hay necesidades registradas para este proyecto. Esto no confirma cobertura.</p>{/each}
  {#if cursor}<button type="button" disabled={busy} onclick={()=>load(true)}>Cargar más necesidades</button>{/if}
- {#if !closed&&!surveyError&&revision!==null}<p class="text-xs text-slate-600">Identifica primero todos los artículos exactos en el levantamiento. El servidor exige que la necesidad aprobada coincida con el suministro de Bonaire. Las necesidades aprobadas no se sobrescriben.</p><StudioCommercialActions {token} mode="projectMaterials" project={projectId} projects={[{id:projectId,name:projectName}]} projectScoped={true} onSaved={()=>load()}/>{/if}
+ {#if !closed&&!surveyError&&revision!==null}<p class="text-xs text-slate-600">Identifica primero todos los artículos exactos en el levantamiento. El servidor exige que la necesidad aprobada coincida con el suministro de Bonaire. Las necesidades aprobadas no se sobrescriben. {scopeQuery?'V2 permite necesidades, reservas y liberaciones; pedidos y movimientos de ejecución requieren otra integración.':''}</p><StudioCommercialActions {token} mode="projectMaterials" project={projectId} projects={[{id:projectId,name:projectName}]} projectScoped={true} {scopeQuery} onSaved={()=>load()}/>{/if}
  {/if}
 </section>
