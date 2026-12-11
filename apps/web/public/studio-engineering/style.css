@@ -308,3 +308,12 @@ input,select,textarea{scroll-margin-top:110px}button.open{border-color:var(--lin
 .ev-discipline-link{font-size:.9em!important;white-space:normal;line-height:1.4}
 .ev-discipline-shortcuts{display:flex;flex-direction:column;align-items:stretch;gap:7px}
 .ev-discipline-shortcuts button{white-space:normal;text-align:left}
+
+/* Project overview: show discipline headings first, one expanded submenu at a time. */
+.ev-discipline-card{align-self:start;min-width:0}
+.ev-discipline-card>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:44px;line-height:1.35}
+.ev-discipline-card>summary::-webkit-details-marker{display:none}
+.ev-discipline-card>summary b{flex:1;min-width:0}
+.ev-discipline-card>summary:focus-visible{outline:3px solid #79c6b5;outline-offset:3px}
+.ev-discipline-card:not([open])>summary .ev-discipline-chevron{transform:rotate(-90deg)}
+.ev-discipline-card>.ev-discipline-shortcuts{margin-top:12px}
