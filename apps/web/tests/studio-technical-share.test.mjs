@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {savedProjects,previewTechnicalRows,reviewTeamChanges,applyTeamChanges} from '../src/lib/studio-technical-share.js';
+import {savedProjects,previewTechnicalRows,reviewTeamChanges,applyTeamChanges,v2ShareSource,scopedTeamEdits} from '../src/lib/studio-technical-share.js';
 const manifest={projects:[{id:'p1',name:'Proyecto original',budget:{cost:9999},sites:[{id:'site1',name:'Sede',tasks:[{name:'Colocar soportes',end:'2026-12-01',status:'Pendiente',owner:'private-person',note:'private-note'}],materials:[{id:'m1',name:'Panel',unit:'ud',qty:12,cost:9321,supplier:'secret-supplier',catalogId:'legacy-id',data:'private-photo'}],privateFinance:{profit:100}}]}]};
 test('engineering share exposes only typed technical fields, preserves source project id',async()=>{
  assert.deepEqual(savedProjects(manifest),[{id:'p1',name:'Proyecto original'}]);
@@ -40,4 +40,44 @@ test('legacy task rename requires explicit manual identity migration',async()=>{
  const row=(await previewTechnicalRows(manifest,'p1')).rows[0];
  const changes=(await reviewTeamChanges(manifest,'p1',[{section_id:row.id,revision:2,body:{...row.body,title:'Otro nombre'}}])).changes;
  await assert.rejects(applyTeamChanges(manifest,'p1',changes),/heredada/);
+});
+
+test('V2 collaboration only exports stable tasks and unpriced manual materials',async()=>{
+ const project={id:'p1',name:'QA',sites:[{id:'s',name:'Sede',tasks:[{id:'t',name:'Instalar',status:'Pendiente',owner:'private-owner'},{name:'legacy'},{id:'dup',name:'duplicate'},{id:'dup',name:'duplicate'}],materials:[
+ {id:'manual',name:'Cable',qty:10,unit:'m'},{id:'civil',name:'Perfil',qty:20,unit:'m',civilTakeoffKey:'profiles'},
+ {id:'auto',name:'Panel',qty:4,unit:'ud',suggestionKey:'pv'},{id:'catalog',name:'Inversor',qty:1,unit:'ud',catalogId:'sku'},
+ {id:'priced',name:'Batería',qty:2,unit:'ud',cost:42},{id:'zero',name:'Caja',qty:1,unit:'ud',unitPrice:0},
+ {id:'stale',name:'Soporte',qty:2,unit:'ud',dataStatus:'Desactualizado'},
+ {id:'dup',name:'A',qty:1,unit:'ud'},{id:'dup',name:'B',qty:1,unit:'ud'}],
+ privateFinance:{confirmed:true,markup:20},files:[{data:{__evAsset:'a'.repeat(64)}}]}]};
+ const source=v2ShareSource(project),rows=(await previewTechnicalRows(source,'p1')).rows;
+ assert.equal(rows.length,2);
+ assert.deepEqual(rows.map(x=>x.kind),['task','material']);
+ assert.deepEqual(rows[1].body,{name:'Cable',productId:null,quantity:10,unit:'m'});
+ assert.doesNotMatch(JSON.stringify(rows),/private-owner|civil|sku|priced|markup|__evAsset/);
+ const records=rows.map(row=>({section_id:row.id,revision:2,body:row.kind==='task'?{...row.body,status:'done'}:{...row.body,quantity:12}}));
+ const changes=(await reviewTeamChanges(source,'p1',records)).changes;
+ const edits=await scopedTeamEdits(project,records,changes);
+ assert.deepEqual(edits.map(x=>x.key),['tasks','materials','privateFinance']);
+ const next=structuredClone(project);for(const e of edits)next.sites.find(s=>s.id===e.site)[e.key]=e.value;
+ assert.equal(next.sites[0].tasks[0].progress,100);assert.equal(next.sites[0].tasks[0].owner,'private-owner');
+ assert.deepEqual(next.sites[0].tasks.slice(1),project.sites[0].tasks.slice(1));
+ assert.equal(next.sites[0].materials[0].qty,12);
+ assert.deepEqual(next.sites[0].materials.slice(1),project.sites[0].materials.slice(1));
+ assert.deepEqual(next.sites[0].files,project.sites[0].files);
+ assert.deepEqual(next.sites[0].privateFinance,{confirmed:false,markup:20});
+ assert.equal(project.sites[0].materials[0].qty,10);
+ assert.equal(project.sites[0].privateFinance.confirmed,true);
+ await assert.rejects(scopedTeamEdits(project,[...records,records[0]],changes),/duplicadas/);
+ await assert.rejects(scopedTeamEdits(project,records,[changes[0],changes[0]]),/inválida/);
+ await assert.rejects(scopedTeamEdits(project,records.map(x=>({...x,revision:3})),changes),/coinciden/);
+ const revised=structuredClone(project);revised.sites[0].materials[0].qty=99;
+ await assert.rejects(scopedTeamEdits(revised,records,changes),/coinciden/);
+ const linked=structuredClone(project);linked.sites[0].materials[0].catalogId='new';
+ await assert.rejects(scopedTeamEdits(linked,records,changes),/coinciden/);
+ for(const option of [{autoMaterials:true},{materialCosts:{unknown:{cost:2}}}]){
+  const p=structuredClone(project);Object.assign(p.sites[0],option);
+  assert.equal((await previewTechnicalRows(v2ShareSource(p),'p1')).rows.length,1);
+ }
+ assert.throws(()=>v2ShareSource({...project,sites:[project.sites[0],project.sites[0]]}),/inválido/);
 });
