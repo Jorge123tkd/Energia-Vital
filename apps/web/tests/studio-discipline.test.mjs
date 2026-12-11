@@ -159,20 +159,30 @@ test('stale civil cost stays pending rather than contributing to private totals'
  stale=false;assert.equal(fn(p)[0].qty,26.4);assert.equal(p.materials[0].qty,26.4);
 });
 
-test('selective residential navigation preserves project, pending writes and administrator guard',()=>{
+test('selective business navigation preserves project, pending writes, form changes and administrator guard',()=>{
  const frame=readFileSync(new URL('../src/components/StudioEngineeringFrame.svelte',import.meta.url),'utf8');
- const line=frame.split('\n').find(l=>l.includes("if(['contracts','residential'].includes(data.section)"));
+ const line=frame.split('\n').find(l=>l.includes("if(['contracts','residential','inventory','finance','team','publication'].includes(data.section)"));
  assert.ok(line);
- const run=new Function('data','inspection','operations','scopedEditPending','scopedAlternativePending','projectCatalogPending','account','sessionStorage','ADMIN_TOKEN_KEY','token','showBusiness',line);
- const base={data:{section:'residential',projectId:'p1'},inspection:{projectEdits:true,project:'p1'},operations:0,scopedEditPending:null,scopedAlternativePending:null,projectCatalogPending:null,account:{role:'admin'},sessionStorage:{getItem:()=> 'qa'},ADMIN_TOKEN_KEY:'token',token:'qa'};
- const check=(overrides,expected)=>{const c={...base,...overrides},opened=[];run(c.data,c.inspection,c.operations,c.scopedEditPending,c.scopedAlternativePending,c.projectCatalogPending,c.account,c.sessionStorage,c.ADMIN_TOKEN_KEY,c.token,v=>opened.push(v));assert.equal(opened.length,expected?1:0);if(expected)assert.deepEqual(opened[0],{section:c.data.section,project:'p1'})};
+ const run=new Function('data','inspection','operations','scopedEditPending','scopedAlternativePending','projectCatalogPending','scopedProjectRevision','account','sessionStorage','ADMIN_TOKEN_KEY','token','showBusiness','section','businessInputChanged','window',line);
+ const base={data:{section:'residential',projectId:'p1'},inspection:{projectEdits:true,project:'p1'},operations:0,scopedEditPending:null,scopedAlternativePending:null,projectCatalogPending:null,scopedProjectRevision:'r1',account:{role:'admin'},sessionStorage:{getItem:()=> 'qa'},ADMIN_TOKEN_KEY:'token',token:'qa',section:'engineering',businessInputChanged:false,window:{confirm:()=>true}};
+ const check=(overrides,expected)=>{const c={...base,...overrides},opened=[];run(c.data,c.inspection,c.operations,c.scopedEditPending,c.scopedAlternativePending,c.projectCatalogPending,c.scopedProjectRevision,c.account,c.sessionStorage,c.ADMIN_TOKEN_KEY,c.token,v=>opened.push(v),c.section,c.businessInputChanged,c.window);assert.equal(opened.length,expected?1:0);if(expected)assert.deepEqual(opened[0],{section:c.data.section,project:'p1'})};
  check({},true);check({data:{section:'contracts',projectId:'p1'}},true);
  check({data:{section:'residential',projectId:'p2'}},false);
- check({data:{section:'finance',projectId:'p1'}},false);
+ for(const section of ['inventory','finance','team','publication']){
+  check({data:{section,projectId:'p1'}},true);
+  check({data:{section}},true);
+  check({data:{section,projectId:'p2'}},false);
+ }
+ check({data:{section:'contracts'}},false);check({data:{section:'backup'}},false);
  check({inspection:{...base.inspection,projectEdits:false}},false);
  for(const k of ['operations','scopedEditPending','scopedAlternativePending','projectCatalogPending'])check({[k]:1},false);
+ check({scopedProjectRevision:''},false);
  check({account:{role:'worker'}},false);check({sessionStorage:{getItem:()=>null}},false);
+ check({section:'residential'},false);
+ check({section:'finance',businessInputChanged:true,window:{confirm:()=>false}},false);
+ check({section:'finance',businessInputChanged:true},true);
  assert.match(frame,/residentialOnly=\{section==='residential'\}/);
+ assert.match(frame,/focus=\{section==='inventory'\?'materials':section==='finance'\?'finance'/);
 });
 test('scoped residential commercial view rejects incorrect classification and uses residential link endpoint',()=>{
  const ui=readFileSync(new URL('../src/components/StudioContracts.svelte',import.meta.url),'utf8');
@@ -247,4 +257,20 @@ test('scoped finance uses confirmed project, separate amounts and exact revision
  assert.match(api,/verifyStudioQuoteRevisionBinding\(c.env,b.quoteId,proof\)/);
  assert.match(api,/d\.decision='accept'/);
  assert.match(api,/STUDIO_COMMERCIAL_V2_DELIVERY_ENABLED!=='true'/);
+});
+
+test('V2 member management and publication avoid legacy technical writes',()=>{
+ const read=name=>readFileSync(new URL('../src/components/'+name+'.svelte',import.meta.url),'utf8');
+ const center=read('StudioContracts'),team=read('StudioManagement'),publication=read('StudioPublication');
+ assert.match(center,/StudioManagement \{token\} projects=\{\[\]\} membersOnly=\{true\}/);
+ assert.match(team,/if\(membersOnly\|\|!project\)return/);
+ assert.match(team,/if\(membersOnly\|\|!project\|\|!target/);
+ assert.match(team,/if\(membersOnly\|\|!project\|\|!requestId\.trim\(\)\)/);
+ assert.match(publication,/if\(accessDenied\|\|scopeQuery\|\|!project/);
+ assert.match(publication,/scopeQuery&&r\.proposals\.some/);
+ assert.match(publication,/scopeQuery&&\(project!==fixedProject\|\|kind!=='gallery'\)/);
+ assert.match(publication,/api\('publication-proposals'\+scopeQuery,/);
+ assert.match(publication,/scopeQuery&&!proposals\.some/);
+ assert.match(publication,/encodeURIComponent\(id\)\+'\/decision'\+scopeQuery/);
+ assert.match(center,/fixedProject=\{projectId\} scopeQuery=\{draftQuery\(\)\}/);
 });
