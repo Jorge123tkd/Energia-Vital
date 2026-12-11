@@ -194,3 +194,16 @@ test('scoped residential commercial view rejects incorrect classification and us
  assert.match(ui,/result\.requests\.some\(\(r:Entry\)=>r\.customer_type!=='persona'\)/);
  assert.equal((ui.match(/linkRoute\(\)\+qaQuery\(\)/g)||[]).length,2);
 });
+
+test('scoped residential survey uses the confirmed request and never mounts an unscoped quote editor',()=>{
+ const survey=readFileSync(new URL('../src/components/ResidentialCommercial.svelte',import.meta.url),'utf8');
+ const center=readFileSync(new URL('../src/components/StudioContracts.svelte',import.meta.url),'utf8');
+ assert.match(survey,/if\(projectId&&!scopeQuery\)/);
+ assert.match(survey,/const surveyPath=\(\)=>base\+'\/requests\/'\+encodeURIComponent\(id\)\+scopeQuery/);
+ assert.match(survey,/apply\(await call\(surveyPath\(\)\)\)/);
+ assert.match(survey,/call\(surveyPath\(\),\{expected_revision:revision,survey:body\}\)/);
+ assert.match(survey,/onProposal\?\.\(ready&&!dirty&&!busy&&!error\?proposal:null\)/);
+ assert.match(survey,/\{#if id&&!scopeQuery&&!onProposal\}/);
+ assert.match(center,/ResidentialCommercial \{token\} requestId=\{link\.request_id\} canReview=\{true\} scopeQuery=\{draftQuery\(\)\}/);
+ assert.match(center,/residentialProposal=\{residentialOnly\?residentialProposal:null\} scopeQuery=\{draftQuery\(\)\}/);
+});
