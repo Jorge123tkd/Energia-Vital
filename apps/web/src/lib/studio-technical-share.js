@@ -107,3 +107,46 @@ export async function applyTeamChanges(manifest,projectId,approved){
  if(applied.length)p.updated=new Date().toISOString();
  return {snapshot:copy,applied};
 }
+
+// V2 deliberately limits collaborative edits to stable tasks and manual,
+// unlinked materials. Calculated/civil takeoffs and catalogue-linked quantities
+// remain in the engineering workflow, never in an operational merge.
+export function v2ShareSource(project){
+ if(!validId(project?.id)||!Array.isArray(project.sites)||new Set(project.sites.map(s=>s?.id)).size!==project.sites.length)throw Error('Proyecto V2 inválido');
+ const copy=structuredClone(project);
+ for(const s of copy.sites){
+  if(!validId(s?.id))throw Error('Instalación inválida');
+  const tasks=Array.isArray(s.tasks)?s.tasks:[];
+  const materials=Array.isArray(s.materials)?s.materials:[];
+  const unique=(rows,row)=>validId(row?.id)&&rows.filter(x=>x?.id===row.id).length===1;
+  s.tasks=tasks.filter(t=>unique(tasks,t));
+  s.materials=materials.filter(m=>unique(materials,m)&&!m.suggestionKey&&!m.civilTakeoffKey&&!m.catalogId&&!m.productId&&!s.autoMaterials&&!/^(Calculado|Desactualizado|Incompatible)/i.test(String(m.dataStatus||''))&&!m.cost&&!(s.materialCosts&&Object.hasOwn(s.materialCosts,m.id)));
+ }
+ return {projects:[copy]};
+}
+export async function scopedTeamEdits(project,records,approved){
+ const source=v2ShareSource(project);
+ if(!Array.isArray(approved)||!approved.length||new Set(approved.map(c=>c.id)).size!==approved.length)throw Error('Selección inválida');
+ if(!Array.isArray(records)||new Set(records.map(r=>r?.section_id)).size!==records.length)throw Error('Filas del equipo duplicadas');
+ const selected=new Set(approved.map(c=>c.id));
+ const fresh=(await reviewTeamChanges(source,project.id,records)).changes.filter(c=>selected.has(c.id));
+ if(JSON.stringify(fresh)!==JSON.stringify(approved))throw Error('Los cambios ya no coinciden con la revisión aprobada.');
+ const merged=(await applyTeamChanges(source,project.id,fresh)).snapshot.projects[0],edits=[];
+ for(const old of project.sites){
+  const before=source.projects[0].sites.find(s=>s.id===old.id),after=merged.sites.find(s=>s.id===old.id);
+  for(const key of ['tasks','materials']){
+   const previous=new Map(before[key].map(r=>[r.id,r])),next=new Map(after[key].map(r=>[r.id,r]));
+   let changed=false;
+   const value=(Array.isArray(old[key])?old[key]:[]).map(row=>{
+    if(!previous.has(row?.id)||JSON.stringify(previous.get(row.id))===JSON.stringify(next.get(row.id)))return structuredClone(row);
+    changed=true;return structuredClone(next.get(row.id));
+   });
+   if(changed){
+    edits.push({site:old.id,key,value});
+    if(key==='materials'&&old.privateFinance?.confirmed===true)edits.push({site:old.id,key:'privateFinance',value:{...structuredClone(old.privateFinance),confirmed:false}});
+   }
+  }
+ }
+ if(!edits.length)throw Error('No hay cambios aplicables.');
+ return edits;
+}
