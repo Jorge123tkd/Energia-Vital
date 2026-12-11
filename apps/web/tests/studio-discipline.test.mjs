@@ -158,3 +158,39 @@ test('stale civil cost stays pending rather than contributing to private totals'
  assert.equal(fn(p)[0].qty,'');assert.equal(fn(p)[0].cost,10);
  stale=false;assert.equal(fn(p)[0].qty,26.4);assert.equal(p.materials[0].qty,26.4);
 });
+
+test('selective residential navigation preserves project, pending writes and administrator guard',()=>{
+ const frame=readFileSync(new URL('../src/components/StudioEngineeringFrame.svelte',import.meta.url),'utf8');
+ const line=frame.split('\n').find(l=>l.includes("if(['contracts','residential'].includes(data.section)"));
+ assert.ok(line);
+ const run=new Function('data','inspection','operations','scopedEditPending','scopedAlternativePending','projectCatalogPending','account','sessionStorage','ADMIN_TOKEN_KEY','token','showBusiness',line);
+ const base={data:{section:'residential',projectId:'p1'},inspection:{projectEdits:true,project:'p1'},operations:0,scopedEditPending:null,scopedAlternativePending:null,projectCatalogPending:null,account:{role:'admin'},sessionStorage:{getItem:()=> 'qa'},ADMIN_TOKEN_KEY:'token',token:'qa'};
+ const check=(overrides,expected)=>{const c={...base,...overrides},opened=[];run(c.data,c.inspection,c.operations,c.scopedEditPending,c.scopedAlternativePending,c.projectCatalogPending,c.account,c.sessionStorage,c.ADMIN_TOKEN_KEY,c.token,v=>opened.push(v));assert.equal(opened.length,expected?1:0);if(expected)assert.deepEqual(opened[0],{section:c.data.section,project:'p1'})};
+ check({},true);check({data:{section:'contracts',projectId:'p1'}},true);
+ check({data:{section:'residential',projectId:'p2'}},false);
+ check({data:{section:'finance',projectId:'p1'}},false);
+ check({inspection:{...base.inspection,projectEdits:false}},false);
+ for(const k of ['operations','scopedEditPending','scopedAlternativePending','projectCatalogPending'])check({[k]:1},false);
+ check({account:{role:'worker'}},false);check({sessionStorage:{getItem:()=>null}},false);
+ assert.match(frame,/residentialOnly=\{section==='residential'\}/);
+});
+test('scoped residential commercial view rejects incorrect classification and uses residential link endpoint',()=>{
+ const ui=readFileSync(new URL('../src/components/StudioContracts.svelte',import.meta.url),'utf8');
+ const gate=ui.split('\n').find(l=>l.includes("if(residentialOnly&&(!qaScope||c.type!=='Residencial'))"));
+ assert.ok(gate);
+ const check=new Function('residentialOnly','qaScope','c',gate);
+ check(true,{}, {type:'Residencial'});
+ assert.throws(()=>check(true,null,{type:'Residencial'}));
+ assert.throws(()=>check(true,{}, {type:'Empresa privada'}));
+ check(false,null,{type:'Empresa privada'});
+ const linkLine=ui.split('\n').find(l=>l.includes('const linkRoute='));
+ const link=new Function('residentialOnly','projectId','projectRoute',linkLine+';return linkRoute();');
+ assert.equal(link(true,'p1',()=>'/contracts/p1'),'/api/quotes/residential/project/p1/link');
+ assert.equal(link(false,'p1',()=>'/contracts/p1'),'/contracts/p1/link');
+ assert.match(ui,/residentialOnly&&found\.customer_type!=='persona'/);
+ assert.match(ui,/residentialOnly&&directType!=='persona'/);
+ assert.match(ui,/residentialOnly&&row\.customer_type!=='persona'/);
+ assert.match(ui,/customer_type:'persona'/);
+ assert.match(ui,/result\.requests\.some\(\(r:Entry\)=>r\.customer_type!=='persona'\)/);
+ assert.equal((ui.match(/linkRoute\(\)\+qaQuery\(\)/g)||[]).length,2);
+});
