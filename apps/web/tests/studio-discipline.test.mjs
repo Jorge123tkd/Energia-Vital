@@ -208,16 +208,20 @@ test('scoped residential survey uses the confirmed request and never mounts an u
  assert.match(center,/residentialProposal=\{residentialOnly\?residentialProposal:null\} scopeQuery=\{draftQuery\(\)\}/);
 });
 
-test('scoped residential materials retain revision context and limit writes to reserve/release and requirements',()=>{
+test('scoped residential materials retain revision context and permit only project material and procurement actions',()=>{
  const read=name=>readFileSync(new URL('../src/components/'+name+'.svelte',import.meta.url),'utf8');
  const panel=read('ResidentialMaterials'),actions=read('StudioCommercialActions'),center=read('StudioContracts');
  assert.match(panel,/encodeURIComponent\(requestId\)\+scopeQuery/);
  assert.match(panel,/encodeURIComponent\(projectId\)\+scopeQuery\+\(more&&cursor\?/);
  assert.match(panel,/if\(scopeQuery\)\{busy=false;return\}/);
  assert.match(panel,/projectScoped=\{true\} \{scopeQuery\} onSaved/);
- assert.match(actions,/scopeQuery&&!?\['requirement','movement'\]\.includes/);
- assert.match(actions,/scopeQuery&&!\['reserve','release'\]\.includes\(kind\)/);
+ assert.match(actions,/scopeQuery&&!?\['requirement','movement','order','decision'\]\.includes/);
+ assert.match(actions,/scopeQuery&&!\['reserve','release','issue','consume','return'\]\.includes\(kind\)/);
  assert.match(actions,/commit\(base\+'\/movements'\+scopeQuery,/);
  assert.match(actions,/commit\(base\+'\/projects\/'\+encodeURIComponent\(project\)\+'\/requirements'\+scopeQuery,/);
+ assert.match(actions,/collect\(base\+'\/procurement\/orders'\+scopeQuery,'orders'\)/);
+ assert.match(actions,/commit\(base\+'\/procurement\/orders'\+scopeQuery,/);
+ assert.match(actions,/commit\(base\+'\/procurement\/receipts'\+scopeQuery,/);
+ assert.match(actions,/encodeURIComponent\(orderId\)\+'\/decision'\+scopeQuery/);
  assert.match(center,/ResidentialMaterials \{token\} \{projectId\} \{projectName\} requestId=\{link\.request_id\} scopeQuery=\{draftQuery\(\)\}/);
 });
