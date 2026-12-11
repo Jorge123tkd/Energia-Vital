@@ -809,6 +809,15 @@ try{
  await originalEditFrame.evaluate(()=>openProject(state.projects[0].id,'overview'));
  const civilToggle=originalEditFrame.locator('#nav button[aria-controls="discipline-nav-civil"]');
  await civilToggle.click();assert.equal(await civilToggle.getAttribute('aria-expanded'),'true');
+ const electricalToggle=originalEditFrame.locator('#nav button[aria-controls="discipline-nav-electrical"]');
+ await electricalToggle.click();assert.equal(await civilToggle.getAttribute('aria-expanded'),'false');
+ assert.equal(await electricalToggle.getAttribute('aria-expanded'),'true');
+ await civilToggle.click();assert.equal(await electricalToggle.getAttribute('aria-expanded'),'false');
+ assert.equal(await originalEditFrame.locator('details[name="ev-project-discipline"][open]').count(),0);
+ const overviewCards=originalEditFrame.locator('details[name="ev-project-discipline"]');
+ await overviewCards.nth(0).locator('summary').click();assert.equal(await originalEditFrame.locator('details[name="ev-project-discipline"][open]').count(),1);
+ await overviewCards.nth(1).locator('summary').click();assert.equal(await originalEditFrame.locator('details[name="ev-project-discipline"][open]').count(),1);
+ assert.equal(await overviewCards.nth(0).getAttribute('open'),null);
  await originalEditFrame.locator('#discipline-nav-civil').getByRole('button',{name:/Levantamiento y diseño civil/}).click();
  const civilPanel=originalEditFrame.locator('section.panel').filter({has:originalEditFrame.getByRole('heading',{name:'Ingeniería civil · datos y revisión',exact:true})});
  await civilPanel.getByLabel('Largo útil (m)',{exact:true}).fill('12.5');
