@@ -2,13 +2,13 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "1380024656c6101a064329130e00bdcb46ea32d5",
-    "worker": "049456b0196c0e7b27402abd65e3a3eda54f0a87"
+    "web": "cdde26516e3bb421944ebdb177fc801fd80b86de",
+    "worker": "9a0155cc8c968d1b573f1721efe2310d4c37cbba"
   },
   "validated": {
     "web": [
-      48625394784,
-      48625394747
+      48702647562,
+      48702647401
     ],
     "windows": [
       47526491738,
@@ -20,7 +20,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "CI web del candidato actual PASS; V2 sigue en QA, entrada productiva V1. Falta completar integración de módulos restringidos, habilitación productiva segura, emisión y aceptación integral en QA remota.",
+      "blocker": "CI web actual PASS. Acceso a almacén, finanzas, membresías centrales y sugerencias de galería V2 integrado; tareas/asignaciones selectivas y propuestas de catálogo V2 pendientes; producción continúa V1. Falta integración productiva y validación remota de punta a punta.",
       "scope": "web"
     },
     {
@@ -55,7 +55,7 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Candidato provisional exacto registrado. Worker runtime actual sin PASS, sin QA remota ni aprobación final del operador. Windows diferido.",
+      "blocker": "Candidato web y Worker actualizado. Runtime exacto sin PASS; QA remota y aprobación de operador pendientes. Windows diferido.",
       "scope": "web"
     }
   ],
@@ -77,7 +77,7 @@
       "electron": "PASS",
       "distribution": "HTTP 403 al guardar borrador de Release; no disponible confirmado"
     },
-    "pendingWorkerValidation": "049456b0196c0e7b27402abd65e3a3eda54f0a87",
+    "pendingWorkerValidation": "9a0155cc8c968d1b573f1721efe2310d4c37cbba",
     "latestDevelopment": {
       "date": "2026-12-09",
       "webVerifiedCommit": "f5b0ed3caf512161f1817b1d0617069a506d0207",
@@ -112,33 +112,37 @@
     },
     "releaseScope": "web only; Windows deferred; exact candidate snapshot, not certified",
     "previousGateCandidate": {
-      "web": "09ac12e87a54f6958f42b45be0a18348f717a0f3",
-      "worker": "77dfed1adcc1e6954e6949286972d929e3776e35"
+      "web": "1380024656c6101a064329130e00bdcb46ea32d5",
+      "worker": "049456b0196c0e7b27402abd65e3a3eda54f0a87"
     },
     "releaseClosure": {
       "date": "2026-12-10",
       "candidate": {
-        "web": "1380024656c6101a064329130e00bdcb46ea32d5",
-        "worker": "049456b0196c0e7b27402abd65e3a3eda54f0a87"
+        "web": "cdde26516e3bb421944ebdb177fc801fd80b86de",
+        "worker": "9a0155cc8c968d1b573f1721efe2310d4c37cbba"
       },
       "web": {
-        "branchRun": 48625394784,
-        "qaRun": 48625394747,
+        "branchRun": 48702647562,
+        "qaRun": 48702647401,
         "result": "success",
-        "scope": "CI only, no remote QA or visual approval"
+        "scope": "Automated CI, not remote QA"
       },
       "worker": {
-        "isolatedRun": 48498589639,
-        "baseRun": 48498589509,
-        "result": "failure",
-        "scope": "No successful runtime evidence for current commit; prior operator runtime report refers to older commit"
+        "isolatedRun": 48702833861,
+        "result": "queued",
+        "scope": "Current candidate runtime not certified; 17 isolated mocked publication scenarios PASS"
       },
       "productionEntry": {
         "mode": "V1",
         "v2": "QA only",
-        "source": "apps/web/src/components/StudioEntrance.svelte; scripts/pages-publicacion-controlada.ps1"
+        "source": "StudioEntrance.svelte; pages-publicacion-controlada.ps1"
       },
-      "operatorAction": "Execute local Worker diagnostics for exact candidate without deploying or building Windows; then remote QA and integrated web acceptance.",
+      "remaining": [
+        "V2 selective task assignments, sharing and review; catalog proposals with V2 source",
+        "Production activation and incompatible writer retirement",
+        "Exact Worker runtime and remote QA",
+        "Visual and end-to-end evidence, backup and rollback, operator approval"
+      ],
       "decision": "NO-GO"
     }
   },
