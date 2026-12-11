@@ -2,25 +2,27 @@
  import {onMount,untrack} from 'svelte';
  import {apiRequest} from '../lib/api';
  import QuoteManager from './QuoteManager.svelte';
- let {token,requestId='',projectId='',canReview=false}:{token:string;requestId?:string;projectId?:string;canReview?:boolean}=$props();
+ let {token,requestId='',projectId='',canReview=false,scopeQuery='',onProposal}:{token:string;requestId?:string;projectId?:string;canReview?:boolean;scopeQuery?:string;onProposal?:(p:Proposal|null)=>void}=$props();
  type Line={key:number;name:string;kind:'material'|'labor';unit:string;required:number;client:number;warehouse:number;price:string;warehouseItemId?:string};
  type Proposal={revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];missing:string[];stockNotes:string;planningNotes:string;canImport:boolean};
  let id=$state(untrack(()=>requestId)),revision=$state(0),mode=$state('partial'),site=$state(''),notes=$state(''),lines=$state<Line[]>([]),proposal=$state<Proposal|null>(null),error=$state(''),notice=$state(''),busy=$state(false),ready=$state(false),dirty=$state(false);
  let inventory=$state<{id:string;name:string;unit:string;available_milli:number}[]>([]),inventorySearch=$state(''),inventoryNext=$state<string|null>(null),inventoryBusy=$state(false),inventoryError=$state('');
  let lookup=$state<any[]>([]),search=$state(''),source=$state('products'),chosen=$state(''),next=$state<string|null>(null),finding=$state(false),serial=0;
  const base='/api/quotes/residential';
+ const surveyPath=()=>base+'/requests/'+encodeURIComponent(id)+scopeQuery;
  const call=(path:string,body?:unknown)=>apiRequest(path,{headers:{Authorization:'Bearer '+token},...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})});
  const blank=(kind:'material'|'labor'='material'):Line=>({key:++serial,name:'',kind,unit:'unit',required:1,client:0,warehouse:0,price:''});
  function add(kind:'material'|'labor'){if(lines.length<30){lines=[...lines,blank(kind)];dirty=true}}
  function apply(r:any){revision=r.revision;proposal=r.proposal||null;if(r.survey){const s=r.survey;mode=s.mode;site=s.site;notes=s.notes;lines=s.lines.map((l:any)=>({key:++serial,name:l.name,kind:l.kind,unit:l.unit,required:l.required_milli/1000,client:l.client_milli/1000,warehouse:l.warehouse_milli/1000,price:l.sale_cents==null?'':String(l.sale_cents/100),warehouseItemId:l.warehouse_item_id||''}))}else{site=r.request?.location||'';lines=[blank()];notes=''}dirty=false}
- async function load(){busy=true;error='';ready=false;try{if(projectId){const r=await call(base+'/project/'+encodeURIComponent(projectId));id=r.request_id}else id=requestId;if(!id)throw Error('Solicitud no disponible.');apply(await call(base+'/requests/'+encodeURIComponent(id)));ready=true}catch(e){error=(e as Error).message}finally{busy=false}}
+ async function load(){busy=true;error='';ready=false;try{if(projectId&&!scopeQuery){const r=await call(base+'/project/'+encodeURIComponent(projectId));id=r.request_id}else id=requestId;if(!id)throw Error('Solicitud no disponible.');apply(await call(surveyPath()));ready=true}catch(e){error=(e as Error).message}finally{busy=false}}
  async function find(more=false){finding=true;error='';if(!more){lookup=[];next=null;chosen=''}try{const p=new URLSearchParams({search});if(more&&next)p.set('after',next);const r=await call('/api/quotes/tariffs'+(source==='products'?'/products':'')+'?'+p);lookup=more?[...lookup,...r.tariffs]:r.tariffs;next=r.next}catch(e){error=(e as Error).message}finally{finding=false}}
  function pick(){const t=lookup.find(x=>x.code===chosen);if(!t||lines.length>=30)return;const l=blank(source==='products'||t.category==='material'?'material':'labor');l.name=t.name.slice(0,130);l.unit=t.unit;l.price=String(t.sale_cents/100);lines=lines.length===1&&!lines[0].name?[l]:[...lines,l];chosen='';dirty=true}
  async function findInventory(more=false){inventoryBusy=true;inventoryError='';if(!more){inventory=[];inventoryNext=null}try{const p=new URLSearchParams({search:inventorySearch.trim()});if(more&&inventoryNext)p.set('after',inventoryNext);const r=await call('/api/warehouse/items?'+p);if(!Array.isArray(r.items))throw Error('Inventario no confirmado.');inventory=more?[...inventory,...r.items]:r.items;inventoryNext=r.next||null}catch(e){inventoryError=(e as Error).message}finally{inventoryBusy=false}}
  const qty=(v:number)=>Math.round(Number(v)*1000);
  function price(v:string){if(!v.trim())return null;if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(v.trim()))throw Error('Importe USD inválido');return Math.round(Number(v)*100)}
- async function save(e:SubmitEvent){e.preventDefault();if(busy||!ready)return;busy=true;error='';notice='';try{const body={mode,site,notes,lines:lines.map(l=>({name:l.name,kind:l.kind,unit:l.unit,required_milli:qty(l.required),client_milli:l.kind==='labor'?0:qty(l.client),warehouse_milli:l.kind==='labor'?0:qty(l.warehouse),sale_cents:price(l.price),...(l.kind==='material'&&l.required>l.client&&l.warehouseItemId?{warehouse_item_id:l.warehouseItemId}:{})}))};const r=await call(base+'/requests/'+encodeURIComponent(id),{expected_revision:revision,survey:body});apply(r);notice='Levantamiento guardado. No se han reservado materiales ni enviado presupuestos.'}catch(e){error=(e as Error).message}finally{busy=false}}
- onMount(()=>{void load()});
+ async function save(e:SubmitEvent){e.preventDefault();if(busy||!ready)return;busy=true;error='';notice='';try{const body={mode,site,notes,lines:lines.map(l=>({name:l.name,kind:l.kind,unit:l.unit,required_milli:qty(l.required),client_milli:l.kind==='labor'?0:qty(l.client),warehouse_milli:l.kind==='labor'?0:qty(l.warehouse),sale_cents:price(l.price),...(l.kind==='material'&&l.required>l.client&&l.warehouseItemId?{warehouse_item_id:l.warehouseItemId}:{})}))};const r=await call(surveyPath(),{expected_revision:revision,survey:body});apply(r);notice='Levantamiento guardado. No se han reservado materiales ni enviado presupuestos.'}catch(e){error=(e as Error).message}finally{busy=false}}
+ $effect(()=>{onProposal?.(ready&&!dirty&&!busy&&!error?proposal:null)});
+ onMount(()=>{void load();return()=>{onProposal?.(null)}});
 </script>
 <section class="rounded-2xl border bg-white p-4 space-y-3">
  <h3 class="font-extrabold text-lg">Levantamiento residencial</h3>
@@ -47,5 +49,5 @@
  {#if proposal}<p class="text-sm">Revisión guardada {proposal.revision}. {proposal.missing.length?'Faltan precios: '+proposal.missing.join(', '):proposal.canImport?'Lista para preparar presupuesto.':'Revisa extensión del resumen o partidas facturables.'}</p>{/if}
  {/if}
 </section>
-{#if id}{#key id}<QuoteManager {token} requestId={id} {canReview} residentialProposal={!ready||dirty?null:proposal}/>{/key}{/if}
+{#if id&&!scopeQuery&&!onProposal}{#key id}<QuoteManager {token} requestId={id} {canReview} residentialProposal={!ready||dirty?null:proposal}/>{/key}{/if}
 <style>label{font-size:.875rem;font-weight:600}input,select,textarea{display:block;width:100%;border:1px solid #cbd5e1;border-radius:.5rem;padding:.5rem;margin-top:.25rem;font-weight:400}</style>
