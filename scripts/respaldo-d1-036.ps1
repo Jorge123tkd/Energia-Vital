@@ -2,13 +2,21 @@
 # Read-only against remote D1; no migrations, Worker/Pages deployment or R2 writes.
 param([switch]$Crear)
 $ErrorActionPreference='Stop'
+
+# Windows PowerShell 5.1 does not stop on a native executable's exit code.
+function Invoke-CheckedGit {
+ $output = & git @args
+ $code = $LASTEXITCODE
+ if($code -ne 0){throw "Git fallo ($code). Comprueba espacio libre e integridad del repositorio. Operacion cancelada."}
+ return $output
+}
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $branch='feat/cloudflare-customer-accounts-hardening'
 Set-Location $root
-if((git branch --show-current).Trim() -cne $branch){throw 'Rama de Git no autorizada'}
-if(git status --porcelain){throw 'Hay cambios locales sin guardar'}
-$head=(git rev-parse HEAD).Trim()
-if($head -cne (git rev-parse "origin/$branch").Trim()){throw 'Actualizar Git con pull --ff-only antes de continuar'}
+if((Invoke-CheckedGit branch --show-current).Trim() -cne $branch){throw 'Rama de Git no autorizada'}
+if(Invoke-CheckedGit status --porcelain){throw 'Hay cambios locales sin guardar'}
+$head=(Invoke-CheckedGit rev-parse HEAD).Trim()
+if($head -cne (Invoke-CheckedGit rev-parse "origin/$branch").Trim()){throw 'Actualizar Git con pull --ff-only antes de continuar'}
 $files=@(Get-ChildItem (Join-Path $root 'apps/api/migrations') -File -Filter '*.sql' | Sort-Object Name | ForEach-Object {$_.Name})
 if($files.Count -ne 36 -or $files[-1] -cne '036_studio_quote_revision_bindings.sql'){throw 'El candidato debe contener exactamente 36 migraciones y terminar en 036.'}
 $cfg=Get-Content (Join-Path $root 'apps/api/wrangler.toml') -Raw
