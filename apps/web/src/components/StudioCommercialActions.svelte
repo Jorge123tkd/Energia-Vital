@@ -21,7 +21,7 @@
  async function collect(path:string,key:string){
   let result:any[]=[],cursor='';
   for(let page=0;page<20;page++){
-   const r=await call(path+(cursor?'?after='+encodeURIComponent(cursor):''));
+   const r=await call(path+(cursor?(path.includes('?')?'&':'?')+'after='+encodeURIComponent(cursor):''));
    if(!Array.isArray(r[key]))throw Error('Respuesta incompleta del servidor.');
    result=[...result,...r[key]];
    const next=r.next==null?'':String(r.next);
@@ -33,14 +33,14 @@
  }
  function addLine(){if(lines.length<50)lines=[...lines,{key:crypto.randomUUID(),itemId:'',quantity:'',total:''}]}
  async function prepare(id:string){
-  if(busy||pending||scopeQuery&&!['requirement','movement'].includes(id))return;opened=true;action=id;ready=false;error='';message='';busy=true;orderDetail=null;orderId='';lines=[];movementKind=projectScoped?'reserve':'receive';expenseCategory='goods';purchaseOrder='';decisionKind='';receiptLine='';
+  if(busy||pending||scopeQuery&&!['requirement','movement','order','decision'].includes(id))return;opened=true;action=id;ready=false;error='';message='';busy=true;orderDetail=null;orderId='';lines=[];movementKind=projectScoped?'reserve':'receive';expenseCategory='goods';purchaseOrder='';decisionKind='';receiptLine='';
   try{
    const bridge=desktopStudioBridge();
    if(bridge){const info=await bridge.account();if(/^3\.9\.0-beta\.(?:[1-9]|1[01])$/.test(info.version)){oldNative=true;throw Error('Actualiza Windows a beta 12 o posterior para registrar operaciones comerciales.');}}
    if(id==='item'){productId='';itemName='';catalog=(await collect(base+'/catalog','products')).filter(p=>!p.warehouse_item_id)}
    if(['movement','requirement','order'].includes(id))items=await collect(base+'/items','items');
    if(['order','obligation'].includes(id))suppliers=(await collect(base+'/procurement/suppliers','suppliers')).filter(x=>Number(x.active)===1);
-   if(id==='decision'||id==='obligation'){orders=await collect(base+'/procurement/orders','orders');if(projectScoped)orders=orders.filter(o=>o.project_id===project);}
+   if(id==='decision'||id==='obligation'){orders=await collect(base+'/procurement/orders'+scopeQuery,'orders');if(projectScoped)orders=orders.filter(o=>o.project_id===project);}
    if(id==='payment')payables=(await collect(finance+'/payables','payables')).filter(p=>p.project_id===project&&Number(p.outstanding_minor)>0);
    if(id==='order')addLine();
    if(!disposed)ready=true;
@@ -49,7 +49,7 @@
  }
  async function inspectOrder(id:string){
   if(busy||pending)return;orderId=id;orderDetail=null;decisionKind='';receiptLine='';error='';if(!id)return;busy=true;
-  try{const r=await call(base+'/procurement/orders/'+encodeURIComponent(id));if(!disposed){orderDetail=r;decisionKind=r.order?.status==='draft'?'approve':r.order?.status==='ordered'?(r.lines||[]).some((l:any)=>l.outstanding_milli>0)?'receive':'close':''}}
+  try{const r=await call(base+'/procurement/orders/'+encodeURIComponent(id)+scopeQuery);if(projectScoped&&r.order?.project_id!==project)throw Error('Pedido fuera del proyecto actual.');if(!disposed){orderDetail=r;decisionKind=r.order?.status==='draft'?'approve':r.order?.status==='ordered'?(r.lines||[]).some((l:any)=>l.outstanding_milli>0)?'receive':'close':''}}
   catch(e){if(!disposed){revokeIfDenied(e);error=(e as Error).message}}finally{if(!disposed)busy=false}
  }
  const text=(f:FormData,k:string)=>String(f.get(k)||'').trim();
@@ -90,7 +90,7 @@
    if(action==='item')await commit(base+'/items',{name:v('name'),unit:v('unit'),productId:v('productId')||null});
    else if(action==='supplier')await commit(base+'/procurement/suppliers',{name:v('name'),country:v('country'),contact:v('contact')||null});
    else if(action==='movement'){
-    const kind=v('kind');if(scopeQuery&&!['reserve','release'].includes(kind))throw Error('Solo reservas y liberaciones están habilitadas en V2.');if(projectScoped&&(kind==='receive'||v('projectId')!==project))throw Error('Selecciona un movimiento del proyecto actual.');if(kind!=='receive'&&!v('projectId'))throw Error('Selecciona el proyecto del movimiento.');if(['issue','consume','return'].includes(kind)&&!v('workId'))throw Error('Introduce una orden de trabajo vinculada.');
+    const kind=v('kind');if(scopeQuery&&!['reserve','release','issue','consume','return'].includes(kind))throw Error('Movimiento fuera del contexto V2.');if(projectScoped&&(kind==='receive'||v('projectId')!==project))throw Error('Selecciona un movimiento del proyecto actual.');if(kind!=='receive'&&!v('projectId'))throw Error('Selecciona el proyecto del movimiento.');if(['issue','consume','return'].includes(kind)&&!v('workId'))throw Error('Introduce una orden de trabajo vinculada.');
     await commit(base+'/movements'+scopeQuery,{itemId:v('itemId'),kind,quantityMilli:qty(v('quantity')),reference:v('reference'),projectId:kind==='receive'?null:v('projectId'),workId:['issue','consume','return'].includes(kind)?v('workId'):null});
    }else if(action==='link'){
     if(!project)throw Error('Selecciona un proyecto.');
@@ -101,13 +101,13 @@
    }else if(action==='order'){
     if(projectScoped&&v('projectId')!==project)throw Error('El pedido debe pertenecer al proyecto actual.');
     if(!lines.length||lines.some(l=>!l.itemId))throw Error('Completa todas las líneas.');
-    await commit(base+'/procurement/orders',{supplierId:v('supplierId'),projectId:v('projectId')||null,currency:v('currency'),incoterm:v('incoterm'),reference:v('reference'),lines:lines.map(l=>({id:l.key,itemId:l.itemId,quantityMilli:qty(l.quantity),totalMinor:money(l.total,true)}))});
+    await commit(base+'/procurement/orders'+scopeQuery,{supplierId:v('supplierId'),projectId:v('projectId')||null,currency:v('currency'),incoterm:v('incoterm'),reference:v('reference'),lines:lines.map(l=>({id:l.key,itemId:l.itemId,quantityMilli:qty(l.quantity),totalMinor:money(l.total,true)}))});
    }else if(action==='decision'){
     if(!orderDetail||orderDetail.order.id!==orderId||(projectScoped&&orderDetail.order.project_id!==project))throw Error('Consulta un pedido vigente.');
     const decision=v('decision');
     if(!availableDecisions.includes(decision))throw Error('Operación no permitida para el estado del pedido.');
-    if(decision==='receive'){const quantity=qty(v('quantity'));if(!selectedLine||quantity>selectedLine.outstanding_milli||!v('reference'))throw Error('Selecciona una línea pendiente, una cantidad disponible y la referencia de recepción.');await commit(base+'/procurement/receipts',{lineId:selectedLine.id,quantityMilli:quantity,reference:v('reference')});}
-    else await commit(base+'/procurement/orders/'+encodeURIComponent(orderId)+'/decision',{decision},false);
+    if(decision==='receive'){const quantity=qty(v('quantity'));if(!selectedLine||quantity>selectedLine.outstanding_milli||!v('reference'))throw Error('Selecciona una línea pendiente, una cantidad disponible y la referencia de recepción.');await commit(base+'/procurement/receipts'+scopeQuery,{lineId:selectedLine.id,quantityMilli:quantity,reference:v('reference')});}
+    else await commit(base+'/procurement/orders/'+encodeURIComponent(orderId)+'/decision'+scopeQuery,{decision},false);
    }else if(action==='contract'){
     if(!project)throw Error('Selecciona un proyecto.');
     await commit(finance+'/projects/'+encodeURIComponent(project)+'/contract',{quoteId:v('quoteId'),contractReference:v('reference'),acceptanceEvidence:v('evidence'),acceptedOn:v('date'),dueOn:v('dueOn')||null},false);
@@ -127,7 +127,7 @@
 <section class="space-y-3 border rounded-xl p-3" aria-label="Registrar operaciones">
  <h4 class="font-semibold">Registrar operaciones</h4>
  <p class="text-xs text-slate-600">Operaciones centrales con permisos de administrador. No se modifica automáticamente el presupuesto técnico ni se crean cobros bancarios.</p>
- <div class="flex flex-wrap gap-2">{#each (actions[mode]||[]).filter(a=>!scopeQuery||['requirement','movement'].includes(a.id)) as a}<button type="button" class="border rounded-lg px-3 py-2 text-sm" disabled={busy||!!pending||(['finance','shortages','projectMaterials'].includes(mode)&&!project)} onclick={()=>prepare(a.id)}>{a.name}</button>{/each}</div>
+ <div class="flex flex-wrap gap-2">{#each (actions[mode]||[]).filter(a=>!scopeQuery||['requirement','movement','order','decision'].includes(a.id)) as a}<button type="button" class="border rounded-lg px-3 py-2 text-sm" disabled={busy||!!pending||(['finance','shortages','projectMaterials'].includes(mode)&&!project)} onclick={()=>prepare(a.id)}>{a.name}</button>{/each}</div>
  {#if error}<p role="alert" class="bg-amber-50 p-2 text-sm">{error}</p>{/if}
  {#if message}<p role="status" class="bg-teal-50 p-2 text-sm">{message}</p>{/if}
  {#if opened&&ready}
@@ -139,7 +139,7 @@
    {/if}
    {#if action==='supplier'}<label>País<input name="country" required maxlength="100"/></label><label>Contacto<input name="contact" maxlength="300"/></label>{/if}
    {#if action==='movement'||action==='requirement'}<label>Artículo<select name="itemId" required><option value="">Seleccionar</option>{#each items as i (i.id)}<option value={i.id}>{i.name} · {i.unit} · {typeof i.available_milli==='number'?'Libre: '+(i.available_milli/1000):'Disponibilidad sin confirmar'}</option>{/each}</select></label><label>Cantidad<input name="quantity" type="number" required min="0.001" max="1000000" step="0.001"/></label>{/if}
-   {#if action==='movement'}<label>Movimiento<select name="kind" bind:value={movementKind}>{#if !projectScoped}<option value="receive">Entrada</option>{/if}<option value="reserve">Reservar</option><option value="release">Liberar reserva</option>{#if !scopeQuery}<option value="issue">Entregar</option><option value="consume">Consumir</option><option value="return">Devolver</option>{/if}</select></label>{#if movementKind!=='receive'}{#if projectScoped}<input type="hidden" name="projectId" value={project}/><p class="text-sm">Proyecto actual: {projects.find(p=>p.id===project)?.name||project}</p>{:else}<label>Proyecto<select name="projectId" required><option value="">Seleccionar proyecto</option>{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>{/if}{/if}{#if ['issue','consume','return'].includes(movementKind)}<label>Orden de trabajo vinculada<input name="workId" required maxlength="100"/></label>{/if}{/if}
+   {#if action==='movement'}<label>Movimiento<select name="kind" bind:value={movementKind}>{#if !projectScoped}<option value="receive">Entrada</option>{/if}<option value="reserve">Reservar</option><option value="release">Liberar reserva</option><option value="issue">Entregar</option><option value="consume">Consumir</option><option value="return">Devolver</option></select></label>{#if movementKind!=='receive'}{#if projectScoped}<input type="hidden" name="projectId" value={project}/><p class="text-sm">Proyecto actual: {projects.find(p=>p.id===project)?.name||project}</p>{:else}<label>Proyecto<select name="projectId" required><option value="">Seleccionar proyecto</option>{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>{/if}{/if}{#if ['issue','consume','return'].includes(movementKind)}<label>Orden de trabajo vinculada<input name="workId" required maxlength="100"/></label>{/if}{/if}
    {#if action==='link'}<label>Identificador de solicitud existente<input name="requestId" required maxlength="100"/></label>{/if}
    {#if action==='order'||(action==='obligation'&&expenseCategory!=='goods')}<label>Proveedor<select name="supplierId" required><option value="">Seleccionar</option>{#each suppliers as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>{/if}
    {#if action==='order'}{#if projectScoped}<input type="hidden" name="projectId" value={project}/><p class="text-sm">Pedido del proyecto actual.</p>{:else}<label>Proyecto<select name="projectId"><option value="">Compra general</option>{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>{/if}<label>Incoterm<select name="incoterm">{#each incoterms as i}<option>{i}</option>{/each}</select></label>
