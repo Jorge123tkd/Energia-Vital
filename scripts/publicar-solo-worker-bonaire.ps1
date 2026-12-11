@@ -2,15 +2,23 @@
 # Default is READ-ONLY; -Publicar requires explicit confirmation. ASCII PowerShell 5.1.
 param([switch]$Publicar,[switch]$HabilitarAlmacen)
 $ErrorActionPreference='Stop'
+
+# Windows PowerShell 5.1 does not stop on a native executable's exit code.
+function Invoke-CheckedGit {
+ $output = & git @args
+ $code = $LASTEXITCODE
+ if($code -ne 0){throw "Git fallo ($code). Comprueba espacio libre e integridad del repositorio. Operacion cancelada."}
+ return $output
+}
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $branch='feat/cloudflare-customer-accounts-hardening'
 $api=Join-Path $root 'apps/api'
 $workerUrl='https://energia-vital-api.astrustrus.workers.dev'
 Set-Location $root
-if((git branch --show-current).Trim() -cne $branch){throw 'Rama de Git no autorizada'}
-if(git status --porcelain){throw 'Hay cambios locales sin guardar'}
-$head=(git rev-parse HEAD).Trim()
-if($head -cne (git rev-parse "origin/$branch").Trim()){throw 'Actualizar Git antes del release'}
+if((Invoke-CheckedGit branch --show-current).Trim() -cne $branch){throw 'Rama de Git no autorizada'}
+if(Invoke-CheckedGit status --porcelain){throw 'Hay cambios locales sin guardar'}
+$head=(Invoke-CheckedGit rev-parse HEAD).Trim()
+if($head -cne (Invoke-CheckedGit rev-parse "origin/$branch").Trim()){throw 'Actualizar Git antes del release'}
 $cfg=Get-Content (Join-Path $api 'wrangler.toml') -Raw
 if($cfg -notmatch '(?m)^name\s*=\s*"energia-vital-api"\s*$' -or
  $cfg -notmatch '(?m)^database_name\s*=\s*"energia-vital-db"\s*$' -or
@@ -52,7 +60,8 @@ try{
   $approval=Read-Host 'Escribe HABILITAR_ALMACEN_BONAIRE si autorizas operaciones reales solo para administradores; no se importan existencias del catalogo'
   if($approval -cne 'HABILITAR_ALMACEN_BONAIRE'){throw 'Activacion de almacen cancelada antes de desplegar'}
  }
- if((git rev-parse HEAD).Trim() -cne $head){throw 'Codigo cambio antes de publicar'}
+ if(Invoke-CheckedGit status --porcelain){throw 'Cambios locales durante la preparacion. Operacion cancelada.'}
+ if((Invoke-CheckedGit rev-parse HEAD).Trim() -cne $head){throw 'Codigo cambio antes de publicar'}
  Read-Schema
  if((Read-WarehouseGate) -ne $warehouseActive){throw 'Estado de almacen cambio durante la verificacion. No publicar.'}
  $deployArgs=@('--yes','wrangler@4.151.2','deploy','--config','wrangler.toml','--keep-vars')
