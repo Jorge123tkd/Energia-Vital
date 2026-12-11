@@ -298,7 +298,8 @@ test('V2 collaboration writes only to the selected project and retains the pendi
  assert.match(share,/sectionCall\(path,'PUT',\{operationId:crypto\.randomUUID\(\),baseRevision:0/);
  assert.match(share,/if\(record\.revision!==c\.revision\)/);
  assert.match(share,/scopedTeamEdits\(original\.project,records,chosen\)/);
- assert.match(share,/mergePending=prepareProjectWrite\(applyScopedEdits\(original\.project,edits\),t\.d,rev\)/);
+ assert.match(share,/mergePending=\{\.\.\.prepareProjectWrite\(applyScopedEdits\(original\.project,edits\),t\.d,rev\)/);
+ assert.match(share,/teamRows:records\.map\(record=>\(\{id:record\.section_id,revision:record\.revision,body:JSON\.stringify\(record\.body\)\}\)\)/);
  assert.match(share,/const payload=mergePending;/);
  assert.match(share,/confirmedWrite\(await apiRequest\(t\.path,\{method:'PUT'/);
  assert.match(share,/mergePending=null;reopenRequired=true/);
