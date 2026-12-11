@@ -52,3 +52,12 @@ const migration36=read('apps/api/migrations/036_studio_quote_revision_bindings.s
 for(const token of ['studio_quote_revision_bindings','studio_quote_revision_binding_insert_guard','studio_quote_revision_binding_update_guard','studio_quote_revision_binding_delete_guard','studio_quote_revision_binding_cleanup'])assert.ok(migration36.includes(token));
 assert.match(worker,/r\.migration36 -ne 1/);assert.match(worker,/r\.revision_bindings -ne 1/);assert.match(worker,/r\.revision_binding_triggers -ne 4/);assert.match(pages,/migration36/);assert.match(pages,/revision_binding_triggers -ne 4/);assert.match(deploy,/migration36/);assert.match(deploy,/revision_binding_triggers/);
 
+
+ // All current release scripts must fail closed on Git native errors.
+ for(const path of ["scripts/migrar-bonaire-qa-036.ps1","scripts/migrar-bonaire-036.ps1","scripts/pages-publicacion-controlada.ps1","scripts/publicar-solo-worker-bonaire.ps1","scripts/respaldo-d1-036.ps1","scripts/publicar-produccion.ps1"]){
+  const script=read(path);
+  assert.match(script,/function Invoke-CheckedGit\s*\{\s*\$output = & git @args\s*\$code = \$LASTEXITCODE\s*if\(\$code -ne 0\)\{throw /,path);
+  assert.match(script,/Invoke-CheckedGit status --porcelain/,path);
+  assert.doesNotMatch(script,/\bgit (?:branch|status|rev-parse)\b/,path);
+ }
+ console.log('PASS current release scripts reject native Git errors');
