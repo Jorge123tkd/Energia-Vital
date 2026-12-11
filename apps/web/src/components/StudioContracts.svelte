@@ -7,6 +7,7 @@
  import QuoteManager from './QuoteManager.svelte';
  import ResidentialCommercial from './ResidentialCommercial.svelte';
  import ResidentialMaterials from './ResidentialMaterials.svelte';
+ import StudioProjectFinance from './StudioProjectFinance.svelte';
  let {token,projectId,qaScope,residentialOnly=false}:{token:string;projectId:string;qaScope?:{dossier:string;generation:string;revision:string};residentialOnly?:boolean}=$props();
  type Entry={id:string;title:string;customer_name?:string;customer_type?:string;location?:string;status:string};
  let link=$state<any>(null),versions=$state<any[]>([]),busy=$state(false),error=$state(''),selected=$state(''),showQuotes=$state(false),projectName=$state(''),verified=$state(false),missingLink=$state(false),search=$state(''),rows=$state<Entry[]>([]),page=$state(1),total=$state(0);
@@ -162,7 +163,8 @@
  <section class="rounded-xl border bg-white p-4 space-y-4" aria-label="Edición comercial V2 QA"><h3 class="font-bold text-lg">Preparación comercial interna V2</h3><div class="flex flex-wrap gap-2"><button type="button" class="rounded-xl border px-4 py-2 font-semibold" onclick={()=>showQuotes=true}>Gestionar presupuesto QA</button>{#if selected}<button type="button" class="rounded-xl border px-4 py-2 font-semibold" onclick={()=>showQuotes=false}>Preparar contrato QA</button>{/if}</div>
  {#if showQuotes||!selected}{#key link.request_id+draftQuery()}{#if residentialOnly}<ResidentialCommercial {token} requestId={link.request_id} canReview={true} scopeQuery={draftQuery()} onProposal={(p)=>residentialProposal=p}/>{/if}<QuoteManager {token} requestId={link.request_id} canReview={true} startEditor={!versions.length||versions[0]?.status==='draft'} projectMaterials={projectMaterials} projectHasAutomatic={projectHasAutomatic} showContracts={false} onUseContract={useContract} residentialProposal={residentialOnly?residentialProposal:null} scopeQuery={draftQuery()} projectRevision={qaScope.revision} deliveryEnabled={qaDeliveryAllowed}/>{/key}
  {:else}{#key selected+draftQuery()}<ServiceContract {token} quoteId={selected} initiallyOpen={true} customerName={directName} customerPhone={directPhone} projectTitle={projectName} projectCustomerType={directType} scopeQuery={draftQuery()} scopedRequestId={link.request_id} projectRevision={qaScope.revision} deliveryEnabled={qaDeliveryAllowed}/>{/key}{/if}
- {#if residentialOnly}{#key link.request_id+draftQuery()}<ResidentialMaterials {token} {projectId} {projectName} requestId={link.request_id} scopeQuery={draftQuery()}/>{/key}{/if}</section>
+ {#if residentialOnly}{#key link.request_id+draftQuery()}<ResidentialMaterials {token} {projectId} {projectName} requestId={link.request_id} scopeQuery={draftQuery()}/>{/key}{/if}
+ {#key link.request_id+draftQuery()}<StudioProjectFinance {token} {projectId} {projectName} requestId={link.request_id} scopeQuery={draftQuery()}/>{/key}</section>
  {/if}
  {#if !qaScope}
  {#if link}
