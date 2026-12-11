@@ -279,7 +279,7 @@
         "prepared": "Independent V2 flag behind exact release gate; no remote activation"
       },
       "remaining": [
-        "Inventory isolated remote QA resources and Access; current checked-in Bonaire QA config has D1 only, no R2 or STUDIO_API service binding",
+        "Provision empty isolated QA resources; preserve prior restore, then validate private access and service bindings",
         "Verify remaining disk space before build, archive latest local JSON and logs",
         "Remote QA of both deployed services, integrated browser/role/delivery and representative scale",
         "External backups and isolated restoration, activation/rollback, operator approval"
@@ -344,6 +344,44 @@
             "result": "success both"
           }
         }
+      },
+      "qaInventory": {
+        "date": "2026-12-11",
+        "source": "Operator Wrangler 4.151.2 d1 list, r2 bucket list, pages project list",
+        "confirmed": {
+          "bonaireQaD1": {
+            "name": "energia-vital-qa-db",
+            "id": "62755365-2c9a-4b20-8933-21209609a94b",
+            "schema": "36/36 previously verified"
+          },
+          "studioRestoreD1": {
+            "name": "evpro-sync-qa-restore-20261123-6cf4e59c",
+            "id": "9bf38a03-ecb7-45bd-b67e-3d473a879163",
+            "disposition": "Preserve as earlier restore; do not assume safe writable QA fixture"
+          },
+          "studioProductionD1": {
+            "name": "evpro-sync-db",
+            "id": "f134b175-6670-4a6a-8ce3-35d5b2c288c5"
+          },
+          "r2Listed": [
+            "energia-vital-assets",
+            "energia-vital-backups-private",
+            "evpro-archivos-private",
+            "evpro-backups-private"
+          ],
+          "pagesListed": [
+            "energia-vital-web"
+          ]
+        },
+        "plannedOnly": {
+          "studioQaD1": "evpro-sync-qa-db",
+          "bonaireQaR2": "energia-vital-qa-assets",
+          "studioQaR2": "evpro-qa-archivos-private",
+          "qaPages": "energia-vital-qa-web",
+          "bonaireQaWorker": "energia-vital-api-qa",
+          "studioQaWorker": "evpro-sync-api-qa"
+        },
+        "limits": "No isolated QA R2 or QA Pages project present in reported inventory. Worker deployments, Access policies, bucket public access, and remaining free disk not verified. Create empty isolated resources only; no deployments, migration of new Studio D1, secret copying or production bindings until config and Access verified."
       }
     }
   },
