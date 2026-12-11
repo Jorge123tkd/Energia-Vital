@@ -2,15 +2,11 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "5956f0f1cf9b8ac156dd2b38a1b52223a759153d",
+    "web": "87da15e3ed0bd7295dd524f4aa17de61a2b921d9",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
-    "web": [
-      48811246420,
-      48811334550,
-      48811334481
-    ],
+    "web": [],
     "windows": [
       47526491738,
       47526169307
@@ -35,7 +31,7 @@
       "id": "visual",
       "description": "Aprobación visual y funcional web",
       "approved": false,
-      "blocker": "CI web PASS no sustituye revisión visual humana; falta revisión integrada del candidato V2 final, móvil y escritorio web, PDF/ZIP y formularios.",
+      "blocker": "Nueva corrección de menú multidisciplinario en V1, pruebas de interacción agregadas; falta ejecutar CI y verificar versión publicada y vista real.",
       "scope": "web"
     },
     {
@@ -401,6 +397,20 @@
           "diskFreeGiB": 11
         }
       }
+    },
+    "legacyDisciplineNavigation": {
+      "previousCandidate": {
+        "web": "5956f0f1cf9b8ac156dd2b38a1b52223a759153d",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "candidate": {
+        "web": "87da15e3ed0bd7295dd524f4aa17de61a2b921d9",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "date": "2026-12-11",
+      "scope": "V1 and shared renderer: exclusive sidebar group, collapsed overview cards, cache version bump, exact asset provenance. No new storage, routes, database or Worker changes. User reports all options together in production; deployed asset version not independently verified.",
+      "sourceChecks": "PASS five extracted navigation checks in JS; permanent Node and Chromium regressions added; CI not yet verified.",
+      "publication": "Use existing V1 Pages release mode after production D1 36/36 and compatible Worker checks; do not activate V2 or mark remote approval."
     }
   },
   "scope": "web"
