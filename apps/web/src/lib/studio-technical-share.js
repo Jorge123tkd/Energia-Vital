@@ -120,7 +120,7 @@ export function v2ShareSource(project){
   const materials=Array.isArray(s.materials)?s.materials:[];
   const unique=(rows,row)=>validId(row?.id)&&rows.filter(x=>x?.id===row.id).length===1;
   s.tasks=tasks.filter(t=>unique(tasks,t));
-  s.materials=materials.filter(m=>unique(materials,m)&&!m.suggestionKey&&!m.civilTakeoffKey&&!m.catalogId&&!m.productId&&!s.autoMaterials&&!/^(Calculado|Desactualizado|Incompatible)/i.test(String(m.dataStatus||''))&&!m.cost&&!(s.materialCosts&&Object.hasOwn(s.materialCosts,m.id)));
+  s.materials=materials.filter(m=>unique(materials,m)&&!m.suggestionKey&&!m.civilTakeoffKey&&!m.catalogId&&!m.productId&&!s.autoMaterials&&!/^(Calculado|Desactualizado|Incompatible)/i.test(String(m.dataStatus||''))&&!['cost','unitCost','price','unitPrice','costUsd','priceUsd'].some(k=>m[k]!=null&&m[k]!=='')&&!(s.materialCosts&&Object.keys(s.materialCosts).length));
  }
  return {projects:[copy]};
 }
