@@ -9,7 +9,7 @@ import {verifyCandidateTree,verifyWorkerTree} from './studio-release-gate.mjs';
 
 export const runtimeVersion='4.20260730.0';
 export const webTests=[
- 'scripts/tests/studio-release-web.test.mjs','scripts/tests/studio-reconcile-links.test.mjs',
+ 'scripts/tests/studio-release-web.test.mjs','scripts/tests/studio-reconcile-links.test.mjs','scripts/tests/studio-certificar-local.test.mjs',
  'apps/web/tests/studio-discipline.test.mjs','apps/web/tests/studio-technical-share.test.mjs',
  'apps/web/tests/studio-bridge.test.mjs','apps/web/tests/studio-action-audit.test.mjs',
  'apps/web/tests/studio-project-deletion.test.mjs'
@@ -40,12 +40,12 @@ export function certifyLocal({root,worker,record,outDir,installRuntime=false,run
  const summary={schema:1,started:new Date().toISOString(),candidate:record.candidate,node:process.version,platform:process.platform,steps:[],ready:false,remoteCertified:false,productionApproved:false,scope:'local-only'};
  const report=join(outDir,'resumen-certificacion.json');
  const finish=()=>{summary.finished=new Date().toISOString();writeFileSync(report,JSON.stringify(summary,null,2)+'\n',{encoding:'utf8',mode:0o600});notify('Registro: '+report);return summary};
- const step=(name,cwd,args,env=process.env)=>{
+ const step=(name,cwd,args,env=process.env,deferNotice=false)=>{
   const log=join(outDir,name+'.log');
   const result=run(process.execPath,args,{cwd,env,encoding:'utf8',timeout:15*60*1000,maxBuffer:32*1024*1024,windowsHide:true});
   writeFileSync(log,[result.stdout||'',result.stderr||'',result.error?.message||''].join('\n'),{encoding:'utf8',mode:0o600});
   const item={name,pass:result.status===0&&!result.error,exitCode:result.status??null,signal:result.signal??null,log: name+'.log',sha256:sha256(log)};
-  summary.steps.push(item);notify((item.pass?'PASS ':'FAIL ')+name);return item;
+  summary.steps.push(item);if(!deferNotice)notify((item.pass?'PASS ':'FAIL ')+name);return item;
  };
  try{
   summary.before=checkTrees(root,worker,record);
@@ -60,13 +60,14 @@ export function certifyLocal({root,worker,record,outDir,installRuntime=false,run
   step('api-prueba-comercial',root,['apps/api/tests/studio-commercial-proof.cjs']);
   step('api-revision-cotizacion',root,['apps/api/tests/studio-quote-revision-guard.cjs']);
   const workerLog=join(outDir,'worker-diagnostico.log');
-  const workerStep=step('worker-ejecucion',worker,['cloudflare/scripts/diagnosticar-candidato-v2.cjs',workerLog],env);
+  const workerStep=step('worker-ejecucion',worker,['cloudflare/scripts/diagnosticar-candidato-v2.cjs',workerLog],env,true);
   if(existsSync(workerLog)){
    workerStep.diagnostic='worker-diagnostico.log';workerStep.diagnosticSha256=sha256(workerLog);
    // A zero exit alone is insufficient: the diagnostic must affirm its exact runtime.
    const lines=readFileSync(workerLog,'utf8').split(/\r?\n/);
    workerStep.pass=workerStep.pass&&lines.includes('Miniflare '+runtimeVersion)&&lines.some(l=>l.startsWith('PASS LOCAL ·'))&&!lines.some(l=>l.startsWith('FAIL '));
   }else workerStep.pass=false;
+  notify((workerStep.pass?'PASS ':'FAIL ')+'worker-ejecucion');
   summary.after=checkTrees(root,worker,record);
   summary.ready=summary.steps.length>=4&&summary.steps.every(s=>s.pass)&&summary.before.webHead===summary.after.webHead&&summary.before.workerHead===summary.after.workerHead;
  }catch(e){summary.error=e.message;summary.ready=false;notify('FAIL '+summary.error)}
