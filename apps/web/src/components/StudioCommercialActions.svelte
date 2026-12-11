@@ -1,7 +1,7 @@
 <script lang="ts">
  import { onMount } from 'svelte';
  import { apiRequest,desktopStudioBridge } from '../lib/api';
- let {token,mode,project,projects,onSaved,projectScoped=false}:{token:string;mode:string;project:string;projects:{id:string;name:string}[];onSaved:()=>Promise<void>;projectScoped?:boolean}=$props();
+ let {token,mode,project,projects,onSaved,projectScoped=false,scopeQuery=''}:{token:string;mode:string;project:string;projects:{id:string;name:string}[];onSaved:()=>Promise<void>;projectScoped?:boolean;scopeQuery?:string}=$props();
  const units=[['unit','Unidad'],['m','Metro'],['m2','Metro cuadrado'],['kg','Kilogramo'],['set','Juego'],['roll','Rollo'],['box','Caja']];
  const currencies=['USD','CUP','EUR','CNY'],incoterms=['EXW','FCA','FOB','CFR','CIF','DAP','DDP','LOCAL'];
  let items=$state<any[]>([]),suppliers=$state<any[]>([]),orders=$state<any[]>([]),payables=$state<any[]>([]);
@@ -33,7 +33,7 @@
  }
  function addLine(){if(lines.length<50)lines=[...lines,{key:crypto.randomUUID(),itemId:'',quantity:'',total:''}]}
  async function prepare(id:string){
-  if(busy||pending)return;opened=true;action=id;ready=false;error='';message='';busy=true;orderDetail=null;orderId='';lines=[];movementKind=projectScoped?'reserve':'receive';expenseCategory='goods';purchaseOrder='';decisionKind='';receiptLine='';
+  if(busy||pending||scopeQuery&&!['requirement','movement'].includes(id))return;opened=true;action=id;ready=false;error='';message='';busy=true;orderDetail=null;orderId='';lines=[];movementKind=projectScoped?'reserve':'receive';expenseCategory='goods';purchaseOrder='';decisionKind='';receiptLine='';
   try{
    const bridge=desktopStudioBridge();
    if(bridge){const info=await bridge.account();if(/^3\.9\.0-beta\.(?:[1-9]|1[01])$/.test(info.version)){oldNative=true;throw Error('Actualiza Windows a beta 12 o posterior para registrar operaciones comerciales.');}}
@@ -90,14 +90,14 @@
    if(action==='item')await commit(base+'/items',{name:v('name'),unit:v('unit'),productId:v('productId')||null});
    else if(action==='supplier')await commit(base+'/procurement/suppliers',{name:v('name'),country:v('country'),contact:v('contact')||null});
    else if(action==='movement'){
-    const kind=v('kind');if(projectScoped&&(kind==='receive'||v('projectId')!==project))throw Error('Selecciona un movimiento del proyecto actual.');if(kind!=='receive'&&!v('projectId'))throw Error('Selecciona el proyecto del movimiento.');if(['issue','consume','return'].includes(kind)&&!v('workId'))throw Error('Introduce una orden de trabajo vinculada.');
-    await commit(base+'/movements',{itemId:v('itemId'),kind,quantityMilli:qty(v('quantity')),reference:v('reference'),projectId:kind==='receive'?null:v('projectId'),workId:['issue','consume','return'].includes(kind)?v('workId'):null});
+    const kind=v('kind');if(scopeQuery&&!['reserve','release'].includes(kind))throw Error('Solo reservas y liberaciones están habilitadas en V2.');if(projectScoped&&(kind==='receive'||v('projectId')!==project))throw Error('Selecciona un movimiento del proyecto actual.');if(kind!=='receive'&&!v('projectId'))throw Error('Selecciona el proyecto del movimiento.');if(['issue','consume','return'].includes(kind)&&!v('workId'))throw Error('Introduce una orden de trabajo vinculada.');
+    await commit(base+'/movements'+scopeQuery,{itemId:v('itemId'),kind,quantityMilli:qty(v('quantity')),reference:v('reference'),projectId:kind==='receive'?null:v('projectId'),workId:['issue','consume','return'].includes(kind)?v('workId'):null});
    }else if(action==='link'){
     if(!project)throw Error('Selecciona un proyecto.');
     await commit(base+'/projects/'+encodeURIComponent(project)+'/link',{requestId:v('requestId')},false);
    }else if(action==='requirement'){
     if(!project)throw Error('Selecciona un proyecto.');
-    await commit(base+'/projects/'+encodeURIComponent(project)+'/requirements',{itemId:v('itemId'),quantityMilli:qty(v('quantity'))},false);
+    await commit(base+'/projects/'+encodeURIComponent(project)+'/requirements'+scopeQuery,{itemId:v('itemId'),quantityMilli:qty(v('quantity'))},false);
    }else if(action==='order'){
     if(projectScoped&&v('projectId')!==project)throw Error('El pedido debe pertenecer al proyecto actual.');
     if(!lines.length||lines.some(l=>!l.itemId))throw Error('Completa todas las líneas.');
@@ -127,7 +127,7 @@
 <section class="space-y-3 border rounded-xl p-3" aria-label="Registrar operaciones">
  <h4 class="font-semibold">Registrar operaciones</h4>
  <p class="text-xs text-slate-600">Operaciones centrales con permisos de administrador. No se modifica automáticamente el presupuesto técnico ni se crean cobros bancarios.</p>
- <div class="flex flex-wrap gap-2">{#each actions[mode]||[] as a}<button type="button" class="border rounded-lg px-3 py-2 text-sm" disabled={busy||!!pending||(['finance','shortages','projectMaterials'].includes(mode)&&!project)} onclick={()=>prepare(a.id)}>{a.name}</button>{/each}</div>
+ <div class="flex flex-wrap gap-2">{#each (actions[mode]||[]).filter(a=>!scopeQuery||['requirement','movement'].includes(a.id)) as a}<button type="button" class="border rounded-lg px-3 py-2 text-sm" disabled={busy||!!pending||(['finance','shortages','projectMaterials'].includes(mode)&&!project)} onclick={()=>prepare(a.id)}>{a.name}</button>{/each}</div>
  {#if error}<p role="alert" class="bg-amber-50 p-2 text-sm">{error}</p>{/if}
  {#if message}<p role="status" class="bg-teal-50 p-2 text-sm">{message}</p>{/if}
  {#if opened&&ready}
@@ -139,7 +139,7 @@
    {/if}
    {#if action==='supplier'}<label>País<input name="country" required maxlength="100"/></label><label>Contacto<input name="contact" maxlength="300"/></label>{/if}
    {#if action==='movement'||action==='requirement'}<label>Artículo<select name="itemId" required><option value="">Seleccionar</option>{#each items as i (i.id)}<option value={i.id}>{i.name} · {i.unit} · {typeof i.available_milli==='number'?'Libre: '+(i.available_milli/1000):'Disponibilidad sin confirmar'}</option>{/each}</select></label><label>Cantidad<input name="quantity" type="number" required min="0.001" max="1000000" step="0.001"/></label>{/if}
-   {#if action==='movement'}<label>Movimiento<select name="kind" bind:value={movementKind}>{#if !projectScoped}<option value="receive">Entrada</option>{/if}<option value="reserve">Reservar</option><option value="release">Liberar reserva</option><option value="issue">Entregar</option><option value="consume">Consumir</option><option value="return">Devolver</option></select></label>{#if movementKind!=='receive'}{#if projectScoped}<input type="hidden" name="projectId" value={project}/><p class="text-sm">Proyecto actual: {projects.find(p=>p.id===project)?.name||project}</p>{:else}<label>Proyecto<select name="projectId" required><option value="">Seleccionar proyecto</option>{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>{/if}{/if}{#if ['issue','consume','return'].includes(movementKind)}<label>Orden de trabajo vinculada<input name="workId" required maxlength="100"/></label>{/if}{/if}
+   {#if action==='movement'}<label>Movimiento<select name="kind" bind:value={movementKind}>{#if !projectScoped}<option value="receive">Entrada</option>{/if}<option value="reserve">Reservar</option><option value="release">Liberar reserva</option>{#if !scopeQuery}<option value="issue">Entregar</option><option value="consume">Consumir</option><option value="return">Devolver</option>{/if}</select></label>{#if movementKind!=='receive'}{#if projectScoped}<input type="hidden" name="projectId" value={project}/><p class="text-sm">Proyecto actual: {projects.find(p=>p.id===project)?.name||project}</p>{:else}<label>Proyecto<select name="projectId" required><option value="">Seleccionar proyecto</option>{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>{/if}{/if}{#if ['issue','consume','return'].includes(movementKind)}<label>Orden de trabajo vinculada<input name="workId" required maxlength="100"/></label>{/if}{/if}
    {#if action==='link'}<label>Identificador de solicitud existente<input name="requestId" required maxlength="100"/></label>{/if}
    {#if action==='order'||(action==='obligation'&&expenseCategory!=='goods')}<label>Proveedor<select name="supplierId" required><option value="">Seleccionar</option>{#each suppliers as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>{/if}
    {#if action==='order'}{#if projectScoped}<input type="hidden" name="projectId" value={project}/><p class="text-sm">Pedido del proyecto actual.</p>{:else}<label>Proyecto<select name="projectId"><option value="">Compra general</option>{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>{/if}<label>Incoterm<select name="incoterm">{#each incoterms as i}<option>{i}</option>{/each}</select></label>
