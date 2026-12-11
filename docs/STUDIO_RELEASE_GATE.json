@@ -2,14 +2,13 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "09ac12e87a54f6958f42b45be0a18348f717a0f3",
-    "worker": "77dfed1adcc1e6954e6949286972d929e3776e35"
+    "web": "1380024656c6101a064329130e00bdcb46ea32d5",
+    "worker": "049456b0196c0e7b27402abd65e3a3eda54f0a87"
   },
   "validated": {
     "web": [
-      47525903355,
-      47525903358,
-      47525903359
+      48625394784,
+      48625394747
     ],
     "windows": [
       47526491738,
@@ -21,47 +20,47 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Directorio V2 conectado al editor integral selectivo en QA. Falta confirmar pruebas nuevas, completar flujos comerciales restantes y certificar QA remota; entrada productiva sigue V1.",
+      "blocker": "CI web del candidato actual PASS; V2 sigue en QA, entrada productiva V1. Falta completar integración de módulos restringidos, habilitación productiva segura, emisión y aceptación integral en QA remota.",
       "scope": "web"
     },
     {
       "id": "scale",
       "description": "Volumen web, adjuntos y red lenta",
       "approved": false,
-      "blocker": "Pruebas sintéticas aprobadas; falta QA remota con adjuntos realistas y red lenta.",
+      "blocker": "Pruebas sintéticas anteriores PASS; falta volumen con adjuntos representativos y latencia en QA remota del candidato final.",
       "scope": "web"
     },
     {
       "id": "visual",
       "description": "Aprobación visual y funcional web",
       "approved": false,
-      "blocker": "Chromium aprobado sobre fixtures; falta revisión web integrada del candidato definitivo.",
+      "blocker": "CI web PASS no sustituye revisión visual humana; falta revisión integrada del candidato V2 final, móvil y escritorio web, PDF/ZIP y formularios.",
       "scope": "web"
     },
     {
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "approved": false,
-      "blocker": "Ensayos locales aprobados; falta respaldo vigente y restauración remota aislada.",
+      "blocker": "Recuperación local SQLite/objetos documentada; faltan respaldo independiente vigente de ambos servicios y restauración D1/R2 en QA aislada.",
       "scope": "web"
     },
     {
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Falta procedimiento productivo, conciliación y bloqueo de escritores legacy/nativos incompatibles.",
+      "blocker": "Falta probar migración QA 036, activación V2 y reversión sin pérdida ni escritor V1/nativo incompatible; no sustituir por flag QA o rollback de código ciego.",
       "scope": "web"
     },
     {
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "No existe candidato final aprobado; Windows no condiciona este release.",
+      "blocker": "Candidato provisional exacto registrado. Worker runtime actual sin PASS, sin QA remota ni aprobación final del operador. Windows diferido.",
       "scope": "web"
     }
   ],
   "review": {
-    "date": "2026-12-05",
+    "date": "2026-12-10",
     "decision": "NO-GO",
     "scale": {
       "job": 145694075544,
@@ -78,7 +77,7 @@
       "electron": "PASS",
       "distribution": "HTTP 403 al guardar borrador de Release; no disponible confirmado"
     },
-    "pendingWorkerValidation": "3ac469135ff06b74bb3409e806dc19e0fcee6638",
+    "pendingWorkerValidation": "049456b0196c0e7b27402abd65e3a3eda54f0a87",
     "latestDevelopment": {
       "date": "2026-12-09",
       "webVerifiedCommit": "f5b0ed3caf512161f1817b1d0617069a506d0207",
@@ -111,7 +110,37 @@
       "web": "f96fcd38dc525b2268610ebb2588d8b799d40250",
       "windows": "3ac469135ff06b74bb3409e806dc19e0fcee6638"
     },
-    "releaseScope": "web only; Windows deferred; candidate provisional, not certified"
+    "releaseScope": "web only; Windows deferred; exact candidate snapshot, not certified",
+    "previousGateCandidate": {
+      "web": "09ac12e87a54f6958f42b45be0a18348f717a0f3",
+      "worker": "77dfed1adcc1e6954e6949286972d929e3776e35"
+    },
+    "releaseClosure": {
+      "date": "2026-12-10",
+      "candidate": {
+        "web": "1380024656c6101a064329130e00bdcb46ea32d5",
+        "worker": "049456b0196c0e7b27402abd65e3a3eda54f0a87"
+      },
+      "web": {
+        "branchRun": 48625394784,
+        "qaRun": 48625394747,
+        "result": "success",
+        "scope": "CI only, no remote QA or visual approval"
+      },
+      "worker": {
+        "isolatedRun": 48498589639,
+        "baseRun": 48498589509,
+        "result": "failure",
+        "scope": "No successful runtime evidence for current commit; prior operator runtime report refers to older commit"
+      },
+      "productionEntry": {
+        "mode": "V1",
+        "v2": "QA only",
+        "source": "apps/web/src/components/StudioEntrance.svelte; scripts/pages-publicacion-controlada.ps1"
+      },
+      "operatorAction": "Execute local Worker diagnostics for exact candidate without deploying or building Windows; then remote QA and integrated web acceptance.",
+      "decision": "NO-GO"
+    }
   },
   "scope": "web"
 }
