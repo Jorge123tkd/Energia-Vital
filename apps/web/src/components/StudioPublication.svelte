@@ -26,9 +26,25 @@
  }
  async function loadMaterials(){
   const run=++materialGeneration;materials=[];source='';materialError='';materialLoading=false;
-  if(accessDenied||scopeQuery||!project||kind!=='catalog')return;
+  if(accessDenied||!project||kind!=='catalog')return;
   materialLoading=true;
   try{
+   if(scopeQuery){
+    const q=new URLSearchParams(scopeQuery),d=q.get('dossier'),g=q.get('generation'),rev=q.get('revision');
+    if(project!==fixedProject||q.get('project')!==project||!d||!g||!rev)throw Error('Contexto V2 incompleto.');
+    const response=await apiRequest('/api/studio/v2/engineering/dossiers/'+encodeURIComponent(d)+'/projects/'+encodeURIComponent(project)+'?'+new URLSearchParams({generation:g,view:'commercial'}),{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+    if(run!==materialGeneration)return;
+    if(response.generation!==g||response.dossier!==d||response.revision!==rev||response.project?.id!==project||response.company?.archived!==false||!Array.isArray(response.project.sites))throw Error('El proyecto cambió. Vuelve a abrir su revisión vigente.');
+    const eligible:{id:string;name:string}[]=[];
+    for(const site of response.project.sites){
+     if(typeof site?.id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(site.id)||!Array.isArray(site.materials))continue;
+     for(const m of site.materials){
+      if(typeof m?.id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(m.id)||typeof m.name!=='string'||!m.name.trim()||m.catalogId!==''||site.materials.filter((x:any)=>x?.id===m.id).length!==1)continue;
+      eligible.push({id:'v2:'+JSON.stringify([g,d,rev,site.id,m.id]),name:(site.name||site.id)+' · '+m.name});
+     }
+    }
+    materials=eligible.sort((a,b)=>a.name.localeCompare(b.name,'es'));return;
+   }
    const target='projects/'+encodeURIComponent(project)+'/sections';
    const r=await api(target);
    if(!Array.isArray(r.sections))throw Error('No se pudieron consultar los materiales compartidos.');
@@ -46,7 +62,7 @@
  async function create(){
   if(busy||accessDenied)return;busy=true;error='';message='';
   try{
-   if(!project||scopeQuery&&(project!==fixedProject||kind!=='gallery'))throw Error('Selecciona un proyecto autorizado.');
+   if(!project||scopeQuery&&project!==fixedProject)throw Error('Selecciona un proyecto autorizado.');
    if(kind==='catalog'&&!materials.some(m=>m.id===source))throw Error('Selecciona un material compartido sin producto publicado.');
    if(kind==='gallery'&&consent.trim().length<12)throw Error('Identifica el documento de consentimiento antes de crear la sugerencia.');
    if(!pendingId)pendingId=crypto.randomUUID();
@@ -60,7 +76,7 @@
  async function decide(id:string,decision:'accept'|'reject'){
   if(busy||accessDenied)return;busy=true;error='';message='';
   try{
-   if(scopeQuery&&!proposals.some(p=>p.id===id&&p.project_id===fixedProject&&p.kind==='gallery'))throw Error('Solo se revisan sugerencias de galería de este proyecto.');
+   if(scopeQuery&&!proposals.some(p=>p.id===id&&p.project_id===fixedProject&&(p.kind==='gallery'||p.source_section_id?.startsWith('v2:'))))throw Error('Solo se revisan sugerencias V2 de este proyecto.');
    if(reviewNote.trim().length<8)throw Error('Escribe un motivo de al menos ocho caracteres.');
    await api('admin/publication-proposals/'+encodeURIComponent(id)+'/decision'+scopeQuery,{decision,note:reviewNote.trim()});
    reviewId='';reviewNote='';
@@ -79,12 +95,12 @@
   </select>
  </label>
  {#if !accessDenied}<form class="space-y-3 border rounded-xl p-4" onsubmit={e=>{e.preventDefault();void create()}}>
-  {#if scopeQuery}<p class="text-sm text-slate-600">Galería: sugerencias internas con consentimiento documentado. El catálogo V2 requiere una referencia técnica selectiva; el catálogo histórico solo se consulta.</p>{/if}
-  <label class="block text-sm font-semibold">Tipo<select aria-label="Tipo" class="block w-full border rounded-lg p-2 mt-1" bind:value={kind} disabled={busy||!!scopeQuery} onchange={()=>{pendingId='';void loadMaterials()}}><option value="catalog">Artículo para catálogo</option><option value="gallery">Proyecto para galería</option></select></label>
+  {#if scopeQuery}<p class="text-sm text-slate-600">Catálogo: materiales sin ficha vinculada de la revisión confirmada. Galería: consentimiento documentado. Las sugerencias antiguas de catálogo solo se consultan.</p>{/if}
+  <label class="block text-sm font-semibold">Tipo<select aria-label="Tipo" class="block w-full border rounded-lg p-2 mt-1" bind:value={kind} disabled={busy} onchange={()=>{pendingId='';void loadMaterials()}}><option value="catalog">Artículo para catálogo</option><option value="gallery">Proyecto para galería</option></select></label>
   <label class="block text-sm font-semibold">Título<input required minlength="3" maxlength="160" class="block w-full border rounded-lg p-2 mt-1" bind:value={title}/></label>
   <label class="block text-sm font-semibold">Descripción interna<textarea maxlength="600" rows="3" class="block w-full border rounded-lg p-2 mt-1" bind:value={summary}></textarea></label>
   {#if kind==='catalog'}<label class="block text-sm font-semibold">Material técnico sin producto publicado<select required disabled={busy||materialLoading||!materials.length} class="block w-full border rounded-lg p-2 mt-1" bind:value={source}><option value="">Seleccionar material</option>{#each materials as m (m.id)}<option value={m.id}>{m.name}</option>{/each}</select></label>
-  {#if materialLoading}<p role="status" class="text-sm">Consultando materiales compartidos…</p>{:else if materialError}<p role="alert" class="text-sm text-amber-900">{materialError}</p>{:else if project&&!materials.length}<p class="text-sm text-slate-600">No hay materiales elegibles. Comparte primero los materiales desde Colaboración y permisos.</p>{/if}
+  {#if materialLoading}<p role="status" class="text-sm">Consultando materiales compartidos…</p>{:else if materialError}<p role="alert" class="text-sm text-amber-900">{materialError}</p>{:else if project&&!materials.length}<p class="text-sm text-slate-600">{scopeQuery?'No hay materiales elegibles con identificador válido y sin ficha vinculada en esta revisión.':'No hay materiales elegibles. Comparte primero los materiales desde Colaboración y permisos.'}</p>{/if}
   <button type="button" disabled={!project||busy||materialLoading} class="text-sm underline" onclick={loadMaterials}>Actualizar materiales</button>
   {:else}<label class="block text-sm font-semibold">Referencia del consentimiento documentado<input required minlength="12" maxlength="200" placeholder="Documento firmado o autorización verificable" class="block w-full border rounded-lg p-2 mt-1" bind:value={consent}/></label>{/if}
   <button type="submit" disabled={busy||!project||(kind==='catalog'&&(materialLoading||!source||!!materialError))} class="rounded-lg bg-teal-800 text-white font-semibold px-4 py-2">Guardar sugerencia interna</button>
@@ -97,7 +113,7 @@
   <article class="border rounded-xl p-3 space-y-2 text-sm break-words">
    <p class="font-bold">{p.title} · {p.kind==='catalog'?'Catálogo':'Galería'}</p>
    <p>{p.summary}</p><p class="text-xs text-slate-500">Proyecto {p.project_id} · Estado {p.status} · Creado por {p.created_by}</p>
-   {#if p.status==='suggested'&&(!scopeQuery||p.kind==='gallery')}
+   {#if p.status==='suggested'&&(!scopeQuery||p.kind==='gallery'||p.source_section_id?.startsWith('v2:'))}
     <button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={()=>{reviewId=p.id;reviewNote=''}}>Revisar</button>
     {#if reviewId===p.id}
      <label class="block font-semibold">Motivo de decisión<textarea required minlength="8" rows="2" class="block w-full border rounded-lg p-2 mt-1" bind:value={reviewNote}></textarea></label>
