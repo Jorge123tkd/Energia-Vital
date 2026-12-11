@@ -33,7 +33,7 @@
  }
  function addLine(){if(lines.length<50)lines=[...lines,{key:crypto.randomUUID(),itemId:'',quantity:'',total:''}]}
  async function prepare(id:string){
-  if(busy||pending||scopeQuery&&!['requirement','movement','order','decision'].includes(id))return;opened=true;action=id;ready=false;error='';message='';busy=true;orderDetail=null;orderId='';lines=[];movementKind=projectScoped?'reserve':'receive';expenseCategory='goods';purchaseOrder='';decisionKind='';receiptLine='';
+  if(busy||pending||scopeQuery&&!['requirement','movement','order','decision'].includes(id)&&!(mode==='finance'&&['contract','obligation','payment'].includes(id)))return;opened=true;action=id;ready=false;error='';message='';busy=true;orderDetail=null;orderId='';lines=[];movementKind=projectScoped?'reserve':'receive';expenseCategory='goods';purchaseOrder='';decisionKind='';receiptLine='';
   try{
    const bridge=desktopStudioBridge();
    if(bridge){const info=await bridge.account();if(/^3\.9\.0-beta\.(?:[1-9]|1[01])$/.test(info.version)){oldNative=true;throw Error('Actualiza Windows a beta 12 o posterior para registrar operaciones comerciales.');}}
@@ -41,7 +41,7 @@
    if(['movement','requirement','order'].includes(id))items=await collect(base+'/items','items');
    if(['order','obligation'].includes(id))suppliers=(await collect(base+'/procurement/suppliers','suppliers')).filter(x=>Number(x.active)===1);
    if(id==='decision'||id==='obligation'){orders=await collect(base+'/procurement/orders'+scopeQuery,'orders');if(projectScoped)orders=orders.filter(o=>o.project_id===project);}
-   if(id==='payment')payables=(await collect(finance+'/payables','payables')).filter(p=>p.project_id===project&&Number(p.outstanding_minor)>0);
+   if(id==='payment')payables=(await collect(finance+'/payables'+scopeQuery,'payables')).filter(p=>p.project_id===project&&Number(p.outstanding_minor)>0);
    if(id==='order')addLine();
    if(!disposed)ready=true;
   }catch(e){if(!disposed){revokeIfDenied(e);error=(e as Error).message||'No se pudo preparar la operación.'}}
@@ -110,15 +110,15 @@
     else await commit(base+'/procurement/orders/'+encodeURIComponent(orderId)+'/decision'+scopeQuery,{decision},false);
    }else if(action==='contract'){
     if(!project)throw Error('Selecciona un proyecto.');
-    await commit(finance+'/projects/'+encodeURIComponent(project)+'/contract',{quoteId:v('quoteId'),contractReference:v('reference'),acceptanceEvidence:v('evidence'),acceptedOn:v('date'),dueOn:v('dueOn')||null},false);
+    await commit(finance+'/projects/'+encodeURIComponent(project)+'/contract'+scopeQuery,{quoteId:v('quoteId'),contractReference:v('reference'),acceptanceEvidence:v('evidence'),acceptedOn:v('date'),dueOn:v('dueOn')||null},false);
    }else if(action==='obligation'){
     if(!project)throw Error('Selecciona un proyecto.');
     const goods=expenseCategory==='goods';if(goods&&!selectedOrder)throw Error('Para materiales selecciona un pedido aprobado de este proyecto.');
-    await commit(finance+'/obligations',{supplierId:goods?selectedOrder.supplier_id:v('supplierId'),projectId:project,purchaseOrderId:goods?selectedOrder.id:null,category:expenseCategory,currency:goods?selectedOrder.currency:v('currency'),amountMinor:money(v('amount')),documentReference:v('reference'),evidence:v('evidence'),issuedOn:v('date'),dueOn:v('dueOn')||null});
+    await commit(finance+'/obligations'+scopeQuery,{supplierId:goods?selectedOrder.supplier_id:v('supplierId'),projectId:project,purchaseOrderId:goods?selectedOrder.id:null,category:expenseCategory,currency:goods?selectedOrder.currency:v('currency'),amountMinor:money(v('amount')),documentReference:v('reference'),evidence:v('evidence'),issuedOn:v('date'),dueOn:v('dueOn')||null});
    }else if(action==='payment'){
     const payable=payables.find(p=>p.id===v('obligationId'));
     if(!payable)throw Error('Selecciona una obligación documentada del proyecto.');if(money(v('amount'))>payable.outstanding_minor)throw Error('El pago supera el saldo pendiente.');
-    await commit(finance+'/supplier-payments',{obligationId:payable.id,currency:payable.currency,amountMinor:money(v('amount')),reference:v('reference'),evidence:v('evidence'),paidOn:v('date')});
+    await commit(finance+'/supplier-payments'+scopeQuery,{obligationId:payable.id,currency:payable.currency,amountMinor:money(v('amount')),reference:v('reference'),evidence:v('evidence'),paidOn:v('date')});
    }
   }catch(err){error=(err as Error).message}
  }
@@ -127,7 +127,7 @@
 <section class="space-y-3 border rounded-xl p-3" aria-label="Registrar operaciones">
  <h4 class="font-semibold">Registrar operaciones</h4>
  <p class="text-xs text-slate-600">Operaciones centrales con permisos de administrador. No se modifica automáticamente el presupuesto técnico ni se crean cobros bancarios.</p>
- <div class="flex flex-wrap gap-2">{#each (actions[mode]||[]).filter(a=>!scopeQuery||['requirement','movement','order','decision'].includes(a.id)) as a}<button type="button" class="border rounded-lg px-3 py-2 text-sm" disabled={busy||!!pending||(['finance','shortages','projectMaterials'].includes(mode)&&!project)} onclick={()=>prepare(a.id)}>{a.name}</button>{/each}</div>
+ <div class="flex flex-wrap gap-2">{#each (actions[mode]||[]).filter(a=>!scopeQuery||['requirement','movement','order','decision'].includes(a.id)||mode==='finance'&&['contract','obligation','payment'].includes(a.id)) as a}<button type="button" class="border rounded-lg px-3 py-2 text-sm" disabled={busy||!!pending||(['finance','shortages','projectMaterials'].includes(mode)&&!project)} onclick={()=>prepare(a.id)}>{a.name}</button>{/each}</div>
  {#if error}<p role="alert" class="bg-amber-50 p-2 text-sm">{error}</p>{/if}
  {#if message}<p role="status" class="bg-teal-50 p-2 text-sm">{message}</p>{/if}
  {#if opened&&ready}
