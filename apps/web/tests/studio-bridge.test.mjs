@@ -594,7 +594,9 @@ test('customer contracts are project scoped and require administrator approval',
  assert.match(component,/qaScope&&!qaLinkAllowed/);
  assert.match(component,/capabilities\.can_link===true&&capabilities\.can_create_contact===true/);
  assert.match(component,/projectRoute\(\)\+'\/direct'\+qaQuery\(\)/);
- assert.match(component,/projectRoute\(\)\+'\/link'\+qaQuery\(\)/);
+ assert.match(component,/const linkRoute=\(\)=>residentialOnly\?[^;\n]+:projectRoute\(\)\+'\/link'/);
+ assert.match(component,/linkRoute\(\)\+qaQuery\(\)/);
+ assert.match(component,/\/api\/quotes\/residential\/project\//);
  assert.match(component,/\{#if !qaScope\}\s*\{#if link\}/);
  assert.match(component,/ServiceContract/);
  assert.match(read('src/components/ServiceContract.svelte'),/Enviar contrato al cliente/);
