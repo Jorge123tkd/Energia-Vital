@@ -100,8 +100,9 @@ warehouseRoutes.post('/movements',async c=>{
  const db=c.env.DB;
  const scoped=new URL(c.req.raw.url).searchParams.size!==0;
  const reservation=['reserve','release'].includes(b.kind);
- if(scoped&&!reservation)return c.json({error:'Solo reservas y liberaciones admiten este contexto V2'},400);
- const proof=reservation&&typeof b.projectId==='string'?await materialProjectProof(c.env,c.req.raw,b.projectId,actor):null;
+ if(scoped&&!reservation&&b.kind!=='issue')return c.json({error:'Movimiento fuera del contexto V2 autorizado'},400);
+ // Release without a technical context is reconciliation of an existing physical reservation, not a new commitment.
+ const proof=(b.kind==='reserve'||scoped&&reservation||b.kind==='issue')&&typeof b.projectId==='string'?await materialProjectProof(c.env,c.req.raw,b.projectId,actor):null;
  if(proof&&!proof.ok)return c.json({error:proof.error},proof.status);
  const lookup=()=>db.prepare('SELECT id,item_id,project_id,kind,quantity_milli,actor,reference,work_id,created_at FROM warehouse_movements WHERE id=? AND '+actorGuard).bind(b.id,actor).first();
  // Receipt comparison includes actor and every immutable business field.
@@ -155,7 +156,14 @@ warehouseRoutes.post('/procurement/suppliers',async c=>{
 warehouseRoutes.get('/procurement/orders',async c=>{
  const after=c.req.query('after')||'',actor=c.var.user!.user_id;
  if(after&&!id(after))return c.json({error:'Cursor inválido'},400);
- const r=await c.env.DB.prepare('SELECT o.id,o.supplier_id,s.name AS supplier_name,o.project_id,o.currency,o.incoterm,o.reference,o.status,o.created_at,(SELECT COALESCE(SUM(total_minor),0) FROM procurement_lines WHERE order_id=o.id) AS total_minor FROM procurement_orders o JOIN procurement_suppliers s ON s.id=o.supplier_id WHERE o.id>? AND '+actorGuard+' ORDER BY o.id LIMIT 51').bind(after,actor).all();
+ const u=new URL(c.req.raw.url);u.searchParams.delete('after');
+ const project=u.searchParams.size?u.searchParams.get('project'):null;
+ if(u.searchParams.size){
+  if(!id(project))return c.json({error:'Proyecto de compras inválido'},400);
+  const proof=await materialProjectProof(c.env,c.req.raw,project,actor,true);
+  if(!proof.ok)return c.json({error:proof.error},proof.status);
+ }
+ const r=await c.env.DB.prepare('SELECT o.id,o.supplier_id,s.name AS supplier_name,o.project_id,o.currency,o.incoterm,o.reference,o.status,o.created_at,(SELECT COALESCE(SUM(total_minor),0) FROM procurement_lines WHERE order_id=o.id) AS total_minor FROM procurement_orders o JOIN procurement_suppliers s ON s.id=o.supplier_id WHERE o.id>? AND '+actorGuard+(project?' AND o.project_id=?':'')+' ORDER BY o.id LIMIT 51').bind(after,actor,...(project?[project]:[])).all();
  const rows=r.results||[],page=rows.slice(0,50);
  return c.json({orders:page,next:rows.length>50?page.at(-1)!.id:null});
 });
@@ -165,6 +173,11 @@ warehouseRoutes.get('/procurement/orders/:id',async c=>{
  const db=c.env.DB;
  const row=await db.prepare('SELECT * FROM procurement_orders WHERE id=? AND '+actorGuard).bind(order,actor).first();
  if(!row)return c.json({error:'Pedido no disponible'},404);
+ if(new URL(c.req.raw.url).searchParams.size){
+  if(!id(row.project_id))return c.json({error:'Pedido fuera del proyecto'},409);
+  const proof=await materialProjectProof(c.env,c.req.raw,row.project_id,actor);
+  if(!proof.ok)return c.json({error:proof.error},proof.status);
+ }
  const lines=await db.prepare('SELECT b.*,i.name,i.unit FROM procurement_line_balances b JOIN warehouse_items i ON i.id=b.item_id WHERE b.order_id=? AND '+actorGuard+' ORDER BY b.id LIMIT 101').bind(order,actor).all();
  return c.json({order:row,lines:lines.results||[]});
 });
@@ -178,6 +191,9 @@ warehouseRoutes.post('/procurement/orders',async c=>{
  }
  if(new Set(lines.map(l=>l.id)).size!==lines.length||new Set(lines.map(l=>l.itemId)).size!==lines.length)return c.json({error:'Líneas duplicadas'},400);
  const db=c.env.DB,order=b.id,reference=b.reference.trim();
+ if(new URL(c.req.raw.url).searchParams.size&&!id(b.projectId))return c.json({error:'Pedido fuera del proyecto'},409);
+ const proof=id(b.projectId)?await materialProjectProof(c.env,c.req.raw,b.projectId,actor):null;
+ if(proof&&!proof.ok)return c.json({error:proof.error},proof.status);
  const lookup=()=>db.prepare('SELECT id,supplier_id,project_id,currency,incoterm,reference,status,created_by FROM procurement_orders WHERE id=? AND '+actorGuard).bind(order,actor).first();
  const matches=async(row:Record<string,unknown>|null)=>{
   if(!row||row.supplier_id!==b.supplierId||row.project_id!==b.projectId||row.currency!==b.currency||row.incoterm!==b.incoterm||row.reference!==reference||row.created_by!==actor)return false;
@@ -187,7 +203,15 @@ warehouseRoutes.post('/procurement/orders',async c=>{
  const prior=await lookup();
  if(prior)return await matches(prior)?c.json({order:prior,replayed:true}):c.json({error:'Identificador de pedido reutilizado'},409);
  try{
-  const statements=[db.prepare('INSERT INTO procurement_orders(id,supplier_id,project_id,currency,incoterm,reference,created_by) SELECT ?,?,?,?,?,?,? WHERE '+actorGuard).bind(order,b.supplierId,b.projectId,b.currency,b.incoterm,reference,actor,actor),
+  let guard='',guardArgs:string[]=[];
+  if(proof?.ok&&proof.mode==='v2'&&id(b.projectId)){
+   const fresh=await materialProjectProof(c.env,c.req.raw,b.projectId,actor);
+   if(!fresh.ok)return c.json({error:fresh.error},fresh.status);
+   if(fresh.mode!=='v2'||fresh.requestId!==proof.requestId)return c.json({error:'El vínculo cambió'},409);
+   guard=" AND EXISTS(SELECT 1 FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND l.request_id=? AND r.status NOT IN ('cancelled','completed'))";
+   guardArgs=[b.projectId,proof.requestId];
+  }
+  const statements=[db.prepare('INSERT INTO procurement_orders(id,supplier_id,project_id,currency,incoterm,reference,created_by) SELECT ?,?,?,?,?,?,? WHERE '+actorGuard+guard).bind(order,b.supplierId,b.projectId,b.currency,b.incoterm,reference,actor,actor,...guardArgs),
   ...lines.map(l=>db.prepare('INSERT INTO procurement_lines(id,order_id,item_id,quantity_milli,total_minor) SELECT ?,?,?,?,? WHERE '+actorGuard).bind(l.id,order,l.itemId,l.quantityMilli,l.totalMinor,actor))];
   const result=await db.batch(statements);
   if(result.some(x=>x.meta.changes!==1))return c.json({error:'Pedido no confirmado'},409);
@@ -198,11 +222,18 @@ warehouseRoutes.post('/procurement/orders/:id/decision',async c=>{
  const order=c.req.param('id'),actor=c.var.user!.user_id,b=await smallBody(c.req.raw);
  if(!id(order)||!b||Object.keys(b).join(',')!=='decision'||!['approve','close','cancel'].includes(String(b.decision)))return c.json({error:'Decisión inválida'},400);
  const db=c.env.DB,now=new Date().toISOString();
+ const existing=await db.prepare('SELECT project_id FROM procurement_orders WHERE id=? AND '+actorGuard).bind(order,actor).first<{project_id:string|null}>();
+ if(!existing)return c.json({error:'Pedido no disponible'},404);
+ const scoped=new URL(c.req.raw.url).searchParams.size!==0;
+ if(scoped&&!id(existing.project_id))return c.json({error:'Pedido fuera del proyecto'},409);
+ const proof=id(existing.project_id)&&(scoped||b.decision==='approve')?await materialProjectProof(c.env,c.req.raw,existing.project_id,actor):null;
+ if(proof&&!proof.ok)return c.json({error:proof.error},proof.status);
  const sql=b.decision==='approve'?"UPDATE procurement_orders SET status='ordered',approved_by=?,approved_at=? WHERE id=? AND status='draft' AND "+actorGuard:
  b.decision==='close'?"UPDATE procurement_orders SET status='closed' WHERE id=? AND status='ordered' AND "+actorGuard:
  "UPDATE procurement_orders SET status='cancelled' WHERE id=? AND status IN ('draft','ordered') AND "+actorGuard;
  try{
-  const statement=db.prepare(sql).bind(...(b.decision==='approve'?[actor,now,order,actor]:[order,actor]));
+  const guard=proof?.ok&&proof.mode==='v2'?" AND EXISTS(SELECT 1 FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=procurement_orders.project_id AND l.request_id=? AND r.status NOT IN ('cancelled','completed'))":"";
+  const statement=db.prepare(sql+guard).bind(...(b.decision==='approve'?[actor,now,order,actor]:[order,actor]),...(guard&&proof?.ok?[proof.requestId]:[]));
   const audit=db.prepare("INSERT INTO audit_logs(id,admin_user_id,action,entity_type,entity_id,details,created_at) SELECT ?,? ,?,'procurement_order',?,?,? WHERE changes()=1").bind(crypto.randomUUID(),actor,'procurement_'+String(b.decision),order,JSON.stringify({decision:b.decision}),now);
   const results=await db.batch([statement,audit]);
   return results[0].meta.changes===1?c.json({ok:true}):c.json({error:'Decisión no confirmada'},409);
@@ -212,6 +243,12 @@ warehouseRoutes.post('/procurement/receipts',async c=>{
  const b=await smallBody(c.req.raw),actor=c.var.user!.user_id;
  if(!b||Object.keys(b).sort().join(',')!=='id,lineId,quantityMilli,reference'||!id(b.id)||!id(b.lineId)||!integer(b.quantityMilli,1,1000000000)||!short(b.reference,200))return c.json({error:'Recepción inválida'},400);
  const db=c.env.DB,reference=b.reference.trim();
+ if(new URL(c.req.raw.url).searchParams.size){
+  const line=await db.prepare('SELECT o.project_id FROM procurement_lines l JOIN procurement_orders o ON o.id=l.order_id WHERE l.id=? AND '+actorGuard).bind(b.lineId,actor).first<{project_id:string|null}>();
+  if(!line||!id(line.project_id))return c.json({error:'Recepción fuera del proyecto'},409);
+  const proof=await materialProjectProof(c.env,c.req.raw,line.project_id,actor);
+  if(!proof.ok)return c.json({error:proof.error},proof.status);
+ }
  const lookup=()=>db.prepare('SELECT id,item_id,kind,quantity_milli,actor,reference,purchase_line_id,project_id,work_id FROM warehouse_movements WHERE id=? AND '+actorGuard).bind(b.id,actor).first();
  const same=(row:Record<string,unknown>|null)=>!!row&&row.kind==='receive'&&row.quantity_milli===b.quantityMilli&&row.actor===actor&&row.reference===reference&&row.purchase_line_id===b.lineId&&row.project_id===null&&row.work_id===null;
  const prior=await lookup();
