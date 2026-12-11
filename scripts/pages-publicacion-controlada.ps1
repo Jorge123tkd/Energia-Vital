@@ -109,6 +109,8 @@ try{
  $env:VITE_API_URL='https://energia-vital-api.astrustrus.workers.dev'
  $env:VITE_QA_MODE='false'
  $env:VITE_STUDIO_V2_QA_ENABLED='false'
+ # V2 production is independent of QA and only selected after the release gate above.
+ $env:VITE_STUDIO_V2_PRODUCTION_ENABLED=if($HabilitarStudio){'true'}else{'false'}
  # Explicit UI activation only; existing server-side authorization remains in force.
  $env:VITE_STUDIO_UI_ENABLED=if($studioVisible){'true'}else{'false'}
  Write-Host "[BUILD] VITE_STUDIO_UI_ENABLED=$env:VITE_STUDIO_UI_ENABLED"
@@ -138,6 +140,7 @@ try{
   & node --test apps/web/tests/studio-project-deletion.test.mjs
   MustSucceed 'Eliminacion multiple de Studio no paso pruebas.'
   $bundles=Get-ChildItem (Join-Path $root 'apps/web/dist/assets') -Filter '*.js' -File
+  if($HabilitarStudio -and !($bundles | Select-String -SimpleMatch 'Directorio V2. Abre el proyecto seleccionado' -List)){throw 'El build certificado no contiene la entrada V2 productiva.'}
   if(!($bundles | Select-String -SimpleMatch 'Volver a Bonaire' -List)){throw 'El build no contiene la interfaz Studio habilitada.'}
   if(!($bundles | Select-String -SimpleMatch 'contract-flow-2026-12-06.2' -List)){throw 'El build no contiene el flujo contractual actualizado.'}
   if(!(Test-Path (Join-Path $root 'apps/web/dist/studio-engineering/index.html'))){throw 'Falta la interfaz original de ingenieria.'}
@@ -151,6 +154,7 @@ try{
  MustSucceed 'No se valido el manifiesto del paquete.'
  CheckCloudflare
  if((git rev-parse HEAD).Trim() -cne $head){throw 'El commit cambio durante el build.'}
+ if($HabilitarStudio){& node scripts/studio-release-gate.mjs --require-approved;MustSucceed 'La certificacion exacta cambio durante el build. No publicar.'}
  Write-Host '[PUBLICANDO] Exclusivamente Pages energia-vital-web, rama de Pages main.'
  Push-Location (Join-Path $root 'apps/web')
  try{
@@ -213,6 +217,7 @@ try{
  Remove-Item Env:VITE_API_URL -ErrorAction SilentlyContinue
  Remove-Item Env:VITE_QA_MODE -ErrorAction SilentlyContinue
  Remove-Item Env:VITE_STUDIO_V2_QA_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_STUDIO_V2_PRODUCTION_ENABLED -ErrorAction SilentlyContinue
  Remove-Item Env:VITE_STUDIO_UI_ENABLED -ErrorAction SilentlyContinue
  Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
