@@ -99,10 +99,9 @@ warehouseRoutes.post('/movements',async c=>{
  if((b.kind==='receive')!==(b.projectId===null)||(['issue','consume','return'].includes(b.kind))!==(b.workId!==null))return c.json({error:'Proyecto u orden de trabajo inválida'},400);
  const db=c.env.DB;
  const scoped=new URL(c.req.raw.url).searchParams.size!==0;
- const reservation=['reserve','release'].includes(b.kind);
- if(scoped&&!reservation&&b.kind!=='issue')return c.json({error:'Movimiento fuera del contexto V2 autorizado'},400);
- // Release without a technical context is reconciliation of an existing physical reservation, not a new commitment.
- const proof=(b.kind==='reserve'||scoped&&reservation||b.kind==='issue')&&typeof b.projectId==='string'?await materialProjectProof(c.env,c.req.raw,b.projectId,actor):null;
+ if(scoped&&b.kind==='receive')return c.json({error:'La entrada general no pertenece al contexto V2'},400);
+ // Unscoped release, consumption and return reconcile existing stock; they do not create commitments.
+ const proof=(scoped||['reserve','issue'].includes(b.kind))&&typeof b.projectId==='string'?await materialProjectProof(c.env,c.req.raw,b.projectId,actor):null;
  if(proof&&!proof.ok)return c.json({error:proof.error},proof.status);
  const lookup=()=>db.prepare('SELECT id,item_id,project_id,kind,quantity_milli,actor,reference,work_id,created_at FROM warehouse_movements WHERE id=? AND '+actorGuard).bind(b.id,actor).first();
  // Receipt comparison includes actor and every immutable business field.
