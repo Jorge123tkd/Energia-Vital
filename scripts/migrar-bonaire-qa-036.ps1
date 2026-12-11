@@ -2,13 +2,21 @@
 # Supports a known 34/34 or 35/35 starting point; default is read-only.
 param([switch]$Aplicar)
 $ErrorActionPreference='Stop'
+
+# Windows PowerShell 5.1 does not stop on a native executable's exit code.
+function Invoke-CheckedGit {
+ $output = & git @args
+ $code = $LASTEXITCODE
+ if($code -ne 0){throw "Git fallo ($code). Comprueba espacio libre e integridad del repositorio. Operacion cancelada."}
+ return $output
+}
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $branch='feat/cloudflare-customer-accounts-hardening'
 Set-Location $root
-if((git branch --show-current).Trim() -cne $branch){throw 'Rama de Git no autorizada'}
-if(git status --porcelain){throw 'Hay cambios locales sin guardar'}
-$head=(git rev-parse HEAD).Trim()
-if($head -cne (git rev-parse "origin/$branch").Trim()){throw 'Actualizar Git con pull --ff-only antes de continuar'}
+if((Invoke-CheckedGit branch --show-current).Trim() -cne $branch){throw 'Rama de Git no autorizada'}
+if(Invoke-CheckedGit status --porcelain){throw 'Hay cambios locales sin guardar'}
+$head=(Invoke-CheckedGit rev-parse HEAD).Trim()
+if($head -cne (Invoke-CheckedGit rev-parse "origin/$branch").Trim()){throw 'Actualizar Git con pull --ff-only antes de continuar'}
 $cfg=Get-Content (Join-Path $root 'apps/api/wrangler.qa.toml') -Raw
 if($cfg -notmatch '(?m)^name\s*=\s*"energia-vital-api-qa"\s*$' -or
  $cfg -notmatch '(?m)^database_name\s*=\s*"energia-vital-qa-db"\s*$' -or
@@ -35,7 +43,8 @@ try{
  if(!(Is-34 $state) -and !(Is-35 $state)){throw 'QA no esta exactamente en 34/34 o 35/35. No migrar.'}
  if(!$Aplicar){Write-Host '[PLAN] Solo QA hasta 036; produccion intacta.';exit 0}
  if((Read-Host 'Escribe MIGRAR_SOLO_QA_036') -cne 'MIGRAR_SOLO_QA_036'){throw 'Cancelado'}
- if((git rev-parse HEAD).Trim() -cne $head){throw 'Codigo cambio durante preparacion'}
+ if(Invoke-CheckedGit status --porcelain){throw 'Cambios locales durante la preparacion. Operacion cancelada.'}
+ if((Invoke-CheckedGit rev-parse HEAD).Trim() -cne $head){throw 'Codigo cambio durante preparacion'}
  $before=Read-State;if(!(Is-34 $before) -and !(Is-35 $before)){throw 'QA cambio antes de aplicar'}
  & npx.cmd --yes wrangler@4.151.2 d1 migrations apply energia-vital-qa-db --remote --config wrangler.qa.toml
  if($LASTEXITCODE -ne 0){throw 'Migracion QA fallo o quedo parcial; inspeccionar antes de reintentar.'}
