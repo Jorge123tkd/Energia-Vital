@@ -29,7 +29,7 @@ function knownConstraint(e:unknown){return /warehouse_|constraint|UNIQUE/i.test(
 const actorGuard="EXISTS(SELECT 1 FROM admin_users WHERE id=? AND is_active=1 AND role='admin')";
 // Match the URL/body project to the authenticated commercial context, not
 // just the existence of a warehouse link. Pagination is not part of proof.
-async function materialProjectProof(env:Env,request:Request,project:string,actor:string,paged=false){
+export async function materialProjectProof(env:Env,request:Request,project:string,actor:string,paged=false){
  const u=new URL(request.url);
  if(paged)u.searchParams.delete('after');
  const scoped=u.searchParams.size!==0;
