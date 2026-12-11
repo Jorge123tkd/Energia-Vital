@@ -3,13 +3,21 @@
 param([string]$Unidad='',[switch]$Aplicar,[switch]$SoloRespaldoLocal)
 if($SoloRespaldoLocal -and $Unidad){throw 'Elige respaldo local o USB, no ambos.'}
 $ErrorActionPreference='Stop'
+
+# Windows PowerShell 5.1 does not stop on a native executable's exit code.
+function Invoke-CheckedGit {
+ $output = & git @args
+ $code = $LASTEXITCODE
+ if($code -ne 0){throw "Git fallo ($code). Comprueba espacio libre e integridad del repositorio. Operacion cancelada."}
+ return $output
+}
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $branch='feat/cloudflare-customer-accounts-hardening'
 Set-Location $root
-if((git branch --show-current).Trim() -cne $branch){throw 'Rama de Git no autorizada'}
-if(git status --porcelain){throw 'Hay cambios locales sin guardar'}
-$head=(git rev-parse HEAD).Trim()
-if($head -cne (git rev-parse "origin/$branch").Trim()){throw 'Actualizar Git con git pull --ff-only'}
+if((Invoke-CheckedGit branch --show-current).Trim() -cne $branch){throw 'Rama de Git no autorizada'}
+if(Invoke-CheckedGit status --porcelain){throw 'Hay cambios locales sin guardar'}
+$head=(Invoke-CheckedGit rev-parse HEAD).Trim()
+if($head -cne (Invoke-CheckedGit rev-parse "origin/$branch").Trim()){throw 'Actualizar Git con git pull --ff-only'}
 $prodCfg=Get-Content (Join-Path $root 'apps/api/wrangler.toml') -Raw
 $qaCfg=Get-Content (Join-Path $root 'apps/api/wrangler.qa.toml') -Raw
 if($prodCfg -notmatch '(?m)^database_name\s*=\s*"energia-vital-db"\s*$' -or
@@ -70,7 +78,8 @@ try{
  if($SoloRespaldoLocal){Verify-LocalBackup $expected;$requiredConfirmation='MIGRAR_BONAIRE_036_CON_RESPALDO_LOCAL'}
  else{Verify-ExternalBackup $expected;$requiredConfirmation='MIGRAR_BONAIRE_036_CON_RESPALDO_USB'}
  if((Read-Host "Escribe $requiredConfirmation para migrar exclusivamente D1 produccion") -cne $requiredConfirmation){throw 'Cancelado'}
- if((git rev-parse HEAD).Trim() -cne $head){throw 'Codigo cambio durante preparacion'}
+ if(Invoke-CheckedGit status --porcelain){throw 'Cambios locales durante la preparacion. Operacion cancelada.'}
+ if((Invoke-CheckedGit rev-parse HEAD).Trim() -cne $head){throw 'Codigo cambio durante preparacion'}
  if(!(Is-36 (Read-State 'energia-vital-qa-db' 'wrangler.qa.toml'))){throw 'QA cambio antes de aplicar'}
  $before=Read-State 'energia-vital-db' 'wrangler.toml'
  if(($expected -eq 34 -and !(Is-34 $before)) -or ($expected -eq 35 -and !(Is-35 $before))){throw 'Produccion cambio antes de aplicar'}
