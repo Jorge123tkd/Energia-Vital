@@ -20,7 +20,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Candidato web CI PASS; prueba permanente completa de recuperación de almacenamiento y controles permanentes de asignaciones/compartición/publicaciones PASS en Node local con los límites registrados. Falta Miniflare exacto, flujo remoto integral, entrega y activación.",
+      "blocker": "Operador reporta PASS LOCAL conjunto con Miniflare exacto y ambas guardas comerciales. Pendiente recibir archivos de evidencia, flujo remoto integral, entrega y activación.",
       "scope": "web"
     },
     {
@@ -55,7 +55,7 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Web exacto CI PASS; Worker CI failure sin registros. Nuevo diagnóstico unificado local disponible. Faltan runtime exacto, QA remota, evidencias restantes y aprobación explícita; Windows diferido.",
+      "blocker": "Operador reporta diagnóstico local PASS para ambos candidatos exactos. Pendiente adjuntar logs, QA remota y aprobación final explícita. Fallos históricos CI Worker se conservan; Windows diferido.",
       "scope": "web"
     }
   ],
@@ -182,14 +182,30 @@
       "localDiagnostic": {
         "command": "node scripts/certificar-studio-web-local.mjs --install-runtime",
         "scope": "Checks both exact clean repositories; regression tests and Worker diagnostic, output in OS temp, opt-in exact Miniflare installation, no deploy or migrations",
-        "wrapperTest": "PASS real Node and temporary Git repositories, simulated subprocess results; script/test/gate Git blobs verified"
+        "wrapperTest": "PASS real Node and temporary Git repositories, simulated subprocess results; script/test/gate Git blobs verified",
+        "operatorReport": {
+          "date": "2026-12-11",
+          "webCheckout": "c407d69cfb27107575095b8f7290c51e77c50f0d",
+          "workerCheckout": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
+          "result": "PASS LOCAL",
+          "steps": [
+            "instalar-miniflare-temporal",
+            "web-regresiones",
+            "api-prueba-comercial",
+            "api-revision-cotizacion",
+            "worker-ejecucion"
+          ],
+          "evidence": "Operator supplied CMD transcript. Exact Worker HEAD and clean initial working tree shown; wrapper reported PASS LOCAL after exact tree/runtime checks. JSON and Worker diagnostic log not yet received or independently inspected.",
+          "remoteCertified": false,
+          "productionApproved": false
+        }
       },
       "productionEntry": {
         "mode": "Production unchanged",
         "prepared": "Independent V2 flag behind exact release gate; no remote activation"
       },
       "remaining": [
-        "Execute exact Miniflare runtime and full recovery drill on operator machine",
+        "Archive and inspect operator local JSON and Worker diagnostic log (console reports PASS LOCAL)",
         "Remote QA D1/R2, migration 036, integrated browser/role/delivery tests and representative scale",
         "External backup and isolated restore; activation/rollback with incompatible writer coordination",
         "Visual acceptance and operator approval, controlled local publication"
