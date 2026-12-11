@@ -2,11 +2,14 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "a29bb17c9862c3f152cad44612da69dff6b201d3",
+    "web": "f02321392225816396280322069a34884cbd742d",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
-    "web": [],
+    "web": [
+      48793984093,
+      48793984103
+    ],
     "windows": [
       47526491738,
       47526169307
@@ -17,7 +20,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Integración de colaboración selectiva para tareas con ID y materiales manuales no calculados, no vinculados ni valorizados; revisión y precondición atómica de filas en CAS. Falta probar toda la secuencia real, permisos, entrega y activación productiva; no se activa producción.",
+      "blocker": "Candidato web CI PASS. 20 escenarios del manejador completo de almacenamiento con SQLite real y R2 simulado PASS; falta runtime Miniflare exacto, flujo comercial/colaborativo real, entrega y activación remota.",
       "scope": "web"
     },
     {
@@ -52,7 +55,7 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Candidato web nuevo pendiente, web anterior CI y Chromium PASS. Worker exacto CI failure; falta runtime completo, QA remota y aprobación del operador; Windows diferido.",
+      "blocker": "Web exacto CI PASS; Worker CI failure sin registros. Nuevo diagnóstico unificado local disponible. Faltan runtime exacto, QA remota, evidencias restantes y aprobación explícita; Windows diferido.",
       "scope": "web"
     }
   ],
@@ -109,46 +112,57 @@
     },
     "releaseScope": "web only; Windows deferred; exact candidate snapshot, not certified",
     "previousGateCandidate": {
-      "web": "0ef6ed8f9c9a0bdef758baf5703133eee6cdf31d",
-      "worker": "863cb60f62f56524262f5bb41986476ee0355213"
+      "web": "a29bb17c9862c3f152cad44612da69dff6b201d3",
+      "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
     },
     "releaseClosure": {
       "date": "2026-12-11",
       "candidate": {
-        "web": "a29bb17c9862c3f152cad44612da69dff6b201d3",
+        "web": "f02321392225816396280322069a34884cbd742d",
         "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
       },
       "web": {
-        "branchRun": 48792722002,
-        "qaRun": 48792722185,
-        "result": "in_progress at consultation",
-        "previousVerifiedCommit": "196e4de2dfaee784966bbd48169dde3c44ebb6dd",
-        "previousRuns": [
-          48792177407,
-          48792177307
-        ],
+        "branchRun": 48793984093,
+        "qaRun": 48793984103,
+        "result": "success",
+        "scope": "CI web; new changes are local diagnostic and its tests only",
         "chromium": {
           "commit": "428c1a609224f85eae1faebaec49d5d6c90709b0",
           "run": 48792062357,
           "result": "success"
-        },
-        "scope": "CI only; no new browser coverage of every collaboration action or remote QA"
+        }
       },
       "worker": {
         "isolatedRun": 48792599066,
         "baseRun": 48792599047,
         "result": "failure",
-        "scope": "11 SQLite share predicates, 7 atomic team-row guard cases and 12 input validation cases passed in isolation; new handler recovery regression not certified"
+        "jobs": [
+          150009336023,
+          150009336758
+        ],
+        "artifacts": [],
+        "scope": "No job steps/log URLs or artifacts. Native Node 22.16.0 full storage handler and commercial helper passed 20 integrated scenarios with actual SQLite V2 migrations, simulated immutable file storage and reduced membership/shared rows. No Miniflare or remote certification.",
+        "verifiedBlobs": {
+          "storage": "de3015811073b4b26b84966e3fdae01dff1e623b",
+          "commercial": "1d4a1f1ae2094ed184dc82bda0f4e9a461f9a97f",
+          "index": "15489da625d8ce48be53f5af9f52ddf95cfeb650",
+          "receipts": "461b135a1cd7c3772780503aaf21b8c74aa60322"
+        }
+      },
+      "localDiagnostic": {
+        "command": "node scripts/certificar-studio-web-local.mjs --install-runtime",
+        "scope": "Checks both exact clean repositories; regression tests and Worker diagnostic, output in OS temp, opt-in exact Miniflare installation, no deploy or migrations",
+        "wrapperTest": "PASS real Node and temporary Git repositories, simulated subprocess results; script/test/gate Git blobs verified"
       },
       "productionEntry": {
         "mode": "Production unchanged",
-        "prepared": "Independent V2 build flag behind exact release gate; no remote activation"
+        "prepared": "Independent V2 flag behind exact release gate; no remote activation"
       },
       "remaining": [
-        "Complete exact runtime, collaboration browser/end-to-end checks, including team changes and lost acknowledgement",
-        "Remote QA D1/R2, migration 036 and isolated restoration; real delivery and representative scale",
-        "Activation and incompatible writer coordination; backup and rollback",
-        "Visual and operator acceptance"
+        "Execute exact Miniflare runtime and full recovery drill on operator machine",
+        "Remote QA D1/R2, migration 036, integrated browser/role/delivery tests and representative scale",
+        "External backup and isolated restore; activation/rollback with incompatible writer coordination",
+        "Visual acceptance and operator approval, controlled local publication"
       ],
       "decision": "NO-GO"
     }
