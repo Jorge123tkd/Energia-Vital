@@ -2,8 +2,8 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "0ef6ed8f9c9a0bdef758baf5703133eee6cdf31d",
-    "worker": "863cb60f62f56524262f5bb41986476ee0355213"
+    "web": "a29bb17c9862c3f152cad44612da69dff6b201d3",
+    "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
     "web": [],
@@ -17,7 +17,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Asignaciones V2 y propuestas internas de catálogo integradas; preparada entrada V2 productiva independiente detrás de certificación. Falta compartir/revisar/incorporar cambios técnicos selectivos y pruebas integrales remotas; no se activa producción.",
+      "blocker": "Integración de colaboración selectiva para tareas con ID y materiales manuales no calculados, no vinculados ni valorizados; revisión y precondición atómica de filas en CAS. Falta probar toda la secuencia real, permisos, entrega y activación productiva; no se activa producción.",
       "scope": "web"
     },
     {
@@ -52,12 +52,12 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Nuevo candidato exacto web/Worker; CI web anterior PASS, nuevo pendiente; Worker CI failure sin logs. Falta certificación runtime, QA remota y aprobación operador; Windows diferido.",
+      "blocker": "Candidato web nuevo pendiente, web anterior CI y Chromium PASS. Worker exacto CI failure; falta runtime completo, QA remota y aprobación del operador; Windows diferido.",
       "scope": "web"
     }
   ],
   "review": {
-    "date": "2026-12-10",
+    "date": "2026-12-11",
     "decision": "NO-GO",
     "scale": {
       "job": 145694075544,
@@ -74,7 +74,7 @@
       "electron": "PASS",
       "distribution": "HTTP 403 al guardar borrador de Release; no disponible confirmado"
     },
-    "pendingWorkerValidation": "863cb60f62f56524262f5bb41986476ee0355213",
+    "pendingWorkerValidation": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
     "latestDevelopment": {
       "date": "2026-12-09",
       "webVerifiedCommit": "f5b0ed3caf512161f1817b1d0617069a506d0207",
@@ -109,42 +109,46 @@
     },
     "releaseScope": "web only; Windows deferred; exact candidate snapshot, not certified",
     "previousGateCandidate": {
-      "web": "cdde26516e3bb421944ebdb177fc801fd80b86de",
-      "worker": "9a0155cc8c968d1b573f1721efe2310d4c37cbba"
+      "web": "0ef6ed8f9c9a0bdef758baf5703133eee6cdf31d",
+      "worker": "863cb60f62f56524262f5bb41986476ee0355213"
     },
     "releaseClosure": {
-      "date": "2026-12-10",
+      "date": "2026-12-11",
       "candidate": {
-        "web": "0ef6ed8f9c9a0bdef758baf5703133eee6cdf31d",
-        "worker": "863cb60f62f56524262f5bb41986476ee0355213"
+        "web": "a29bb17c9862c3f152cad44612da69dff6b201d3",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
       },
       "web": {
-        "branchRun": 48715219887,
-        "qaRun": 48715219931,
+        "branchRun": 48792722002,
+        "qaRun": 48792722185,
         "result": "in_progress at consultation",
-        "previousVerifiedCommit": "d5649f3394cdbf1c1ab197dbec65b5db4fed0664",
+        "previousVerifiedCommit": "196e4de2dfaee784966bbd48169dde3c44ebb6dd",
         "previousRuns": [
-          48714858038,
-          48714858066
+          48792177407,
+          48792177307
         ],
-        "scope": "Automated CI only; no remote or visual certification"
+        "chromium": {
+          "commit": "428c1a609224f85eae1faebaec49d5d6c90709b0",
+          "run": 48792062357,
+          "result": "success"
+        },
+        "scope": "CI only; no new browser coverage of every collaboration action or remote QA"
       },
       "worker": {
-        "isolatedRun": 48714774365,
-        "baseRun": 48714774755,
+        "isolatedRun": 48792599066,
+        "baseRun": 48792599047,
         "result": "failure",
-        "scope": "No steps/log URLs; 18 SQLite assignment predicates, 27 mocked publication scenarios PASS; full runtime not certified"
+        "scope": "11 SQLite share predicates, 7 atomic team-row guard cases and 12 input validation cases passed in isolation; new handler recovery regression not certified"
       },
       "productionEntry": {
-        "mode": "Production remains unchanged",
-        "prepared": "Independent VITE_STUDIO_V2_PRODUCTION_ENABLED set only in controlled HabilitarStudio flow after exact gate; recheck before deploy",
-        "source": "StudioEntrance.svelte; scripts/pages-publicacion-controlada.ps1"
+        "mode": "Production unchanged",
+        "prepared": "Independent V2 build flag behind exact release gate; no remote activation"
       },
       "remaining": [
-        "Selective sharing and merging technical task/material changes, including stale/derived material protection",
-        "Complete UI/Chromium and exact Worker runtime",
-        "Remote QA D1/R2, migration 036, activation and incompatible writer retirement",
-        "Backup/restoration/rollback, visual and operator acceptance"
+        "Complete exact runtime, collaboration browser/end-to-end checks, including team changes and lost acknowledgement",
+        "Remote QA D1/R2, migration 036 and isolated restoration; real delivery and representative scale",
+        "Activation and incompatible writer coordination; backup and rollback",
+        "Visual and operator acceptance"
       ],
       "decision": "NO-GO"
     }
