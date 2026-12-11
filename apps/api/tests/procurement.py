@@ -46,3 +46,43 @@ reject(lambda:receive('x',1000))
 assert db.execute("SELECT received_milli,outstanding_milli FROM procurement_line_balances").fetchone()==(120000,0)
 assert db.execute("SELECT on_hand_milli,reserved_milli FROM warehouse_balances WHERE item_id='panel'").fetchone()==(120000,70000)
 print('PASS procurement: supplier, approval, partial receipt, no overreceipt, outstanding vs physical, order closure, shortage')
+
+
+# Scoped purchase commitments: actual route SQL against reduced schema.
+# Full physical ledger/receipt triggers were exercised above.
+import re
+source=(root.parent/'src'/'routes'/'warehouse.ts').read_text()
+start=source.index("warehouseRoutes.post('/procurement/orders'")
+end=source.index("warehouseRoutes.post('/procurement/receipts'",start)
+purchase=source[start:end]
+actor=re.search(r'const actorGuard="([^"]+)"',source).group(1)
+link=re.search(r'guard="( AND EXISTS\(SELECT 1 FROM warehouse_project_links[^"]+)"',purchase).group(1)
+create=re.search(r"prepare\('(INSERT INTO procurement_orders[^']+)'\+actorGuard\+guard\)",purchase).group(1)+actor+link
+approval=re.search(r'const sql=b.decision===.approve.\?"([^"]+)"\+actorGuard:',purchase).group(1)+actor
+approval+=re.search(r'const guard=proof\?\.ok&&proof\.mode===.v2.\?"([^"]+)"',purchase).group(1)
+cases=[
+ ('active',None,'p','r',1),('wrong project',None,'x','r',0),('wrong request',None,'p','x',0),
+ ('closed',"UPDATE requests SET status='completed'",'p','r',0),
+ ('cancelled',"UPDATE requests SET status='cancelled'",'p','r',0),
+ ('inactive',"UPDATE admin_users SET is_active=0",'p','r',0),
+ ('operator',"UPDATE admin_users SET role='operator'",'p','r',0),
+ ('unlinked','DELETE FROM warehouse_project_links','p','r',0)
+]
+for label,setup,p,r,expected in cases:
+    local=sqlite3.connect(':memory:')
+    local.executescript("""
+    CREATE TABLE requests(id,status);
+    CREATE TABLE warehouse_project_links(project_id,request_id);
+    CREATE TABLE admin_users(id,is_active,role);
+    CREATE TABLE procurement_orders(id PRIMARY KEY,supplier_id,project_id,currency,incoterm,reference,created_by,status DEFAULT 'draft',approved_by,approved_at);
+    INSERT INTO requests VALUES('r','pending');
+    INSERT INTO warehouse_project_links VALUES('p','r');
+    INSERT INTO admin_users VALUES('a',1,'admin');
+    """)
+    if setup: local.execute(setup)
+    assert local.execute(create,('new','s',p,'USD','EXW','QA','a','a',p,r)).rowcount==expected,label
+    local.execute("INSERT INTO procurement_orders(id,project_id) VALUES('existing',?)",(p,))
+    assert local.execute(approval,('a','now','existing','a',r)).rowcount==expected,label
+    if expected: assert local.execute(approval,('a','now','existing','a',r)).rowcount==0
+    local.close()
+print('PASS 16/16 scoped purchase predicates and duplicate approval guard; reduced schema')
