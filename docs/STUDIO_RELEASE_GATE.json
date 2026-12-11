@@ -20,7 +20,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Operador reporta PASS LOCAL conjunto con Miniflare exacto y ambas guardas comerciales. Pendiente recibir archivos de evidencia, flujo remoto integral, entrega y activación.",
+      "blocker": "Resumen JSON del operador revisado: cinco pasos PASS y candidatos exactos sin cambios. QA Bonaire 35/35 verificada en lectura; falta aplicar 036 solo en QA, validar ambos servicios, entrega y activación.",
       "scope": "web"
     },
     {
@@ -55,7 +55,7 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Operador reporta diagnóstico local PASS para ambos candidatos exactos. Pendiente adjuntar logs, QA remota y aprobación final explícita. Fallos históricos CI Worker se conservan; Windows diferido.",
+      "blocker": "Certificación local PASS documentada con resumen JSON y huellas aportadas. Falta inspeccionar logs crudos, QA remota y aprobación final; Windows diferido.",
       "scope": "web"
     }
   ],
@@ -195,9 +195,76 @@
             "api-revision-cotizacion",
             "worker-ejecucion"
           ],
-          "evidence": "Operator supplied CMD transcript. Exact Worker HEAD and clean initial working tree shown; wrapper reported PASS LOCAL after exact tree/runtime checks. JSON and Worker diagnostic log not yet received or independently inspected.",
+          "evidence": "Operator supplied console and complete JSON summary. Exact candidates, unchanged checkout heads, five zero exit codes and log SHA256 values reviewed. Raw logs not yet independently inspected or hashed.",
           "remoteCertified": false,
-          "productionApproved": false
+          "productionApproved": false,
+          "summary": {
+            "schema": 1,
+            "started": "2026-12-11T14:57:54.378Z",
+            "finished": "2026-12-11T14:59:06.364Z",
+            "node": "v24.22.0",
+            "platform": "win32",
+            "candidate": {
+              "web": "f02321392225816396280322069a34884cbd742d",
+              "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+            },
+            "ready": true,
+            "remoteCertified": false,
+            "productionApproved": false,
+            "scope": "local-only",
+            "before": {
+              "webHead": "c407d69cfb27107575095b8f7290c51e77c50f0d",
+              "workerHead": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+            },
+            "after": {
+              "webHead": "c407d69cfb27107575095b8f7290c51e77c50f0d",
+              "workerHead": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+            },
+            "steps": [
+              {
+                "name": "instalar-miniflare-temporal",
+                "pass": true,
+                "exitCode": 0,
+                "signal": null,
+                "log": "instalar-miniflare-temporal.log",
+                "sha256": "315fb652440950ffef884b2dd16be6c1f7ba045b59a70bd22a956148fb45d20c"
+              },
+              {
+                "name": "web-regresiones",
+                "pass": true,
+                "exitCode": 0,
+                "signal": null,
+                "log": "web-regresiones.log",
+                "sha256": "25ca35c3ee47516f87eff181d12fb3c992a5e20a87ff9351cda3bc64f138e94a"
+              },
+              {
+                "name": "api-prueba-comercial",
+                "pass": true,
+                "exitCode": 0,
+                "signal": null,
+                "log": "api-prueba-comercial.log",
+                "sha256": "5885fcea89dd4375ceee9c2ad359e77278d1e9822e235b0a10a8f8698d114543"
+              },
+              {
+                "name": "api-revision-cotizacion",
+                "pass": true,
+                "exitCode": 0,
+                "signal": null,
+                "log": "api-revision-cotizacion.log",
+                "sha256": "129d925bc8de5c0b7ca7bf7e507c3d8ac528252f540b8f53b62a0b1bc15af4dc"
+              },
+              {
+                "name": "worker-ejecucion",
+                "pass": true,
+                "exitCode": 0,
+                "signal": null,
+                "log": "worker-ejecucion.log",
+                "sha256": "c16b42eb9055a890631cfe6fab025ec1fb4e3a8e56f63f63893c3b180fbce2c4",
+                "diagnostic": "worker-diagnostico.log",
+                "diagnosticSha256": "e407d76b0b747da08866d9aa08569963f9099bfcb09bea855c907c5dc493510d"
+              }
+            ]
+          }
         }
       },
       "productionEntry": {
@@ -205,12 +272,21 @@
         "prepared": "Independent V2 flag behind exact release gate; no remote activation"
       },
       "remaining": [
-        "Archive and inspect operator local JSON and Worker diagnostic log (console reports PASS LOCAL)",
+        "Archive raw local logs and compare recorded SHA256 values; JSON reviewed",
         "Remote QA D1/R2, migration 036, integrated browser/role/delivery tests and representative scale",
         "External backup and isolated restore; activation/rollback with incompatible writer coordination",
         "Visual acceptance and operator approval, controlled local publication"
       ],
-      "decision": "NO-GO"
+      "decision": "NO-GO",
+      "qaPreflight": {
+        "date": "2026-12-11",
+        "webCheckout": "e9069113e97f94bff676880e5c5b4c299fe505bf",
+        "command": "powershell -NoProfile -File scripts/migrar-bonaire-qa-036.ps1",
+        "result": "PASS READ-ONLY",
+        "reportedState": "35/35",
+        "scope": "Bonaire isolated QA D1; script accepts only expected migration and trigger state. No migration executed. Studio Worker remote not yet verified.",
+        "next": "Apply 036 only to isolated QA using -Aplicar and exact confirmation MIGRAR_SOLO_QA_036; verify 36/36 before further steps."
+      }
     }
   },
   "scope": "web"
