@@ -262,10 +262,16 @@ test('scoped finance uses confirmed project, separate amounts and exact revision
 test('V2 member management and publication avoid legacy technical writes',()=>{
  const read=name=>readFileSync(new URL('../src/components/'+name+'.svelte',import.meta.url),'utf8');
  const center=read('StudioContracts'),team=read('StudioManagement'),publication=read('StudioPublication');
- assert.match(center,/StudioManagement \{token\} projects=\{\[\]\} membersOnly=\{true\}/);
+ assert.match(center,/StudioManagement \{token\} projects=\{\[\{id:projectId,name:projectName\}\]\} membersOnly=\{!qaDraftAllowed\} fixedProject=\{projectId\} scopeQuery=\{qaDraftAllowed\?draftQuery\(\):''\}/);
+ assert.match(team,/project=\$state\(untrack\(\(\)=>fixedProject\)\)/);
+ assert.match(team,/scopeQuery&&project!==fixedProject/);
+ assert.match(team,/encodeURIComponent\(project\)\+'\/assignments'\+scopeQuery,'assignments'/);
+ assert.match(team,/encodeURIComponent\(target\)\+scopeQuery,add\?'PUT':'DELETE'/);
+ assert.match(team,/bind:value=\{project\} disabled=\{busy\|\|!!scopeQuery\}/);
+ assert.match(team,/if\(membersOnly\|\|!project\|\|!requestId\.trim\(\)\|\|scopeQuery\)/);
  assert.match(team,/if\(membersOnly\|\|!project\)return/);
  assert.match(team,/if\(membersOnly\|\|!project\|\|!target/);
- assert.match(team,/if\(membersOnly\|\|!project\|\|!requestId\.trim\(\)\)/);
+ 
  assert.match(publication,/if\(accessDenied\|\|scopeQuery\|\|!project/);
  assert.match(publication,/scopeQuery&&r\.proposals\.some/);
  assert.match(publication,/scopeQuery&&\(project!==fixedProject\|\|kind!=='gallery'\)/);
