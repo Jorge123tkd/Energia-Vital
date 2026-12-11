@@ -1,6 +1,14 @@
 # Pages only: no API Worker deploy, D1 migration, bucket writes or DNS changes.
 param([switch]$Publicar,[string]$Confirmacion='',[switch]$HabilitarStudio,[switch]$DependenciasYaInstaladas,[switch]$CompiladorTemporal,[switch]$RestaurarStudioActual)
 $ErrorActionPreference='Stop'
+
+# Windows PowerShell 5.1 does not stop on a native executable's exit code.
+function Invoke-CheckedGit {
+ $output = & git @args
+ $code = $LASTEXITCODE
+ if($code -ne 0){throw "Git fallo ($code). Comprueba espacio libre e integridad del repositorio. Operacion cancelada."}
+ return $output
+}
 # Restore the existing V1 entry only; V2 certification remains independent.
 if($RestaurarStudioActual -and $HabilitarStudio){throw 'Elige restaurar Studio actual o habilitar una version certificada, no ambos.'}
 $studioVisible=$HabilitarStudio -or $RestaurarStudioActual
@@ -59,10 +67,10 @@ function CheckCloudflare {
   Write-Host '[OK] Worker Studio activo y acceso anonimo bloqueado.'
  }
 }
-if((git branch --show-current).Trim() -cne $branch){throw 'No estas en la rama de trabajo autorizada.'}
-if(git status --porcelain){throw 'Hay cambios sin guardar; no publicar.'}
-$head=(git rev-parse HEAD).Trim()
-$remote=(git rev-parse "origin/$branch").Trim()
+if((Invoke-CheckedGit branch --show-current).Trim() -cne $branch){throw 'No estas en la rama de trabajo autorizada.'}
+if(Invoke-CheckedGit status --porcelain){throw 'Hay cambios sin guardar; no publicar.'}
+$head=(Invoke-CheckedGit rev-parse HEAD).Trim()
+$remote=(Invoke-CheckedGit rev-parse "origin/$branch").Trim()
 if($head -cne $remote){throw 'Actualiza la rama con git pull --ff-only antes de continuar.'}
 Write-Host "[OK] Git: $($head.Substring(0,8)) en rama $branch"
 if($HabilitarStudio){
@@ -153,7 +161,8 @@ try{
  & node apps/web/tests/pages-package-preflight.mjs (Join-Path $tmp 'functions.js') (Join-Path $tmp 'routes.json') (Join-Path $tmp 'preflight.json')
  MustSucceed 'No se valido el manifiesto del paquete.'
  CheckCloudflare
- if((git rev-parse HEAD).Trim() -cne $head){throw 'El commit cambio durante el build.'}
+ if(Invoke-CheckedGit status --porcelain){throw 'Cambios locales durante la preparacion. Operacion cancelada.'}
+ if((Invoke-CheckedGit rev-parse HEAD).Trim() -cne $head){throw 'El commit cambio durante el build.'}
  if($HabilitarStudio){& node scripts/studio-release-gate.mjs --require-approved;MustSucceed 'La certificacion exacta cambio durante el build. No publicar.'}
  Write-Host '[PUBLICANDO] Exclusivamente Pages energia-vital-web, rama de Pages main.'
  Push-Location (Join-Path $root 'apps/web')
