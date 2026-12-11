@@ -3,7 +3,7 @@
  import {apiRequest,ADMIN_TOKEN_KEY,isDesktopStudio} from '../lib/api';
  import {savedProjects,previewTechnicalRows,reviewTeamChanges,applyTeamChanges,v2ShareSource,scopedTeamEdits,type TeamChange} from '../lib/studio-technical-share.js';
  import {projectPath,validateProject,prepareProjectWrite,applyScopedEdits,confirmedWrite} from '../lib/studio-v2-editor.js';
- let {token,projects,onRefresh,scopeQuery='',fixedProject=''}:{token:string;projects:{id:string;name:string}[];onRefresh:()=>Promise<void>;scopeQuery?:string;fixedProject?:string}=$props();
+ let {token,projects,onRefresh,scopeQuery='',fixedProject='',onLock}:{token:string;projects:{id:string;name:string}[];onRefresh:()=>Promise<void>;scopeQuery?:string;fixedProject?:string;onLock?:(locked:boolean)=>void}=$props();
  type Project={id:string;name:string};
  type Row={id:string;site:string;kind:string;body:{title?:string;name?:string;quantity?:number;unit?:string;status?:string;dueDate?:string;productId?:null}};
  type Skip={site:string;kind:string;reason:string};
@@ -13,7 +13,7 @@
  function revokeIfDenied(e:unknown){if(![401,403].includes((e as {status?:number})?.status||0))return;source=null;available=[];selected='';rev='';rows=[];skipped=[];checked=[];existing=[];reviewed=false;changes=[];approved=[];acceptReview=false;}
  function call(path:string,method='GET',body?:unknown){
   if(!token||(!isDesktopStudio()&&sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token))throw Error('Sesión cambiada. Abre Studio nuevamente.');
-  return apiRequest('/api/studio/v1/'+path,{method,headers:{Authorization:'Bearer '+token},cache:'no-store',...(body===undefined?{}:{body:JSON.stringify(body)})});
+  return apiRequest('/api/studio/v1/'+path,{method,headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(30000),...(body===undefined?{}:{body:JSON.stringify(body)})});
  }
  const scopedTarget=()=>{
   const q=new URLSearchParams(scopeQuery),d=q.get('dossier'),g=q.get('generation'),revision=q.get('revision');
@@ -21,11 +21,12 @@
   return {d,g,revision,path:projectPath(d,fixedProject,g)};
  };
  const sectionCall=(path:string,method='GET',body?:unknown)=>call(path+scopeQuery,method,body);
- async function currentProject(allowNew=false){
+ async function currentProject(){
   const t=scopedTarget();
   if(!token||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Error('Sesión cambiada.');
-  const r=validateProject(await apiRequest(t.path,{headers:{Authorization:'Bearer '+token},cache:'no-store'}),t.d,fixedProject,t.g);
-  if(!allowNew&&r.revision!==t.revision)throw Error('La revisión cambió. Regresa al directorio y abre el proyecto nuevamente.');
+  const r=validateProject(await apiRequest(t.path,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(30000)}),t.d,fixedProject,t.g);
+  if(sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambiada'),{status:401});
+  if(r.revision!==t.revision)throw Error('La revisión cambió. Regresa al directorio y abre el proyecto nuevamente.');
   return r;
  }
  async function savedSource(){
@@ -38,7 +39,9 @@
   catch(e){revokeIfDenied(e);error=(e as Error).message||'No se pudo consultar ingeniería guardada.'}
   finally{busy=false}
  }
- onMount(()=>{void load()});
+ $effect(()=>{onLock?.(!!scopeQuery&&(busy||!!mergePending))});
+ onMount(()=>{void load();return()=>onLock?.(false)});
+ function abandonPending(){if(!mergePending||busy||!window.confirm('La incorporación podría haberse guardado. ¿Abandonar el reintento y volver a consultar el proyecto?'))return;mergePending=null;reopenRequired=true;changes=[];approved=[];acceptReview=false;error='';message='Resultado anterior no confirmado. Regresa al directorio y comprueba la revisión guardada antes de continuar.';}
  async function preview(){
   if(busy||!selected||mergePending||reopenRequired)return;busy=true;error='';message='';rows=[];checked=[];skipped=[];reviewed=false;existing=[];
   try{
@@ -79,7 +82,8 @@
      mergePending=prepareProjectWrite(applyScopedEdits(original.project,edits),t.d,rev);
     }
     const payload=mergePending;
-    confirmedWrite(await apiRequest(t.path,{method:'PUT',headers:{Authorization:'Bearer '+token},cache:'no-store',body:JSON.stringify(payload)}),payload);
+    if(sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambiada'),{status:401});
+    confirmedWrite(await apiRequest(t.path,{method:'PUT',headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify(payload)}),payload);
     mergePending=null;reopenRequired=true;message='Cambios incorporados. Regresa al directorio y vuelve a abrir el proyecto para cargar la nueva revisión.';changes=[];approved=[];acceptReview=false;rows=[];checked=[];reviewed=false;return;
    }
    const current=await call('engineering/manifest');
@@ -162,6 +166,7 @@
   <label class="flex gap-2 text-sm"><input type="checkbox" bind:checked={acceptReview} disabled={busy||!approved.length||!!mergePending}/> Confirmo reemplazar exclusivamente los valores seleccionados por los valores revisados del equipo.</label>
   <button type="button" class="rounded-lg bg-teal-800 text-white px-4 py-3 disabled:opacity-50" disabled={busy||reopenRequired||!mergePending&&(!acceptReview||!approved.length)} onclick={mergeTeam}>{mergePending?'Reintentar confirmación':'Incorporar '+approved.length+' cambios al expediente'}</button>
  {/if}
+ {#if mergePending}<button type="button" disabled={busy} class="rounded-lg border px-3 py-2 text-sm" onclick={abandonPending}>Abandonar reintento y volver a consultar</button>{/if}
  {#if skipped.length}<p class="text-sm text-amber-800">{skipped.length} filas omitidas por formato, unidad o cantidad no compatibles. Revísalas en el expediente original.</p>{/if}
  {#if scopeQuery}<p class="text-xs text-slate-600">V2: solo tareas con identidad estable y materiales manuales sin cálculo ni vinculación de costos o catálogo. Guarda y revisa cada selección. Tras incorporar cambios, vuelve al directorio.</p>{/if}
  <p class="text-xs text-slate-500">El equipo accede únicamente a proyectos asignados y filas técnicas autorizadas. No se reservan existencias ni se publica información en el catálogo público.</p>
