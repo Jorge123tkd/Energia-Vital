@@ -224,6 +224,10 @@ test('scoped residential materials retain revision context and permit only proje
  assert.match(actions,/commit\(base\+'\/procurement\/receipts'\+scopeQuery,/);
  assert.match(actions,/encodeURIComponent\(orderId\)\+'\/decision'\+scopeQuery/);
  assert.match(center,/ResidentialMaterials \{token\} \{projectId\} \{projectName\} requestId=\{link\.request_id\} scopeQuery=\{draftQuery\(\)\}/);
+ assert.match(center,/residential=\{residentialOnly\|\|link\.customer_type==='persona'\}/);
+ assert.match(panel,/if\(!residential&&!scopeQuery\)/);
+ assert.match(panel,/if\(residential\)\{\s*try\{const r=await get\('\/api\/quotes\/residential\/requests\//);
+ assert.match(panel,/!closed&&!surveyError&&\(!residential\|\|revision!==null\)/);
 });
 
 
