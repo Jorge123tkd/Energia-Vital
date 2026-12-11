@@ -30,9 +30,9 @@
   commercialProject=next.project;section=next.section;workspaceError='';writeRoute({kind:'business',section,project:commercialProject},mode);
   if(!['contracts','residential'].includes(section))void onBusinessOpen?.(section);
  }
- function showEngineering(){initialBusiness=false;section='engineering';commercialProject='';writeRoute({kind:'engineering',route:engineeringRoute});}
+ function showEngineering(){if(teamLocked){workspaceError='Confirma o resuelve la operación de colaboración antes de salir.';return}initialBusiness=false;section='engineering';commercialProject='';writeRoute({kind:'engineering',route:engineeringRoute});}
  function requestRoute(next:StudioRoute){
-  if(routePending||operations||reportOutput||closePending||busy){restoreAddress();workspaceError='Termina la operación actual antes de cambiar de pantalla.';return}
+  if(routePending||operations||reportOutput||closePending||busy||teamLocked){restoreAddress();workspaceError='Termina la operación actual antes de cambiar de pantalla.';return}
   if(section!=='engineering'&&next.kind!=='business'&&businessInputChanged&&!window.confirm('¿Salir de esta pantalla comercial? Los cambios de formulario sin guardar se perderán.')){restoreAddress();return}
   if(section!=='engineering'&&next.kind==='business'&&(next.section!==section||next.project!==commercialProject)&&businessInputChanged&&!window.confirm('¿Cambiar de pantalla comercial? Los cambios de formulario sin guardar se perderán.')){restoreAddress();return}
   if(next.kind==='directory'&&directoryOpen){writeRoute(next,'replace');return}
@@ -59,8 +59,9 @@
   requestRoute(next);
  }
  let businessInputChanged=false;
+ let teamLocked=$state(false);
  function markBusinessInput(){if(section!=='engineering')businessInputChanged=true}
- function warnBeforeUnload(event:BeforeUnloadEvent){if(businessInputChanged||operations||routePending||reportOutput||scopedEditPending||scopedAlternativePending||projectCatalogPending){event.preventDefault();event.returnValue=''}}
+ function warnBeforeUnload(event:BeforeUnloadEvent){if(businessInputChanged||teamLocked||operations||routePending||reportOutput||scopedEditPending||scopedAlternativePending||projectCatalogPending){event.preventDefault();event.returnValue=''}}
  function initializeRoute(){
   if(!routing()){if(quickDirectory)directoryOpen=true;else void open();return}
   const requested=parseStudioRoute(location.hash);
@@ -216,10 +217,10 @@
  }
  function close(){
   projectCatalogRevision='';projectCatalogPending='';projectCatalogBusy=false;projectCatalogBlocked=false;scopedProjectSource=null;scopedProjectRevision='';scopedEditPending=null;scopedAlternativePending=null;scopedEditBusy=false;scopedOutputBusy=false;closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
-  clearTimeout(routeTimer);routePending=null;businessInputChanged=false;initialBusiness=false;section='engineering';commercialProject='';
+  clearTimeout(routeTimer);routePending=null;businessInputChanged=false;teamLocked=false;initialBusiness=false;section='engineering';commercialProject='';
  }
  function requestClose(action:'exit'|'logout'='exit'){
-  if(closePending||reportOutput||routePending)return;closeAction=action;
+  if(closePending||reportOutput||routePending)return;if(teamLocked){workspaceError='Confirma o resuelve la operación de colaboración antes de cerrar.';return}closeAction=action;
   if(businessInputChanged&&!window.confirm('¿Salir? Los cambios de formulario comercial que no hayas guardado se perderán.'))return;
   if(operations){workspaceError='Hay una lectura o guardado en curso. Espera su confirmación antes de cerrar.';return}
   if(port){closePending=true;port.postMessage({type:'check-close'});closeTimer=setTimeout(()=>{closePending=false;workspaceError='No se pudo verificar el guardado. Intenta de nuevo.'},8000);return}
@@ -302,6 +303,7 @@
    }
    if(data.type==='studio-navigation'){
     if(reportOutput)return;
+    if(teamLocked){workspaceError='Resuelve primero la operación de colaboración.';return}
     if(data.section==='exit'||data.section==='logout'){requestClose(data.section);return}
     if(inspection&&data.section!=='engineering'){
      if(['contracts','residential','inventory','finance','team','publication'].includes(data.section)&&inspection.projectEdits&&inspection.project&&(data.projectId===inspection.project||(['inventory','finance','team','publication'].includes(data.section)&&data.projectId===undefined))&&!operations&&!scopedEditPending&&!scopedAlternativePending&&!projectCatalogPending&&scopedProjectRevision&&account.role==='admin'&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token){if(section===data.section)return;if(section!=='engineering'&&businessInputChanged&&!window.confirm('¿Cambiar de pantalla? Comprueba que guardaste los cambios comerciales.'))return;businessInputChanged=false;showBusiness({section:data.section,project:inspection.project});return}
@@ -417,7 +419,7 @@
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
       <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>{if(!businessInputChanged||window.confirm('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>
-      <main class="ev-business-main" oninput={markBusinessInput} onchange={markBusinessInput}><div class="ev-business-title"><p>ENERGÍA VITAL · GESTIÓN EMPRESARIAL</p><h1 class="text-2xl sm:text-3xl font-bold">{names[section]}</h1></div>{#if inspection?.project&&['contracts','residential','inventory','finance','team','publication'].includes(section)}{#key section+commercialProject}<StudioContracts {token} projectId={commercialProject} residentialOnly={section==='residential'} focus={section==='inventory'?'materials':section==='finance'?'finance':section==='team'?'team':section==='publication'?'publication':'commercial'} qaScope={{dossier:inspection.dossier,generation:inspection.generation,revision:scopedProjectRevision}}/>{/key}{:else}{@render business(section,commercialProject)}{/if}</main>
+      <main class="ev-business-main" oninput={markBusinessInput} onchange={markBusinessInput}><div class="ev-business-title"><p>ENERGÍA VITAL · GESTIÓN EMPRESARIAL</p><h1 class="text-2xl sm:text-3xl font-bold">{names[section]}</h1></div>{#if inspection?.project&&['contracts','residential','inventory','finance','team','publication'].includes(section)}{#key section+commercialProject}<StudioContracts {token} projectId={commercialProject} residentialOnly={section==='residential'} focus={section==='inventory'?'materials':section==='finance'?'finance':section==='team'?'team':section==='publication'?'publication':'commercial'} qaScope={{dossier:inspection.dossier,generation:inspection.generation,revision:scopedProjectRevision}} onTeamLock={(locked)=>teamLocked=locked}/>{/key}{:else}{@render business(section,commercialProject)}{/if}</main>
     </section>
   {/if}
   {#if reportOutput}<StudioReportOutput request={reportOutput} onFinish={closeOutput} pdfStatus={checkPdf} pdfRender={renderPdf} previewOnly={qaPreviewOnly} privatePdf={qaPrivatePdf} internalPdf={reportOutput.kind==='preview'&&reportOutput.internalPdf===true} beforeDownload={verifyOutput}/>{/if}
