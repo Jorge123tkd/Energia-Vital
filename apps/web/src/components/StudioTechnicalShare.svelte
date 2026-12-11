@@ -79,7 +79,7 @@
      const chosen=changes.filter(c=>approved.includes(c.id));const records=[];
      for(const c of chosen){const record=await sectionCall('projects/'+encodeURIComponent(selected)+'/sections/'+encodeURIComponent(c.id));if(record.revision!==c.revision)throw Error('El equipo cambió una fila. Revisa nuevamente.');records.push(record)}
      const edits=await scopedTeamEdits(original.project,records,chosen);
-     mergePending=prepareProjectWrite(applyScopedEdits(original.project,edits),t.d,rev);
+     mergePending={...prepareProjectWrite(applyScopedEdits(original.project,edits),t.d,rev),teamRows:records.map(record=>({id:record.section_id,revision:record.revision,body:JSON.stringify(record.body)}))};
     }
     const payload=mergePending;
     if(sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambiada'),{status:401});
