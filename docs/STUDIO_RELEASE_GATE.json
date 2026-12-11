@@ -21,7 +21,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "QA Bonaire 36/36 y nueva certificación local PASS reportada; CI QA candidato y ambas CI del HEAD documental PASS. Falta identificar y verificar R2/Studio/Access QA aislados y ejecutar flujo integrado remoto.",
+      "blocker": "Bonaire QA 36/36 and isolated Studio D1, two QA R2 buckets and Pages created. Local candidate PASS. Pending Studio schema initialization, access controls and integrated remote flow.",
       "scope": "web"
     },
     {
@@ -279,7 +279,7 @@
         "prepared": "Independent V2 flag behind exact release gate; no remote activation"
       },
       "remaining": [
-        "Provision empty isolated QA resources; preserve prior restore, then validate private access and service bindings",
+        "Initialize isolated Studio QA D1 base 0001–0005 and V2 001/002 using QA-only migration history; verify exact schema, private access, service bindings and isolated fixture identities",
         "Verify remaining disk space before build, archive latest local JSON and logs",
         "Remote QA of both deployed services, integrated browser/role/delivery and representative scale",
         "External backups and isolated restoration, activation/rollback, operator approval"
@@ -381,7 +381,25 @@
           "bonaireQaWorker": "energia-vital-api-qa",
           "studioQaWorker": "evpro-sync-api-qa"
         },
-        "limits": "No isolated QA R2 or QA Pages project present in reported inventory. Worker deployments, Access policies, bucket public access, and remaining free disk not verified. Create empty isolated resources only; no deployments, migration of new Studio D1, secret copying or production bindings until config and Access verified."
+        "limits": "New resources created per operator; no deployment, Access or public bucket exposure independently verified. Preserve old restore DB and production. 11 GiB free reported; reassess before build.",
+        "provisioned": {
+          "date": "2026-12-11",
+          "source": "Operator Wrangler creation transcripts",
+          "studioD1": {
+            "name": "evpro-sync-qa-db",
+            "id": "bac3f8ec-f978-4fd8-aca5-0042839d705d",
+            "region": "ENAM",
+            "schema": "Not initialized or independently queried yet"
+          },
+          "bonaireR2": "energia-vital-qa-assets",
+          "studioR2": "evpro-qa-archivos-private",
+          "pages": {
+            "name": "energia-vital-qa-web",
+            "url": "https://energia-vital-qa-web.pages.dev/",
+            "deployment": "Not deployed"
+          },
+          "diskFreeGiB": 11
+        }
       }
     }
   },
