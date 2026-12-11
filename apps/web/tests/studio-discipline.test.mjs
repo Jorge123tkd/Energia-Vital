@@ -272,9 +272,15 @@ test('V2 member management and publication avoid legacy technical writes',()=>{
  assert.match(team,/if\(membersOnly\|\|!project\)return/);
  assert.match(team,/if\(membersOnly\|\|!project\|\|!target/);
  
- assert.match(publication,/if\(accessDenied\|\|scopeQuery\|\|!project/);
+ assert.match(publication,/if\(accessDenied\|\|!project\|\|kind!=='catalog'\)/);
+ assert.match(publication,/if\(scopeQuery\)\{\s*const q=new URLSearchParams\(scopeQuery\)/);
+ assert.match(publication,/view:'commercial'/);
+ assert.match(publication,/response\.revision!==rev/);
+ assert.match(publication,/m\.catalogId!==''/);
+ assert.match(publication,/id:'v2:'\+JSON\.stringify\(\[g,d,rev,site\.id,m\.id\]\)/);
  assert.match(publication,/scopeQuery&&r\.proposals\.some/);
- assert.match(publication,/scopeQuery&&\(project!==fixedProject\|\|kind!=='gallery'\)/);
+ assert.match(publication,/scopeQuery&&project!==fixedProject/);
+ assert.match(publication,/p\.source_section_id\?\.startsWith\('v2:'\)/);
  assert.match(publication,/api\('publication-proposals'\+scopeQuery,/);
  assert.match(publication,/scopeQuery&&!proposals\.some/);
  assert.match(publication,/encodeURIComponent\(id\)\+'\/decision'\+scopeQuery/);
