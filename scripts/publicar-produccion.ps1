@@ -1,11 +1,19 @@
 # Publicar en los servicios YA EXISTENTES. No migra ni crea recursos.
 $ErrorActionPreference='Stop'
+
+# Windows PowerShell 5.1 does not stop on a native executable's exit code.
+function Invoke-CheckedGit {
+ $output = & git @args
+ $code = $LASTEXITCODE
+ if($code -ne 0){throw "Git fallo ($code). Comprueba espacio libre e integridad del repositorio. Operacion cancelada."}
+ return $output
+}
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $root
-if ((git branch --show-current).Trim() -ne 'feat/cloudflare-customer-accounts-hardening') {
+if ((Invoke-CheckedGit branch --show-current).Trim() -ne 'feat/cloudflare-customer-accounts-hardening') {
   throw 'Rama Git no autorizada.'
 }
-if (git status --porcelain) {throw 'Existen cambios locales; revisar antes de desplegar.'}
+if (Invoke-CheckedGit status --porcelain) {throw 'Existen cambios locales; revisar antes de desplegar.'}
 $apiDir=Join-Path $root 'apps/api'
 $webDir=Join-Path $root 'apps/web'
 $worker='energia-vital-api'
