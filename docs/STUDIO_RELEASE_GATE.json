@@ -2,14 +2,11 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "f02321392225816396280322069a34884cbd742d",
+    "web": "5956f0f1cf9b8ac156dd2b38a1b52223a759153d",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
-    "web": [
-      48793984093,
-      48793984103
-    ],
+    "web": [],
     "windows": [
       47526491738,
       47526169307
@@ -20,7 +17,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Resumen JSON del operador revisado: cinco pasos PASS y candidatos exactos sin cambios. QA Bonaire 35/35 verificada en lectura; falta aplicar 036 solo en QA, validar ambos servicios, entrega y activación.",
+      "blocker": "QA Bonaire 036 aplicada y verificada 36/36; Worker local real Miniflare PASS con log revisado. Nuevo candidato cambia únicamente scripts de publicación y prueba estática; CI y validación local pendientes. Falta QA remota integrada.",
       "scope": "web"
     },
     {
@@ -55,7 +52,7 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Certificación local PASS documentada con resumen JSON y huellas aportadas. Falta inspeccionar logs crudos, QA remota y aprobación final; Windows diferido.",
+      "blocker": "Disco local lleno causó fallo de Git ignorado por PowerShell; corregido en seis scripts, 18 aserciones estáticas PASS. Liberar espacio, verificar Git y certificar candidato actualizado antes de desplegar. Aprobación final pendiente.",
       "scope": "web"
     }
   ],
@@ -112,7 +109,7 @@
     },
     "releaseScope": "web only; Windows deferred; exact candidate snapshot, not certified",
     "previousGateCandidate": {
-      "web": "a29bb17c9862c3f152cad44612da69dff6b201d3",
+      "web": "f02321392225816396280322069a34884cbd742d",
       "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
     },
     "releaseClosure": {
@@ -264,6 +261,12 @@
                 "diagnosticSha256": "e407d76b0b747da08866d9aa08569963f9099bfcb09bea855c907c5dc493510d"
               }
             ]
+          },
+          "workerLogReview": {
+            "result": "PASS",
+            "node": "v24.22.0",
+            "miniflare": "4.20260730.0",
+            "scope": "Operator supplied full console transcript; actual isolated D1/R2 runtime and commercial proof/reservation passed. Asset mock tests 14/14+12/12, publication 27/27, assignment 18/18, share 11/11, SQLite recovery/receipts passed. Raw file digest not independently computed."
           }
         }
       },
@@ -272,10 +275,10 @@
         "prepared": "Independent V2 flag behind exact release gate; no remote activation"
       },
       "remaining": [
-        "Archive raw local logs and compare recorded SHA256 values; JSON reviewed",
-        "Remote QA D1/R2, migration 036, integrated browser/role/delivery tests and representative scale",
-        "External backup and isolated restore; activation/rollback with incompatible writer coordination",
-        "Visual acceptance and operator approval, controlled local publication"
+        "Resolve disk space and verify clean local Git status",
+        "Revalidate release-script-only web candidate and archive raw logs",
+        "Remote QA of both deployed services, integrated browser/role/delivery and representative scale",
+        "External backups and isolated restoration, activation/rollback, operator approval"
       ],
       "decision": "NO-GO",
       "qaPreflight": {
@@ -286,6 +289,28 @@
         "reportedState": "35/35",
         "scope": "Bonaire isolated QA D1; script accepts only expected migration and trigger state. No migration executed. Studio Worker remote not yet verified.",
         "next": "Apply 036 only to isolated QA using -Aplicar and exact confirmation MIGRAR_SOLO_QA_036; verify 36/36 before further steps."
+      },
+      "qaMigration": {
+        "date": "2026-12-11",
+        "result": "PASS remote QA 36/36",
+        "previous": "35/35",
+        "migration": "036_studio_quote_revision_bindings.sql",
+        "verifiedReadback": true,
+        "commandsExecuted": 7,
+        "productionChanged": false,
+        "incident": "Git index.lock write error out of diskspace during initial preflight; script incorrectly continued. Operator subsequently confirmed isolated QA 36/36, binding table and triggers. Stop further operations until free space and Git status verified."
+      },
+      "releaseScriptSafety": {
+        "candidate": {
+          "web": "5956f0f1cf9b8ac156dd2b38a1b52223a759153d",
+          "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+        },
+        "scope": "Six operator PowerShell scripts now check native git exit code, recheck clean status before existing head checks. No app/Worker behavior changed. 18 source assertions passed; PowerShell 5.1 not executed here. CI pending",
+        "runs": [
+          48811246277,
+          48811246420
+        ],
+        "priorLocalEvidence": "PASS exact previous web candidate f023213 and unchanged Worker 9bbf074; repeat local certification after freeing disk with existing runtime if retained."
       }
     }
   },
