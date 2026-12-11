@@ -225,3 +225,22 @@ test('scoped residential materials retain revision context and permit only proje
  assert.match(actions,/encodeURIComponent\(orderId\)\+'\/decision'\+scopeQuery/);
  assert.match(center,/ResidentialMaterials \{token\} \{projectId\} \{projectName\} requestId=\{link\.request_id\} scopeQuery=\{draftQuery\(\)\}/);
 });
+
+
+test('scoped finance uses confirmed project, separate amounts and exact revision-bound actions',()=>{
+ const read=name=>readFileSync(new URL('../src/components/'+name+'.svelte',import.meta.url),'utf8');
+ const panel=read('StudioProjectFinance'),actions=read('StudioCommercialActions'),center=read('StudioContracts');
+ const api=readFileSync(new URL('../../api/src/routes/business-finance.ts',import.meta.url),'utf8');
+ assert.match(panel,/encodeURIComponent\(projectId\)\+scopeQuery/);
+ assert.match(panel,/r\.project\?\.project_id!==projectId\|\|r\.project\?\.request_id!==requestId/);
+ assert.match(panel,/r\.manualEvidenceOnly!==true\|\|r\.currencyConversion!==false\|\|r\.profitCalculated!==false/);
+ assert.match(panel,/projectScoped=\{true\} \{scopeQuery\}/);
+ assert.match(center,/StudioProjectFinance \{token\} \{projectId\} \{projectName\} requestId=\{link\.request_id\} scopeQuery=\{draftQuery\(\)\}/);
+ assert.match(actions,/collect\(finance\+'\/payables'\+scopeQuery,'payables'\)/);
+ assert.match(actions,/encodeURIComponent\(project\)\+'\/contract'\+scopeQuery/);
+ assert.match(actions,/commit\(finance\+'\/obligations'\+scopeQuery,/);
+ assert.match(actions,/commit\(finance\+'\/supplier-payments'\+scopeQuery,/);
+ assert.match(api,/verifyStudioQuoteRevisionBinding\(c.env,b.quoteId,proof\)/);
+ assert.match(api,/d\.decision='accept'/);
+ assert.match(api,/STUDIO_COMMERCIAL_V2_DELIVERY_ENABLED!=='true'/);
+});
