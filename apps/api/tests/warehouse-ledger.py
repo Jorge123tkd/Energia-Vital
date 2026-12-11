@@ -61,3 +61,40 @@ assert rows['battery'][6] is None and rows['battery'][8] is None and rows['batte
 assert db.execute(sql,('','LFP','admin')).fetchone()[0]=='battery'
 assert db.execute(sql,('','','worker')).fetchall()==[]
 print('PASS catalog bridge: published products, linked real stock, unknown unlinked stock and admin-only search')
+
+
+# V2 reservation predicates, independent of the real ledger-trigger tests above.
+scoped=sqlite3.connect(':memory:')
+scoped.executescript("""
+CREATE TABLE warehouse_project_links(project_id,request_id);
+CREATE TABLE requests(id,status);
+CREATE TABLE procurement_project_shortages(project_id,item_id,uncovered_milli);
+CREATE TABLE admin_users(id,is_active,role);
+CREATE TABLE warehouse_movements(id,item_id,project_id,kind,quantity_milli,actor,reference,work_id);
+INSERT INTO warehouse_project_links VALUES('p','r');
+INSERT INTO requests VALUES('r','pending');
+INSERT INTO admin_users VALUES('a',1,'admin');
+INSERT INTO procurement_project_shortages VALUES('p','i',3000);
+""")
+link=re.search(r'guard="( AND EXISTS\(SELECT 1 FROM warehouse_project_links[^"]+)"',source).group(1)
+demand=re.search(r'guard\+="( AND EXISTS\(SELECT 1 FROM procurement_project_shortages[^"]+)"',source).group(1)
+base=re.search(r"prepare\('(INSERT INTO warehouse_movements[^']+)'\+actorGuard\+'([^']+)'\+guard\)",source)
+assert base
+statement=base.group(1)+guard+base.group(2)+link
+def scoped_move(name,p='p',r='r',i='i',q=1000,reserve=True):
+    args=[name,i,p,'reserve' if reserve else 'release',q,'a','QA',None,'a',name,p,r]+([p,i,q] if reserve else [])
+    return scoped.execute(statement+(demand if reserve else ''),args).rowcount
+assert scoped_move('valid')==1
+assert scoped_move('wrong-project',p='x')==0
+assert scoped_move('wrong-request',r='x')==0
+assert scoped_move('no-demand',i='j')==0
+assert scoped_move('over-demand',q=4000)==0
+assert scoped_move('release',q=4000,reserve=False)==1
+scoped.execute("UPDATE requests SET status='completed'")
+assert scoped_move('closed')==0
+scoped.execute("UPDATE requests SET status='pending'")
+scoped.execute("UPDATE admin_users SET is_active=0")
+assert scoped_move('inactive')==0
+scoped.execute("UPDATE admin_users SET is_active=1")
+assert scoped_move('valid')==0
+print('PASS 9/9 scoped warehouse predicates; reduced schema, ledger triggers tested separately')
