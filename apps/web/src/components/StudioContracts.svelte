@@ -11,7 +11,7 @@
  import StudioManagement from './StudioManagement.svelte';
  import StudioTechnicalShare from './StudioTechnicalShare.svelte';
  import StudioPublication from './StudioPublication.svelte';
- let {token,projectId,qaScope,residentialOnly=false,focus='commercial'}:{token:string;projectId:string;qaScope?:{dossier:string;generation:string;revision:string};residentialOnly?:boolean;focus?:'commercial'|'materials'|'finance'|'team'|'publication'}=$props();
+ let {token,projectId,qaScope,residentialOnly=false,focus='commercial',onTeamLock}:{token:string;projectId:string;qaScope?:{dossier:string;generation:string;revision:string};residentialOnly?:boolean;focus?:'commercial'|'materials'|'finance'|'team'|'publication';onTeamLock?:(locked:boolean)=>void}=$props();
  type Entry={id:string;title:string;customer_name?:string;customer_type?:string;location?:string;status:string};
  let link=$state<any>(null),versions=$state<any[]>([]),busy=$state(false),error=$state(''),selected=$state(''),showQuotes=$state(false),projectName=$state(''),verified=$state(false),missingLink=$state(false),search=$state(''),rows=$state<Entry[]>([]),page=$state(1),total=$state(0);
  let projectMaterials=$state<ProjectMaterialChoice[]>([]),projectHasAutomatic=$state(false);
@@ -164,7 +164,7 @@
  {/if}
  {#if qaScope&&verified&&!error&&focus==='team'}
  <StudioManagement {token} projects={[{id:projectId,name:projectName}]} membersOnly={!qaDraftAllowed} fixedProject={projectId} scopeQuery={qaDraftAllowed?draftQuery():''} onRefresh={async()=>{}}/>
- {#if qaDraftAllowed}{#key draftQuery()}<StudioTechnicalShare {token} projects={[{id:projectId,name:projectName}]} fixedProject={projectId} scopeQuery={draftQuery()} onRefresh={async()=>{}}/>{/key}{/if}
+ {#if qaDraftAllowed}{#key draftQuery()}<StudioTechnicalShare {token} projects={[{id:projectId,name:projectName}]} fixedProject={projectId} scopeQuery={draftQuery()} onRefresh={async()=>{}} onLock={onTeamLock}/>{/key}{/if}
 {/if}
  {#if qaScope&&qaDraftAllowed&&link&&!error&&focus!=='team'}
  <section class="rounded-xl border bg-white p-4 space-y-4" aria-label="Edición comercial V2 QA">{#if focus==='commercial'}<h3 class="font-bold text-lg">Preparación comercial interna V2</h3><div class="flex flex-wrap gap-2"><button type="button" class="rounded-xl border px-4 py-2 font-semibold" onclick={()=>showQuotes=true}>Gestionar presupuesto QA</button>{#if selected}<button type="button" class="rounded-xl border px-4 py-2 font-semibold" onclick={()=>showQuotes=false}>Preparar contrato QA</button>{/if}</div>
