@@ -1,21 +1,21 @@
 <script lang="ts">
- import { onMount } from 'svelte';
+ import { onMount,untrack } from 'svelte';
  import { apiRequest } from '../lib/api';
- let {token,projects}:{token:string;projects:{id:string;name:string}[]}=$props();
+ let {token,projects,scopeQuery='',fixedProject=''}:{token:string;projects:{id:string;name:string}[];scopeQuery?:string;fixedProject?:string}=$props();
  type Proposal={id:string;project_id:string;kind:'catalog'|'gallery';title:string;summary:string;source_section_id:string|null;consent_reference:string|null;status:string;created_by:string};
- let proposals=$state<Proposal[]>([]),project=$state(''),kind=$state<'catalog'|'gallery'>('catalog'),title=$state(''),summary=$state(''),source=$state(''),consent=$state(''),reviewId=$state(''),reviewNote=$state(''),next=$state<string|null>(null),pendingId=$state(''),busy=$state(false),error=$state(''),message=$state('');
+ let proposals=$state<Proposal[]>([]),project=$state(untrack(()=>fixedProject)),kind=$state<'catalog'|'gallery'>(untrack(()=>scopeQuery?'gallery':'catalog')),title=$state(''),summary=$state(''),source=$state(''),consent=$state(''),reviewId=$state(''),reviewNote=$state(''),next=$state<string|null>(null),pendingId=$state(''),busy=$state(false),error=$state(''),message=$state('');
  let generation=0,materialGeneration=0;
  let loaded=$state(false),accessDenied=$state(false);
  function revoke(){generation++;materialGeneration++;accessDenied=true;proposals=[];next=null;loaded=false;reviewId='';reviewNote='';materials=[];materialLoading=false;project='';title='';summary='';source='';consent='';pendingId='';busy=false;}
  function denied(e:unknown){return [401,403].includes((e as {status?:number})?.status||0)}
- function acceptPage(r:any,more=false){if(!Array.isArray(r.proposals))throw Error('Respuesta incompleta de sugerencias.');const cursor=r.next==null?null:String(r.next);if(more&&cursor&&cursor===next)throw Error('Paginación inválida. Reintenta la consulta.');proposals=more?[...proposals,...r.proposals]:r.proposals;next=cursor;loaded=true;accessDenied=false;}
- async function refreshAfterWrite(){try{const r=await api('publication-proposals'+(project?'?project='+encodeURIComponent(project):''));acceptPage(r)}catch(e){if(denied(e))revoke();proposals=[];next=null;loaded=false;error='Registro confirmado; no se pudo actualizar el listado. Pulsa Actualizar sugerencias.';}}
+ function acceptPage(r:any,more=false){if(!Array.isArray(r.proposals)||scopeQuery&&r.proposals.some((p:Proposal)=>p.project_id!==fixedProject))throw Error('Respuesta incompleta o ajena al proyecto.');const cursor=r.next==null?null:String(r.next);if(more&&cursor&&cursor===next)throw Error('Paginación inválida. Reintenta la consulta.');proposals=more?[...proposals,...r.proposals]:r.proposals;next=cursor;loaded=true;accessDenied=false;}
+ async function refreshAfterWrite(){try{const r=await api('publication-proposals'+(scopeQuery|| (project?'?project='+encodeURIComponent(project):'')));acceptPage(r)}catch(e){if(denied(e))revoke();proposals=[];next=null;loaded=false;error='Registro confirmado; no se pudo actualizar el listado. Pulsa Actualizar sugerencias.';}}
  let materials=$state<{id:string;name:string}[]>([]),materialLoading=$state(false),materialError=$state('');
  const api=(path:string,body?:unknown)=>apiRequest('/api/studio/v1/'+path,{headers:{Authorization:'Bearer '+token},...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})});
  async function load(more=false){
   const run=++generation;busy=true;error='';message='';if(!more){proposals=[];next=null;loaded=false;reviewId='';reviewNote='';}
   try{
-   const search=new URLSearchParams();
+   const search=new URLSearchParams(scopeQuery);
    if(project)search.set('project',project);
    if(more&&next)search.set('after',next);
    const r=await api('publication-proposals'+(search.size?'?'+search:''));
@@ -26,7 +26,7 @@
  }
  async function loadMaterials(){
   const run=++materialGeneration;materials=[];source='';materialError='';materialLoading=false;
-  if(accessDenied||!project||kind!=='catalog')return;
+  if(accessDenied||scopeQuery||!project||kind!=='catalog')return;
   materialLoading=true;
   try{
    const target='projects/'+encodeURIComponent(project)+'/sections';
@@ -46,11 +46,11 @@
  async function create(){
   if(busy||accessDenied)return;busy=true;error='';message='';
   try{
-   if(!project)throw Error('Selecciona un proyecto autorizado.');
+   if(!project||scopeQuery&&(project!==fixedProject||kind!=='gallery'))throw Error('Selecciona un proyecto autorizado.');
    if(kind==='catalog'&&!materials.some(m=>m.id===source))throw Error('Selecciona un material compartido sin producto publicado.');
    if(kind==='gallery'&&consent.trim().length<12)throw Error('Identifica el documento de consentimiento antes de crear la sugerencia.');
    if(!pendingId)pendingId=crypto.randomUUID();
-   await api('publication-proposals',{id:pendingId,projectId:project,kind,sourceSectionId:kind==='catalog'?source.trim():null,title:title.trim(),summary:summary.trim(),consentReference:kind==='gallery'?consent.trim():null});
+   await api('publication-proposals'+scopeQuery,{id:pendingId,projectId:project,kind,sourceSectionId:kind==='catalog'?source.trim():null,title:title.trim(),summary:summary.trim(),consentReference:kind==='gallery'?consent.trim():null});
    pendingId='';title='';summary='';source='';consent='';message='Sugerencia guardada para revisión interna. No se ha publicado nada.';
    // Avoid stale older listing if the new entry appeared asynchronously.
    await refreshAfterWrite();
@@ -60,8 +60,9 @@
  async function decide(id:string,decision:'accept'|'reject'){
   if(busy||accessDenied)return;busy=true;error='';message='';
   try{
+   if(scopeQuery&&!proposals.some(p=>p.id===id&&p.project_id===fixedProject&&p.kind==='gallery'))throw Error('Solo se revisan sugerencias de galería de este proyecto.');
    if(reviewNote.trim().length<8)throw Error('Escribe un motivo de al menos ocho caracteres.');
-   await api('admin/publication-proposals/'+encodeURIComponent(id)+'/decision',{decision,note:reviewNote.trim()});
+   await api('admin/publication-proposals/'+encodeURIComponent(id)+'/decision'+scopeQuery,{decision,note:reviewNote.trim()});
    reviewId='';reviewNote='';
    message=decision==='accept'?'Aceptada para evaluación comercial; aún no se publica.':'Sugerencia rechazada y conservada en el historial.';
    await refreshAfterWrite();
@@ -73,12 +74,13 @@
 <section class="space-y-4" aria-label="Sugerencias comerciales">
  <div><h4 class="text-lg font-extrabold">Sugerencias de catálogo y galería</h4><p class="text-sm text-slate-500">Solo propuestas internas. Ni la aprobación ni el consentimiento registrado publican imágenes, productos, precios o datos del cliente.</p></div>
  <label class="text-sm font-semibold block">Proyecto
-  <select aria-label="Proyecto" class="block w-full border rounded-lg p-2 mt-1" value={project} disabled={busy||materialLoading||accessDenied} onchange={e=>{project=e.currentTarget.value;pendingId='';void load();void loadMaterials()}}>
+  <select aria-label="Proyecto" class="block w-full border rounded-lg p-2 mt-1" value={project} disabled={busy||materialLoading||accessDenied||!!scopeQuery} onchange={e=>{project=e.currentTarget.value;pendingId='';void load();void loadMaterials()}}>
    <option value="">Todos los proyectos / seleccionar para proponer</option>{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
   </select>
  </label>
  {#if !accessDenied}<form class="space-y-3 border rounded-xl p-4" onsubmit={e=>{e.preventDefault();void create()}}>
-  <label class="block text-sm font-semibold">Tipo<select aria-label="Tipo" class="block w-full border rounded-lg p-2 mt-1" bind:value={kind} disabled={busy} onchange={()=>{pendingId='';void loadMaterials()}}><option value="catalog">Artículo para catálogo</option><option value="gallery">Proyecto para galería</option></select></label>
+  {#if scopeQuery}<p class="text-sm text-slate-600">Galería: sugerencias internas con consentimiento documentado. El catálogo V2 requiere una referencia técnica selectiva; el catálogo histórico solo se consulta.</p>{/if}
+  <label class="block text-sm font-semibold">Tipo<select aria-label="Tipo" class="block w-full border rounded-lg p-2 mt-1" bind:value={kind} disabled={busy||!!scopeQuery} onchange={()=>{pendingId='';void loadMaterials()}}><option value="catalog">Artículo para catálogo</option><option value="gallery">Proyecto para galería</option></select></label>
   <label class="block text-sm font-semibold">Título<input required minlength="3" maxlength="160" class="block w-full border rounded-lg p-2 mt-1" bind:value={title}/></label>
   <label class="block text-sm font-semibold">Descripción interna<textarea maxlength="600" rows="3" class="block w-full border rounded-lg p-2 mt-1" bind:value={summary}></textarea></label>
   {#if kind==='catalog'}<label class="block text-sm font-semibold">Material técnico sin producto publicado<select required disabled={busy||materialLoading||!materials.length} class="block w-full border rounded-lg p-2 mt-1" bind:value={source}><option value="">Seleccionar material</option>{#each materials as m (m.id)}<option value={m.id}>{m.name}</option>{/each}</select></label>
@@ -95,7 +97,7 @@
   <article class="border rounded-xl p-3 space-y-2 text-sm break-words">
    <p class="font-bold">{p.title} · {p.kind==='catalog'?'Catálogo':'Galería'}</p>
    <p>{p.summary}</p><p class="text-xs text-slate-500">Proyecto {p.project_id} · Estado {p.status} · Creado por {p.created_by}</p>
-   {#if p.status==='suggested'}
+   {#if p.status==='suggested'&&(!scopeQuery||p.kind==='gallery')}
     <button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={()=>{reviewId=p.id;reviewNote=''}}>Revisar</button>
     {#if reviewId===p.id}
      <label class="block font-semibold">Motivo de decisión<textarea required minlength="8" rows="2" class="block w-full border rounded-lg p-2 mt-1" bind:value={reviewNote}></textarea></label>
