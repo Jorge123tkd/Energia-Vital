@@ -286,3 +286,28 @@ test('V2 member management and publication avoid legacy technical writes',()=>{
  assert.match(publication,/encodeURIComponent\(id\)\+'\/decision'\+scopeQuery/);
  assert.match(center,/fixedProject=\{projectId\} scopeQuery=\{draftQuery\(\)\}/);
 });
+
+test('V2 collaboration writes only to the selected project and retains the pending receipt across retries',()=>{
+ const read=name=>readFileSync(new URL('../src/components/'+name+'.svelte',import.meta.url),'utf8');
+ const share=read('StudioTechnicalShare'),center=read('StudioContracts'),frame=read('StudioEngineeringFrame');
+ assert.match(share,/if\(!scopeQuery\)return call\('engineering\/manifest'\)/);
+ assert.match(share,/q\.get\('project'\)!==fixedProject/);
+ assert.match(share,/r\.revision!==t\.revision/);
+ assert.match(share,/const sectionCall=.*call\(path\+scopeQuery,method,body\)/);
+ assert.match(share,/if\(scopeQuery\)throw e;/);
+ assert.match(share,/sectionCall\(path,'PUT',\{operationId:crypto\.randomUUID\(\),baseRevision:0/);
+ assert.match(share,/if\(record\.revision!==c\.revision\)/);
+ assert.match(share,/scopedTeamEdits\(original\.project,records,chosen\)/);
+ assert.match(share,/mergePending=prepareProjectWrite\(applyScopedEdits\(original\.project,edits\),t\.d,rev\)/);
+ assert.match(share,/const payload=mergePending;/);
+ assert.match(share,/confirmedWrite\(await apiRequest\(t\.path,\{method:'PUT'/);
+ assert.match(share,/mergePending=null;reopenRequired=true/);
+ assert.match(share,/onLock\?\.\(!!scopeQuery&&\(busy\|\|!!mergePending\)\)/);
+ assert.match(share,/onclick=\{abandonPending\}/);
+ assert.match(center,/StudioTechnicalShare \{token\}.*fixedProject=\{projectId\} scopeQuery=\{draftQuery\(\)\}.*onLock=\{onTeamLock\}/);
+ assert.match(frame,/onTeamLock=\{\(locked\)=>teamLocked=locked\}/);
+ assert.match(frame,/function showEngineering\(\)\{if\(teamLocked\)/);
+ assert.match(frame,/routePending\|\|operations\|\|reportOutput\|\|closePending\|\|busy\|\|teamLocked/);
+ assert.match(frame,/if\(closePending\|\|reportOutput\|\|routePending\)return;if\(teamLocked\)/);
+ assert.match(frame,/if\(businessInputChanged\|\|teamLocked\|\|operations/);
+});
