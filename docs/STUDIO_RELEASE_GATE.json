@@ -129,8 +129,12 @@
       },
       "worker": {
         "isolatedRun": 48702833861,
-        "result": "queued",
-        "scope": "Current candidate runtime not certified; 17 isolated mocked publication scenarios PASS"
+        "result": "failure",
+        "jobs": [
+          149706447476,
+          149706447708
+        ],
+        "scope": "Both jobs failed without steps/log URLs. No current runtime PASS. 17 route scenarios with mocked D1/proof/URL; 15 native Node URL/Request proof-helper scenarios with mocked storage and exact source fingerprint PASS."
       },
       "productionEntry": {
         "mode": "V1",
