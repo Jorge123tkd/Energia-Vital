@@ -312,3 +312,18 @@ test('V2 collaboration writes only to the selected project and retains the pendi
  assert.match(frame,/if\(closePending\|\|reportOutput\|\|routePending\)return;if\(teamLocked\)/);
  assert.match(frame,/if\(businessInputChanged\|\|teamLocked\|\|operations/);
 });
+
+test('original web renderer opens only one discipline and overview starts collapsed',()=>{
+ const ctx={page:'overview',site:()=>({}),E:String,arg:JSON.stringify,canSeeFinance:()=>false,renderNav:()=>{},$:()=>({querySelector:()=>null}),B:(label)=>label};
+ const api=vm.runInNewContext(menu+'\n({projectDisciplineNav,selectDisciplineGroup,disciplineOverview,open:()=>Array.from(disciplineNavigation)})',ctx);
+ api.projectDisciplineNav({id:'legacy-p1'});
+ assert.equal(api.open().length,0);
+ api.selectDisciplineGroup('electrical');assert.equal(api.open().join(','),'electrical');
+ api.selectDisciplineGroup('civil');assert.equal(api.open().join(','),'civil');
+ api.selectDisciplineGroup('civil');assert.equal(api.open().length,0);
+ api.selectDisciplineGroup('development');api.projectDisciplineNav({id:'legacy-p2'});assert.equal(api.open().length,0);
+ const html=api.disciplineOverview();
+ assert.equal((html.match(/<details name="ev-project-discipline"/g)||[]).length,5);
+ assert.doesNotMatch(html,/<details[^>]*\sopen(?:\s|>)/);
+ assert.doesNotMatch(html,/Presupuesto privado/);
+});
