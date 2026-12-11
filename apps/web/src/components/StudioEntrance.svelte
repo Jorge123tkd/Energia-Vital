@@ -9,6 +9,9 @@
   import StudioV2Workspace from './StudioV2Workspace.svelte';
   // Both build-time flags are required. URL parameters cannot enable this QA workspace.
   const scopedWorkspaceQa=import.meta.env.VITE_QA_MODE==='true'&&import.meta.env.VITE_STUDIO_V2_QA_ENABLED==='true';
+  // The controlled Pages publisher sets this only after exact web/Worker certification.
+  // Build flags select a UI, never replace the authenticated server capabilities.
+  const scopedWorkspaceProduction=import.meta.env.VITE_QA_MODE==='false'&&import.meta.env.VITE_STUDIO_UI_ENABLED==='true'&&import.meta.env.VITE_STUDIO_V2_PRODUCTION_ENABLED==='true'&&import.meta.env.VITE_STUDIO_V2_QA_ENABLED==='false';
   import StudioManagement from './StudioManagement.svelte';
   import StudioTechnicalShare from './StudioTechnicalShare.svelte';
   import StudioProjectReader from './StudioProjectReader.svelte';
@@ -174,8 +177,8 @@
       {:else}<p role="status">Verificando sesión de Bonaire…</p>{/if}
     </main>
   </section>
-{:else if ready&&isAdministrator&&scopedWorkspaceQa}
-  <StudioV2Workspace {token} {account} {onExit} {onLogout}/>
+{:else if ready&&isAdministrator&&(scopedWorkspaceQa||scopedWorkspaceProduction)}
+  <StudioV2Workspace {token} {account} {onExit} {onLogout} production={scopedWorkspaceProduction}/>
 {:else if ready&&isAdministrator}
   <StudioEngineeringFrame {token} {business} {onExit} {onLogout} {account} quickDirectory={true} urlRouting={true} onBusinessOpen={refreshBusiness}/>
 {:else if ready}
