@@ -5,7 +5,7 @@
  import ServiceContract from './ServiceContract.svelte';
  import {projectPath,validateProject} from '../lib/studio-v2-editor.js';
  import QuoteManager from './QuoteManager.svelte';
- let {token,projectId,qaScope}:{token:string;projectId:string;qaScope?:{dossier:string;generation:string;revision:string}}=$props();
+ let {token,projectId,qaScope,residentialOnly=false}:{token:string;projectId:string;qaScope?:{dossier:string;generation:string;revision:string};residentialOnly?:boolean}=$props();
  type Entry={id:string;title:string;customer_name?:string;customer_type?:string;location?:string;status:string};
  let link=$state<any>(null),versions=$state<any[]>([]),busy=$state(false),error=$state(''),selected=$state(''),showQuotes=$state(false),projectName=$state(''),verified=$state(false),missingLink=$state(false),search=$state(''),rows=$state<Entry[]>([]),page=$state(1),total=$state(0);
  let projectMaterials=$state<ProjectMaterialChoice[]>([]),projectHasAutomatic=$state(false);
@@ -18,6 +18,7 @@
  let directName=$state(''),directPhone=$state(''),directLocation=$state(''),directType=$state(''),showExisting=$state(false);
  const auth=()=>({Authorization:'Bearer '+token});
  const projectRoute=()=>'/api/quotes/contracts/project/'+encodeURIComponent(projectId);
+ const linkRoute=()=>residentialOnly?'/api/quotes/residential/project/'+encodeURIComponent(projectId)+'/link':projectRoute()+'/link';
  async function load(){const run=++loadSequence;const current=()=>run===loadSequence;busy=true;error='';qaLinkAllowed=false;qaDraftAllowed=false;qaDeliveryAllowed=false;qaRegistrationRequired=false;qaLinkNotice='';zipMessage='';link=null;versions=[];selected='';verified=false;missingLink=false;projectMaterials=[];projectHasAutomatic=false;qaContract=null;qaContractError='';projectName='';directName='';directPhone='';directLocation='';directType='';try{
   // Explicit QA commercial inspection, metadata only, without attachment hydration.
   let p:any,c:any;
@@ -34,9 +35,10 @@
    p=r.snapshot?.projects?.find((x:any)=>x.id===projectId);c=r.snapshot?.companies?.find((x:any)=>x.id===p?.companyId);
   }
   if(!p||!c||c.id!==p.companyId||c.archived)throw Error('Guarda el proyecto en ingeniería y comprueba que su expediente está activo.');
+  if(residentialOnly&&(!qaScope||c.type!=='Residencial'))throw Error('Abre un proyecto residencial con revisión V2 confirmada.');
   projectMaterials=projectMaterialChoices(p);projectHasAutomatic=p.sites?.some((site:any)=>site.autoMaterials!==false)||false;
   projectName=p.name;directName=(c.name||'').slice(0,120);directPhone=c.phone||'';directLocation=[c.address,c.municipality,c.province].filter(Boolean).join(', ').slice(0,500);directType=({'Residencial':'persona','Empresa estatal':'estatal','Empresa privada':'empresa_privada','MIPYME':'mipyme'} as Record<string,string>)[c.type]||'';verified=true;
-  try{const found=await apiRequest(projectRoute(),{headers:auth()});if(!current())return;if(qaScope&&(found?.project_id!==projectId||typeof found?.request_id!=='string'||!found.request_id))throw Error('Vinculación comercial ajena al proyecto.');link=found;}
+  try{const found=await apiRequest(projectRoute(),{headers:auth()});if(!current())return;if(qaScope&&(found?.project_id!==projectId||typeof found?.request_id!=='string'||!found.request_id))throw Error('Vinculación comercial ajena al proyecto.');if(residentialOnly&&found.customer_type!=='persona')throw Error('La solicitud vinculada no está clasificada como residencial.');link=found;}
   catch(e){if(!current())return;if((e as Error&{status?:number}).status!==404)throw e;missingLink=true;search=c.phone||c.name||'';if(qaScope){try{const capabilities=await apiRequest(projectRoute()+'/capabilities'+qaQuery(),{headers:auth(),cache:'no-store'});if(current())qaLinkAllowed=capabilities?.project_id===projectId&&capabilities.mode==='v2'&&capabilities.can_link===true&&capabilities.can_create_contact===true}catch(e){if(current())qaLinkNotice='Creación y vinculación V2 no habilitadas.'}}return;}
   const result=await apiRequest('/api/quotes/requests/'+encodeURIComponent(link.request_id),{headers:auth()});
   if(!current())return;
@@ -64,7 +66,7 @@
   selected=id;showQuotes=false;
  }
  async function startDirect(e:SubmitEvent){
-  e.preventDefault();if(qaScope&&!qaLinkAllowed||busy||!verified||!missingLink)return;
+  e.preventDefault();if(qaScope&&!qaLinkAllowed||busy||!verified||!missingLink||residentialOnly&&directType!=='persona')return;
   busy=true;error='';
   try{
    if(!qaScope){try{await apiRequest('/api/studio/v1/projects',{method:'POST',headers:auth(),body:JSON.stringify({id:projectId,name:projectName})})}catch(e){if((e as Error&{status?:number}).status!==409)throw e}}
@@ -78,21 +80,22 @@
   const requestId=link.request_id,pid=projectId,run=loadSequence;
   if(!window.confirm('¿Confirmas que la solicitud vinculada corresponde a este proyecto? Se conservará el registro de protección en Studio; no se creará otra solicitud.'))return;
   busy=true;qaLinkNotice='';
-  try{const result=await apiRequest(projectRoute()+'/link'+qaQuery(),{method:'POST',headers:auth(),body:JSON.stringify({requestId})});if(run!==loadSequence)return;if(result.link?.project_id!==pid||result.link?.request_id!==requestId)throw Error('No se confirmó la vinculación protegida.');await load()}
+  try{const result=await apiRequest(linkRoute()+qaQuery(),{method:'POST',headers:auth(),body:JSON.stringify({requestId})});if(run!==loadSequence)return;if(result.link?.project_id!==pid||result.link?.request_id!==requestId)throw Error('No se confirmó la vinculación protegida.');await load()}
   catch(e){if(run===loadSequence){qaLinkNotice=(e as Error).message;qaRegistrationRequired=false}}finally{if(run===loadSequence)busy=false}
  }
  async function searchRequests(p=1){
   error='';busy=true;rows=[];
-  try{const result=await apiRequest('/api/admin-customers/requests?'+new URLSearchParams({q:search.trim(),page:String(p),page_size:'20'}),{headers:auth()});
+  try{const result=await apiRequest('/api/admin-customers/requests?'+new URLSearchParams({q:search.trim(),page:String(p),page_size:'20',...(residentialOnly?{customer_type:'persona'}:{})}),{headers:auth()});
+   if(residentialOnly&&(!Array.isArray(result.requests)||result.requests.some((r:Entry)=>r.customer_type!=='persona')))throw Error('El servidor no confirma el filtro residencial.');
    rows=(result.requests||[]).filter((r:Entry)=>!['cancelled','completed'].includes(r.status));page=p;total=result.total||0;
   }catch(e){error=(e as Error).message}finally{busy=false}
  }
  async function linkRequest(row:Entry){
-  if(qaScope&&!qaLinkAllowed||busy||!verified||!missingLink||!window.confirm('¿Vincular '+row.title+' ('+(row.customer_name||'Contacto sin cuenta')+') al proyecto '+projectName+'? Comprueba la identidad y ubicación.'))return;
+  if(qaScope&&!qaLinkAllowed||busy||!verified||!missingLink||residentialOnly&&row.customer_type!=='persona'||!window.confirm('¿Vincular '+row.title+' ('+(row.customer_name||'Contacto sin cuenta')+') al proyecto '+projectName+'? Comprueba la identidad y ubicación.'))return;
   busy=true;error='';
   try{
    if(!qaScope){try{await apiRequest('/api/studio/v1/projects',{method:'POST',headers:auth(),body:JSON.stringify({id:projectId,name:projectName})})}catch(e){if((e as Error&{status?:number}).status!==409)throw e}}
-   const r=await apiRequest(projectRoute()+'/link'+qaQuery(),{method:'POST',headers:auth(),body:JSON.stringify({requestId:row.id})});
+   const r=await apiRequest(linkRoute()+qaQuery(),{method:'POST',headers:auth(),body:JSON.stringify({requestId:row.id})});
    if(r.link?.project_id!==projectId||r.link?.request_id!==row.id)throw Error('No se confirmó la vinculación.');
    await load();showQuotes=!qaScope&&!selected&&!!link;
   }catch(e){error=(e as Error).message;if(qaScope&&[401,403,409].includes((e as Error&{status?:number}).status||0))qaLinkAllowed=false}finally{busy=false}
@@ -107,7 +110,7 @@
 <section class="space-y-5 min-w-0 text-slate-900" aria-label="Centro de contratos del proyecto">
  <header class="rounded-2xl bg-[#154d48] text-white px-5 py-5 sm:px-7">
   <div class="flex flex-wrap justify-between items-start gap-4">
-   <div class="min-w-0"><p class="text-[11px] font-bold uppercase tracking-widest text-teal-100">Gestión comercial · EV Pro Studio</p><h2 class="text-2xl sm:text-3xl font-extrabold mt-1">Contrato con el cliente</h2><p class="mt-2 text-sm text-teal-100 break-words">{projectName||'Consultando el proyecto…'}</p></div>
+   <div class="min-w-0"><p class="text-[11px] font-bold uppercase tracking-widest text-teal-100">Gestión comercial · EV Pro Studio</p><h2 class="text-2xl sm:text-3xl font-extrabold mt-1">{residentialOnly?'Gestión comercial residencial':'Contrato con el cliente'}</h2><p class="mt-2 text-sm text-teal-100 break-words">{projectName||'Consultando el proyecto…'}</p></div>
    <button type="button" class="rounded-xl border border-teal-200/50 px-4 py-2 text-sm font-semibold hover:bg-white/10 disabled:opacity-50" disabled={busy} onclick={load}>{busy?'Consultando…':'↻ Actualizar'}</button>
   </div>
   <div class="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -123,6 +126,7 @@
  </nav>
  {#if error}<div role="alert" class="rounded-xl border border-red-200 bg-red-50 text-red-900 p-4 text-sm"><strong>No se pudo completar la operación.</strong><p class="mt-1">{error}</p></div>{/if}
  {#if busy&&!verified}<div role="status" class="rounded-xl border bg-white p-6 text-sm text-slate-600">Consultando los datos del expediente…</div>{/if}
+ {#if residentialOnly}<p class="rounded-xl border bg-slate-50 p-3 text-sm">Presupuestos y contratos del proyecto residencial confirmado. El levantamiento comercial específico y la reserva de materiales siguen pendientes de integración V2; no se abrirán editores antiguos desde esta vista.</p>{/if}
  {#if qaScope}
   <section class="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3" aria-label="Contexto comercial selectivo QA"><strong>QA · Consulta comercial del proyecto confirmado</strong><p class="text-sm">{qaDraftAllowed?'Edición y aprobación interna habilitadas para esta revisión confirmada. La entrega requiere una autorización independiente.':'No permite crear, editar, aprobar ni emitir presupuestos o contratos. La vinculación inicial solo está disponible si ambos servidores la autorizan expresamente.'} Los materiales se consultan sin descargar adjuntos.</p>{#if verified}<p class="text-sm">{projectMaterials.length} partidas de inventario · {projectHasAutomatic?'Incluye sugerencias automáticas; revisar antes de cotizar.':'Inventario sin modo automático.'}</p>{/if}{#if missingLink&&verified}<p>No existe registro comercial vinculado.</p>{#if qaLinkNotice}<p class="text-xs text-slate-600">{qaLinkNotice}</p>{/if}{/if}{#if link&&!error}<p class="font-semibold">Registro vinculado: {link.title}</p>{#if qaRegistrationRequired}<p class="text-sm">La vinculación requiere confirmar su protección en Studio antes de editar documentos.</p><button type="button" disabled={busy} onclick={protectLink} class="rounded-xl border bg-white px-3 py-2 font-semibold">Confirmar protección de vínculo</button>{/if}{#if !missingLink&&qaLinkNotice}<p role="alert" class="text-sm">{qaLinkNotice}</p>{/if}{#each versions as v}<div class="rounded-lg border bg-white p-3 text-sm">{v.title} · R{v.version_no} · {money(v.total_cents)} · {v.status}</div>{:else}<p>Sin versiones de presupuesto.</p>{/each}{/if}{#if qaContract}<div class="rounded-lg border bg-white p-3 text-sm" aria-label="Estado contractual QA"><strong>Estado contractual verificado</strong><p>{qaContract.signed?'Firma registrada':qaContract.issued?'Emitido al cliente':qaContract.approved?'Aprobado para firma':qaContract.draft?'Borrador pendiente de aprobación':'Sin borrador de contrato'}</p><p class="text-xs text-slate-600">Consulta exclusivamente informativa. No acredita una nueva entrega ni registra firma.</p><button type="button" disabled={busy||!verified||!!error} onclick={exportQaQuote} class="mt-3 border rounded-xl px-3 py-2 font-semibold disabled:opacity-50">Descargar ZIP comercial privado QA</button>{#if zipMessage}<p role="status" class="mt-2">{zipMessage}</p>{/if}</div>{:else if qaContractError}<p role="alert" class="text-sm text-red-900">No se confirmó el estado contractual: {qaContractError}</p>{/if}</section>
  {/if}
@@ -134,7 +138,7 @@
     <form class="p-5 space-y-4" onsubmit={startDirect}>
      <div class="grid sm:grid-cols-2 gap-4">
       <label class="block text-sm font-semibold sm:col-span-2">Nombre del cliente o entidad<input class="mt-1 block w-full border border-slate-300 rounded-xl p-3 focus:border-teal-600 focus:outline-teal-600" bind:value={directName} required minlength="3" maxlength="120"/></label>
-      <label class="block text-sm font-semibold">Tipo de cliente<select aria-label="Tipo de cliente" class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directType} required><option value="">Seleccionar</option><option value="persona">Residencial</option><option value="estatal">Empresa estatal</option><option value="empresa_privada">Empresa privada</option><option value="mipyme">MIPYME</option></select></label>
+      <label class="block text-sm font-semibold">Tipo de cliente<select aria-label="Tipo de cliente" class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directType} required disabled={residentialOnly}><option value="">Seleccionar</option><option value="persona">Residencial</option><option value="estatal">Empresa estatal</option><option value="empresa_privada">Empresa privada</option><option value="mipyme">MIPYME</option></select></label>
       <label class="block text-sm font-semibold">Teléfono <span class="font-normal text-slate-500">(opcional)</span><input class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directPhone} maxlength="22"/></label>
       <label class="block text-sm font-semibold sm:col-span-2">Lugar de instalación / dirección<textarea rows="2" class="mt-1 block w-full border border-slate-300 rounded-xl p-3" bind:value={directLocation} maxlength="500"></textarea></label>
      </div>
