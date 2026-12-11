@@ -35,7 +35,7 @@ async function materialProjectProof(env:Env,request:Request,project:string,actor
  const scoped=u.searchParams.size!==0;
  if(scoped&&u.searchParams.get('project')!==project)return {ok:false as const,status:409 as const,error:'El contexto pertenece a otro proyecto'};
  try{
-  const link=await env.DB.prepare("SELECT l.request_id FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND r.status NOT IN ('cancelled','completed') AND "+actorGuard).bind(project,actor).first<{request_id:string}>();
+  const link=await env.DB.prepare("SELECT l.request_id FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=? "+(scoped?"AND r.status NOT IN ('cancelled','completed') ":"")+"AND "+actorGuard).bind(project,actor).first<{request_id:string}>();
   if(!link)return {ok:false as const,status:409 as const,error:'Proyecto comercial no disponible'};
   const proof=await verifyStudioCommercialDraft(env,new Request(u.toString(),{headers:request.headers}),actor,{requestId:link.request_id},true);
   if(!proof.ok)return proof;
@@ -110,13 +110,18 @@ warehouseRoutes.post('/movements',async c=>{
  if(previous)return same(previous)?c.json({movement:previous,replayed:true}):c.json({error:'Identificador de movimiento reutilizado'},409);
  try{
   // All stock invariants and work linkage validated atomically by D1 triggers.
-  let guard='',guardArgs:string[]=[];
+  let guard='',guardArgs:(string|number)[]=[];
   if(proof?.ok&&proof.mode==='v2'&&typeof b.projectId==='string'){
    const fresh=await materialProjectProof(c.env,c.req.raw,b.projectId,actor);
    if(!fresh.ok)return c.json({error:fresh.error},fresh.status);
    if(fresh.mode!=='v2'||fresh.requestId!==proof.requestId)return c.json({error:'El vínculo cambió'},409);
    guard=" AND EXISTS(SELECT 1 FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND l.request_id=? AND r.status NOT IN ('cancelled','completed'))";
    guardArgs=[b.projectId,proof.requestId];
+   if(b.kind==='reserve'){
+    // The scoped workflow reserves only an approved, still uncovered demand.
+    guard+=" AND EXISTS(SELECT 1 FROM procurement_project_shortages s WHERE s.project_id=? AND s.item_id=? AND s.uncovered_milli>=?)";
+    guardArgs.push(b.projectId,b.itemId,b.quantityMilli);
+   }
   }
   await db.prepare('INSERT INTO warehouse_movements(id,item_id,project_id,kind,quantity_milli,actor,reference,work_id) SELECT ?,?,?,?,?,?,?,? WHERE '+actorGuard+' AND NOT EXISTS(SELECT 1 FROM warehouse_movements WHERE id=?)'+guard).bind(b.id,b.itemId,b.projectId,b.kind,b.quantityMilli,actor,b.reference.trim(),b.workId,actor,b.id,...guardArgs).run();
  }catch(e){if(!knownConstraint(e))throw e;const raced=await lookup();if(same(raced))return c.json({movement:raced,replayed:true});return c.json({error:'Saldo insuficiente, orden no autorizada o movimiento incompatible'},409)}
