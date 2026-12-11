@@ -162,7 +162,7 @@
  {/if}
  {/if}
  {#if qaScope&&verified&&!error&&focus==='team'}
- <StudioManagement {token} projects={[]} membersOnly={true} onRefresh={async()=>{}}/>
+ <StudioManagement {token} projects={[{id:projectId,name:projectName}]} membersOnly={!qaDraftAllowed} fixedProject={projectId} scopeQuery={qaDraftAllowed?draftQuery():''} onRefresh={async()=>{}}/>
 {/if}
  {#if qaScope&&qaDraftAllowed&&link&&!error&&focus!=='team'}
  <section class="rounded-xl border bg-white p-4 space-y-4" aria-label="Edición comercial V2 QA">{#if focus==='commercial'}<h3 class="font-bold text-lg">Preparación comercial interna V2</h3><div class="flex flex-wrap gap-2"><button type="button" class="rounded-xl border px-4 py-2 font-semibold" onclick={()=>showQuotes=true}>Gestionar presupuesto QA</button>{#if selected}<button type="button" class="rounded-xl border px-4 py-2 font-semibold" onclick={()=>showQuotes=false}>Preparar contrato QA</button>{/if}</div>
