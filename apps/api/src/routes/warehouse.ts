@@ -1,4 +1,4 @@
-import {verifyStudioCommercialProject} from '../studio-commercial-proof';
+import {verifyStudioCommercialProject,verifyStudioCommercialDraft} from '../studio-commercial-proof';
 // Warehouse administration is intentionally closed until the release is approved.
 // This first API supports stock readings and movements only for verified links.
 import { Hono, type Context } from 'hono';
@@ -27,6 +27,22 @@ async function smallBody(req:Request):Promise<Record<string,unknown>|null>{
 }
 function knownConstraint(e:unknown){return /warehouse_|constraint|UNIQUE/i.test(e instanceof Error?e.message:String(e))}
 const actorGuard="EXISTS(SELECT 1 FROM admin_users WHERE id=? AND is_active=1 AND role='admin')";
+// Match the URL/body project to the authenticated commercial context, not
+// just the existence of a warehouse link. Pagination is not part of proof.
+async function materialProjectProof(env:Env,request:Request,project:string,actor:string,paged=false){
+ const u=new URL(request.url);
+ if(paged)u.searchParams.delete('after');
+ const scoped=u.searchParams.size!==0;
+ if(scoped&&u.searchParams.get('project')!==project)return {ok:false as const,status:409 as const,error:'El contexto pertenece a otro proyecto'};
+ try{
+  const link=await env.DB.prepare("SELECT l.request_id FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND r.status NOT IN ('cancelled','completed') AND "+actorGuard).bind(project,actor).first<{request_id:string}>();
+  if(!link)return {ok:false as const,status:409 as const,error:'Proyecto comercial no disponible'};
+  const proof=await verifyStudioCommercialDraft(env,new Request(u.toString(),{headers:request.headers}),actor,{requestId:link.request_id},true);
+  if(!proof.ok)return proof;
+  if(scoped&&(proof.mode!=='v2'||proof.projectId!==project))return {ok:false as const,status:409 as const,error:'Revisión de proyecto incompatible'};
+  return {...proof,requestId:link.request_id};
+ }catch{return {ok:false as const,status:503 as const,error:'No se pudo verificar el proyecto de almacén'}}
+}
 // The public catalog is not a physical stock ledger. Unlinked products have
 // unknown inventory, not zero; published stock_quantity is never imported.
 const catalogSQL="SELECT p.id,p.name,p.brand,p.model,p.price,p.currency,i.id AS warehouse_item_id,i.unit,b.on_hand_milli,b.reserved_milli,b.on_hand_milli-b.reserved_milli AS available_milli FROM products p LEFT JOIN warehouse_items i ON i.product_id=p.id LEFT JOIN warehouse_balances b ON b.item_id=i.id WHERE p.is_active=1 AND p.id>? AND instr(lower(p.name||' '||COALESCE(p.brand,'')||' '||COALESCE(p.model,'')),lower(?))>0 AND "+actorGuard+" ORDER BY p.id LIMIT 51";
@@ -82,6 +98,11 @@ warehouseRoutes.post('/movements',async c=>{
  if(!b||Object.keys(b).sort().join(',')!=='id,itemId,kind,projectId,quantityMilli,reference,workId'||!id(b.id)||!id(b.itemId)||typeof b.kind!=='string'||!kindSet.has(b.kind)||typeof b.quantityMilli!=='number'||!Number.isSafeInteger(b.quantityMilli)||b.quantityMilli<1||b.quantityMilli>1000000000||typeof b.reference!=='string'||!b.reference.trim()||b.reference.trim().length>200||(b.projectId!==null&&!id(b.projectId))||(b.workId!==null&&!id(b.workId)))return c.json({error:'Movimiento inválido'},400);
  if((b.kind==='receive')!==(b.projectId===null)||(['issue','consume','return'].includes(b.kind))!==(b.workId!==null))return c.json({error:'Proyecto u orden de trabajo inválida'},400);
  const db=c.env.DB;
+ const scoped=new URL(c.req.raw.url).searchParams.size!==0;
+ const reservation=['reserve','release'].includes(b.kind);
+ if(scoped&&!reservation)return c.json({error:'Solo reservas y liberaciones admiten este contexto V2'},400);
+ const proof=reservation&&typeof b.projectId==='string'?await materialProjectProof(c.env,c.req.raw,b.projectId,actor):null;
+ if(proof&&!proof.ok)return c.json({error:proof.error},proof.status);
  const lookup=()=>db.prepare('SELECT id,item_id,project_id,kind,quantity_milli,actor,reference,work_id,created_at FROM warehouse_movements WHERE id=? AND '+actorGuard).bind(b.id,actor).first();
  // Receipt comparison includes actor and every immutable business field.
  const same=(r:Record<string,unknown>|null)=>!!r&&r.item_id===b.itemId&&r.project_id===b.projectId&&r.kind===b.kind&&r.quantity_milli===b.quantityMilli&&r.actor===actor&&r.reference===String(b.reference).trim()&&r.work_id===b.workId;
@@ -89,7 +110,15 @@ warehouseRoutes.post('/movements',async c=>{
  if(previous)return same(previous)?c.json({movement:previous,replayed:true}):c.json({error:'Identificador de movimiento reutilizado'},409);
  try{
   // All stock invariants and work linkage validated atomically by D1 triggers.
-  await db.prepare('INSERT INTO warehouse_movements(id,item_id,project_id,kind,quantity_milli,actor,reference,work_id) SELECT ?,?,?,?,?,?,?,? WHERE '+actorGuard+' AND NOT EXISTS(SELECT 1 FROM warehouse_movements WHERE id=?)').bind(b.id,b.itemId,b.projectId,b.kind,b.quantityMilli,actor,b.reference.trim(),b.workId,actor,b.id).run();
+  let guard='',guardArgs:string[]=[];
+  if(proof?.ok&&proof.mode==='v2'&&typeof b.projectId==='string'){
+   const fresh=await materialProjectProof(c.env,c.req.raw,b.projectId,actor);
+   if(!fresh.ok)return c.json({error:fresh.error},fresh.status);
+   if(fresh.mode!=='v2'||fresh.requestId!==proof.requestId)return c.json({error:'El vínculo cambió'},409);
+   guard=" AND EXISTS(SELECT 1 FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND l.request_id=? AND r.status NOT IN ('cancelled','completed'))";
+   guardArgs=[b.projectId,proof.requestId];
+  }
+  await db.prepare('INSERT INTO warehouse_movements(id,item_id,project_id,kind,quantity_milli,actor,reference,work_id) SELECT ?,?,?,?,?,?,?,? WHERE '+actorGuard+' AND NOT EXISTS(SELECT 1 FROM warehouse_movements WHERE id=?)'+guard).bind(b.id,b.itemId,b.projectId,b.kind,b.quantityMilli,actor,b.reference.trim(),b.workId,actor,b.id,...guardArgs).run();
  }catch(e){if(!knownConstraint(e))throw e;const raced=await lookup();if(same(raced))return c.json({movement:raced,replayed:true});return c.json({error:'Saldo insuficiente, orden no autorizada o movimiento incompatible'},409)}
  const row=await lookup();
  return same(row)?c.json({movement:row},201):c.json({error:'Movimiento no confirmado'},409);
@@ -194,6 +223,11 @@ warehouseRoutes.get('/procurement/shortages/:project',async c=>{
  const project=c.req.param('project'),after=c.req.query('after')||'',actor=c.var.user!.user_id;
  if(!id(project)||(after&&!id(after)))return c.json({error:'Consulta inválida'},400);
  const db=c.env.DB;
+ const query=new URL(c.req.raw.url);query.searchParams.delete('after');
+ if(query.searchParams.size){
+  const proof=await materialProjectProof(c.env,c.req.raw,project,actor,true);
+  if(!proof.ok)return c.json({error:proof.error},proof.status);
+ }
  if(!await db.prepare('SELECT project_id FROM warehouse_project_links WHERE project_id=? AND '+actorGuard).bind(project,actor).first())return c.json({error:'Proyecto no vinculado'},404);
  const r=await db.prepare('SELECT s.*,i.name,i.unit FROM procurement_project_shortages s JOIN warehouse_items i ON i.id=s.item_id WHERE s.project_id=? AND s.item_id>? AND '+actorGuard+' ORDER BY s.item_id LIMIT 51').bind(project,after,actor).all();
  const rows=r.results||[],page=rows.slice(0,50);
@@ -230,6 +264,8 @@ warehouseRoutes.post('/projects/:id/link',c=>linkStudioProject(c));
 warehouseRoutes.post('/projects/:id/requirements',async c=>{
  const project=c.req.param('id'),actor=c.var.user!.user_id,db=c.env.DB,b=await smallBody(c.req.raw);
  if(!id(project)||!b||Object.keys(b).sort().join(',')!=='itemId,quantityMilli'||!id(b.itemId)||!integer(b.quantityMilli,1,1000000000))return c.json({error:'Necesidad inválida'},400);
+ const proof=await materialProjectProof(c.env,c.req.raw,project,actor);
+ if(!proof.ok)return c.json({error:proof.error},proof.status);
  const lookup=()=>db.prepare('SELECT project_id,item_id,quantity_milli,approved_by FROM warehouse_project_requirements WHERE project_id=? AND item_id=? AND '+actorGuard).bind(project,b.itemId,actor).first();
  const previous=await lookup();
  if(previous)return previous.quantity_milli===b.quantityMilli?c.json({requirement:previous,replayed:true}):c.json({error:'Necesidad ya aprobada; requiere revisión formal'},409);
@@ -248,6 +284,13 @@ warehouseRoutes.post('/projects/:id/requirements',async c=>{
   guardArgs=[residential.request_id,row.revision,project];
  }
  try{
+  if(proof.mode==='v2'){
+   const fresh=await materialProjectProof(c.env,c.req.raw,project,actor);
+   if(!fresh.ok)return c.json({error:fresh.error},fresh.status);
+   if(fresh.mode!=='v2'||fresh.requestId!==proof.requestId)return c.json({error:'El vínculo cambió'},409);
+   guard+=" AND EXISTS(SELECT 1 FROM warehouse_project_links l JOIN requests r ON r.id=l.request_id WHERE l.project_id=? AND l.request_id=? AND r.status NOT IN ('cancelled','completed'))";
+   guardArgs.push(project,proof.requestId);
+  }
   const result=await db.prepare("INSERT INTO warehouse_project_requirements(project_id,item_id,quantity_milli,approved_by) SELECT ?,?,?,? WHERE "+actorGuard+guard+" ON CONFLICT(project_id,item_id) DO NOTHING").bind(project,b.itemId,b.quantityMilli,actor,actor,...guardArgs).run();
   const row=await lookup();
   return row?.quantity_milli===b.quantityMilli?c.json({requirement:row,replayed:result.meta.changes!==1},result.meta.changes===1?201:200):c.json({error:'Necesidad no confirmada'},409);
