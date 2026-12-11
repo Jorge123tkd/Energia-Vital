@@ -20,7 +20,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Candidato web CI PASS. 20 escenarios del manejador completo de almacenamiento con SQLite real y R2 simulado PASS; falta runtime Miniflare exacto, flujo comercial/colaborativo real, entrega y activación remota.",
+      "blocker": "Candidato web CI PASS; prueba permanente completa de recuperación de almacenamiento y controles permanentes de asignaciones/compartición/publicaciones PASS en Node local con los límites registrados. Falta Miniflare exacto, flujo remoto integral, entrega y activación.",
       "scope": "web"
     },
     {
@@ -41,7 +41,7 @@
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "approved": false,
-      "blocker": "Recuperación local SQLite/objetos documentada; faltan respaldo independiente vigente de ambos servicios y restauración D1/R2 en QA aislada.",
+      "blocker": "Prueba permanente de recuperación SQLite y objetos locales del Worker exacto PASS, incluida concurrencia colaborativa y replay. Falta respaldo externo vigente y restauración real D1/R2 aislada de ambos servicios.",
       "scope": "web"
     },
     {
@@ -130,6 +130,12 @@
           "commit": "428c1a609224f85eae1faebaec49d5d6c90709b0",
           "run": 48792062357,
           "result": "success"
+        },
+        "latestDocumentation": {
+          "commit": "0b6eee9063140b790edf55247b5462a97ce88f50",
+          "branchRun": 48795180740,
+          "qaRun": 48795180668,
+          "result": "success"
         }
       },
       "worker": {
@@ -147,6 +153,30 @@
           "commercial": "1d4a1f1ae2094ed184dc82bda0f4e9a461f9a97f",
           "index": "15489da625d8ce48be53f5af9f52ddf95cfeb650",
           "receipts": "461b135a1cd7c3772780503aaf21b8c74aa60322"
+        },
+        "localPermanentSuites": {
+          "node": "22.16.0",
+          "candidate": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
+          "recovery": {
+            "result": "PASS",
+            "testBlob": "37bdea0419617d1e5d24fc0fe5d55fd81cefb600",
+            "scope": "Exact full test file, exact storage/commercial source and 001/002 SQL blobs. Actual SQLite and simulated file objects; helpers simulated."
+          },
+          "assignments": {
+            "result": "PASS 18/18 assignments, 11/11 shared rows",
+            "testBlob": "ae002103bd9729867efdd5b1171f700b3efc8b0c",
+            "scope": "Exact permanent test file, copied SQL-bearing lines from index.mjs, reduced SQLite schema; not full index module."
+          },
+          "publication": {
+            "result": "PASS 27/27",
+            "testBlob": "8f2e3fb0a34015c67733f234c46be3a4b25d2ea8",
+            "sourceFragment": {
+              "length": 11091,
+              "fnv1a": "d666c9cb"
+            },
+            "scope": "Exact permanent test file, verified extracted handler, native URL/Request, mocked D1/proof."
+          },
+          "limits": "No full router or Miniflare/workerd; no remote Cloudflare, actual R2, operator approval, or visual certification."
         }
       },
       "localDiagnostic": {
