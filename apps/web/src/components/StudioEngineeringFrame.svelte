@@ -304,7 +304,7 @@
     if(reportOutput)return;
     if(data.section==='exit'||data.section==='logout'){requestClose(data.section);return}
     if(inspection&&data.section!=='engineering'){
-     if(['contracts','residential','inventory','finance','team','publication'].includes(data.section)&&inspection.projectEdits&&inspection.project&&(data.projectId===inspection.project||(['inventory','finance','team','publication'].includes(data.section)&&data.projectId===undefined))&&!operations&&!scopedEditPending&&!scopedAlternativePending&&!projectCatalogPending&&scopedProjectRevision&&account.role==='admin'&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token){showBusiness({section:data.section,project:inspection.project});return}
+     if(['contracts','residential','inventory','finance','team','publication'].includes(data.section)&&inspection.projectEdits&&inspection.project&&(data.projectId===inspection.project||(['inventory','finance','team','publication'].includes(data.section)&&data.projectId===undefined))&&!operations&&!scopedEditPending&&!scopedAlternativePending&&!projectCatalogPending&&scopedProjectRevision&&account.role==='admin'&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token){if(section===data.section)return;if(section!=='engineering'&&businessInputChanged&&!window.confirm('¿Cambiar de pantalla? Comprueba que guardaste los cambios comerciales.'))return;businessInputChanged=false;showBusiness({section:data.section,project:inspection.project});return}
      workspaceError='Operación comercial no habilitada en esta inspección QA.';return
     }
     if(section!=='engineering'&&businessInputChanged&&!window.confirm('¿Cambiar de pantalla? Comprueba que guardaste los cambios comerciales.'))return;
