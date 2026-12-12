@@ -288,3 +288,27 @@ test('ProView QA transport is opt-in, uses scoped Studio route and checks author
  await assert.rejects(revoked('GET',scope),/cambió/);
  assert.equal(calls.length,2);
 });
+
+test('axonometric projection retains terrain and object identity without changing the scene',async()=>{
+ const {projectAxonometric}=await import('../src/lib/proview/view3d.js');
+ const {createScene,objectFromMaterial,addObject}=await import('../src/lib/proview/geometry.js');
+ const m=starter.materials[0],scene=addObject(createScene('view-test',12,8),objectFromMaterial(m,'member',{x:5,y:4,z:2}));
+ const before=JSON.stringify(scene),a=projectAxonometric(scene),b=projectAxonometric(scene,{azimuthDeg:35,elevationDeg:55});
+ assert.equal(a.terrain.length,4);assert.equal(a.faces.length,3);
+ assert.ok(a.faces.every(f=>f.objectId==='member'&&f.polygon.length===4&&f.polygon.every(p=>Number.isFinite(p.u)&&Number.isFinite(p.v))));
+ assert.notDeepEqual(a,b);assert.equal(JSON.stringify(scene),before);
+ assert.throws(()=>projectAxonometric(scene,{elevationDeg:0}));
+});
+test('inventory proposals preserve material revisions and compare quantities without mutation',async()=>{
+ const {proposeInventory,compareInventoryProposals}=await import('../src/lib/proview/inventory-proposal.js');
+ const {createScene,objectFromMaterial,addObject}=await import('../src/lib/proview/geometry.js');
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify(starter));
+ const m=starter.materials.find(x=>x.unit==='ud');assert.ok(m);
+ const a=addObject(createScene('proposal-test',20,20),objectFromMaterial(m,'first',{x:5,y:5,z:2}));
+ const b=addObject(a,objectFromMaterial(m,'second',{x:8,y:5,z:2}));
+ const p=proposeInventory(a,lib),q=proposeInventory(b,lib),d=compareInventoryProposals(p,q);
+ assert.equal(p.items.length,1);assert.equal(p.items[0].quantity,1);assert.equal(q.items[0].quantity,2);
+ assert.deepEqual(p.items[0].materialRef,{id:m.id,revision:m.revision});
+ assert.equal(d.changed.length,1);assert.equal(d.added.length,0);assert.equal(d.requiresConfirmation,true);
+ assert.equal(compareInventoryProposals(q,p).changed[0].after.quantity,1);
+});
