@@ -218,3 +218,17 @@ test('astronomical sun follows equinox and solstice geometry and validates UTC',
  assert.throws(()=>solarPosition({utc:'2026-03-20T12:00:00',latitude:0,longitude:0}));
  assert.throws(()=>solarPosition({utc:'2026-03-20T12:00:00Z',latitude:91,longitude:0}));
 });
+
+test('panel shading distinguishes obstruction, unobstructed face and no direct sun',async()=>{
+ const {samplePanelShading,estimateDailyEnergy}=await import('../src/lib/proview/solar-analysis.js');
+ const {createScene,objectFromMaterial,addObject}=await import('../src/lib/proview/geometry.js');
+ const m=starter.materials[3],panel=objectFromMaterial(m,'panel',{x:5,y:5,z:1});
+ const s=addObject(createScene('shade-panel',20,20),panel);
+ assert.equal(samplePanelShading(s,{azimuthDeg:90,elevationDeg:90}).panels[0].shadeFraction,0);
+ const blocker={...objectFromMaterial(starter.materials[0],'blocker',{x:5,y:5,z:4}),dimensions:{lengthM:5,widthM:5,heightM:1}};
+ const shaded=addObject(s,blocker);
+ assert.equal(samplePanelShading(shaded,{azimuthDeg:90,elevationDeg:90}).panels[0].shadeFraction,1);
+ assert.equal(samplePanelShading(shaded,{azimuthDeg:90,elevationDeg:-1}).panels.length,0);
+ assert.equal(estimateDailyEnergy({nominalW:12000,hsp:5,performanceRatio:.8}).dailyKWh,48);
+ assert.throws(()=>estimateDailyEnergy({nominalW:12000,hsp:5,performanceRatio:1.2}));
+});
