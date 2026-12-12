@@ -98,6 +98,34 @@ try{
  const value=Number(measured.match(/([\d.]+) m/)[1]);assert.ok(Math.abs(value-3)<.05);
  await page.getByRole('button',{name:'Medir',exact:true}).click();
  assert.equal(await page.locator('#measurement').innerText(),'');
+ // Import a synthetic material from the established format; preview must not mutate the library.
+ const starter=JSON.parse(await readFile(new URL('../../../docs/proview/biblioteca-inicial.evp-materials.json',import.meta.url),'utf8'));
+ const material={...starter.materials[0],id:'ev.proview.test.browser.material',name:'Madera nueva QA',dimensions:{lengthM:4,widthM:.12,heightM:.06}};
+ const inputPack={...starter,packageId:'ev.proview.test.browser',materials:[material]},buffer=Buffer.from(JSON.stringify(inputPack));
+ const file=page.locator('#materialFile');
+ await file.setInputFiles({name:'nuevo.evp-materials.json',mimeType:'application/json',buffer});
+ await page.locator('#libraryPreview').waitFor();
+ assert.match(await page.locator('#packageRows').innerText(),/Nuevo/);
+ assert.equal(await page.locator('#material option').count(),4);
+ await page.getByRole('button',{name:'Confirmar importación'}).click();
+ assert.equal(await page.locator('#material option').count(),5);
+ await file.setInputFiles({name:'nuevo.evp-materials.json',mimeType:'application/json',buffer});
+ await page.locator('#libraryPreview').waitFor();
+ assert.match(await page.locator('#packageRows').innerText(),/Ya existente/);
+ await page.getByRole('button',{name:'Confirmar importación'}).click();
+ assert.equal(await page.locator('#material option').count(),5);
+ await file.setInputFiles({name:'conflicto.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...inputPack,materials:[{...material,name:'Distinto'}]}))});
+ await page.locator('#libraryPreview').waitFor();
+ assert.equal(await page.getByRole('button',{name:'Confirmar importación'}).isDisabled(),true);
+ await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+ await page.getByLabel('Buscar materiales').fill('Madera nueva QA');
+ assert.equal(await page.locator('#material option').count(),1);
+ const materialDownload=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Exportar material',exact:true}).click();
+ const materialDl=await materialDownload;
+ const exported=JSON.parse(await readFile(await materialDl.path(),'utf8'));
+ assert.deepEqual(exported.materials,[material]);
+ await page.getByLabel('Buscar materiales').fill('');
  if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-desktop.png',fullPage:true})}
  await page.setViewportSize({width:390,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
