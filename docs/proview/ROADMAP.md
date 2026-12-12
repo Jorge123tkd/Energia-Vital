@@ -1,5 +1,5 @@
 # EV ProView — hoja de ruta y aceptación
-Estado 2026-12-12: P0 documentación/contratos propuestos, ejemplos en GitHub. P1–P7 pendientes. Ningún código productivo cambiado.
+Estado 2026-12-12: prototipo local P1–P6 parcialmente implementado; integración QA P3 iniciada. No hay certificación integral, activación productiva ni Windows. Ver registro de continuidad al final.
 | Fase | Entrega | Aceptación mínima |
 |---|---|---|
 | P0 | Especificación, formato JSON, ejemplos y continuidad | Documentos legibles, contrato consistente, ejemplos revisados y trazabilidad |
@@ -57,3 +57,15 @@ P2.1 material-library.js 5402cb8: parsePackageJSON UTF-8 estricto 1 MiB, máximo
 Fixture 07617a3: buscar por nombre/id/categoría/marca/modelo, seleccionar últimas revisiones, ficha resumida, importación UTF-8 de archivo con vista previa y selección, confirmación, conflicto, exportar material o catálogo actual (si >500 o licencias mixtas requiere paquetes separados; export de catálogo actual no es respaldo histórico). Cambios solo en memoria; no usar para datos de clientes. Pruebas f91c0f8 y 2fd12f4, workflow 08f60eb. Native geometry SUCCESS run 49018820340 (24 casos incluidos 6 biblioteca); Chromium pendiente última consulta. Evaluador V8 auxiliar no ejecutó biblioteca por ausencia TextEncoder/structuredClone, no confundir con fallo Node. Referencias revisadas RFC 8259 https://www.rfc-editor.org/rfc/rfc8259.html y JSON Schema 2020-12 https://json-schema.org/draft/2020-12/json-schema-core y https://json-schema.org/understanding-json-schema/reference/conditionals . Próximo: verificar CI, crear/editar variantes y revisiones con propiedades FV, downgrade de verificación al cambiar datos, conservación de referencias y export histórico; probar almacenamiento autorizado después. S0 adjuntos pendiente, sin recursos nuevos, producción ni Windows.
 
 Validación posterior P2.1: run 49018820340 geometry SUCCESS (24 casos), browser FAILURE en regresión anterior línea 60: el primer polígono podía ser la copia ya seleccionada por orden aleatorio de UUID y solapamiento, 0 en vez de 2 seleccionados. No se alcanzó la prueba de importación. Corregido 1c81c65: seleccionar el polígono aria-pressed=false mediante Shift+Enter, sin depender del orden ni solapamiento. Nueva ejecución pendiente de confirmación; no afirmar PASS Chromium P2.1. Recomendación UX: lista de objetos seleccionables y ciclo de selección de solapes. No hay aprobación productiva.
+
+## Continuidad acumulada — candidato 919281e
+- P1: geometría, cinco vistas, terreno, selección e historial implementados en laboratorio.
+- P2: biblioteca revisable, importación/exportación y fichas fijadas; permisos y persistencia compartida pendientes.
+- P3: inventario nominal, despiece, estructura preliminar y paquete portátil; propuesta de inventario 2ab045c/a778116; adaptador CAS por instalación 5df28de/1a6e220, pruebas 19db935; transporte QA 919281e. No hay escritura comercial ni conexión efectiva del padre/Worker certificada.
+- P4: distribución FV y cribado de tensión, sol manual y astronómico f4db42a/14d0abf; sombras de suelo y muestreo por módulo 5567d0a. Pendientes integración sobre cubiertas existentes, zona horaria local, referencia independiente y cómputo cancelable.
+- P5: estimación manual HSP/PR y controles 33be4d9. No equivale a irradiancia meteorológica ni pérdidas eléctricas por sombra; informes y enlace a carga pendientes.
+- P6: axonometría fd81fd5/38dd71d; límites provisionales, no certificación de escala ni dispositivos.
+- P7: pendiente. Windows después de estabilidad web.
+- CI reportada exitosa: 49033837870, 49034560024, 49035207370, 49036233566. No atribuir cobertura específica sin revisar comandos, logs y pruebas realmente ejecutadas. Transporte nuevo pendiente de pruebas.
+- Próxima acción: localizar handler Worker PUT de proyecto V2, verificar autorización, tamaño, preservación de adjuntos y campo proview; conectar padre con feature flag desactivada por defecto y pruebas de rechazo/ACK/CAS. No utilizar PUT de proyecto como bypass de la lista de campos. Resolver almacenamiento bajo demanda: guardar paquete completo inline es provisional y puede aumentar las lecturas del proyecto; decidir tras medir límites, no activar en producción.
+- S0 carga de adjuntos: sigue pendiente de implementación; no confundir con avance ProView. Mantener reglas permanentes, no crear infraestructura adicional sin evaluación de cuota.
