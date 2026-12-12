@@ -91,9 +91,15 @@
    if(serial!==proviewReadSerial||run!==epoch||rev!==scopedProjectRevision||site!==proviewSite||!proviewPreviewAllowed())return;
    const design=decodeScopedLocalProject(new Uint8Array(bytes),schema,scope);
    const preview=prepareInventoryTransfer({project:scopedProjectSource,scope,scene:design.scene,library:design.library});
-   proviewPreview={added:preview.added,changed:preview.changed,removed:preview.removed,unchanged:preview.unchanged,revision:rev,site};
+   proviewPreview={added:preview.added,changed:preview.changed,removed:preview.removed,unchanged:preview.unchanged,revision:rev,site,change:preview.change};
   }catch(e){if(serial===proviewReadSerial)proviewError=(e as Error).message}
   finally{if(serial===proviewReadSerial)proviewImportBusy=false}
+ }
+ function confirmProviewPreview(){
+  if(!proviewPreviewAllowed()||!proviewPreview||proviewPreview.revision!==scopedProjectRevision||proviewPreview.site!==proviewSite||!proviewPreview.added.length||scopedEditPending||scopedEditBusy||scopedAlternativePending||projectCatalogPending||projectCatalogBusy)return;
+  // QA rehearsal only: never mutate scopedProjectSource or send a PUT.
+  if(!window.confirm('¿Confirmar ensayo local de incorporación de '+proviewPreview.added.length+' partidas nuevas? No se guardarán en el servidor.'))return;
+  proviewPreview={...proviewPreview,rehearsed:true};
  }
  let proviewSites=$state<{id:string;name:string}[]>([]),proviewSite=$state('');
  function proviewLink(){if(!inspection?.project||!proviewSites.some(s=>s.id===proviewSite))return '';const p=new URLSearchParams({dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site:proviewSite});return '/tests/fixtures/proview.html#'+p.toString()}
@@ -446,7 +452,7 @@
  {#each proviewPreview.added as row}<p>Nueva: {row.name} — {row.qty} {row.unit}</p>{/each}
  {#each proviewPreview.changed as row}<p>Cambio propuesto: {row.previousQty} {row.previousUnit} → {row.proposedQty} {row.proposedUnit}</p>{/each}
  {#each proviewPreview.removed as row}<p>Retirada propuesta: {row.name}</p>{/each}
- <button type="button" onclick={clearProviewPreview}>Cerrar revisión</button></details>{/if}
+ {#if proviewPreview.rehearsed}<p role="status">Ensayo confirmado. Ninguna escritura realizada; guardado remoto pendiente de autorización y certificación.</p>{:else}<button type="button" disabled={!proviewPreview.added.length||proviewImportBusy} onclick={confirmProviewPreview}>Confirmar ensayo local</button>{/if} <button type="button" onclick={clearProviewPreview}>Cerrar revisión</button></details>{/if}
  {/if}<button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
  <div class="ev-workspace-body">
  {#if directoryOpen}
