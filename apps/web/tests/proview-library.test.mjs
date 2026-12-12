@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createMaterialLibrary,parsePackageJSON,MAX_PACKAGE_BYTES} from '../src/lib/proview/material-library.js';
+const schema=JSON.parse(readFileSync(new URL('../../../docs/proview/material-package.schema.json',import.meta.url),'utf8'));
+const starter=JSON.parse(readFileSync(new URL('../../../docs/proview/biblioteca-inicial.evp-materials.json',import.meta.url),'utf8'));
+const pack=(materials,extra={})=>JSON.stringify({...starter,materials,...extra});
+const material=()=>structuredClone(starter.materials[0]);
+test('starter package previews, selectively imports and reimports without duplicates',()=>{
+ const lib=createMaterialLibrary(schema),raw=JSON.stringify(starter),preview=lib.preview(raw);
+ assert.deepEqual(preview.rows.map(r=>r.status),['new','new','new','new']);
+ assert.equal(lib.list().length,0);
+ assert.deepEqual(lib.import(raw,[starter.materials[0].id]),{added:1,repeated:0});
+ assert.deepEqual(lib.import(raw),{added:3,repeated:1});
+ assert.deepEqual(lib.import(raw),{added:0,repeated:4});
+ assert.equal(lib.list().length,4);
+ const m=material(),reordered=Object.fromEntries(Object.entries(m).reverse());
+ assert.equal(lib.preview(pack([reordered])).rows[0].status,'repeated');
+ assert.throws(()=>lib.import(raw,['unknown']));
+});
+test('revisions pin original definitions, historical imports do not replace latest, returned copies are isolated',()=>{
+ const lib=createMaterialLibrary(schema),m=material(),r3={...m,revision:3,dimensions:{...m.dimensions,lengthM:5}};
+ lib.import(pack([r3]));
+ assert.equal(lib.preview(pack([m])).rows[0].status,'historical');lib.import(pack([m]));
+ const r4={...r3,revision:4,name:'Nueva variante de longitud'};
+ assert.equal(lib.preview(pack([r4])).rows[0].status,'revision');lib.import(pack([r4]));
+ assert.equal(lib.list()[0].material.revision,4);
+ assert.equal(lib.get(m.id,1).material.dimensions.lengthM,3);
+ const copy=lib.get(m.id,1);copy.material.dimensions.lengthM=999;assert.equal(lib.get(m.id,1).material.dimensions.lengthM,3);
+ assert.deepEqual(lib.list({allRevisions:true}).map(r=>r.material.revision),[1,3,4]);
+});
+test('conflict and invalid package reject every change, even when only valid row is selected',()=>{
+ const lib=createMaterialLibrary(schema),m=material();lib.import(pack([m]));
+ const newM={...m,id:'ev.proview.demo.new'},conflict={...m,name:'Changed'};
+ const raw=pack([newM,conflict]);
+ assert.deepEqual(lib.preview(raw).rows.map(r=>r.status),['new','conflict']);
+ assert.throws(()=>lib.import(raw,[newM.id]),/conflicto/);
+ assert.equal(lib.list().length,1);
+ assert.throws(()=>lib.import(pack([newM,{...m,revision:2,dimensions:{...m.dimensions,lengthM:0}}])));
+ assert.equal(lib.list().length,1);
+ assert.throws(()=>lib.import(pack([m,m])),/duplicado/);
+ assert.throws(()=>lib.import(pack([m],{license:'Other'})),/conflicto/);
+});
+test('strict JSON rejects duplicated escaped keys, invalid UTF-8, excessive depth and nonfinite numbers',()=>{
+ for(const raw of ['{"a":1,"a":2}','{"a":1,"\\u0061":2}','{"a":{"b":1,"b":2}}','[1,]','{"a":1,}','{"a":1}{}','{"n":1e400}','[01]','['.repeat(26)+'0'+']'.repeat(26)])assert.throws(()=>parsePackageJSON(raw),raw);
+ assert.throws(()=>parsePackageJSON(new Uint8Array([0xff])));
+ assert.throws(()=>parsePackageJSON(' '.repeat(MAX_PACKAGE_BYTES+1)));
+ assert.deepEqual(parsePackageJSON(' {"a":"\\\"","b":[true,null,-1.2e2]} '),{a:'"',b:[true,null,-120]});
+});
+test('schema rejects missing, unknown, mismatched, out-of-range and inconsistent properties',()=>{
+ const lib=createMaterialLibrary(schema),m=material(),pv=structuredClone(starter.materials[3]),steel=structuredClone(starter.materials[1]),roof=structuredClone(starter.materials[2]);
+ for(const bad of [{...m,foo:'x'},{...m,geometry:'sphere'},{...m,source:' '},{...m,discipline:'invalid'},{...m,id:'other.material'},{...m,revision:0},{...m,pv:pv.pv},{...pv,unit:'m'},{...pv,pv:undefined},{...pv,pv:{...pv.pv,vocV:1}},{...pv,pv:{...pv.pv,iscA:1}},{...steel,dimensions:{...steel.dimensions,thicknessM:.03}},{...steel,dimensions:{lengthM:6,widthM:.1,heightM:.05}},{...roof,coverage:{usableWidthM:2,usableLengthM:2}}])assert.throws(()=>lib.preview(pack([bad])));
+ const changed={...pv,pv:{...pv.pv,stcPowerW:600}};
+ assert.ok(lib.preview(pack([changed])).rows[0].warnings.some(w=>w.includes('5%')));
+ const unknown={...pv,pv:{...pv.pv,vmpV:null}};assert.ok(lib.preview(pack([unknown])).rows[0].warnings.some(w=>w.includes('incompletos')));
+ assert.equal(lib.list().length,0);
+ const incompatible=structuredClone(schema);incompatible.$defs.material.properties.name.minSomething=1;assert.throws(()=>createMaterialLibrary(incompatible),/no soportada/);
+});
+test('500-record import and export roundtrip preserve license and pinned references',()=>{
+ const lib=createMaterialLibrary(schema),materials=Array.from({length:500},(_,i)=>({...material(),id:'ev.proview.demo.m'+i}));
+ const raw=pack(materials);assert.equal(lib.import(raw).added,500);
+ const refs=materials.map(m=>({id:m.id,revision:m.revision}));
+ const exported=lib.export({packageId:'ev.proview.export.test',revision:1,title:'Test',refs});
+ const other=createMaterialLibrary(schema);assert.equal(other.import(exported).added,500);
+ assert.deepEqual(other.list().map(r=>r.material),lib.list().map(r=>r.material));
+ assert.throws(()=>lib.preview(pack([...materials,{...material(),id:'ev.proview.demo.extra'}])));
+ assert.throws(()=>lib.export({packageId:'ev.proview.export.test',revision:1,title:'Test',refs:[refs[0],refs[0]]}));
+});
