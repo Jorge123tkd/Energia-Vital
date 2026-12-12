@@ -71,6 +71,33 @@ try{
  assert.equal(await page.locator('#drawing .dimension').count(),0);
  await page.getByLabel('Cotas',{exact:true}).check();
  assert.ok(await page.locator('#drawing .dimension').count()>0);
+ // Matrix from a single unlocked object: original remains, five new copies.
+ const beforeMatrix=await page.locator('#drawing polygon[data-id]').count();
+ await page.locator('#array input[name=rows]').fill('2');
+ await page.locator('#array input[name=columns]').fill('3');
+ await page.locator('#array input[name=pitchU]').fill('4');
+ await page.locator('#array input[name=pitchV]').fill('2');
+ await page.getByRole('button',{name:'Crear matriz'}).click();
+ assert.equal(await page.locator('#drawing polygon[data-id]').count(),beforeMatrix+5);
+ await page.getByRole('button',{name:'Deshacer',exact:true}).click();
+ assert.equal(await page.locator('#drawing polygon[data-id]').count(),beforeMatrix);
+ await page.getByRole('button',{name:'Rehacer',exact:true}).click();
+ assert.equal(await page.locator('#drawing polygon[data-id]').count(),beforeMatrix+5);
+ const drawing=page.locator('#drawing'),base=await drawing.evaluate(el=>el.viewBox.baseVal.width);
+ await page.getByRole('button',{name:'Acercar',exact:true}).click();
+ assert.ok(Math.abs(await drawing.evaluate(el=>el.viewBox.baseVal.width)-base/1.25)<1e-5);
+ const x0=await drawing.evaluate(el=>el.viewBox.baseVal.x);
+ await page.getByRole('button',{name:'Desplazar vista derecha'}).click();
+ assert.ok(await drawing.evaluate(el=>el.viewBox.baseVal.x)>x0);
+ await page.getByRole('button',{name:'Encuadrar',exact:true}).click();
+ assert.ok(Math.abs(await drawing.evaluate(el=>el.viewBox.baseVal.width)-base)<1e-5);
+ await page.getByRole('button',{name:'Medir',exact:true}).click();
+ const endpoints=await drawing.evaluate(el=>{const b=el.viewBox.baseVal,m=el.getScreenCTM(),x=b.x+b.width*.25,y=b.y+b.height*.45;return [[x,y],[x+3,y]].map(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(m);return {x:p.x,y:p.y}})});
+ await page.mouse.click(endpoints[0].x,endpoints[0].y);await page.mouse.click(endpoints[1].x,endpoints[1].y);
+ const measured=await page.locator('#measurement').innerText();assert.match(measured,/Distancia proyectada: .* m/);
+ const value=Number(measured.match(/([\d.]+) m/)[1]);assert.ok(Math.abs(value-3)<.05);
+ await page.getByRole('button',{name:'Medir',exact:true}).click();
+ assert.equal(await page.locator('#measurement').innerText(),'');
  if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-desktop.png',fullPage:true})}
  await page.setViewportSize({width:390,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
