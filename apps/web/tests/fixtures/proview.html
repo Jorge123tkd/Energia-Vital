@@ -28,10 +28,11 @@
 <label>Giro Z (°)<input name="rz" type="number" step="any" min="-360" max="360" required></label>
 </div><label>Color<input name="color" type="color"></label><button class="primary">Aplicar propiedades</button></form>
 <form id="move" class="stack" hidden><h2>Mover en vista activa</h2><div class="fields"><label>Horizontal (m)<input name="du" type="number" step="any" value="0" required></label><label>Vertical (m)<input name="dv" type="number" step="any" value="0" required></label></div><button>Mover</button></form>
-<button id="duplicate" disabled>Duplicar selección</button><form id="array" class="stack" hidden><h2>Matriz de elementos</h2><p class="caption">Incluye la selección original. Paso entre centros o grupos, no separación libre.</p><div class="fields"><label>Filas<input name="rows" type="number" min="1" max="1000" step="1" value="2" required></label><label>Columnas<input name="columns" type="number" min="1" max="1000" step="1" value="3" required></label><label>Paso horizontal (m)<input name="pitchU" type="number" step="any" value="4" required></label><label>Paso vertical (m)<input name="pitchV" type="number" step="any" value="2" required></label></div><button>Crear matriz</button></form><button id="lock" disabled>Bloquear objeto</button><button id="remove" class="danger" disabled>Eliminar objeto</button><p id="selectionInfo" class="caption"></p><p class="caption" id="materialRef"></p></aside>
+<button id="duplicate" disabled>Duplicar selección</button><form id="array" class="stack" hidden><h2>Matriz de elementos</h2><p class="caption">Incluye la selección original. Paso entre centros o grupos, no separación libre.</p><div class="fields"><label>Filas<input name="rows" type="number" min="1" max="1000" step="1" value="2" required></label><label>Columnas<input name="columns" type="number" min="1" max="1000" step="1" value="3" required></label><label>Paso horizontal (m)<input name="pitchU" type="number" step="any" value="4" required></label><label>Paso vertical (m)<input name="pitchV" type="number" step="any" value="2" required></label></div><button>Crear matriz</button></form><button id="lock" disabled>Bloquear objeto</button><button id="remove" class="danger" disabled>Eliminar objeto</button><p id="selectionInfo" class="caption"></p><p class="caption" id="materialRef"></p><hr><h2>Inventario técnico</h2><p id="inventorySummary" class="caption"></p><div id="inventoryRows" class="stack"></div><button id="exportInventory" type="button">Descargar inventario JSON</button></aside>
 </main>
 <script type="module">
 import {VIEWS,createScene,objectFromMaterial,addObject,editObject,removeObject,moveInView,projectPoint,projectScene,encodeScene,decodeScene,validateScene,terrainMetrics,projectTerrain,moveObjectsInView,duplicateObjects,removeObjects,snapDelta,arrayObjects,distanceInView} from '../../src/lib/proview/geometry.js';
+import {inspectSceneMaterials} from '../../src/lib/proview/scene-materials.js';
 import {createHistory} from '../../src/lib/proview/history.js';
 import starter from '../../../../docs/proview/biblioteca-inicial.evp-materials.json';
 import materialSchema from '../../../../docs/proview/material-package.schema.json';
@@ -55,7 +56,7 @@ $('materialSearch').addEventListener('input',refreshLibrary);$('material').addEv
 function cancelPackage(){importRead++;pendingPack=null;$('libraryPreview').hidden=true;$('packageRows').replaceChildren();$('materialFile').value=''}
 $('cancelMaterialImport').addEventListener('click',cancelPackage);
 $('materialFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;cancelPackage();const seq=importRead;try{if(file.size>MAX_PACKAGE_BYTES)throw Error('Paquete supera 1 MiB');const raw=new Uint8Array(await file.arrayBuffer());if(seq!==importRead)return;const preview=library.preview(raw);pendingPack=raw;$('packageTitle').textContent=preview.title+' · '+preview.rows.length+' fichas';$('packageRows').replaceChildren();for(const row of preview.rows){const div=document.createElement('div'),label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value=row.id;check.checked=row.status!=='conflict';check.disabled=row.status==='conflict';label.append(check,document.createTextNode(' '+row.name+' · r'+row.revision+' — '+statusNames[row.status]));div.append(label);for(const warning of row.warnings){const p=document.createElement('p');p.className='caption';p.textContent=warning;div.append(p)}$('packageRows').append(div)}$('confirmMaterialImport').disabled=preview.rows.some(r=>r.status==='conflict');$('libraryPreview').hidden=false;status('Revisa el paquete antes de importar')}catch(err){if(seq===importRead)status(err.message,true)}});
-$('confirmMaterialImport').addEventListener('click',()=>{if(!pendingPack)return;try{const ids=[...$('packageRows').querySelectorAll('input:checked')].map(el=>el.value),result=library.import(pendingPack,ids);cancelPackage();refreshLibrary();status('Biblioteca: '+result.added+' incorporados · '+result.repeated+' repetidos')}catch(err){status(err.message,true)}});
+$('confirmMaterialImport').addEventListener('click',()=>{if(!pendingPack)return;try{const ids=[...$('packageRows').querySelectorAll('input:checked')].map(el=>el.value),result=library.import(pendingPack,ids);cancelPackage();refreshLibrary();renderInventory();status('Biblioteca: '+result.added+' incorporados · '+result.repeated+' repetidos')}catch(err){status(err.message,true)}});
 function downloadPackage(refs){try{const text=library.export({packageId:'ev.proview.export.'+crypto.randomUUID(),revision:1,title:'Exportación ProView',refs}),url=URL.createObjectURL(new Blob([text],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='proview-materiales.evp-materials.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Paquete de materiales preparado')}catch(err){status(err.message,true)}}
 $('exportMaterial').addEventListener('click',()=>{const m=selectedMaterial()?.material;if(m)downloadPackage([{id:m.id,revision:m.revision}])});
 $('exportLibrary').addEventListener('click',()=>downloadPackage(library.list().map(r=>({id:r.material.id,revision:r.material.revision}))));
@@ -138,7 +139,25 @@ $('newMaterial').addEventListener('click',()=>{
 refreshLibrary();
 for(const v of VIEWS){const b=document.createElement('button');b.type='button';b.textContent=labels[v];b.dataset.view=v;b.addEventListener('click',()=>{if(!canLeave())return;draftForms.clear();activeView=v;zoom=1;panU=panV=0;measurePoints=[];render()});$('views').append(b)}
 const shape=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el};
+function renderInventory(){
+ const report=inspectSceneMaterials(history.read(),library),fmt=n=>n.toLocaleString('es',{maximumFractionDigits:4});
+ $('inventorySummary').textContent=report.groups.length+' referencias · '+report.missing.length+' sin ficha · '+report.overrides.length+' modificados · '+fmt(report.nominalPvW)+' W nominales (sin modificaciones). No es aprobación técnica.';
+ $('inventoryRows').replaceChildren();
+ for(const row of report.groups){
+  const el=document.createElement('div');el.className='caption';
+  el.textContent=row.name+' · r'+row.materialRef.revision+' · '+row.count+' ud · '+fmt(row.nominalLengthM)+' m de longitud · '+fmt(row.nominalFaceM2)+' m² de cara nominal · '+fmt(row.usableCoverageM2)+' m² útiles nominales · '+fmt(row.knownMassKg)+' kg conocidos · '+row.unknownMassCount+' masas desconocidas · '+row.overridden+' modificados';
+  $('inventoryRows').append(el);
+ }
+ for(const row of [...report.missing,...report.overrides]){
+  const el=document.createElement('p');el.className='notice';el.textContent=row.materialRef.id+' · r'+row.materialRef.revision+' — '+(row.changes?.join(', ')??'Ficha no disponible');el.style.overflowWrap='anywhere';$('inventoryRows').append(el);
+ }
+}
+$('exportInventory').addEventListener('click',()=>{
+ const report=inspectSceneMaterials(history.read(),library),url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='proview-inventario-preliminar.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
 function render(){
+ renderInventory();
  const s=history.read(),ids=new Set(s.objects.map(o=>o.id));selection=new Set([...selection].filter(id=>ids.has(id)));if(selected&&!ids.has(selected))selected='';if(selected&&!selection.has(selected))selected='';if(!selected&&selection.size)selected=[...selection][0];const chosen=s.objects.filter(o=>selection.has(o.id)),o=chosen.length===1?chosen[0]:null,editable=chosen.length>0&&chosen.every(o=>!o.locked);
  $('undo').disabled=!history.status().undo;$('redo').disabled=!history.status().redo;
  const metrics=terrainMetrics(s.terrain),tf=$('terrain').elements;tf.mode.value=s.terrain.vertices?'polygon':'rectangle';tf.lengthM.value=s.terrain.lengthM??metrics.bounds.maxX-metrics.bounds.minX;tf.widthM.value=s.terrain.widthM??metrics.bounds.maxY-metrics.bounds.minY;tf.vertices.value=(s.terrain.vertices??[{x:0,y:0},{x:tf.lengthM.valueAsNumber,y:0},{x:tf.lengthM.valueAsNumber,y:tf.widthM.valueAsNumber},{x:0,y:tf.widthM.valueAsNumber}]).map(p=>p.x+', '+p.y).join('\n');terrainMode();$('terrainMetrics').textContent='Superficie: '+metrics.areaM2.toLocaleString('es',{maximumFractionDigits:6})+' m² · Perímetro: '+metrics.perimeterM.toLocaleString('es',{maximumFractionDigits:3})+' m';
