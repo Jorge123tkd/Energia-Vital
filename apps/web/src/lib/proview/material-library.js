@@ -130,6 +130,28 @@ export function createMaterialLibrary(schema){
   return {raw,rows:clone(rows)};
  }
  return Object.freeze({
+  history(id){return clone([...records.values()].filter(r=>r.material.id===id).sort((a,b)=>b.material.revision-a.material.revision))},
+  previewNew({material,packageId,title,license}){
+   if(!record(material))fail('Ficha de material requerida');
+   const m={...clone(material),revision:1,technicalStatus:'preliminary'};
+   if([...records.values()].some(r=>r.material.id===m.id))fail('ID de material ya existe');
+   const raw=JSON.stringify({format:'ev-proview-materials',schemaVersion:1,packageId,revision:1,title,license,materials:[m]});
+   return {raw,rows:clone(plan(raw).rows)};
+  },
+  saveNew(options){
+   const {raw}=this.previewNew(options);
+   this.import(raw);
+   const m=decode(raw).pack.materials[0];return clone(records.get(key(m.id,1)));
+  },
+  exportHistory(id,{packageId,title}){
+   const rows=[...records.values()].filter(r=>r.material.id===id).sort((a,b)=>a.material.revision-b.material.revision);
+   if(!rows.length)fail('Material inexistente');
+   // v1 packages allow one revision per ID; preserve every revision in separate valid packages.
+   return rows.map(r=>{
+    const pack={format:'ev-proview-materials',schemaVersion:1,packageId,revision:r.material.revision,title,license:r.license,materials:[r.material]};
+    const raw=JSON.stringify(pack,null,2);decode(raw);return raw;
+   });
+  },
   previewDraft(options){return draft(options)},
   saveDraft(options){
    const {raw,rows}=draft(options);
