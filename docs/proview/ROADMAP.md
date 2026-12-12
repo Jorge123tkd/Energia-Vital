@@ -1,0 +1,27 @@
+# EV ProView — hoja de ruta y aceptación
+Estado 2026-12-12: P0 documentación/contratos propuestos, ejemplos en GitHub. P1–P7 pendientes. Ningún código productivo cambiado.
+| Fase | Entrega | Aceptación mínima |
+|---|---|---|
+| P0 | Especificación, formato JSON, ejemplos y continuidad | Documentos legibles, contrato consistente, ejemplos revisados y trazabilidad |
+| P1 | Motor geométrico y prototipo local | 5 proyecciones de un modelo; cambiar altura y posición en una vista actualiza otras; rotación/medición, selección, undo/redo, guardar/reabrir JSON, sin conexión productiva |
+| P2 | Biblioteca | CRUD por rol, importación 1 y 500 fichas, duplicados/revisiones, edición instancia vs global, errores atómicos, exportación/reimportación, conjunto repetible |
+| P3 | Civil integrada | Proyecto/sede correctos; guardado CAS y conflicto, permisos, recuperación, cotas y exportación de 5 vistas, despiece por geometría, sin duplicar inventario |
+| P4 | Capa energía y sol | Instalar paneles sobre cubierta, arrays y zonas prohibidas, edición W/V/A, sol manual/real, 5 h de reloj vs 5 HSP, sombra poste de 3 m a 45° = 3 m, simulación cancelable, no perder modelo civil |
+| P5 | Energía y entregables | Validar con referencia posición/irradiancia y energía, escenarios clima, efectos de sombras separados de pérdidas eléctricas, enlace a carga/inventario, revisiones, PDF preliminar |
+| P6 | Perspectiva 3D, UX y escala | 6.ª vista opcional, sombra visual, capas, planos técnicos y propuesta, pruebas móvil/tablet/PC modestos, 100/1k/10k objetos con métricas y límites medidos |
+| P7 | Ingeniería avanzada y Windows | Estudio de solver/licencias, contrastes técnicos y revisión profesional; adaptación Windows tras web estable, seguridad offline y paridad |
+## Próximo bloque exacto (P1)
+1. Auditar repositorios actuales y punto de integración V1/V2, contrato de almacenamiento, permisos y dependencias. No activar V2 ni modificar producción.
+2. Diseñar tipos/validador puro de modelo geométrico, transformaciones, proyecciones y fixtures sintéticos; pruebas antes de UI.
+3. Prototipo aislado de editor con terreno, instancia de madera/perfil/teja/panel, inspector, cinco cámaras ortográficas; revisar si SVG/Canvas para fallback y Three.js para motor render.
+4. Implementar historial y export/import JSON local sin persistencia productiva; ejecutar tests y prueba Chromium.
+5. Mostrar captura/resultado real y registrar evidencia; cerrar P1 solo al cumplir criterios. Elegir alcance inicial de librerías y verificar licencias/versiones.
+## Registro de decisiones y evidencias
+- D001 aceptada: un modelo, cinco vistas ortográficas inicialmente y sexta 3D posterior.
+- D002 aceptada: biblioteca ampliable por paquetes generados desde chats, geometría y datos eléctricos editables.
+- D003 aceptada: reutilizar escena civil en energía, sol animado, sombras y conexión al simulador de EV Pro Studio.
+- D004 propuesta técnica: instancias con overrides y revisiones de biblioteca fijadas; no sobrescritura global implícita.
+- D005 propuesta técnica: unidades SI/ENU, HSP separado de horas reloj, resultados versionados.
+- D006 decisión de ejecución: rama feat/ev-proview independiente para no cambiar candidato de publicación Bonaire; web primero, Windows después.
+- Evidencia P0: especificación maestra 742534e, esquema 72c524d, ejemplo aaf543f; cuatro IDs únicos y Pmax ilustrativo 32 V × 10 A = 320 W comprobados. No hay editor ni importador ejecutado, falta validación formal del esquema en CI.
+- Mantener este registro con fecha, estado, commits, pruebas PASS/FAIL, pendientes y próxima acción. No reutilizar datos reales en fixtures ni copiar secretos.
