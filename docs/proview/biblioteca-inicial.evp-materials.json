@@ -1,0 +1,104 @@
+{
+  "format": "ev-proview-materials",
+  "schemaVersion": 1,
+  "packageId": "ev.proview.starter.synthetic",
+  "revision": 1,
+  "title": "Biblioteca inicial ilustrativa ProView",
+  "license": "CC0-1.0",
+  "materials": [
+    {
+      "id": "ev.proview.civil.madera.rectangular",
+      "revision": 1,
+      "name": "Madera rectangular genérica",
+      "category": "wood",
+      "discipline": "civil",
+      "geometry": "box",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 0.1,
+        "heightM": 0.05
+      },
+      "unit": "m",
+      "appearance": {
+        "color": "#ad8155"
+      },
+      "technicalStatus": "illustrative",
+      "source": "Ejemplo sintético para desarrollo; no ficha de fabricante"
+    },
+    {
+      "id": "ev.proview.civil.perfil.rectangular",
+      "revision": 1,
+      "name": "Perfil tubular rectangular genérico",
+      "category": "steel",
+      "discipline": "civil",
+      "geometry": "hollowRect",
+      "dimensions": {
+        "lengthM": 6,
+        "widthM": 0.1,
+        "heightM": 0.05,
+        "thicknessM": 0.003
+      },
+      "unit": "m",
+      "appearance": {
+        "color": "#82949b"
+      },
+      "technicalStatus": "illustrative",
+      "source": "Ejemplo sintético para desarrollo; no ficha de fabricante"
+    },
+    {
+      "id": "ev.proview.civil.teja.lamina",
+      "revision": 1,
+      "name": "Lámina de cubierta genérica",
+      "category": "roof",
+      "discipline": "civil",
+      "geometry": "sheet",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 1,
+        "heightM": 0.03,
+        "thicknessM": 0.0005
+      },
+      "unit": "ud",
+      "appearance": {
+        "color": "#9aabb2"
+      },
+      "technicalStatus": "illustrative",
+      "source": "Ejemplo sintético para desarrollo; no ficha de fabricante",
+      "coverage": {
+        "usableWidthM": 0.9,
+        "usableLengthM": 2.9
+      }
+    },
+    {
+      "id": "ev.proview.solar.fv.320.demo",
+      "revision": 1,
+      "name": "Módulo FV 320 W de ejemplo",
+      "category": "solar",
+      "discipline": "electrical",
+      "geometry": "pvModule",
+      "dimensions": {
+        "lengthM": 1.7,
+        "widthM": 1,
+        "heightM": 0.035
+      },
+      "unit": "ud",
+      "appearance": {
+        "color": "#275b8e"
+      },
+      "technicalStatus": "illustrative",
+      "source": "Ejemplo sintético para desarrollo; no ficha de fabricante",
+      "pv": {
+        "stcPowerW": 320,
+        "vmpV": 32,
+        "impA": 10,
+        "vocV": 40,
+        "iscA": 10.5,
+        "tempCoeffPmaxPctPerC": null,
+        "tempCoeffVocPctPerC": null,
+        "tempCoeffIscPctPerC": null,
+        "maxSystemVoltageV": null,
+        "bifaciality": null
+      }
+    }
+  ]
+}
