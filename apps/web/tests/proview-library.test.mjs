@@ -139,3 +139,32 @@ test('rectangular PV planning compares orientations and applies atomically to em
  assert.throws(()=>applyPvRectangle(s,m,opts,ids.slice(1)));
  assert.equal(planPvRectangle({lengthM:1,widthM:1,moduleLengthM:2,moduleWidthM:2}).count,0);
 });
+
+test('polygon PV placement respects concave boundary and tilted geometry',async()=>{
+ const {planPvTerrain,applyPvTerrain}=await import('../src/lib/proview/pv-engineering.js');
+ const {createScene,validateScene,objectVertices}=await import('../src/lib/proview/geometry.js');
+ const s=validateScene({...createScene('polygon-pv',10,10),terrain:{vertices:[{x:0,y:0},{x:10,y:0},{x:10,y:4},{x:4,y:4},{x:4,y:10},{x:0,y:10}]}});
+ const m=starter.materials[3],options={tiltDeg:20,marginM:.2,gapM:.05,baseHeightM:1};
+ const p=planPvTerrain(s,m,options);assert.ok(p.count>0);
+ const placed=applyPvTerrain(s,m,options,Array.from({length:p.count},(_,i)=>'pv-'+i));
+ for(const o of placed.scene.objects)for(const v of objectVertices(o)){assert.ok(v.x>=.2-1e-8&&v.y>=.2-1e-8&&v.x<=9.8+1e-8&&v.y<=9.8+1e-8);assert.ok(v.x<=3.8+1e-8||v.y<=3.8+1e-8);assert.ok(v.z>=1-1e-8)}
+ assert.throws(()=>applyPvTerrain(placed.scene,m,options,[]));
+});
+test('string screening fails closed on unknown coefficients and checks voltage bounds',async()=>{
+ const {screenStrings}=await import('../src/lib/proview/pv-engineering.js');
+ const opts={moduleCount:20,minCellC:0,maxCellC:70,maxDcV:600,mpptMinV:200,mpptMaxV:500};
+ assert.equal(screenStrings({...opts,pv:starter.materials[3].pv}).status,'incomplete');
+ const p=screenStrings({...opts,pv:{vocV:40,vmpV:32,tempCoeffVocPctPerC:-.3,tempCoeffVmpPctPerC:-.4,maxSystemVoltageV:600}});
+ assert.ok(p.exactOptions.length>0);assert.equal(p.technicalApproval,false);
+ for(const x of p.exactOptions){assert.equal(x.series*x.parallelStrings,20);assert.ok(x.vocColdV<=600&&x.vmpHotV>=200&&x.vmpColdV<=500)}
+});
+test('rectangular frame generates traceable posts and beams and rejects unsuitable stock',async()=>{
+ const {planRectangularFrame,applyRectangularFrame}=await import('../src/lib/proview/structures.js');
+ const {createScene}=await import('../src/lib/proview/geometry.js');
+ const s=createScene('frame',12,8),m=starter.materials[1],opts={lengthM:6,widthM:4,heightM:3,bays:2};
+ const p=planRectangularFrame(s,{post:m,beam:m},opts);assert.equal(p.memberCount,13);assert.equal(p.technicalApproval,false);
+ const ids=Array.from({length:13},(_,i)=>'frame-'+i),a=applyRectangularFrame(s,{post:m,beam:m},opts,ids);
+ assert.equal(a.scene.objects.length,13);assert.equal(s.objects.length,0);
+ assert.deepEqual(a.cuts.flatMap(c=>c.bars.flatMap(b=>b.pieces.map(q=>q.id))).sort(),[...ids].sort());
+ assert.throws(()=>planRectangularFrame(s,{post:m,beam:m},{...opts,widthM:7}));
+});
