@@ -1,0 +1,57 @@
+{
+  "repository": "Jorge123tkd/EV-Pro-Estudio",
+  "commit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
+  "files": {
+    "app.js": "aeeebae85dfcf31394d8af603a2d7cef7737578f",
+    "engine.js": "c43ee1289b7af2095f4c9b160196077ebf0cd33c",
+    "library.js": "1ad12efb40dfb8799849e1685404466679437995",
+    "style.css": "b1e986ae08435a480bc1b6a7ad9e628835434cc2",
+    "favicon.svg": "ce6452ae86f4d2c1fd5042079ea4c98df2005651",
+    "updater.js": "e9bc2ae84010b32032ed4510dafea3b2fe3f88e0",
+    "index.html": "0bbe321e072f99c62381817401901d2b42dc9440",
+    "business-menu.js": "a0901ab8410b7e9554594164a95b065334e7cc9e"
+  },
+  "release": "3.9.0-beta.16",
+  "webChanges": {
+    "repository": "Jorge123tkd/Energia-Vital",
+    "baseCommit": "3f195a88ad71ad3141055b879cf1bc337a19fbda",
+    "appCommit": "05442ab255a807a4934c02acedf533454d4b5e26",
+    "scope": "Expedientes universales, contratos y selección múltiple con eliminación confirmada de proyectos y expediente completo; portado de Windows pendiente",
+    "visualAuditCommit": "16922db59fdf8a86c7fa455cf26d20c6511d30db",
+    "visualAuditScope": "Fases 01–20: directorio de consulta sin adjuntos e importación aislada; aprobación integral pendiente.",
+    "catalogQaScope": "B2.3c.3: original catalog forms, isolated QA manual persistence; native parity pending",
+    "routingScope": "Top-level authenticated URL synchronization for original web renderer; route IDs only",
+    "inventoryScope": "Selected inventory and central approved commercial ZIP entry point",
+    "imageViewerScope": "Private image lightbox shared across gallery, before/after, stage and report selection",
+    "selectiveInspectionScope": "QA project deltas, attachments, autosave, on-demand catalog, alternatives, dossier history and verified private ZIP; Windows unchanged",
+    "selectiveOutputFix": "3c1a20113118025fb5331054c079c1bcea2535b1",
+    "thumbnailQaScope": "Independent JPEG asset references on new import or explicit generation; legacy images open original only on demand",
+    "inventoryMobile": {
+      "webApp": "f17b74147f624394c0e62e2d194e9c92ba7c398a",
+      "webCss": "abd9931de90c46f41334b6992c1590f3d8f18bb6",
+      "webCache": "24b6973bfe7d6115e0385fa141f7e1349d662bcd",
+      "native": "19c0971844225d983f4a55bdf2787fb1702a9462",
+      "scope": "Readable suggestions table; independent renderer sources; desktop resources synced; not an installer certification."
+    },
+    "multidisciplinary": {
+      "app": "da709e4990978332600d448bfc80c849d8835264",
+      "css": "ac9f0c7acaca56ef221d322938319afe6d0d2314",
+      "cache": "efa4d511b5dd59400cb327e939fe947cbc163a4f",
+      "scope": "Web only. Grouped canonical routes, civil/development records, material and asset classification. Windows deferred. Accessible review controls; filters for gallery, complementary documents and material library. Comparison by zone retains all linked images. Preliminary civil takeoff and documentary coordination; explicit inventory confirmation only. Internal discipline technical previews and private linked material cost groups. Commercial quote picker blocks stale or duplicated civil takeoff quantities; approved quote revisions are bound server-side by D1 migration 036. Separate administrator-only internal PDF and ZIP per discipline; the ZIP contains an allowlisted HTML report and materials CSV, never private costs or attachments. Selective QA private PDF and ZIP are generated from confirmed server metadata, include saved materials only, and recheck revision before download. Private PDF approval starts unchecked; legacy CSV formula protection handles leading whitespace. Explicit civil takeoff quantity reconciliation, stale cost and quotation guards, and stale report warnings.",
+      "accordion": {
+        "app": "52b3d77d06cfcad8781fdfd7425923846fb12332",
+        "css": "9da97ee67489a725cefaee5e5b33176209def7fe",
+        "html": "8d17c406d4797cac2097f780ffa44985fc698761",
+        "scope": "Original V1 web renderer: only one sidebar discipline expanded, overview initially collapsed; canonical routes and storage unchanged."
+      }
+    },
+    "commercialRevisionBinding": {
+      "webCommit": "1e211827e0c0910562519af4e1ef070eb6cfc7ac",
+      "workerCommit": "b376de677f02869a4db8e3c6bcab2b7ae8102eec",
+      "migration": "036_studio_quote_revision_bindings.sql",
+      "releaseGate": "D1 36/36, binding table and four immutable-history triggers",
+      "status": "Web/API typecheck and validation passed; QA code-check and Chromium audits passed; Worker CI rerun pending runner; remote migration and deployment not executed; Windows deferred.",
+      "scope": "Quote versions bind to exact verified project/dossier/generation/revision; server rejects stale approval, issuance and contract actions; draft-only rebinding; contract and quote history show origin. Civil takeoff quantities are disabled when stale, duplicated or out of scope."
+    }
+  }
+}

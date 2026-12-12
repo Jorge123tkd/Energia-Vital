@@ -1,0 +1,417 @@
+{
+  "schema": 1,
+  "status": "BLOQUEADO",
+  "candidate": {
+    "web": "87da15e3ed0bd7295dd524f4aa17de61a2b921d9",
+    "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+  },
+  "validated": {
+    "web": [],
+    "windows": [
+      47526491738,
+      47526169307
+    ]
+  },
+  "requirements": [
+    {
+      "id": "scoped-editor",
+      "description": "Integración web V2, edición selectiva y flujos comerciales completos",
+      "approved": false,
+      "blocker": "Bonaire QA 36/36 and isolated Studio D1, two QA R2 buckets and Pages created. Local candidate PASS. Pending Studio schema initialization, access controls and integrated remote flow.",
+      "scope": "web"
+    },
+    {
+      "id": "scale",
+      "description": "Volumen web, adjuntos y red lenta",
+      "approved": false,
+      "blocker": "Pruebas sintéticas anteriores PASS; falta volumen con adjuntos representativos y latencia en QA remota del candidato final.",
+      "scope": "web"
+    },
+    {
+      "id": "visual",
+      "description": "Aprobación visual y funcional web",
+      "approved": false,
+      "blocker": "Nueva corrección de menú multidisciplinario en V1, pruebas de interacción agregadas; falta ejecutar CI y verificar versión publicada y vista real.",
+      "scope": "web"
+    },
+    {
+      "id": "recovery",
+      "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
+      "approved": false,
+      "blocker": "Prueba permanente de recuperación SQLite y objetos locales del Worker exacto PASS, incluida concurrencia colaborativa y replay. Falta respaldo externo vigente y restauración real D1/R2 aislada de ambos servicios.",
+      "scope": "web"
+    },
+    {
+      "id": "rollback",
+      "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
+      "approved": false,
+      "blocker": "Falta probar migración QA 036, activación V2 y reversión sin pérdida ni escritor V1/nativo incompatible; no sustituir por flag QA o rollback de código ciego.",
+      "scope": "web"
+    },
+    {
+      "id": "operator",
+      "description": "Aprobación del operador para los commits web y Worker exactos",
+      "approved": false,
+      "blocker": "Git limpio y revalidación local PASS reportados tras reinstalar Miniflare. Pendiente comprobar capacidad de disco para build y QA remota, archivar evidencia final y aprobación explícita.",
+      "scope": "web"
+    }
+  ],
+  "review": {
+    "date": "2026-12-11",
+    "decision": "NO-GO",
+    "scale": {
+      "job": 145694075544,
+      "dossiers": 300000,
+      "projects": 600000,
+      "sites": 900000,
+      "structuredBytes": 540500000,
+      "peakRssMiB": 108,
+      "environment": "SQLite local + adaptador de objetos simulado; adjuntos sintéticos pequeños"
+    },
+    "installer": {
+      "run": 47526169303,
+      "build": "PASS",
+      "electron": "PASS",
+      "distribution": "HTTP 403 al guardar borrador de Release; no disponible confirmado"
+    },
+    "pendingWorkerValidation": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
+    "latestDevelopment": {
+      "date": "2026-12-09",
+      "webVerifiedCommit": "f5b0ed3caf512161f1817b1d0617069a506d0207",
+      "webChromiumRun": 48408016892,
+      "webChromiumCommit": "52afbad97d0324664299e7b6ed00c99577f7b850",
+      "webQaRun": 48448379206,
+      "webBranchRun": 48448379558,
+      "scope": "Pruebas funcionales con servicios simulados; preflight SQL aislado y entrega/firma simuladas. No certificación remota ni visual individual.",
+      "worker": "PASS local report from operator: Node 24.22.0, Miniflare 4.20260730.0, five runtime suites, seven PASS summaries; actual workerd with isolated D1/R2. GitHub run 48448341329 failure, not replaced by this evidence. No remote Cloudflare certification.",
+      "recovery": "PASS local SQLite/file restoration and isolated V2 migration/reconstruction/rollback. External real D1/R2 backup and isolated remote restoration still pending.",
+      "decision": "NO-GO",
+      "workerLocalVerifiedCommit": "2eca59bb88370ed383fcd759486604d5c10e4117",
+      "windows": "Operator local PASS on 77dfed1adcc1e6954e6949286972d929e3776e35: 187/187 unit tests, 8 shared renderer assets identical, real Electron 45.4.1 on Windows, 22 engineering screens/823 inspected controls with zero unresolved actions, native PDF, encrypted recovery, scoped storage and preferences. Deprecation warnings safeStorage synchronous API and console-message. Installer build and ASAR/NSIS upgrade smoke still pending; CI 48452007460 failed with logs inaccessible.",
+      "webOnly": {
+        "gateCode": "25cfe096743ba2339fc4d30af6729a26529d7254",
+        "gateAndReconciliationQa": {
+          "run": 48463018197,
+          "result": "success"
+        },
+        "integration": "QA-only directory and original project-scoped renderer wired through StudioV2Workspace; production still V1.",
+        "integrationCommit": "ec6355517a61eda9f58115d454e76ddc06e4b815",
+        "browserRun": 48463355523,
+        "browserStatus": "in_progress",
+        "candidateQaRun": 48463387316,
+        "candidateQaStatus": "in_progress",
+        "decision": "NO-GO"
+      }
+    },
+    "previousCandidate": {
+      "web": "f96fcd38dc525b2268610ebb2588d8b799d40250",
+      "windows": "3ac469135ff06b74bb3409e806dc19e0fcee6638"
+    },
+    "releaseScope": "web only; Windows deferred; exact candidate snapshot, not certified",
+    "previousGateCandidate": {
+      "web": "f02321392225816396280322069a34884cbd742d",
+      "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+    },
+    "releaseClosure": {
+      "date": "2026-12-11",
+      "candidate": {
+        "web": "f02321392225816396280322069a34884cbd742d",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "web": {
+        "branchRun": 48793984093,
+        "qaRun": 48793984103,
+        "result": "success",
+        "scope": "CI web; new changes are local diagnostic and its tests only",
+        "chromium": {
+          "commit": "428c1a609224f85eae1faebaec49d5d6c90709b0",
+          "run": 48792062357,
+          "result": "success"
+        },
+        "latestDocumentation": {
+          "commit": "0b6eee9063140b790edf55247b5462a97ce88f50",
+          "branchRun": 48795180740,
+          "qaRun": 48795180668,
+          "result": "success"
+        }
+      },
+      "worker": {
+        "isolatedRun": 48792599066,
+        "baseRun": 48792599047,
+        "result": "failure",
+        "jobs": [
+          150009336023,
+          150009336758
+        ],
+        "artifacts": [],
+        "scope": "No job steps/log URLs or artifacts. Native Node 22.16.0 full storage handler and commercial helper passed 20 integrated scenarios with actual SQLite V2 migrations, simulated immutable file storage and reduced membership/shared rows. No Miniflare or remote certification.",
+        "verifiedBlobs": {
+          "storage": "de3015811073b4b26b84966e3fdae01dff1e623b",
+          "commercial": "1d4a1f1ae2094ed184dc82bda0f4e9a461f9a97f",
+          "index": "15489da625d8ce48be53f5af9f52ddf95cfeb650",
+          "receipts": "461b135a1cd7c3772780503aaf21b8c74aa60322"
+        },
+        "localPermanentSuites": {
+          "node": "22.16.0",
+          "candidate": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
+          "recovery": {
+            "result": "PASS",
+            "testBlob": "37bdea0419617d1e5d24fc0fe5d55fd81cefb600",
+            "scope": "Exact full test file, exact storage/commercial source and 001/002 SQL blobs. Actual SQLite and simulated file objects; helpers simulated."
+          },
+          "assignments": {
+            "result": "PASS 18/18 assignments, 11/11 shared rows",
+            "testBlob": "ae002103bd9729867efdd5b1171f700b3efc8b0c",
+            "scope": "Exact permanent test file, copied SQL-bearing lines from index.mjs, reduced SQLite schema; not full index module."
+          },
+          "publication": {
+            "result": "PASS 27/27",
+            "testBlob": "8f2e3fb0a34015c67733f234c46be3a4b25d2ea8",
+            "sourceFragment": {
+              "length": 11091,
+              "fnv1a": "d666c9cb"
+            },
+            "scope": "Exact permanent test file, verified extracted handler, native URL/Request, mocked D1/proof."
+          },
+          "limits": "No full router or Miniflare/workerd; no remote Cloudflare, actual R2, operator approval, or visual certification."
+        }
+      },
+      "localDiagnostic": {
+        "command": "node scripts/certificar-studio-web-local.mjs --install-runtime",
+        "scope": "Checks both exact clean repositories; regression tests and Worker diagnostic, output in OS temp, opt-in exact Miniflare installation, no deploy or migrations",
+        "wrapperTest": "PASS real Node and temporary Git repositories, simulated subprocess results; script/test/gate Git blobs verified",
+        "operatorReport": {
+          "date": "2026-12-11",
+          "webCheckout": "c407d69cfb27107575095b8f7290c51e77c50f0d",
+          "workerCheckout": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
+          "result": "PASS LOCAL",
+          "steps": [
+            "instalar-miniflare-temporal",
+            "web-regresiones",
+            "api-prueba-comercial",
+            "api-revision-cotizacion",
+            "worker-ejecucion"
+          ],
+          "evidence": "Operator supplied console and complete JSON summary. Exact candidates, unchanged checkout heads, five zero exit codes and log SHA256 values reviewed. Raw logs not yet independently inspected or hashed.",
+          "remoteCertified": false,
+          "productionApproved": false,
+          "summary": {
+            "schema": 1,
+            "started": "2026-12-11T14:57:54.378Z",
+            "finished": "2026-12-11T14:59:06.364Z",
+            "node": "v24.22.0",
+            "platform": "win32",
+            "candidate": {
+              "web": "f02321392225816396280322069a34884cbd742d",
+              "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+            },
+            "ready": true,
+            "remoteCertified": false,
+            "productionApproved": false,
+            "scope": "local-only",
+            "before": {
+              "webHead": "c407d69cfb27107575095b8f7290c51e77c50f0d",
+              "workerHead": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+            },
+            "after": {
+              "webHead": "c407d69cfb27107575095b8f7290c51e77c50f0d",
+              "workerHead": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+            },
+            "steps": [
+              {
+                "name": "instalar-miniflare-temporal",
+                "pass": true,
+                "exitCode": 0,
+                "signal": null,
+                "log": "instalar-miniflare-temporal.log",
+                "sha256": "315fb652440950ffef884b2dd16be6c1f7ba045b59a70bd22a956148fb45d20c"
+              },
+              {
+                "name": "web-regresiones",
+                "pass": true,
+                "exitCode": 0,
+                "signal": null,
+                "log": "web-regresiones.log",
+                "sha256": "25ca35c3ee47516f87eff181d12fb3c992a5e20a87ff9351cda3bc64f138e94a"
+              },
+              {
+                "name": "api-prueba-comercial",
+                "pass": true,
+                "exitCode": 0,
+                "signal": null,
+                "log": "api-prueba-comercial.log",
+                "sha256": "5885fcea89dd4375ceee9c2ad359e77278d1e9822e235b0a10a8f8698d114543"
+              },
+              {
+                "name": "api-revision-cotizacion",
+                "pass": true,
+                "exitCode": 0,
+                "signal": null,
+                "log": "api-revision-cotizacion.log",
+                "sha256": "129d925bc8de5c0b7ca7bf7e507c3d8ac528252f540b8f53b62a0b1bc15af4dc"
+              },
+              {
+                "name": "worker-ejecucion",
+                "pass": true,
+                "exitCode": 0,
+                "signal": null,
+                "log": "worker-ejecucion.log",
+                "sha256": "c16b42eb9055a890631cfe6fab025ec1fb4e3a8e56f63f63893c3b180fbce2c4",
+                "diagnostic": "worker-diagnostico.log",
+                "diagnosticSha256": "e407d76b0b747da08866d9aa08569963f9099bfcb09bea855c907c5dc493510d"
+              }
+            ]
+          },
+          "workerLogReview": {
+            "result": "PASS",
+            "node": "v24.22.0",
+            "miniflare": "4.20260730.0",
+            "scope": "Operator supplied full console transcript; actual isolated D1/R2 runtime and commercial proof/reservation passed. Asset mock tests 14/14+12/12, publication 27/27, assignment 18/18, share 11/11, SQLite recovery/receipts passed. Raw file digest not independently computed."
+          }
+        }
+      },
+      "productionEntry": {
+        "mode": "Production unchanged",
+        "prepared": "Independent V2 flag behind exact release gate; no remote activation"
+      },
+      "remaining": [
+        "Initialize isolated Studio QA D1 base 0001–0005 and V2 001/002 using QA-only migration history; verify exact schema, private access, service bindings and isolated fixture identities",
+        "Verify remaining disk space before build, archive latest local JSON and logs",
+        "Remote QA of both deployed services, integrated browser/role/delivery and representative scale",
+        "External backups and isolated restoration, activation/rollback, operator approval"
+      ],
+      "decision": "NO-GO",
+      "qaPreflight": {
+        "date": "2026-12-11",
+        "webCheckout": "e9069113e97f94bff676880e5c5b4c299fe505bf",
+        "command": "powershell -NoProfile -File scripts/migrar-bonaire-qa-036.ps1",
+        "result": "PASS READ-ONLY",
+        "reportedState": "35/35",
+        "scope": "Bonaire isolated QA D1; script accepts only expected migration and trigger state. No migration executed. Studio Worker remote not yet verified.",
+        "next": "Apply 036 only to isolated QA using -Aplicar and exact confirmation MIGRAR_SOLO_QA_036; verify 36/36 before further steps."
+      },
+      "qaMigration": {
+        "date": "2026-12-11",
+        "result": "PASS remote QA 36/36",
+        "previous": "35/35",
+        "migration": "036_studio_quote_revision_bindings.sql",
+        "verifiedReadback": true,
+        "commandsExecuted": 7,
+        "productionChanged": false,
+        "incident": "Git index.lock write error out of diskspace during initial preflight; script incorrectly continued. Operator subsequently confirmed isolated QA 36/36, binding table and triggers. Stop further operations until free space and Git status verified."
+      },
+      "releaseScriptSafety": {
+        "candidate": {
+          "web": "5956f0f1cf9b8ac156dd2b38a1b52223a759153d",
+          "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+        },
+        "scope": "Six operator PowerShell scripts now check native git exit code, recheck clean status before existing head checks. No app/Worker behavior changed. 18 source assertions passed; PowerShell 5.1 not executed here. CI pending",
+        "runs": [
+          48811246277,
+          48811246420
+        ],
+        "priorLocalEvidence": "PASS exact previous web candidate f023213 and unchanged Worker 9bbf074; repeat local certification after freeing disk with existing runtime if retained.",
+        "revalidation": {
+          "date": "2026-12-11",
+          "webCheckout": "1ccd5f982a8c66c72c01dc26cb5c9d83220f5294",
+          "candidate": {
+            "web": "5956f0f1cf9b8ac156dd2b38a1b52223a759153d",
+            "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+          },
+          "gitStatus": "Clean, exit 0 per operator",
+          "qa": "36/36 read-only verified using corrected script",
+          "initialRetry": "All non-runtime tests PASS; Miniflare module missing after disk cleanup",
+          "finalRetry": "PASS LOCAL after --install-runtime; five steps PASS, operator console evidence",
+          "limits": "Latest JSON/log files not yet reviewed; no remote runtime or production approval."
+        },
+        "ci": {
+          "candidateQa": {
+            "run": 48811246420,
+            "result": "success"
+          },
+          "candidateBranch": {
+            "run": 48811246277,
+            "result": "cancelled"
+          },
+          "documentedHead": {
+            "commit": "1ccd5f982a8c66c72c01dc26cb5c9d83220f5294",
+            "branch": 48811334550,
+            "qa": 48811334481,
+            "result": "success both"
+          }
+        }
+      },
+      "qaInventory": {
+        "date": "2026-12-11",
+        "source": "Operator Wrangler 4.151.2 d1 list, r2 bucket list, pages project list",
+        "confirmed": {
+          "bonaireQaD1": {
+            "name": "energia-vital-qa-db",
+            "id": "62755365-2c9a-4b20-8933-21209609a94b",
+            "schema": "36/36 previously verified"
+          },
+          "studioRestoreD1": {
+            "name": "evpro-sync-qa-restore-20261123-6cf4e59c",
+            "id": "9bf38a03-ecb7-45bd-b67e-3d473a879163",
+            "disposition": "Preserve as earlier restore; do not assume safe writable QA fixture"
+          },
+          "studioProductionD1": {
+            "name": "evpro-sync-db",
+            "id": "f134b175-6670-4a6a-8ce3-35d5b2c288c5"
+          },
+          "r2Listed": [
+            "energia-vital-assets",
+            "energia-vital-backups-private",
+            "evpro-archivos-private",
+            "evpro-backups-private"
+          ],
+          "pagesListed": [
+            "energia-vital-web"
+          ]
+        },
+        "plannedOnly": {
+          "studioQaD1": "evpro-sync-qa-db",
+          "bonaireQaR2": "energia-vital-qa-assets",
+          "studioQaR2": "evpro-qa-archivos-private",
+          "qaPages": "energia-vital-qa-web",
+          "bonaireQaWorker": "energia-vital-api-qa",
+          "studioQaWorker": "evpro-sync-api-qa"
+        },
+        "limits": "New resources created per operator; no deployment, Access or public bucket exposure independently verified. Preserve old restore DB and production. 11 GiB free reported; reassess before build.",
+        "provisioned": {
+          "date": "2026-12-11",
+          "source": "Operator Wrangler creation transcripts",
+          "studioD1": {
+            "name": "evpro-sync-qa-db",
+            "id": "bac3f8ec-f978-4fd8-aca5-0042839d705d",
+            "region": "ENAM",
+            "schema": "Not initialized or independently queried yet"
+          },
+          "bonaireR2": "energia-vital-qa-assets",
+          "studioR2": "evpro-qa-archivos-private",
+          "pages": {
+            "name": "energia-vital-qa-web",
+            "url": "https://energia-vital-qa-web.pages.dev/",
+            "deployment": "Not deployed"
+          },
+          "diskFreeGiB": 11
+        }
+      }
+    },
+    "legacyDisciplineNavigation": {
+      "previousCandidate": {
+        "web": "5956f0f1cf9b8ac156dd2b38a1b52223a759153d",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "candidate": {
+        "web": "87da15e3ed0bd7295dd524f4aa17de61a2b921d9",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "date": "2026-12-11",
+      "scope": "V1 and shared renderer: exclusive sidebar group, collapsed overview cards, cache version bump, exact asset provenance. No new storage, routes, database or Worker changes. User reports all options together in production; deployed asset version not independently verified.",
+      "sourceChecks": "PASS five extracted navigation checks in JS; permanent Node and Chromium regressions added; CI not yet verified.",
+      "publication": "Use existing V1 Pages release mode after production D1 36/36 and compatible Worker checks; do not activate V2 or mark remote approval."
+    }
+  },
+  "scope": "web"
+}
