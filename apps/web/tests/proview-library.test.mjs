@@ -232,3 +232,41 @@ test('panel shading distinguishes obstruction, unobstructed face and no direct s
  assert.equal(estimateDailyEnergy({nominalW:12000,hsp:5,performanceRatio:.8}).dailyKWh,48);
  assert.throws(()=>estimateDailyEnergy({nominalW:12000,hsp:5,performanceRatio:1.2}));
 });
+
+test('Studio ProView session preserves other installations and retries exact write after lost acknowledgement',async()=>{
+ const {createStudioProViewSession}=await import('../src/lib/proview/studio-adapter.js');
+ const {encodeProject}=await import('../src/lib/proview/project-package.js');
+ const {createScene}=await import('../src/lib/proview/geometry.js');
+ const scope={dossier:'dossier-1',project:'project-1',generation:'generation-1',site:'site-1'};
+ const lib=createMaterialLibrary(schema),raw=encodeProject(createScene('design-1',12,8),lib);
+ const original={dossier:scope.dossier,generation:scope.generation,revision:'rev-1',project:{id:scope.project,companyId:scope.dossier,sites:[{id:'site-1',name:'Primary',files:[{data:{__evAsset:'a'.repeat(64)}}],budget:[{cost:15}]},{id:'site-2',name:'Secondary',opaque:{x:1}}]}};
+ let authorized=true,n=0,attempts=[];
+ const session=createStudioProViewSession({scope,schema,authorize:()=>authorized,uuid:()=> 'operation-'+(++n),request:async(method,target,bytes)=>{
+  assert.deepEqual(target,scope);if(method==='GET')return structuredClone(original);
+  attempts.push(bytes);if(attempts.length===1)throw Error('ACK lost');
+  const payload=JSON.parse(bytes);return {ok:true,revision:payload.revision,currentRevision:payload.revision};
+ }});
+ assert.equal((await session.load()).revision,'rev-1');
+ await assert.rejects(session.save(raw),/ACK lost/);
+ assert.equal(session.status().pending,true);
+ await assert.rejects(session.load(),/pendiente/);
+ await assert.rejects(session.save(raw+' '),/pendiente/);
+ const result=await session.save(raw);assert.equal(attempts[0],attempts[1]);
+ const payload=JSON.parse(attempts[1]);assert.deepEqual(payload.project.sites[1],original.project.sites[1]);
+ assert.deepEqual(payload.project.sites[0].files,original.project.sites[0].files);
+ assert.deepEqual(payload.project.sites[0].budget,original.project.sites[0].budget);
+ assert.equal(original.project.sites[0].proview,undefined);assert.equal(result.conflict,false);
+ authorized=false;await assert.rejects(session.save(raw),/no autorizado/);
+});
+test('Studio ProView session blocks stale writes until explicit reload',async()=>{
+ const {createStudioProViewSession}=await import('../src/lib/proview/studio-adapter.js');
+ const {encodeProject}=await import('../src/lib/proview/project-package.js');
+ const {createScene}=await import('../src/lib/proview/geometry.js');
+ const scope={dossier:'d1',project:'p1',generation:'g1',site:'s1'},raw=encodeProject(createScene('design',5,5),createMaterialLibrary(schema));
+ const base={dossier:'d1',generation:'g1',revision:'r1',project:{id:'p1',companyId:'d1',sites:[{id:'s1'}]}};
+ let writes=0,n=0;
+ const s=createStudioProViewSession({scope,schema,authorize:()=>true,uuid:()=> 'u'+(++n),request:async(method)=>{if(method==='GET')return structuredClone(base);writes++;throw Object.assign(Error('Conflict'),{status:409})}});
+ await s.load();await assert.rejects(s.save(raw),/Conflict/);assert.equal(s.status().blocked,true);
+ await assert.rejects(s.save(raw),/Recarga/);assert.equal(writes,1);
+ await s.load();assert.equal(s.status().blocked,false);s.close();await assert.rejects(s.load(),/no autorizado/);
+});
