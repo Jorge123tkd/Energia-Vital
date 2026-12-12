@@ -168,3 +168,21 @@ test('rectangular frame generates traceable posts and beams and rejects unsuitab
  assert.deepEqual(a.cuts.flatMap(c=>c.bars.flatMap(b=>b.pieces.map(q=>q.id))).sort(),[...ids].sort());
  assert.throws(()=>planRectangularFrame(s,{post:m,beam:m},{...opts,widthM:7}));
 });
+
+test('portable project preserves exact material revisions and isolates restore',async()=>{
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const {createScene,objectFromMaterial,addObject}=await import('../src/lib/proview/geometry.js');
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify(starter));
+ const m=starter.materials[0];let scene=createScene('portable-project',12,8);
+ scene=addObject(scene,objectFromMaterial(m,'original',{x:2,y:2,z:1}));
+ const changed=lib.saveDraft({id:m.id,baseRevision:m.revision,material:{...m,dimensions:{...m.dimensions,lengthM:5}},packageId:'ev.proview.test.portable',title:'Nueva revisión'}).material;
+ scene=addObject(scene,objectFromMaterial(changed,'changed',{x:6,y:2,z:1}));
+ const raw=encodeProject(scene,lib),restored=decodeProject(raw,schema);
+ assert.deepEqual(restored.scene,scene);assert.equal(restored.library.list({allRevisions:true}).length,2);
+ assert.deepEqual(restored.library.get(m.id,m.revision).material,m);
+ assert.deepEqual(restored.library.get(m.id,changed.revision).material,changed);
+ const missing=JSON.parse(raw);missing.packages.pop();assert.throws(()=>decodeProject(JSON.stringify(missing),schema),/faltan referencias/);
+ const duplicate=JSON.parse(raw);duplicate.packages.push(duplicate.packages[0]);assert.throws(()=>decodeProject(JSON.stringify(duplicate),schema),/duplicada/);
+ assert.throws(()=>encodeProject(scene,createMaterialLibrary(schema)),/Falta ficha/);
+ assert.equal(lib.list().length,4);
+});
