@@ -1,3 +1,7 @@
+## 12/12/2026 — ProView: integración QA y bloqueo de servidor
+Rama feat/ev-proview. Hoja de ruta actualizada en docs/proview/ROADMAP.md (58b442c). Transporte QA 919281e y pruebas f6d2650; ejecución 49036783961 success (cobertura exacta aún por comprobar).
+El puente real apps/web/functions/api/studio/[[path]].js autoriza GET/PUT V2 por expediente/proyecto, exige sesión central y rol admin, reenvía a STUDIO_API (evpro-sync-api), exige JSON y comprueba Content-Length declarado contra 8 MiB para ingeniería ordinaria. Este control no acredita límite real del cuerpo ni autorización del Worker receptor. No cambiar el rol admin ni activar V2 para ProView. El Worker receptor es un servicio separado ya existente; localizar su fuente autorizada antes de aprobar PUT con campo proview. Paquete inline de 1 MiB es provisional: puede aumentar lectura de proyectos y no garantiza límite agregado. No habilitar hasta confirmar validación servidor, CAS, permisos y carga bajo demanda. Próximo: localizar repositorio fuente del servicio, probar campo y preservación de referencias en QA, y conectar entrada de Studio con bandera desactivada. S0 carga masiva de adjuntos sigue pendiente. Sin despliegues ni recursos adicionales.
+
 ## 23/11/2026 — auditoría real Studio + prevención de fallback HTML en Pages
 La auditoría autenticada de Studio/Bonaire informó **17 OK, 3 REVISAR, 5 PENDIENTE, 2 ERROR**.
 Los dos errores son `/api/studio/v1/me` y `/api/studio/native/v1/me`,
