@@ -80,3 +80,18 @@ test('local drafts create immutable revisions and variants, downgrade status and
  assert.throws(()=>lib.saveDraft(invalid));assert.equal(lib.list({allRevisions:true}).length,3);
  const copy=lib.get(m.id,2);assert.equal(copy.license,lib.get(m.id,1).license);
 });
+
+test('new material and historical recovery preserve identity and every revision on export',()=>{
+ const lib=createMaterialLibrary(schema),m={...material(),id:'ev.proview.local.new',name:'Ficha propia'},options={material:m,packageId:'ev.proview.local.new.pack',title:'Ficha propia',license:'CC0-1.0'};
+ assert.equal(lib.previewNew(options).rows[0].status,'new');assert.equal(lib.list().length,0);
+ const first=lib.saveNew(options);assert.equal(first.material.revision,1);assert.equal(first.material.technicalStatus,'preliminary');
+ assert.throws(()=>lib.saveNew(options),/existe/);
+ const draft={id:m.id,baseRevision:1,material:{...m,dimensions:{...m.dimensions,lengthM:7}},packageId:'ev.proview.local.changed',title:'Cambio'};
+ lib.saveDraft(draft);lib.saveDraft({...draft,baseRevision:2,material:first.material});
+ assert.deepEqual(lib.history(m.id).map(r=>r.material.revision),[3,2,1]);assert.equal(lib.history(m.id)[0].material.dimensions.lengthM,m.dimensions.lengthM);
+ const other=createMaterialLibrary(schema),packages=lib.exportHistory(m.id,{packageId:'ev.proview.history.test',title:'Historial'});
+ for(const raw of packages.reverse())other.import(raw);
+ assert.deepEqual(other.history(m.id).map(r=>r.material),lib.history(m.id).map(r=>r.material));
+ assert.throws(()=>lib.exportHistory('unknown',{packageId:'ev.proview.history.test',title:'Historial'}));
+ const detached=lib.history(m.id);detached[0].material.name='altered';assert.equal(lib.history(m.id)[0].material.name,m.name);
+});
