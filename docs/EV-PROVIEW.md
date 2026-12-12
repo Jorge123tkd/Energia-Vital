@@ -56,3 +56,6 @@ Cada chat empieza por esta especificación, ROADMAP, formato de paquetes, regist
 
 ## 11. Investigación continua, calidad y carga bajo demanda
 Aplicar docs/proview/PLAN-TECNICO-Y-CALIDAD.md como guía de evaluación técnica y pruebas por bloque. No prometer cero errores; contrastar cada decisión con documentación primaria, mediciones y casos de referencia, mantener un registro de riesgos y evitar regresiones. La corrección prioritaria S0 de Studio actual está en docs/proview/AUDITORIA-CARGA-STUDIO.md: abrir sin descargar todos los adjuntos, conservar referencias y guardado seguro, recuperar solo cuando el usuario lo necesita. ProView debe respetar este principio desde su primera fase. No esconder el problema con un spinner ni mezclar mantenimiento con despliegue experimental.
+
+## 12. Reglas permanentes y primer núcleo ejecutable
+El usuario autoriza iniciar la implementación y exige reglas reutilizables para futuras ampliaciones y materiales. REGLAS-PERMANENTES.md define convenciones, presupuesto adicional objetivo cero, recetas de paquetes y mejoras. P1-MOTOR-GEOMETRICO.md registra el contrato/API del primer núcleo puro y el laboratorio local. Mantener un producto integrado; rama temporal solo para no interferir con publicación. No confundir el laboratorio de envolventes con editor profesional terminado ni con simulación validada. No contratar recursos.
