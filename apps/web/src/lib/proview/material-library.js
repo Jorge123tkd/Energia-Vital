@@ -116,7 +116,28 @@ export function createMaterialLibrary(schema){
   });
   return {pack,rows};
  }
+ function draft({id,baseRevision,material,variantId,packageId,title}){
+  const base=records.get(key(id,baseRevision));
+  if(!base)fail('Revisión de origen inexistente');
+  const latest=Math.max(...[...records.values()].filter(r=>r.material.id===id).map(r=>r.material.revision));
+  const target=variantId===undefined?id:variantId;
+  if(variantId===undefined&&latest!==baseRevision)fail('La revisión de origen ya no es vigente');
+  if(variantId!==undefined&&[...records.values()].some(r=>r.material.id===target))fail('ID de variante ya existe');
+  if(!record(material))fail('Ficha de material requerida');
+  const m={...clone(material),id:target,revision:variantId===undefined?latest+1:1,technicalStatus:'preliminary'};
+  const raw=JSON.stringify({format:'ev-proview-materials',schemaVersion:1,packageId,revision:1,title,license:base.license,materials:[m]});
+  const {rows}=plan(raw);
+  return {raw,rows:clone(rows)};
+ }
  return Object.freeze({
+  previewDraft(options){return draft(options)},
+  saveDraft(options){
+   const {raw,rows}=draft(options);
+   const {pack}=decode(raw),m=pack.materials[0];
+   if(!['new','revision'].includes(rows[0].status)||records.size>=MAX_LIBRARY_RECORDS)fail('No se puede guardar la revisión');
+   records.set(key(m.id,m.revision),{material:clone(m),license:pack.license,packageId:pack.packageId,packageRevision:pack.revision});
+   return clone(records.get(key(m.id,m.revision)));
+  },
   preview(input){const {pack,rows}=plan(input);return clone({packageId:pack.packageId,revision:pack.revision,title:pack.title,rows})},
   import(input,selectedIds){
    const {pack,rows}=plan(input);
