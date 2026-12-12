@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createScene,addObject,objectFromMaterial,editObject,moveObjectsInView,duplicateObjects,removeObjects,snapDelta,encodeScene,projectPoint,VIEWS} from '../src/lib/proview/geometry.js';
+import {createScene,addObject,objectFromMaterial,editObject,moveObjectsInView,duplicateObjects,removeObjects,snapDelta,encodeScene,projectPoint,VIEWS,arrayObjects,distanceInView} from '../src/lib/proview/geometry.js';
 import {createHistory} from '../src/lib/proview/history.js';
 const m={id:'demo.material',revision:1,name:'Perfil',geometry:'box',discipline:'civil',dimensions:{lengthM:3,widthM:.1,heightM:.05},appearance:{color:'#123456'}};
 function fixture(){let s=createScene('demo',20,12);for(const [i,id] of ['a','b','c'].entries())s=addObject(s,objectFromMaterial(m,id,{x:i+3,y:i+2,z:1}));return s}
@@ -35,4 +35,31 @@ test('snap is optional, preserves relative spacing and validates the step',()=>{
  assert.ok(Math.abs(snapDelta(.126,.01)-.13)<1e-12);
  assert.ok(Math.abs(snapDelta(-.16,.1)+.2)<1e-12);
  assert.throws(()=>snapDelta(1,.0001));assert.throws(()=>snapDelta(NaN,.1));
+});
+
+test('matrix includes original, preserves group geometry and maps IDs row-major',()=>{
+ const s=fixture(),h=createHistory(s);
+ const a=arrayObjects(s,['b','a'],['d','e','f','g','h','i'],'top',2,2,5,3);
+ assert.equal(a.objects.length,9);
+ assert.deepEqual(a.objects.slice(0,3),s.objects);
+ assert.deepEqual(a.objects[3].position,{x:9,y:3,z:1});
+ assert.deepEqual(a.objects[4].position,{x:8,y:2,z:1});
+ assert.deepEqual(a.objects[7].position,{x:9,y:6,z:1});
+ assert.deepEqual(a.objects[8].materialRef,s.objects[0].materialRef);
+ h.commit(a);h.undo();assert.deepEqual(h.read(),s);
+ const side=arrayObjects(s,['a'],['new'],'left',1,2,3,0);
+ assert.deepEqual(side.objects[3].position,{x:3,y:-1,z:1});
+});
+test('matrix validates limits, ID collisions, and locking atomically',()=>{
+ const s=fixture(),before=encodeScene(s);
+ for(const [ids,newIds,v,rows,cols,u,w] of [
+ [['a'],[],'top',1,1,1,1],[['a'],['d'],'top',1,2,0,1],[['a'],['a'],'top',1,2,1,1],[['a'],['d'],'top',1,2,100000,1],[['a'],[],'top',1000,1000,1,1],[['a'],['d'],'top',1.5,2,1,1]
+ ])assert.throws(()=>arrayObjects(s,ids,newIds,v,rows,cols,u,w));
+ assert.throws(()=>arrayObjects(editObject(s,'a',{locked:true}),['a'],['d'],'top',1,2,1,1));
+ assert.equal(encodeScene(s),before);
+});
+test('projected measurements and zero coordinates are canonical',()=>{
+ assert.equal(distanceInView({u:-3,v:2},{u:0,v:6}),5);
+ assert.throws(()=>distanceInView({u:NaN,v:0},{u:1,v:1}));
+ for(const v of VIEWS){const p=projectPoint({x:-0,y:0,z:0},v);assert.deepEqual(p,{u:0,v:0,depth:0})}
 });
