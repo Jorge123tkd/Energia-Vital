@@ -12,3 +12,6 @@ Por instrucción explícita del usuario del 11 de noviembre de 2026:
 - Mantener esta instrucción para futuros chats; usar GitHub como registro persistente.
 
 Rama de trabajo: feat/cloudflare-customer-accounts-hardening. No sustituirla por main ni confundirla con la rama configurada para producción en Cloudflare Pages. Mantener cambios locales del usuario.
+
+## EV ProView — rama de desarrollo separada
+En feat/ev-proview, leer primero docs/EV-PROVIEW.md, docs/proview/ROADMAP.md y docs/proview/FORMAT-MATERIALES.md. El esquema y paquete inicial están en docs/proview/. Mantener estos documentos y docs/CONTINUIDAD.md después de cada bloque o nueva solicitud. Registrar evidencia y decisiones, no reiniciar desde cero. Esta rama no es autorizada para publicación Bonaire. No activar almacenamiento V2, no desplegar ni modificar Windows por un prototipo. Para publicar la web existente, volver al flujo original y verificar candidato. Si se crea una ficha desde un chat, seguir el contrato versionado y marcar procedencia y estado técnico; no inventar especificaciones. La biblioteca global no se modifica al editar una instancia.
