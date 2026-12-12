@@ -114,3 +114,28 @@ test('scene inventory pins revisions, excludes overrides and reports missing def
  lib.saveDraft({id:pv.id,baseRevision:1,material:{...pv,pv:{...pv.pv,stcPowerW:330}},packageId:'ev.proview.test.update',title:'Update'});
  assert.equal(inspectSceneMaterials(scene,lib).nominalPvW,320);
 });
+
+test('cut planning accounts for every piece, kerf, trim and remainder',async()=>{
+ const {planCuts}=await import('../src/lib/proview/planning.js');
+ const pieces=[3,2,1,2.5,2.5].map((lengthM,i)=>({id:'p'+i,lengthM}));
+ const p=planCuts({stockLengthM:6,kerfM:.003,trimM:.01,pieces});
+ assert.equal(p.bars.flatMap(b=>b.pieces).length,5);
+ assert.ok(Math.abs(p.stockCount*6-p.pieceLengthM-p.kerfLossM-p.trimLossM-p.remainingM)<1e-8);
+ assert.ok(p.bars.every(b=>b.remainingM>=0));
+ assert.throws(()=>planCuts({stockLengthM:6,kerfM:.003,pieces:[{id:'a',lengthM:6}]}));
+ assert.throws(()=>planCuts({stockLengthM:6,pieces:[{id:'a',lengthM:1},{id:'a',lengthM:1}]}));
+});
+test('rectangular PV planning compares orientations and applies atomically to empty scene',async()=>{
+ const {planPvRectangle,applyPvRectangle,inspectEnvelopeOverlaps}=await import('../src/lib/proview/planning.js');
+ const {createScene}=await import('../src/lib/proview/geometry.js');
+ const m=starter.materials[3],opts={gapM:.05,marginM:.2};
+ const p=planPvRectangle({...opts,lengthM:12,widthM:6,moduleLengthM:m.dimensions.lengthM,moduleWidthM:m.dimensions.widthM});
+ assert.equal(p.count,Math.max(...p.alternatives.map(a=>a.count)));
+ const s=createScene('pv-plan',12,6),ids=Array.from({length:p.count},(_,i)=>'pv-'+i);
+ const result=applyPvRectangle(s,m,opts,ids);
+ assert.equal(result.scene.objects.length,p.count);assert.equal(s.objects.length,0);
+ assert.equal(inspectEnvelopeOverlaps(result.scene).pairs.length,0);
+ assert.throws(()=>applyPvRectangle(result.scene,m,opts,ids));
+ assert.throws(()=>applyPvRectangle(s,m,opts,ids.slice(1)));
+ assert.equal(planPvRectangle({lengthM:1,widthM:1,moduleLengthM:2,moduleWidthM:2}).count,0);
+});
