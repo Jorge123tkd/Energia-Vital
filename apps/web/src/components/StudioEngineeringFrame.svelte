@@ -74,6 +74,9 @@
  function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;qaPreviewOnly=false;qaPrivatePdf=false;verifyOutput=undefined;resolve?.(result)}
  let attachmentCache=createCache();
  let scopedProjectRevision=$state('');
+ let proviewSites=$state<{id:string;name:string}[]>([]),proviewSite=$state('');
+ function proviewLink(){if(!inspection?.project||!proviewSites.some(s=>s.id===proviewSite))return '';const p=new URLSearchParams({dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site:proviewSite});return '/tests/fixtures/proview.html#'+p.toString()}
+ function refreshProviewSites(project:any){proviewSites=(project?.sites||[]).map((s:any)=>({id:s.id,name:typeof s.name==='string'?s.name:'Instalación'}));if(!proviewSites.some(s=>s.id===proviewSite))proviewSite=proviewSites[0]?.id||'';}
  let scopedProjectSource:any=null,scopedEditPending:{signature:string;payload:any;assets:Map<string,string>;uploaded:Set<string>;mappings:{site:string;key:string;index:number;hash:string;field?:'thumbnail'}[]}|null=null,scopedEditBusy=false,scopedOutputBusy=false;
  let projectCatalogRevision='',projectCatalogPending='',projectCatalogBusy=false,projectCatalogBlocked=false;
  let scopedAlternativePending:{name:string;expected:string;id:string;payload:any}|null=null;
@@ -94,7 +97,7 @@
    const r=validateProject(await apiRequest(projectPath(dossier,project,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,project,generation);
    if(current!==epoch||sessionStorage.getItem(ADMIN_TOKEN_KEY)!==token)throw Object.assign(Error('Sesión cambió'),{status:401});
    if(revisionOnly)return {rev:r.revision};
-   scopedProjectSource=r.project;scopedProjectRevision=r.revision;
+   scopedProjectSource=r.project;scopedProjectRevision=r.revision;refreshProviewSites(r.project);
    return {rev:r.revision,snapshot:{companies:[{id:dossier,name:inspection.companyName||'Expediente seleccionado'}],projects:[r.project],library:[],templates:[],__evStudioPrefs:{autoSaveEnabled:false}},selectiveAssets:true,selectiveEdits:inspection.projectEdits===true,selectiveSiteKeys:scopedSiteKeys,selectiveCatalogWritable:inspection.projectEdits===true&&inspection.catalogWrites===true,selectiveOutputs:inspection.projectOutputs===true};
   }
   const r=validateDossier(await apiRequest(dossierPath(dossier,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,generation);
@@ -169,7 +172,7 @@
     projectCapability(current,'edits');if(ack?.ok!==true||ack.hash!==hash)throw Error('No se confirmó el adjunto');attempt.uploaded.add(hash);
    }
    progress();const receipt=confirmedWrite(await apiRequest(projectPath(inspection!.dossier,inspection!.project!,inspection!.generation),{method:'PUT',headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000),body:JSON.stringify(attempt.payload)}),attempt.payload);
-   projectCapability(current,'edits');scopedEditPending=null;scopedProjectRevision=receipt.revision;scopedProjectSource=attempt.payload.project;
+   projectCapability(current,'edits');scopedEditPending=null;scopedProjectRevision=receipt.revision;scopedProjectSource=attempt.payload.project;refreshProviewSites(scopedProjectSource);
    return {...receipt,mappings:attempt.mappings};
   }catch(e){const status=(e as Error&{status?:number}).status;if([400,401,403,409,413,422].includes(status||0))scopedEditPending=null;throw e}
   finally{if(current===epoch)scopedEditBusy=false}
@@ -216,7 +219,7 @@
   }finally{if(current===epoch)scopedOutputBusy=false}
  }
  function close(){
-  projectCatalogRevision='';projectCatalogPending='';projectCatalogBusy=false;projectCatalogBlocked=false;scopedProjectSource=null;scopedProjectRevision='';scopedEditPending=null;scopedAlternativePending=null;scopedEditBusy=false;scopedOutputBusy=false;closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
+  projectCatalogRevision='';projectCatalogPending='';projectCatalogBusy=false;projectCatalogBlocked=false;scopedProjectSource=null;scopedProjectRevision='';proviewSites=[];proviewSite='';scopedEditPending=null;scopedAlternativePending=null;scopedEditBusy=false;scopedOutputBusy=false;closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
   clearTimeout(routeTimer);routePending=null;businessInputChanged=false;teamLocked=false;initialBusiness=false;section='engineering';commercialProject='';
  }
  function requestClose(action:'exit'|'logout'='exit'){
@@ -411,7 +414,8 @@
 </script>
 <div class="ev-workspace" aria-label="EV Pro Studio">
  {#if inspection}<div class="ev-inspection" role="status"><span>{inspection.production?'V2':'QA'} · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.projectEdits&&inspection.project?'Edición técnica selectiva.':inspection.catalogWrites&&!inspection.project?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?(inspection.projectOutputs?'Vista previa y copia privada individual.':'Entregas y respaldos deshabilitados.'):inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span>{#if import.meta.env.DEV&&!inspection.production&&inspection.project&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0}
- <a class="ev-proview-lab" href="/tests/fixtures/proview.html" target="_blank" rel="noopener noreferrer">ProView · laboratorio local</a>
+ <label>Instalación ProView <select bind:value={proviewSite} aria-label="Instalación ProView">{#each proviewSites as site (site.id)}<option value={site.id}>{site.name}</option>{/each}</select></label>
+ {#if proviewLink()}<a class="ev-proview-lab" href={proviewLink()} target="_blank" rel="noopener noreferrer">ProView · diseño local QA</a>{/if}
  {/if}<button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
  <div class="ev-workspace-body">
  {#if directoryOpen}
