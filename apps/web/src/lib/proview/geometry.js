@@ -12,7 +12,7 @@ const isRecord=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&(Object.getP
 function fields(v,required,optional=[]){
  if(!isRecord(v)||required.some(k=>!Object.hasOwn(v,k))||Object.keys(v).some(k=>!required.includes(k)&&!optional.includes(k)))fail('Campos inválidos');
 }
-function finite(v,max=MAX_COORD){if(typeof v!=='number'||!Number.isFinite(v)||Math.abs(v)>max)fail('Número fuera de rango');return v}
+function finite(v,max=MAX_COORD){if(typeof v!=='number'||!Number.isFinite(v)||Math.abs(v)>max)fail('Número fuera de rango');return v===0?0:v}
 function positive(v){if(finite(v)<=0)fail('Dimensión no positiva');return v}
 function identifier(v){if(typeof v!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(v))fail('Identificador inválido');return v}
 function name(v){if(typeof v!=='string'||!v.trim()||v.length>160)fail('Nombre inválido');return v}
@@ -122,13 +122,14 @@ export function removeObject(scene,id){
  if(!o||o.locked)fail('Objeto no disponible para eliminar');
  return {...s,objects:s.objects.filter(v=>v.id!==id)};
 }
+const neg=v=>v===0?0:-v;
 export function projectPoint(p,v){
  const {x,y,z}=vector(p,MAX_COORD*4);
  switch(view(v)){
  case 'top':return {u:x,v:y,depth:z};
- case 'front':return {u:x,v:z,depth:-y};
- case 'back':return {u:-x,v:z,depth:y};
- case 'left':return {u:-y,v:z,depth:-x};
+ case 'front':return {u:x,v:z,depth:neg(y)};
+ case 'back':return {u:neg(x),v:z,depth:y};
+ case 'left':return {u:neg(y),v:z,depth:neg(x)};
  case 'right':return {u:y,v:z,depth:x};
  }
 }
@@ -168,6 +169,27 @@ export function duplicateObjects(scene,ids,newIds,v,du,dv){
  const byId=new Map(ids.map((id,i)=>[id,identifier(newIds[i])]));
  const copies=originals.map(o=>validateObject({...o,id:byId.get(o.id),position:shifted(o.position,v,du,dv)}));
  return validateScene({...s,objects:[...s.objects,...copies]});
+}
+// Matrix: original selection is cell (0,0); each other cell is translated
+// in the active orthographic plane. Pitch is centre-to-centre/group offset,
+// not a clearance. All new IDs supplied by caller, row-major, selection order.
+export function arrayObjects(scene,ids,newIds,v,rows,columns,pitchU,pitchV){
+ const s=validateScene(scene);view(v);const originals=selectedObjects(s,ids);
+ if(!Number.isSafeInteger(rows)||!Number.isSafeInteger(columns)||rows<1||columns<1||rows>1000||columns>1000)fail('Filas o columnas inválidas');
+ finite(pitchU);finite(pitchV);
+ if((columns>1&&pitchU===0)||(rows>1&&pitchV===0))fail('Separación de centros no puede ser cero');
+ const count=(rows*columns-1)*ids.length;
+ if(count<1||s.objects.length+count>MAX_OBJECTS||!Array.isArray(newIds)||newIds.length!==count)fail('Matriz fuera de límite');
+ const byId=new Map(originals.map(o=>[o.id,o])),copies=[];let n=0;
+ for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){
+  if(row===0&&column===0)continue;
+  for(const id of ids){const o=byId.get(id);copies.push(validateObject({...o,id:identifier(newIds[n++]),position:shifted(o.position,v,column*pitchU,row*pitchV)}))}
+ }
+ return validateScene({...s,objects:[...s.objects,...copies]});
+}
+export function distanceInView(a,b){
+ fields(a,['u','v']);fields(b,['u','v']);
+ return Math.hypot(finite(b.u,MAX_COORD*4)-finite(a.u,MAX_COORD*4),finite(b.v,MAX_COORD*4)-finite(a.v,MAX_COORD*4));
 }
 export function removeObjects(scene,ids){
  const s=validateScene(scene);selectedObjects(s,ids);const wanted=new Set(ids);
