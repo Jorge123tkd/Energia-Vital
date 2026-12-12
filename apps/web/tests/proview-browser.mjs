@@ -19,7 +19,7 @@ try{
  assert.equal(await page.getByRole('button',{name:'Frontal',exact:true}).getAttribute('aria-pressed'),'true');
  const bounds=await page.locator('#drawing polygon[data-id]').evaluate(el=>({w:el.getBBox().width,h:el.getBBox().height}));
  assert.ok(Math.abs(bounds.w-3)<1e-6);assert.ok(Math.abs(bounds.h-2)<1e-6);
- await page.getByLabel('Horizontal (m)').fill('1');await page.getByLabel('Vertical (m)').fill('2');
+ await page.getByLabel('Horizontal (m)',{exact:true}).fill('1');await page.getByLabel('Vertical (m)',{exact:true}).fill('2');
  await page.getByRole('button',{name:'Mover',exact:true}).click();
  assert.equal(Number(await page.getByLabel('X este (m)').inputValue()),11);
  assert.equal(Number(await page.getByLabel('Y norte (m)').inputValue()),6);
@@ -59,7 +59,7 @@ try{
  await page.locator('#drawing polygon[data-id]').first().click({modifiers:['Shift']});
  assert.match(await page.locator('#selectionInfo').innerText(),/2 elementos seleccionados/);
  assert.equal(await page.locator('#edit').isVisible(),false);
- await page.getByLabel('Horizontal (m)').fill('1');await page.getByLabel('Vertical (m)').fill('0');
+ await page.getByLabel('Horizontal (m)',{exact:true}).fill('1');await page.getByLabel('Vertical (m)',{exact:true}).fill('0');
  await page.getByRole('button',{name:'Mover',exact:true}).click();
  await page.getByRole('button',{name:'Limpiar selección'}).click();
  await page.locator('#drawing polygon[data-id]').first().click();
