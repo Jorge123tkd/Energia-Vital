@@ -132,18 +132,46 @@ export function projectPoint(p,v){
  case 'right':return {u:y,v:z,depth:x};
  }
 }
-export function moveInView(scene,id,v,du,dv){
- const s=validateScene(scene),o=s.objects.find(item=>item.id===id);
- if(!o)fail('Objeto no encontrado');finite(du);finite(dv);
- const p={...o.position};
+// All selected objects are validated before any mutation; one operation = one history entry.
+function selectedObjects(s,ids){
+ if(!Array.isArray(ids)||!ids.length||ids.length>MAX_OBJECTS||new Set(ids).size!==ids.length)fail('Selección inválida');
+ const wanted=new Set(ids),objects=s.objects.filter(o=>wanted.has(o.id));
+ if(objects.length!==ids.length||objects.some(o=>o.locked))fail('Selección contiene objetos no disponibles o bloqueados');
+ return objects;
+}
+function shifted(p,v,du,dv){
+ const next={...p};
  switch(view(v)){
- case 'top':p.x+=du;p.y+=dv;break;
- case 'front':p.x+=du;p.z+=dv;break;
- case 'back':p.x-=du;p.z+=dv;break;
- case 'left':p.y-=du;p.z+=dv;break;
- case 'right':p.y+=du;p.z+=dv;break;
+ case 'top':next.x+=du;next.y+=dv;break;
+ case 'front':next.x+=du;next.z+=dv;break;
+ case 'back':next.x-=du;next.z+=dv;break;
+ case 'left':next.y-=du;next.z+=dv;break;
+ case 'right':next.y+=du;next.z+=dv;break;
  }
- return editObject(s,id,{position:p});
+ return next;
+}
+export function snapDelta(delta,step=0){
+ finite(delta,MAX_COORD*2);if(step===0)return delta;
+ if(typeof step!=='number'||!Number.isFinite(step)||step<.001||step>1000)fail('Paso de ajuste inválido');
+ return Math.round(delta/step)*step;
+}
+export function moveObjectsInView(scene,ids,v,du,dv){
+ const s=validateScene(scene);view(v);finite(du,MAX_COORD*2);finite(dv,MAX_COORD*2);
+ const objects=selectedObjects(s,ids),updates=new Map(objects.map(o=>[o.id,validateObject({...o,position:shifted(o.position,v,du,dv)})]));
+ return {...s,objects:s.objects.map(o=>updates.get(o.id)??o)};
+}
+export function moveInView(scene,id,v,du,dv){return moveObjectsInView(scene,[id],v,du,dv)}
+export function duplicateObjects(scene,ids,newIds,v,du,dv){
+ const s=validateScene(scene);view(v);finite(du,MAX_COORD*2);finite(dv,MAX_COORD*2);
+ const originals=selectedObjects(s,ids);
+ if(!Array.isArray(newIds)||newIds.length!==ids.length||s.objects.length+ids.length>MAX_OBJECTS)fail('Copias fuera de límite');
+ const byId=new Map(ids.map((id,i)=>[id,identifier(newIds[i])]));
+ const copies=originals.map(o=>validateObject({...o,id:byId.get(o.id),position:shifted(o.position,v,du,dv)}));
+ return validateScene({...s,objects:[...s.objects,...copies]});
+}
+export function removeObjects(scene,ids){
+ const s=validateScene(scene);selectedObjects(s,ids);const wanted=new Set(ids);
+ return {...s,objects:s.objects.filter(o=>!wanted.has(o.id))};
 }
 const radians=a=>a*Math.PI/180;
 function rotate(p,r){
