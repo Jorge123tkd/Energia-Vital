@@ -95,3 +95,22 @@ test('new material and historical recovery preserve identity and every revision 
  assert.throws(()=>lib.exportHistory('unknown',{packageId:'ev.proview.history.test',title:'Historial'}));
  const detached=lib.history(m.id);detached[0].material.name='altered';assert.equal(lib.history(m.id)[0].material.name,m.name);
 });
+
+test('scene inventory pins revisions, excludes overrides and reports missing definitions',async()=>{
+ const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');
+ const {createScene,objectFromMaterial,addObject,editObject}=await import('../src/lib/proview/geometry.js');
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify(starter));
+ const pv=starter.materials[3],wood=starter.materials[0],position={x:1,y:1,z:1};
+ let scene=createScene('inventory-test',20,12);
+ scene=addObject(scene,objectFromMaterial(pv,'pv-a',position));
+ scene=addObject(scene,objectFromMaterial(pv,'pv-b',position));
+ scene=addObject(scene,objectFromMaterial(wood,'wood-a',position));
+ let report=inspectSceneMaterials(scene,lib);
+ assert.equal(report.nominalPvW,640);assert.equal(report.groups.length,2);assert.equal(report.complete,true);assert.equal(report.technicalApproval,false);
+ const row=report.groups.find(r=>r.materialRef.id===wood.id);assert.equal(row.nominalLengthM,3);
+ scene=editObject(scene,'pv-b',{dimensions:{...pv.dimensions,lengthM:2}});
+ report=inspectSceneMaterials(scene,lib);assert.equal(report.nominalPvW,320);assert.equal(report.overrides.length,1);assert.equal(report.complete,false);
+ const empty=createMaterialLibrary(schema);assert.equal(inspectSceneMaterials(scene,empty).missing.length,3);
+ lib.saveDraft({id:pv.id,baseRevision:1,material:{...pv,pv:{...pv.pv,stcPowerW:330}},packageId:'ev.proview.test.update',title:'Update'});
+ assert.equal(inspectSceneMaterials(scene,lib).nominalPvW,320);
+});
