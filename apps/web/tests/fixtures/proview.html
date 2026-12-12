@@ -31,7 +31,7 @@
 <form id="move" class="stack" hidden><h2>Mover en vista activa</h2><div class="fields"><label>Horizontal (m)<input name="du" type="number" step="any" value="0" required></label><label>Vertical (m)<input name="dv" type="number" step="any" value="0" required></label></div><button>Mover</button></form>
 <button id="duplicate" disabled>Duplicar selección</button><form id="array" class="stack" hidden><h2>Matriz de elementos</h2><p class="caption">Incluye la selección original. Paso entre centros o grupos, no separación libre.</p><div class="fields"><label>Filas<input name="rows" type="number" min="1" max="1000" step="1" value="2" required></label><label>Columnas<input name="columns" type="number" min="1" max="1000" step="1" value="3" required></label><label>Paso horizontal (m)<input name="pitchU" type="number" step="any" value="4" required></label><label>Paso vertical (m)<input name="pitchV" type="number" step="any" value="2" required></label></div><button>Crear matriz</button></form><button id="lock" disabled>Bloquear objeto</button><button id="remove" class="danger" disabled>Eliminar objeto</button><p id="selectionInfo" class="caption"></p><p class="caption" id="materialRef"></p><hr><h2>Inventario técnico</h2><p id="inventorySummary" class="caption"></p><div id="inventoryRows" class="stack"></div><button id="exportInventory" type="button">Descargar inventario JSON</button>
 <hr><h2>Planificación técnica</h2>
-<details><summary>Simulación solar ilustrativa</summary><section class="stack"><p class="caption">Sombras sobre suelo plano, solo vista superior. Recorrido manual, no corresponde a una fecha ni ubicación real.</p><label><input id="showShadows" type="checkbox"> Mostrar sombras</label><label>Azimut (°)<input id="sunAzimuth" type="range" min="0" max="360" step="any" value="135"></label><label>Elevación (°)<input id="sunElevation" type="range" min="-90" max="90" step="any" value="45"></label><label>Modo solar<select id="sunMode"><option value="manual">Ilustrativo</option><option value="utc">Astronómico (UTC)</option></select></label><section id="sunLocation" class="stack" hidden><label>Fecha UTC<input id="sunDate" type="date" min="2000-01-01" max="2050-12-31" value="2026-12-12"></label><label>Latitud (°)<input id="sunLat" type="number" min="-90" max="90" step="any" placeholder="Introducir latitud"></label><label>Longitud este positiva (°)<input id="sunLon" type="number" min="-180" max="180" step="any" placeholder="Introducir longitud"></label><p class="caption">Recorrido de 00:00 a 23:59 UTC, no hora local. Posición aproximada sin refracción.</p></section><label>Recorrido solar<input id="sunProgress" type="range" min="0" max="100" value="50"></label><button id="sunPlay" type="button">Animar recorrido</button><p id="sunStatus" class="caption" aria-live="off"></p></section></details><details><summary>Generador de estructura rectangular</summary><form id="framePlanning" class="stack"><p class="notice">Geometría preliminar, no cálculo de cargas ni aprobación estructural. Terreno rectangular vacío.</p><label>Perfil de columnas<select id="framePost" required></select></label><label>Perfil de vigas<select id="frameBeam" required></select></label><label>Longitud entre ejes (m)<input name="length" type="number" min=".001" step=".001" value="6" required></label><label>Anchura entre ejes (m)<input name="width" type="number" min=".001" step=".001" value="4" required></label><label>Altura entre ejes (m)<input name="height" type="number" min=".001" step=".001" value="3" required></label><label>Vanos<input name="bays" type="number" min="1" max="100" step="1" value="2" required></label><label>Pérdida por corte (mm)<input name="kerf" type="number" min="0" max="100" step="1" value="3" required></label><button>Previsualizar estructura</button><pre id="frameOutput" class="planning-output caption"></pre><button id="applyFrame" type="button" disabled>Aplicar estructura</button><button id="exportFrame" type="button" disabled>Descargar despiece estructural</button></form></details><details><summary>Despiece de perfiles seleccionados</summary><form id="cutPlanning" class="stack"><p class="caption">Selecciona piezas de una misma revisión de madera o acero. Longitud comercial según ficha.</p><label>Pérdida de corte (mm)<input name="kerf" type="number" min="0" max="100" step="1" value="3" required></label><label>Recorte por extremo (mm)<input name="trim" type="number" min="0" max="1000" step="1" value="0" required></label><button>Calcular despiece</button><pre id="cutOutput" class="planning-output caption"></pre><button id="exportCuts" type="button" disabled>Descargar despiece JSON</button></form></details>
+<details><summary>Simulación solar y energética</summary><section class="stack"><p class="caption">Sombras sobre suelo plano, solo vista superior. Recorrido ilustrativo o astronómico aproximado (UTC).</p><label><input id="showShadows" type="checkbox"> Mostrar sombras</label><label>Azimut (°)<input id="sunAzimuth" type="range" min="0" max="360" step="any" value="135"></label><label>Elevación (°)<input id="sunElevation" type="range" min="-90" max="90" step="any" value="45"></label><label>Modo solar<select id="sunMode"><option value="manual">Ilustrativo</option><option value="utc">Astronómico (UTC)</option></select></label><section id="sunLocation" class="stack" hidden><label>Fecha UTC<input id="sunDate" type="date" min="2000-01-01" max="2050-12-31" value="2026-12-12"></label><label>Latitud (°)<input id="sunLat" type="number" min="-90" max="90" step="any" placeholder="Introducir latitud"></label><label>Longitud este positiva (°)<input id="sunLon" type="number" min="-180" max="180" step="any" placeholder="Introducir longitud"></label><p class="caption">Recorrido de 00:00 a 23:59 UTC, no hora local. Posición aproximada sin refracción.</p></section><label>Recorrido solar<input id="sunProgress" type="range" min="0" max="100" value="50"></label><button id="sunPlay" type="button">Animar recorrido</button><p id="sunStatus" class="caption" aria-live="off"></p><button id="analyzeShade" type="button">Analizar sombreado por panel</button><p id="shadeSummary" class="caption"></p><div id="shadeRows" class="stack"></div><button id="clearShade" type="button">Quitar mapa de sombreado</button></section><form id="energyPlanning" class="stack"><p class="caption">Potencia nominal derivada de las fichas sin modificaciones. HSP y rendimiento introducidos manualmente.</p><label>Horas solares pico<input name="hsp" type="number" min="0" max="24" step="any" value="5" required></label><label>Rendimiento global (%)<input name="pr" type="number" min="0" max="100" step="any" value="80" required></label><button>Estimar producción diaria</button><p id="energyOutput" class="caption"></p></form></details><details><summary>Generador de estructura rectangular</summary><form id="framePlanning" class="stack"><p class="notice">Geometría preliminar, no cálculo de cargas ni aprobación estructural. Terreno rectangular vacío.</p><label>Perfil de columnas<select id="framePost" required></select></label><label>Perfil de vigas<select id="frameBeam" required></select></label><label>Longitud entre ejes (m)<input name="length" type="number" min=".001" step=".001" value="6" required></label><label>Anchura entre ejes (m)<input name="width" type="number" min=".001" step=".001" value="4" required></label><label>Altura entre ejes (m)<input name="height" type="number" min=".001" step=".001" value="3" required></label><label>Vanos<input name="bays" type="number" min="1" max="100" step="1" value="2" required></label><label>Pérdida por corte (mm)<input name="kerf" type="number" min="0" max="100" step="1" value="3" required></label><button>Previsualizar estructura</button><pre id="frameOutput" class="planning-output caption"></pre><button id="applyFrame" type="button" disabled>Aplicar estructura</button><button id="exportFrame" type="button" disabled>Descargar despiece estructural</button></form></details><details><summary>Despiece de perfiles seleccionados</summary><form id="cutPlanning" class="stack"><p class="caption">Selecciona piezas de una misma revisión de madera o acero. Longitud comercial según ficha.</p><label>Pérdida de corte (mm)<input name="kerf" type="number" min="0" max="100" step="1" value="3" required></label><label>Recorte por extremo (mm)<input name="trim" type="number" min="0" max="1000" step="1" value="0" required></label><button>Calcular despiece</button><pre id="cutOutput" class="planning-output caption"></pre><button id="exportCuts" type="button" disabled>Descargar despiece JSON</button></form></details>
 <details><summary>Distribución fotovoltaica</summary><form id="pvPlanning" class="stack"><p class="caption">Selecciona un módulo FV en la biblioteca. Superficie rectangular o poligonal, escena vacía. Sin cálculo de sombras.</p><label>Separación (mm)<input name="gap" type="number" min="0" max="10000" step="1" value="50" required></label><label>Margen (mm)<input name="margin" type="number" min="0" max="10000" step="1" value="200" required></label><label>Inclinación (°)<input name="tilt" type="number" min="0" max="80" step="any" value="0" required></label><label>Altura inferior (m)<input name="baseHeight" type="number" min="0" max="1000" step="any" value="0" required></label><label>Orientación<select name="orientation"><option value="auto">Automática</option><option value="longitudinal">Longitudinal</option><option value="transversal">Transversal</option></select></label><button>Previsualizar distribución</button><p id="pvOutput" class="caption"></p><button id="applyPv" type="button" disabled>Aplicar módulos al plano</button></form></details>
 <details><summary>Strings FV: comprobación de tensión</summary><form id="stringPlanning" class="stack"><p class="caption">Ficha FV seleccionada. Temperaturas de célula, no ambientales. Resultado preliminar sin dimensionado de corriente ni potencia.</p><label>Módulos totales<input name="count" type="number" min="1" max="10000" step="1" required></label><label>Temperatura mínima de célula (°C)<input name="cold" type="number" min="-100" max="25" step="any" required></label><label>Temperatura máxima de célula (°C)<input name="hot" type="number" min="25" max="150" step="any" required></label><label>Tensión DC máxima inversor (V)<input name="dc" type="number" min="1" step="any" required></label><label>MPPT mínimo (V)<input name="mpptMin" type="number" min="1" step="any" required></label><label>MPPT máximo (V)<input name="mpptMax" type="number" min="1" step="any" required></label><button>Comprobar tensiones</button><pre id="stringOutput" class="planning-output caption"></pre></form></details><details><summary>Interferencias geométricas</summary><button id="inspectOverlaps" type="button">Comprobar envolventes</button><pre id="overlapOutput" class="planning-output caption"></pre></details></aside>
 </main>
@@ -43,6 +43,7 @@ import {inspectSceneMaterials} from '../../src/lib/proview/scene-materials.js';
 import {encodeProject,decodeProject} from '../../src/lib/proview/project-package.js';
 import {planRectangularFrame,applyRectangularFrame} from '../../src/lib/proview/structures.js';
 import {solarPosition} from '../../src/lib/proview/solar-position.js';
+import {samplePanelShading,estimateDailyEnergy} from '../../src/lib/proview/solar-analysis.js';
 import {groundShadows} from '../../src/lib/proview/solar-shadows.js';
 import {createHistory} from '../../src/lib/proview/history.js';
 import starter from '../../../../docs/proview/biblioteca-inicial.evp-materials.json';
@@ -152,6 +153,7 @@ refreshLibrary();
 for(const v of VIEWS){const b=document.createElement('button');b.type='button';b.textContent=labels[v];b.dataset.view=v;b.addEventListener('click',()=>{if(!canLeave())return;draftForms.clear();activeView=v;zoom=1;panU=panV=0;measurePoints=[];render()});$('views').append(b)}
 const shape=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el};
 function renderInventory(){
+ $('energyOutput').textContent='';
  const report=inspectSceneMaterials(history.read(),library),fmt=n=>n.toLocaleString('es',{maximumFractionDigits:4});
  $('inventorySummary').textContent=report.groups.length+' referencias · '+report.missing.length+' sin ficha · '+report.overrides.length+' modificados · '+fmt(report.nominalPvW)+' W nominales (sin modificaciones). No es aprobación técnica.';
  $('inventoryRows').replaceChildren();
@@ -252,8 +254,43 @@ $('projectFile').addEventListener('change',async e=>{
 });
 
 
+
+function clearShade(){
+ $('drawing').querySelector('[data-shade-layer]')?.remove();$('shadeRows').replaceChildren();$('shadeSummary').textContent='';
+}
+$('clearShade').addEventListener('click',clearShade);
+$('analyzeShade').addEventListener('click',()=>{
+ stopSun();clearShade();
+ try{
+  if(activeView!=='top')throw Error('Selecciona vista superior');
+  if($('sunMode').value==='utc'&&!solarInstant)throw Error('Introduce fecha y coordenadas válidas');
+  const s=history.read(),p=samplePanelShading(s,{azimuthDeg:Number($('sunAzimuth').value),elevationDeg:Number($('sunElevation').value)});
+  if(p.status!=='geometric-direct-only'){$('shadeSummary').textContent='Sin análisis directo: sol bajo o próximo al horizonte';return}
+  const polys=new Map(projectScene(s,'top').map(o=>[o.id,o])),names=new Map(s.objects.map(o=>[o.id,o.name]));
+  const layer=shape('g',{'data-shade-layer':'true','pointer-events':'none','aria-hidden':'true'});
+  for(const row of p.panels){
+   const poly=polys.get(row.objectId),f=row.shadeFraction,color=f===null?'#71717a':f===0?'#2b8c80':f<.25?'#a3a344':f<.65?'#df9e35':'#c34e41';
+   layer.append(shape('polygon',{points:poly.polygon.map(v=>v.u+','+(-v.v)).join(' '),fill:color,'fill-opacity':'.65',stroke:color,'vector-effect':'non-scaling-stroke'}));
+   const item=document.createElement('p');item.className='caption';item.textContent=names.get(row.objectId)+' · '+(f===null?'cara posterior':Math.round(f*100)+'% sombreado geométrico');$('shadeRows').append(item);
+  }
+  $('drawing').append(layer);
+  $('shadeSummary').textContent=p.panels.length+' módulos analizados · '+p.panels.filter(x=>x.shadeFraction>0).length+' con sombra · muestreo 5 × 5 · no equivale a pérdida eléctrica';
+ }catch(err){$('shadeSummary').textContent=err.message}
+});
+$('energyPlanning').addEventListener('input',()=>{$('energyOutput').textContent=''});
+$('energyPlanning').addEventListener('submit',e=>{
+ e.preventDefault();$('energyOutput').textContent='';
+ try{
+  const f=e.target.elements,inventory=inspectSceneMaterials(history.read(),library);
+  if(!inventory.complete)throw Error('Resuelve fichas ausentes y modificaciones antes de estimar');
+  const p=estimateDailyEnergy({nominalW:inventory.nominalPvW,hsp:f.hsp.valueAsNumber,performanceRatio:f.pr.valueAsNumber/100});
+  $('energyOutput').textContent=p.nominalKW.toFixed(3)+' kWp · '+p.dailyKWh.toFixed(2)+' kWh/día estimados · sin modelo explícito de pérdidas por sombra ni meteorología';
+ }catch(err){$('energyOutput').textContent=err.message}
+});
+
 let sunTimer=null;
 function drawShadows(){
+ clearShade();
  const svg=$('drawing');svg.querySelector('[data-solar-layer]')?.remove();
  const az=Number($('sunAzimuth').value),el=Number($('sunElevation').value);
  $('sunStatus').textContent='Azimut '+az+'° · elevación '+el+'°';
@@ -279,7 +316,7 @@ function manualArc(){
    solarInstant=$('sunDate').value+'T'+hh+':'+mm+':00Z';
    const p=solarPosition({utc:solarInstant,latitude:$('sunLat').valueAsNumber,longitude:$('sunLon').valueAsNumber});
    $('sunAzimuth').value=p.azimuthDeg??0;$('sunElevation').value=p.elevationDeg;drawShadows();return true;
-  }catch(err){solarInstant=null;stopSun();$('drawing').querySelector('[data-solar-layer]')?.remove();$('sunStatus').textContent=err.message;return false}
+  }catch(err){solarInstant=null;stopSun();clearShade();$('drawing').querySelector('[data-solar-layer]')?.remove();$('sunStatus').textContent=err.message;return false}
  }
  solarInstant=null;$('sunAzimuth').value=90+180*t;$('sunElevation').value=Math.round(65*Math.sin(Math.PI*t));drawShadows();return true;
 }
@@ -293,6 +330,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSun()})
 window.addEventListener('pagehide',stopSun);
 
 function render(){
+ $('energyOutput').textContent='';
  invalidatePlanning();$('stringOutput').textContent='';
  renderInventory();
  const s=history.read(),ids=new Set(s.objects.map(o=>o.id));selection=new Set([...selection].filter(id=>ids.has(id)));if(selected&&!ids.has(selected))selected='';if(selected&&!selection.has(selected))selected='';if(!selected&&selection.size)selected=[...selection][0];const chosen=s.objects.filter(o=>selection.has(o.id)),o=chosen.length===1?chosen[0]:null,editable=chosen.length>0&&chosen.every(o=>!o.locked);
