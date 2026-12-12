@@ -312,3 +312,23 @@ test('inventory proposals preserve material revisions and compare quantities wit
  assert.equal(d.changed.length,1);assert.equal(d.added.length,0);assert.equal(d.requiresConfirmation,true);
  assert.equal(compareInventoryProposals(q,p).changed[0].after.quantity,1);
 });
+
+test('Studio inventory transfer is additive, scoped and idempotent after confirmation',async()=>{
+ const {prepareInventoryTransfer}=await import('../src/lib/proview/studio-inventory.js');
+ const {createScene,objectFromMaterial,addObject}=await import('../src/lib/proview/geometry.js');
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify(starter));
+ const m=starter.materials.find(x=>x.unit==='ud');assert.ok(m);
+ const scope={dossier:'d1',project:'p1',generation:'g1',site:'s1'};
+ const scene=addObject(createScene('design',20,20),objectFromMaterial(m,'first',{x:5,y:5,z:2}));
+ const manual={id:'manual',name:'Material manual',qty:2,unit:'ud',cost:150};
+ const project={id:'p1',companyId:'d1',sites:[{id:'s1',materials:[manual],materialCosts:{manual:{cost:150}},budget:[{qty:2,cost:150}]},{id:'s2',materials:[]}]};
+ let n=0;const run=(p,s=scene,context=scope)=>prepareInventoryTransfer({project:p,scope:context,scene:s,library:lib,uuid:()=> 'pv-'+(++n)});
+ const initial=run(project);assert.equal(initial.added.length,1);assert.deepEqual(initial.change.value[0],manual);assert.equal(project.sites[0].materials.length,1);
+ const confirmed=structuredClone(project);confirmed.sites[0].materials=initial.change.value;
+ const repeat=run(confirmed);assert.equal(repeat.added.length,0);assert.equal(repeat.unchanged.length,1);
+ const expanded=addObject(scene,objectFromMaterial(m,'second',{x:8,y:5,z:2}));
+ const delta=run(confirmed,expanded);assert.equal(delta.changed.length,1);assert.equal(delta.changed[0].proposedQty,2);assert.equal(delta.change.value[1].qty,1);
+ const empty=run(confirmed,createScene('design',20,20));assert.equal(empty.removed.length,1);assert.equal(empty.change.value.length,2);
+ assert.throws(()=>run(project,scene,{...scope,project:'foreign'}),/ajeno/);
+ assert.equal(initial.automaticPriceChange,false);assert.equal(initial.automaticRemoval,false);
+});
