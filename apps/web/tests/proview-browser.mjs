@@ -56,7 +56,7 @@ try{
  await page.getByRole('button',{name:'Rehacer',exact:true}).click();
  await page.getByRole('button',{name:'Duplicar selección'}).click();
  assert.equal(await page.locator('#drawing polygon[data-id]').count(),2);
- await page.locator('#drawing polygon[data-id]').first().click({modifiers:['Shift']});
+ await page.locator('#drawing polygon[data-id][aria-pressed="false"]').press('Shift+Enter');
  assert.match(await page.locator('#selectionInfo').innerText(),/2 elementos seleccionados/);
  assert.equal(await page.locator('#edit').isVisible(),false);
  await page.getByLabel('Horizontal (m)',{exact:true}).fill('1');await page.getByLabel('Vertical (m)',{exact:true}).fill('0');
