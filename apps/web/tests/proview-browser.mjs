@@ -125,6 +125,31 @@ try{
  const materialDl=await materialDownload;
  const exported=JSON.parse(await readFile(await materialDl.path(),'utf8'));
  assert.deepEqual(exported.materials,[material]);
+ // Local editor: preview is invalidated by further input; confirmation creates a new revision.
+ await page.locator('#editMaterial').click();
+ await page.locator('#materialEditor input[name="name"]').fill('Madera revisada QA');
+ await page.locator('#materialEditor input[name="dimensions.lengthM"]').fill('5');
+ await page.getByRole('button',{name:'Revisar cambios',exact:true}).click();
+ assert.match(await page.locator('#materialDraftPreview').innerText(),/r2/);
+ await page.locator('#materialEditor input[name="dimensions.lengthM"]').fill('6');
+ assert.equal(await page.locator('#saveMaterialDraft').isDisabled(),true);
+ await page.getByRole('button',{name:'Revisar cambios',exact:true}).click();
+ await page.locator('#saveMaterialDraft').click();
+ assert.match(await page.locator('#libraryDetail').innerText(),/Madera revisada QA · r2 · 6/);
+ assert.match(await page.locator('#libraryCount').innerText(),/5 materiales · 6 revisiones/);
+ await page.locator('#variantMaterial').click();
+ await page.locator('#materialEditor input[name="name"]').fill('Variante QA');
+ await page.getByRole('button',{name:'Revisar cambios',exact:true}).click();
+ await page.locator('#saveMaterialDraft').click();
+ assert.match(await page.locator('#libraryDetail').innerText(),/Variante QA · r1/);
+ assert.match(await page.locator('#libraryCount').innerText(),/6 materiales · 7 revisiones/);
+ await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
+ await page.locator('#editMaterial').click();
+ await page.locator('#materialEditor input[name="pv.vocV"]').fill('1');
+ await page.getByRole('button',{name:'Revisar cambios',exact:true}).click();
+ assert.equal(await page.locator('#saveMaterialDraft').isDisabled(),true);
+ assert.match(await page.locator('#status').innerText(),/Voc inferior/);
+ await page.locator('#cancelMaterialDraft').click();
  await page.getByLabel('Buscar materiales').fill('');
  if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-desktop.png',fullPage:true})}
  await page.setViewportSize({width:390,height:844});
