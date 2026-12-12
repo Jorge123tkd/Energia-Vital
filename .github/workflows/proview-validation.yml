@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test apps/web/tests/proview-geometry.test.mjs apps/web/tests/proview-history.test.mjs apps/web/tests/proview-terrain.test.mjs apps/web/tests/proview-editing.test.mjs
+      - run: node --test apps/web/tests/proview-geometry.test.mjs apps/web/tests/proview-history.test.mjs apps/web/tests/proview-terrain.test.mjs apps/web/tests/proview-editing.test.mjs apps/web/tests/proview-library.test.mjs
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
