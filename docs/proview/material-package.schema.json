@@ -215,6 +215,18 @@
               "type": "null"
             }
           ]
+        },
+        "tempCoeffVmpPctPerC": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -10,
+              "maximum": 10
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
