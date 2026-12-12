@@ -1,5 +1,5 @@
 import {decodeProject,encodeProject} from './project-package.js';
-import {validateProject,prepareProjectWrite,confirmedWrite} from '../studio-v2-editor.js';
+import {validateProject,prepareProjectWrite,confirmedWrite,projectPath} from '../studio-v2-editor.js';
 // Pure QA adapter. Caller must authorize scope server-side; does not perform network writes.
 export function readStudioProView(result,scope,schema){
  const r=validateProject(result,scope.dossier,scope.project,scope.generation);
@@ -45,5 +45,21 @@ export function createStudioProViewSession({scope,schema,request,authorize,uuid}
     current={...current,revision:result.revision,project:attempt.payload.project};pending=null;blocked=result.conflict;return result;
    }catch(err){if(err.status===409){blocked=true;pending=null}throw err}
   })}
+ };
+}
+
+// Uses the same scoped URL and options as the Studio parent. Explicit QA gate;
+// credentials and server-side authorization remain the parent's responsibility.
+export function createStudioProViewTransport({apiRequest,auth,qaEnabled,authorize}){
+ if(typeof apiRequest!=='function'||typeof auth!=='function'||typeof authorize!=='function'||qaEnabled!==true)throw Error('Transporte ProView deshabilitado');
+ return async(method,scope,bytes)=>{
+  if(!authorize(scope))throw Object.assign(Error('Instalación no autorizada'),{status:403});
+  if(!['GET','PUT'].includes(method))throw Error('Método no admitido');
+  if(method==='PUT'&&(typeof bytes!=='string'||!bytes.length))throw Error('Operación de guardado inválida');
+  const options={method,headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)};
+  if(method==='PUT')options.body=bytes;
+  const response=await apiRequest(projectPath(scope.dossier,scope.project,scope.generation),options);
+  if(!authorize(scope))throw Object.assign(Error('Sesión o instalación cambió'),{status:403});
+  return response;
  };
 }
