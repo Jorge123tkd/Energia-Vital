@@ -66,3 +66,17 @@ test('500-record import and export roundtrip preserve license and pinned referen
  assert.throws(()=>lib.preview(pack([...materials,{...material(),id:'ev.proview.demo.extra'}])));
  assert.throws(()=>lib.export({packageId:'ev.proview.export.test',revision:1,title:'Test',refs:[refs[0],refs[0]]}));
 });
+
+test('local drafts create immutable revisions and variants, downgrade status and reject stale edits',()=>{
+ const lib=createMaterialLibrary(schema),m=material();lib.import(pack([m]));
+ const options={id:m.id,baseRevision:m.revision,material:{...m,name:'Edited material',technicalStatus:'reviewed'},packageId:'ev.proview.local.edit',title:'Local edit'};
+ const preview=lib.previewDraft(options);assert.equal(preview.rows[0].status,'revision');assert.equal(lib.list().length,1);
+ const saved=lib.saveDraft(options);assert.equal(saved.material.revision,2);assert.equal(saved.material.technicalStatus,'preliminary');assert.equal(lib.get(m.id,1).material.name,m.name);
+ assert.throws(()=>lib.saveDraft(options),/vigente/);
+ const variant={...options,variantId:'ev.proview.local.variant'};
+ assert.equal(lib.saveDraft(variant).material.revision,1);assert.throws(()=>lib.saveDraft(variant),/existe/);
+ assert.equal(lib.list({allRevisions:true}).length,3);
+ const invalid={...options,baseRevision:2,material:{...m,dimensions:{...m.dimensions,lengthM:0}}};
+ assert.throws(()=>lib.saveDraft(invalid));assert.equal(lib.list({allRevisions:true}).length,3);
+ const copy=lib.get(m.id,2);assert.equal(copy.license,lib.get(m.id,1).license);
+});
