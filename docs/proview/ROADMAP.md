@@ -25,3 +25,9 @@ Estado 2026-12-12: P0 documentación/contratos propuestos, ejemplos en GitHub. P
 - D006 decisión de ejecución: rama feat/ev-proview independiente para no cambiar candidato de publicación Bonaire; web primero, Windows después.
 - Evidencia P0: especificación maestra 742534e, esquema 72c524d, ejemplo aaf543f; cuatro IDs únicos y Pmax ilustrativo 32 V × 10 A = 320 W comprobados. No hay editor ni importador ejecutado, falta validación formal del esquema en CI.
 - Mantener este registro con fecha, estado, commits, pruebas PASS/FAIL, pendientes y próxima acción. No reutilizar datos reales en fixtures ni copiar secretos.
+
+## 12/12/2026 — Plan técnico ampliado y prioridad S0
+- S0 mantenimiento independiente: carga inicial sin binarios de adjuntos, según AUDITORIA-CARGA-STUDIO.md. Causa en código confirmada, solución pendiente. S0.1 es siguiente acción de mantenimiento (auditar Worker y todos consumidores, establecer baseline); no activar V2 ni lazy flag improvisada.
+- P1 sigue siendo siguiente acción del módulo nuevo, en rama aislada. PLAN-TECNICO-Y-CALIDAD.md incluye investigación, evaluación de dependencias, pruebas y métricas provisionales. S0 puede publicarse por separado antes de ProView, cuando supere sus propios criterios.
+- D007 decisión propuesta: SVG/Canvas2D inicialmente, motor geométrico independiente, Three.js para 3D tras benchmark; Worker para cálculo, pvlib SPA como referencia de contraste. No dependencias instaladas.
+- Evidencia: plan técnico fbd51bc, auditoría de adjuntos e2e5842. Sin cambios de código funcional ni despliegues.
