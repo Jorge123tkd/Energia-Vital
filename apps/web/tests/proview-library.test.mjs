@@ -203,3 +203,18 @@ test('manual sun projects ground shadows opposite azimuth and excludes below-gro
  assert.ok(Math.abs(sunVector(90,0).x-1)<1e-9);
  assert.throws(()=>sunVector(0,91));
 });
+
+test('astronomical sun follows equinox and solstice geometry and validates UTC',async()=>{
+ const {solarPosition}=await import('../src/lib/proview/solar-position.js');
+ const eq=solarPosition({utc:'2026-03-20T12:00:00Z',latitude:0,longitude:0});
+ assert.ok(eq.elevationDeg>85);
+ const summer=solarPosition({utc:'2026-06-21T12:00:00Z',latitude:23.44,longitude:0});
+ assert.ok(summer.elevationDeg>88);
+ const winter=solarPosition({utc:'2026-12-21T12:00:00Z',latitude:23.44,longitude:0});
+ assert.ok(winter.elevationDeg>42&&winter.elevationDeg<44);
+ const midnight=solarPosition({utc:'2026-03-20T00:00:00Z',latitude:0,longitude:0});
+ assert.equal(midnight.aboveHorizon,false);
+ assert.throws(()=>solarPosition({utc:'2026-02-30T12:00:00Z',latitude:0,longitude:0}));
+ assert.throws(()=>solarPosition({utc:'2026-03-20T12:00:00',latitude:0,longitude:0}));
+ assert.throws(()=>solarPosition({utc:'2026-03-20T12:00:00Z',latitude:91,longitude:0}));
+});
