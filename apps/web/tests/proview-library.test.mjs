@@ -270,3 +270,21 @@ test('Studio ProView session blocks stale writes until explicit reload',async()=
  await assert.rejects(s.save(raw),/Recarga/);assert.equal(writes,1);
  await s.load();assert.equal(s.status().blocked,false);s.close();await assert.rejects(s.load(),/no autorizado/);
 });
+
+test('ProView QA transport is opt-in, uses scoped Studio route and checks authorization after response',async()=>{
+ const {createStudioProViewTransport}=await import('../src/lib/proview/studio-adapter.js');
+ const scope={dossier:'d1',project:'p1',generation:'g1',site:'s1'};
+ let allowed=true,calls=[];
+ const options={auth:()=>({'Authorization':'Bearer synthetic-test'}),authorize:s=>allowed&&s.site==='s1',apiRequest:async(path,opts)=>{calls.push({path,opts});return {ok:true}}};
+ assert.throws(()=>createStudioProViewTransport(options),/deshabilitado/);
+ const request=createStudioProViewTransport({...options,qaEnabled:true});
+ await request('GET',scope);
+ assert.equal(calls[0].path,'/api/studio/v2/engineering/dossiers/d1/projects/p1?generation=g1');
+ assert.equal(calls[0].opts.cache,'no-store');assert.equal(calls[0].opts.body,undefined);
+ await request('PUT',scope,'{"synthetic":true}');assert.equal(calls[1].opts.body,'{"synthetic":true}');
+ await assert.rejects(request('PUT',scope,''),/inválida/);
+ await assert.rejects(request('GET',{...scope,site:'other'}),/no autorizada/);
+ const revoked=createStudioProViewTransport({...options,qaEnabled:true,apiRequest:async()=>{allowed=false;return {ok:true}}});
+ await assert.rejects(revoked('GET',scope),/cambió/);
+ assert.equal(calls.length,2);
+});
