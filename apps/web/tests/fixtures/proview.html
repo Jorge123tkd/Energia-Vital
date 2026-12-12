@@ -35,18 +35,17 @@ import {VIEWS,createScene,objectFromMaterial,addObject,editObject,removeObject,m
 import {createHistory} from '../../src/lib/proview/history.js';
 import starter from '../../../../docs/proview/biblioteca-inicial.evp-materials.json';
 const $=id=>document.getElementById(id), ns='http://www.w3.org/2000/svg', labels={top:'Superior',front:'Frontal',back:'Posterior',left:'Izquierda',right:'Derecha'};
-let history=createHistory(createScene('laboratorio-p1',20,12)),activeView='top',selected='',draftForm=null;
+let history=createHistory(createScene('laboratorio-p1',20,12)),activeView='top',selected='',draftForms=new Set();
 const status=(message,error=false)=>{$('status').textContent=message;$('status').dataset.error=String(error)};
-const canLeave=(except=null)=>!draftForm||draftForm===except||confirm('Hay cambios sin aplicar. ¿Descartarlos?');
-const run=(fn,message,except=null)=>{if(!canLeave(except))return false;try{fn();draftForm=null;render();status(message);return true}catch(e){status(e.message,true);return false}};
-for(const id of ['terrain','edit','move'])$(id).addEventListener('input',()=>{draftForm=id;status('Cambios pendientes · pulsa Aplicar o Mover')});
-for(const id of ['terrain','edit','move'])$(id).addEventListener('focusin',e=>{if(draftForm&&draftForm!==id){e.target.blur();status('Aplica los cambios pendientes en el otro formulario antes de editar aquí',true)}});
+const canLeave=(except=null)=>[...draftForms].every(id=>id===except)||confirm('Hay cambios sin aplicar. ¿Descartarlos?');
+const run=(fn,message,except=null)=>{if(!canLeave(except))return false;try{fn();draftForms.clear();render();status(message);return true}catch(e){status(e.message,true);return false}};
+for(const id of ['terrain','edit','move'])$(id).addEventListener('input',()=>{draftForms.add(id);status('Cambios pendientes · pulsa Aplicar o Mover')});
 function terrainMode(){const polygon=$('terrain').elements.mode.value==='polygon';$('rectangleFields').hidden=polygon;$('polygonFields').hidden=!polygon;for(const k of ['lengthM','widthM'])$('terrain').elements[k].disabled=polygon;$('terrain').elements.vertices.disabled=!polygon;}
 $('terrain').elements.mode.addEventListener('change',terrainMode);
 function parseVertices(raw){if(typeof raw!=='string'||raw.length>16000)throw Error('Contorno demasiado grande');return raw.trim().split(/\r?\n/).map(line=>{const values=line.split(',').map(v=>v.trim());if(values.length!==2||values.some(v=>!/^[-+]?\d+(?:\.\d{1,3})?$/.test(v)))throw Error('Introduce X, Y con punto decimal, un vértice por línea');return {x:Number(values[0]),y:Number(values[1])}})}
 const select=(id,value,text)=>{const o=document.createElement('option');o.value=value;o.textContent=text;$(id).append(o)};
 for(const m of starter.materials)select('material',m.id,m.name);
-for(const v of VIEWS){const b=document.createElement('button');b.type='button';b.textContent=labels[v];b.dataset.view=v;b.addEventListener('click',()=>{if(!canLeave())return;draftForm=null;activeView=v;render()});$('views').append(b)}
+for(const v of VIEWS){const b=document.createElement('button');b.type='button';b.textContent=labels[v];b.dataset.view=v;b.addEventListener('click',()=>{if(!canLeave())return;draftForms.clear();activeView=v;render()});$('views').append(b)}
 const shape=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el};
 function render(){
  const s=history.read(),o=s.objects.find(v=>v.id===selected);if(!o)selected='';
@@ -74,11 +73,11 @@ function render(){
  svg.append(shape(activeView==='top'?'polygon':'polyline',{points:points(terrain),fill:activeView==='top'?'#345349':'none',stroke:'#95b7a8','stroke-width':1.5,'vector-effect':'non-scaling-stroke'}));
  for(const p of polys){const item=byId.get(p.id);const el=shape('polygon',{points:points(p.polygon),fill:item.color,stroke:p.id===selected?'#ffd480':'#c3d5d9','stroke-width':p.id===selected?3:1,'vector-effect':'non-scaling-stroke','data-id':p.id,tabindex:0,role:'button','aria-label':item.name});
   const title=shape('title',{});title.textContent=item.name;el.append(title);
-  const choose=()=>{if(!canLeave())return;draftForm=null;selected=p.id;render()};el.addEventListener('click',choose);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}});svg.append(el);
+  const choose=()=>{if(!canLeave())return;draftForms.clear();selected=p.id;render()};el.addEventListener('click',choose);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}});svg.append(el);
  }
  $('info').textContent=labels[activeView]+' · '+s.objects.length+' elementos · coordenadas ENU en metros · proyección ortográfica';
 }
-$('objects').addEventListener('change',()=>{const value=$('objects').value;if(!canLeave()){$('objects').value=selected;return}draftForm=null;selected=value;render()});
+$('objects').addEventListener('change',()=>{const value=$('objects').value;if(!canLeave()){$('objects').value=selected;return}draftForms.clear();selected=value;render()});
 $('add').addEventListener('click',()=>run(()=>{const s=history.read(),m=starter.materials.find(v=>v.id===$('material').value),id=crypto.randomUUID();const b=terrainMetrics(s.terrain).bounds;history.commit(addObject(s,objectFromMaterial(m,id,{x:(b.minX+b.maxX)/2,y:(b.minY+b.maxY)/2,z:m.dimensions.heightM/2})));selected=id},'Elemento añadido'));
 $('terrain').addEventListener('submit',e=>{e.preventDefault();run(()=>{const f=e.target.elements,s=history.read();history.commit(validateScene({...s,terrain:f.mode.value==='polygon'?{vertices:parseVertices(f.vertices.value)}:{lengthM:f.lengthM.valueAsNumber,widthM:f.widthM.valueAsNumber}}))},'Terreno actualizado','terrain')});
 $('edit').addEventListener('submit',e=>{e.preventDefault();run(()=>{const f=e.target.elements,o=history.read().objects.find(v=>v.id===selected),d={lengthM:f.lengthM.valueAsNumber,widthM:f.widthM.valueAsNumber,heightM:f.heightM.valueAsNumber};if(o.dimensions.thicknessM!==undefined)d.thicknessM=f.thicknessM.valueAsNumber;history.commit(editObject(history.read(),selected,{name:f.name.value,dimensions:d,position:{x:f.x.valueAsNumber,y:f.y.valueAsNumber,z:f.z.valueAsNumber},rotation:{x:f.rx.valueAsNumber,y:f.ry.valueAsNumber,z:f.rz.valueAsNumber},color:f.color.value}))},'Propiedades actualizadas en las cinco vistas','edit')});
@@ -86,7 +85,7 @@ $('move').addEventListener('submit',e=>{e.preventDefault();run(()=>history.commi
 $('remove').addEventListener('click',()=>{if(confirm('¿Eliminar este elemento de la escena local?'))run(()=>{history.commit(removeObject(history.read(),selected));selected=''},'Elemento eliminado')});
 $('undo').addEventListener('click',()=>run(()=>history.undo(),'Cambio deshecho'));$('redo').addEventListener('click',()=>run(()=>history.redo(),'Cambio rehecho'));
 $('save').addEventListener('click',()=>run(()=>{const url=URL.createObjectURL(new Blob([encodeScene(history.read())],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='proview-escena-local.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'Descarga solicitada'));
-$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('Archivo demasiado grande');const s=decodeScene(await f.text());if(!canLeave()||!confirm('¿Sustituir escena local?'))return;history=createHistory(s);draftForm=null;selected='';render();status('Escena local abierta')}catch(err){status(err.message,true)}finally{e.target.value=''}});
-window.addEventListener('beforeunload',e=>{if(draftForm||history.status().undo){e.preventDefault();e.returnValue=''}});
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('Archivo demasiado grande');const s=decodeScene(await f.text());if(!canLeave()||!confirm('¿Sustituir escena local?'))return;history=createHistory(s);draftForms.clear();selected='';render();status('Escena local abierta')}catch(err){status(err.message,true)}finally{e.target.value=''}});
+window.addEventListener('beforeunload',e=>{if(draftForms.size||history.status().undo){e.preventDefault();e.returnValue=''}});
 render();
 </script></body></html>
