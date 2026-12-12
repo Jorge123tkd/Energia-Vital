@@ -50,7 +50,7 @@ import {proposeInventory,compareInventoryProposals} from '../../src/lib/proview/
 import {createHistory} from '../../src/lib/proview/history.js';
 import starter from '../../../../docs/proview/biblioteca-inicial.evp-materials.json';
 import materialSchema from '../../../../docs/proview/material-package.schema.json';
-import {createMaterialLibrary,MAX_PACKAGE_BYTES} from '../../src/lib/proview/material-library.js';
+import {createMaterialLibrary,MAX_PACKAGE_BYTES,parsePackageJSON} from '../../src/lib/proview/material-library.js';
 const $=id=>document.getElementById(id), ns='http://www.w3.org/2000/svg', labels={top:'Superior',front:'Frontal',back:'Posterior',left:'Izquierda',right:'Derecha',axon:'3D'};
 let history=createHistory(createScene('laboratorio-p1',20,12)),activeView='top',selected='',selection=new Set(),draftForms=new Set(),drag=null,zoom=1,panU=0,panV=0,measureMode=false,measurePoints=[];
 const status=(message,error=false)=>{$('status').textContent=message;$('status').dataset.error=String(error)};
@@ -164,7 +164,7 @@ $('downloadProposal').addEventListener('click',()=>{if(inventoryProposal)plannin
 $('previousProposal').addEventListener('change',async e=>{
  const input=e.target,file=input.files[0],seq=++proposalRead;if(!file)return;
  try{if(!inventoryProposal)throw Error('Prepara primero la propuesta actual');if(file.size>MAX_PACKAGE_BYTES)throw Error('Archivo demasiado grande');
- const old=JSON.parse(await file.text());if(seq!==proposalRead||!inventoryProposal)return;const d=compareInventoryProposals(old,inventoryProposal);
+ const old=parsePackageJSON(await file.text());if(seq!==proposalRead||!inventoryProposal)return;const d=compareInventoryProposals(old,inventoryProposal);
  $('proposalDelta').textContent=d.added.length+' nuevas · '+d.changed.length+' modificadas · '+d.unchanged.length+' iguales · '+d.removed.length+' retiradas propuestas. No modifica inventarios.';
  }catch(err){if(seq===proposalRead)$('proposalDelta').textContent=err.message}finally{input.value=''}
 });
@@ -195,7 +195,7 @@ function invalidatePlanning(){
  for(const id of ['cutOutput','pvOutput','overlapOutput'])$(id).textContent='';
 }
 function planningDownload(name,data){
- const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ const url=URL.createObjectURL(new Blob([typeof data==='string'?data:JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 $('cutPlanning').addEventListener('input',()=>{cutReport=null;$('exportCuts').disabled=true;$('cutOutput').textContent=''});
 $('cutPlanning').addEventListener('submit',e=>{
@@ -261,7 +261,7 @@ $('applyFrame').addEventListener('click',()=>{const d=frameDraft;if(!d)return;le
  if(run(()=>{const s=history.read(),materials=frameMaterials();if(encodeScene(s)!==d.scene||JSON.stringify(materials)!==d.refs)throw Error('El proyecto o perfiles cambiaron; repite vista previa');result=applyRectangularFrame(s,materials,d.options,Array.from({length:d.count},()=>crypto.randomUUID()));history.commit(result.scene);selection.clear();selected=''},'Estructura preliminar incorporada')&&result){frameReport={cuts:result.cuts,technicalApproval:false,warning:result.warning};$('frameOutput').textContent=frameText(result);$('exportFrame').disabled=false}
 });
 $('exportFrame').addEventListener('click',()=>{if(frameReport)planningDownload('proview-despece-estructural.json',frameReport)});
-$('saveProject').addEventListener('click',()=>{try{if(drag||draftForms.size||materialBase)throw Error('Aplica o cancela las ediciones antes de guardar');const raw=encodeProject(history.read(),library);planningDownload('proview-proyecto.json',JSON.parse(raw));status('Proyecto completo preparado')}catch(err){status(err.message,true)}});
+$('saveProject').addEventListener('click',()=>{try{if(drag||draftForms.size||materialBase)throw Error('Aplica o cancela las ediciones antes de guardar');const raw=encodeProject(history.read(),library);planningDownload('proview-proyecto.json',raw);status('Proyecto completo preparado')}catch(err){status(err.message,true)}});
 let projectRead=0;
 $('projectFile').addEventListener('change',async e=>{
  const input=e.target,file=input.files[0],seq=++projectRead;if(!file)return;
@@ -287,7 +287,7 @@ $('analyzeShade').addEventListener('click',()=>{
   const polys=new Map(projectScene(s,'top').map(o=>[o.id,o])),names=new Map(s.objects.map(o=>[o.id,o.name]));
   const layer=shape('g',{'data-shade-layer':'true','pointer-events':'none','aria-hidden':'true'});
   for(const row of p.panels){
-   const poly=polys.get(row.objectId),f=row.shadeFraction,color=f===null?'#71717a':f===0?'#2b8c80':f<.25?'#a3a344':f<.65?'#df9e35':'#c34e41';
+   const poly=polys.get(row.objectId);if(!poly)throw Error('Proyección de módulo no disponible');const f=row.shadeFraction,color=f===null?'#71717a':f===0?'#2b8c80':f<.25?'#a3a344':f<.65?'#df9e35':'#c34e41';
    layer.append(shape('polygon',{points:poly.polygon.map(v=>v.u+','+(-v.v)).join(' '),fill:color,'fill-opacity':'.65',stroke:color,'vector-effect':'non-scaling-stroke'}));
    const item=document.createElement('p');item.className='caption';item.textContent=names.get(row.objectId)+' · '+(f===null?'cara posterior':Math.round(f*100)+'% sombreado geométrico');$('shadeRows').append(item);
   }
@@ -384,7 +384,7 @@ function render(){
  for(const b of $('views').children)b.setAttribute('aria-pressed',String(b.dataset.view===activeView));
  $('camera3d').hidden=activeView!=='axon';
  for(const id of ['measure','multi','snap','dimensions','zoomIn','zoomOut','panLeft','panRight','panUp','panDown','fit'])$(id).disabled=activeView==='axon';
- for(const id of ['move','array'])if(activeView==='axon')$(id).hidden=true;
+ if(activeView==='axon'){$('move').hidden=$('array').hidden=true;$('duplicate').disabled=true;}
  if(activeView==='axon'){renderAxon(s);return}
  const polys=projectScene(s,activeView),svg=$('drawing'),byId=new Map(s.objects.map(o=>[o.id,o]));
  const terrain=projectTerrain(s.terrain,activeView);
