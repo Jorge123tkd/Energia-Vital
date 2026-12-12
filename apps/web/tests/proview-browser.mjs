@@ -92,8 +92,11 @@ try{
  await page.getByRole('button',{name:'Encuadrar',exact:true}).click();
  assert.ok(Math.abs(await drawing.evaluate(el=>el.viewBox.baseVal.width)-base)<1e-5);
  await page.getByRole('button',{name:'Medir',exact:true}).click();
+ await drawing.scrollIntoViewIfNeeded();
  const endpoints=await drawing.evaluate(el=>{const b=el.viewBox.baseVal,m=el.getScreenCTM(),x=b.x+b.width*.25,y=b.y+b.height*.45;return [[x,y],[x+3,y]].map(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(m);return {x:p.x,y:p.y}})});
- await page.mouse.click(endpoints[0].x,endpoints[0].y);await page.mouse.click(endpoints[1].x,endpoints[1].y);
+ await page.mouse.click(endpoints[0].x,endpoints[0].y);assert.match(await page.locator('#measurement').innerText(),/segundo punto/);
+ const second=await drawing.evaluate(el=>{const b=el.viewBox.baseVal,p=new DOMPoint(b.x+b.width*.25+3,b.y+b.height*.45).matrixTransform(el.getScreenCTM());return {x:p.x,y:p.y}});
+ await page.mouse.click(second.x,second.y);
  const measured=await page.locator('#measurement').innerText();assert.match(measured,/Distancia proyectada: .* m/);
  const value=Number(measured.match(/([\d.]+) m/)[1]);assert.ok(Math.abs(value-3)<.05);
  await page.getByRole('button',{name:'Medir',exact:true}).click();
