@@ -1,0 +1,54 @@
+name: ProView - validación local aislada
+on:
+  push:
+    branches: [feat/ev-proview]
+    paths: ['apps/web/src/lib/proview/**','apps/web/tests/proview-*.mjs','apps/web/tests/fixtures/proview.html','docs/proview/*.json','.github/workflows/proview-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: proview-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  geometry:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test apps/web/tests/proview-geometry.test.mjs apps/web/tests/proview-history.test.mjs apps/web/tests/proview-terrain.test.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check apps/web/tests/proview-browser.mjs
+      - run: npm ci
+      - name: Chromium aislado, sin dependencia de producción
+        run: |
+          npm install --prefix "$RUNNER_TEMP/evpro-browser" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/evpro-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Editor local, datos sintéticos
+        run: |
+          npm run dev --workspace=apps/web -- --host 127.0.0.1 > "$RUNNER_TEMP/proview-vite.log" 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          for n in $(seq 1 40); do if curl -fsS http://127.0.0.1:5173/tests/fixtures/proview.html >/dev/null; then break; fi; sleep 1; done
+          EV_VISUAL_EVIDENCE="$RUNNER_TEMP/proview-visual" EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/evpro-browser/node_modules/playwright/index.mjs" node apps/web/tests/proview-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: proview-p1-visual
+          path: ${{ runner.temp }}/proview-visual/
+          if-no-files-found: warn
+          retention-days: 3
