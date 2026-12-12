@@ -42,6 +42,35 @@ try{
  await page.locator('#file').setInputFiles({name:'scene.json',mimeType:'application/json',buffer:raw});
  await page.getByText('Escena local abierta',{exact:true}).waitFor();
  assert.equal(await page.locator('#drawing polygon[data-id]').count(),1);
+ // Real pointer gestures: use the SVG's current matrix to choose world-distance endpoints.
+ const original=page.locator('#drawing polygon[data-id]').first();
+ await original.click();
+ const xBefore=Number(await page.getByLabel('X este (m)').inputValue());
+ const yBefore=Number(await page.getByLabel('Y norte (m)').inputValue());
+ const dragPoints=await original.evaluate(el=>{const b=el.getBBox(),m=el.getScreenCTM(),a=new DOMPoint(b.x+b.width/2,b.y+b.height/2).matrixTransform(m),z=new DOMPoint(b.x+b.width/2+1,b.y+b.height/2-.5).matrixTransform(m);return {a:{x:a.x,y:a.y},z:{x:z.x,y:z.y}}});
+ await page.mouse.move(dragPoints.a.x,dragPoints.a.y);await page.mouse.down();await page.mouse.move(dragPoints.z.x,dragPoints.z.y,{steps:6});await page.mouse.up();
+ assert.ok(Math.abs(Number(await page.getByLabel('X este (m)').inputValue())-xBefore-1)<1e-8);
+ assert.ok(Math.abs(Number(await page.getByLabel('Y norte (m)').inputValue())-yBefore-.5)<1e-8);
+ await page.getByRole('button',{name:'Deshacer',exact:true}).click();
+ assert.equal(Number(await page.getByLabel('X este (m)').inputValue()),xBefore);
+ await page.getByRole('button',{name:'Rehacer',exact:true}).click();
+ await page.getByRole('button',{name:'Duplicar selección'}).click();
+ assert.equal(await page.locator('#drawing polygon[data-id]').count(),2);
+ await page.locator('#drawing polygon[data-id]').first().click({modifiers:['Shift']});
+ assert.match(await page.locator('#selectionInfo').innerText(),/2 elementos seleccionados/);
+ assert.equal(await page.locator('#edit').isVisible(),false);
+ await page.getByLabel('Horizontal (m)').fill('1');await page.getByLabel('Vertical (m)').fill('0');
+ await page.getByRole('button',{name:'Mover',exact:true}).click();
+ await page.getByRole('button',{name:'Limpiar selección'}).click();
+ await page.locator('#drawing polygon[data-id]').first().click();
+ await page.getByRole('button',{name:'Bloquear objeto',exact:true}).click();
+ assert.equal(await page.getByRole('button',{name:'Duplicar selección'}).isDisabled(),true);
+ await page.getByRole('button',{name:'Desbloquear objeto',exact:true}).click();
+ assert.equal(await page.getByRole('button',{name:'Duplicar selección'}).isDisabled(),false);
+ await page.getByLabel('Cotas',{exact:true}).uncheck();
+ assert.equal(await page.locator('#drawing .dimension').count(),0);
+ await page.getByLabel('Cotas',{exact:true}).check();
+ assert.ok(await page.locator('#drawing .dimension').count()>0);
  if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-desktop.png',fullPage:true})}
  await page.setViewportSize({width:390,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
