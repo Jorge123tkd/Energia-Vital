@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>EV ProView · laboratorio P1</title>
+<style>
+:root{font:14px/1.5 system-ui,sans-serif;color:#18323a;background:#f1f6f5}*{box-sizing:border-box}body{margin:0}header{background:#102f36;color:white;padding:16px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}header h1{font-size:20px;margin:0}header small{color:#9ed4cb}button,input,select{font:inherit}button{background:#fff;color:#18323a;border:1px solid #cadbd8;padding:8px 12px;border-radius:8px;cursor:pointer}button[aria-pressed=true],button.primary{background:#087e67;color:white;border-color:#087e67}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #79c6b5}input,select{width:100%;padding:8px;border:1px solid #cbdad7;border-radius:6px;background:white;color:#18323a}label{display:grid;gap:4px;font-size:12px}h2{font-size:15px;margin:0 0 12px}aside,main{min-width:0}aside{padding:16px;background:white;border:1px solid #d9e5e4;border-radius:10px}main{display:grid;grid-template-columns:220px minmax(0,1fr) 250px;gap:12px;padding:12px;min-height:70vh}.stack{display:grid;gap:10px}.row{display:flex;gap:6px;flex-wrap:wrap}.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.canvas{background:#14252d;border:1px solid #273d46;border-radius:10px;min-height:420px;overflow:hidden;display:flex;flex-direction:column}.canvas svg{width:100%;height:100%;min-height:420px;flex:1}.canvas .toolbar{padding:8px;background:#243740;display:flex;gap:6px;flex-wrap:wrap}.canvas svg polygon[data-id]{cursor:pointer}.canvas svg polygon[data-id]:focus{outline:2px solid #ffce70}.caption{font-size:12px;color:#60777b}.canvas .caption{color:#c1d2d8;padding:8px 12px;margin:0}.status{padding:8px 24px;background:#fff;min-height:36px}.status[data-error=true]{color:#a73d3d}.danger{color:#a73d3d}.notice{font-size:12px;color:#7b5b1d;background:#fff3d8;padding:10px;border-radius:8px}form{margin:0}hr{border:0;border-top:1px solid #d9e5e4;width:100%}@media(max-width:900px){main{grid-template-columns:1fr}.canvas svg{min-height:340px}.canvas{min-height:340px}}
+</style></head><body>
+<header><h1>EV ProView</h1><small>Laboratorio P1 · modelo local sintético · sin conexión a producción</small><div class="row"><button id="undo">Deshacer</button><button id="redo">Rehacer</button><button id="save">Descargar JSON</button></div></header>
+<div id="status" class="status" role="status" aria-live="polite">Escena de prueba</div>
+<main>
+<aside class="stack">
+<h2>Biblioteca de ejemplo</h2><label>Material<select id="material"></select></label><button id="add" class="primary">Añadir elemento</button>
+<hr><h2>Terreno rectangular</h2><form id="terrain" class="stack"><label>Longitud (m)<input name="lengthM" type="number" min=".001" step="any" required></label><label>Anchura (m)<input name="widthM" type="number" min=".001" step="any" required></label><button>Aplicar terreno</button></form>
+<hr><label>Abrir escena local JSON<input id="file" type="file" accept=".json,application/json"></label>
+<div class="notice">Prototipo: envolventes geométricas, no cálculo estructural ni energético. No guarda expedientes reales.</div>
+</aside>
+<section class="canvas" aria-label="Plano de prueba"><div class="toolbar" id="views" aria-label="Vistas ortográficas"></div><svg id="drawing" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Proyección del modelo"></svg><p id="info" class="caption"></p></section>
+<aside class="stack"><h2>Propiedades</h2><label>Objeto<select id="objects"></select></label><form id="edit" class="stack" hidden>
+<label>Nombre<input name="name" maxlength="160" required></label>
+<div class="fields">
+<label>Largo (m)<input name="lengthM" type="number" step="any" min=".001" required></label>
+<label>Ancho (m)<input name="widthM" type="number" step="any" min=".001" required></label>
+<label>Alto (m)<input name="heightM" type="number" step="any" min=".001" required></label>
+<label id="thicknessLabel">Espesor (m)<input name="thicknessM" type="number" step="any" min=".000001"></label>
+<label>X este (m)<input name="x" type="number" step="any" required></label>
+<label>Y norte (m)<input name="y" type="number" step="any" required></label>
+<label>Z centro (m)<input name="z" type="number" step="any" required></label>
+<label>Giro X (°)<input name="rx" type="number" step="any" min="-360" max="360" required></label>
+<label>Giro Y (°)<input name="ry" type="number" step="any" min="-360" max="360" required></label>
+<label>Giro Z (°)<input name="rz" type="number" step="any" min="-360" max="360" required></label>
+</div><label>Color<input name="color" type="color"></label><button class="primary">Aplicar propiedades</button></form>
+<form id="move" class="stack" hidden><h2>Mover en vista activa</h2><div class="fields"><label>Horizontal (m)<input name="du" type="number" step="any" value="0" required></label><label>Vertical (m)<input name="dv" type="number" step="any" value="0" required></label></div><button>Mover</button></form>
+<button id="remove" class="danger" disabled>Eliminar objeto</button><p class="caption" id="materialRef"></p></aside>
+</main>
+<script type="module">
+import {VIEWS,createScene,objectFromMaterial,addObject,editObject,removeObject,moveInView,projectPoint,projectScene,encodeScene,decodeScene,validateScene} from '../../src/lib/proview/geometry.js';
+import {createHistory} from '../../src/lib/proview/history.js';
+import starter from '../../../../docs/proview/biblioteca-inicial.evp-materials.json';
+const $=id=>document.getElementById(id), ns='http://www.w3.org/2000/svg', labels={top:'Superior',front:'Frontal',back:'Posterior',left:'Izquierda',right:'Derecha'};
+let history=createHistory(createScene('laboratorio-p1',20,12)),activeView='top',selected='';
+const status=(message,error=false)=>{$('status').textContent=message;$('status').dataset.error=String(error)};
+const run=(fn,message)=>{try{fn();render();status(message)}catch(e){status(e.message,true)}};
+const select=(id,value,text)=>{const o=document.createElement('option');o.value=value;o.textContent=text;$(id).append(o)};
+for(const m of starter.materials)select('material',m.id,m.name);
+for(const v of VIEWS){const b=document.createElement('button');b.type='button';b.textContent=labels[v];b.dataset.view=v;b.addEventListener('click',()=>{activeView=v;render()});$('views').append(b)}
+const shape=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el};
+function render(){
+ const s=history.read(),o=s.objects.find(v=>v.id===selected);if(!o)selected='';
+ $('undo').disabled=!history.status().undo;$('redo').disabled=!history.status().redo;
+ $('terrain').elements.lengthM.value=s.terrain.lengthM;$('terrain').elements.widthM.value=s.terrain.widthM;
+ $('objects').replaceChildren();select('objects','','Selecciona un objeto');for(const item of s.objects)select('objects',item.id,item.name);$('objects').value=selected;
+ $('edit').hidden=$('move').hidden=!o;$('remove').disabled=!o||o.locked;
+ $('materialRef').textContent=o?'Referencia: '+o.materialRef.id+' · r'+o.materialRef.revision:'';
+ if(o){
+  const f=$('edit').elements;
+  for(const [key,value] of Object.entries({name:o.name,...o.dimensions,...o.position,rx:o.rotation.x,ry:o.rotation.y,rz:o.rotation.z,color:o.color}))f.namedItem(key).value=value;
+  $('thicknessLabel').hidden=o.dimensions.thicknessM===undefined;f.thicknessM.disabled=o.dimensions.thicknessM===undefined;f.thicknessM.value=o.dimensions.thicknessM??'';
+  for(const el of f)if(el.name!=='thicknessM')el.disabled=o.locked;
+  f.thicknessM.disabled=o.locked||o.dimensions.thicknessM===undefined;
+  for(const el of $('move').elements)el.disabled=o.locked;
+ }
+ for(const b of $('views').children)b.setAttribute('aria-pressed',String(b.dataset.view===activeView));
+ const polys=projectScene(s,activeView),svg=$('drawing');
+ const terrain=[{x:0,y:0,z:0},{x:s.terrain.lengthM,y:0,z:0},{x:s.terrain.lengthM,y:s.terrain.widthM,z:0},{x:0,y:s.terrain.widthM,z:0}].map(p=>projectPoint(p,activeView));
+ const coords=terrain.concat(polys.flatMap(p=>p.polygon)),us=coords.map(p=>p.u),vs=coords.map(p=>p.v);
+ const loU=Math.min(...us),hiU=Math.max(...us),loV=Math.min(...vs,0),hiV=Math.max(...vs,1);
+ const span=Math.max(hiU-loU,hiV-loV,1),pad=span*.12;
+ svg.setAttribute('viewBox',[loU-pad,-hiV-pad,hiU-loU+2*pad,hiV-loV+2*pad].join(' '));svg.replaceChildren();
+ const points=ps=>ps.map(p=>p.u+','+(-p.v)).join(' ');
+ svg.append(shape(activeView==='top'?'polygon':'polyline',{points:points(terrain),fill:activeView==='top'?'#345349':'none',stroke:'#95b7a8','stroke-width':1.5,'vector-effect':'non-scaling-stroke'}));
+ for(const p of polys){const item=s.objects.find(v=>v.id===p.id);const el=shape('polygon',{points:points(p.polygon),fill:item.color,stroke:p.id===selected?'#ffd480':'#c3d5d9','stroke-width':p.id===selected?3:1,'vector-effect':'non-scaling-stroke','data-id':p.id,tabindex:0,role:'button','aria-label':item.name});
+  const title=shape('title',{});title.textContent=item.name;el.append(title);
+  const choose=()=>{selected=p.id;render()};el.addEventListener('click',choose);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}});svg.append(el);
+ }
+ $('info').textContent=labels[activeView]+' · '+s.objects.length+' elementos · coordenadas ENU en metros · proyección ortográfica';
+}
+$('objects').addEventListener('change',()=>{selected=$('objects').value;render()});
+$('add').addEventListener('click',()=>run(()=>{const s=history.read(),m=starter.materials.find(v=>v.id===$('material').value),id=crypto.randomUUID();history.commit(addObject(s,objectFromMaterial(m,id,{x:s.terrain.lengthM/2,y:s.terrain.widthM/2,z:m.dimensions.heightM/2})));selected=id},'Elemento añadido'));
+$('terrain').addEventListener('submit',e=>{e.preventDefault();run(()=>{const f=e.target.elements,s=history.read();history.commit(validateScene({...s,terrain:{lengthM:f.lengthM.valueAsNumber,widthM:f.widthM.valueAsNumber}}))},'Terreno actualizado')});
+$('edit').addEventListener('submit',e=>{e.preventDefault();run(()=>{const f=e.target.elements,o=history.read().objects.find(v=>v.id===selected),d={lengthM:f.lengthM.valueAsNumber,widthM:f.widthM.valueAsNumber,heightM:f.heightM.valueAsNumber};if(o.dimensions.thicknessM!==undefined)d.thicknessM=f.thicknessM.valueAsNumber;history.commit(editObject(history.read(),selected,{name:f.name.value,dimensions:d,position:{x:f.x.valueAsNumber,y:f.y.valueAsNumber,z:f.z.valueAsNumber},rotation:{x:f.rx.valueAsNumber,y:f.ry.valueAsNumber,z:f.rz.valueAsNumber},color:f.color.value}))},'Propiedades actualizadas en las cinco vistas')});
+$('move').addEventListener('submit',e=>{e.preventDefault();run(()=>history.commit(moveInView(history.read(),selected,activeView,e.target.elements.du.valueAsNumber,e.target.elements.dv.valueAsNumber)),'Posición actualizada')});
+$('remove').addEventListener('click',()=>{if(confirm('¿Eliminar este elemento de la escena local?'))run(()=>{history.commit(removeObject(history.read(),selected));selected=''},'Elemento eliminado')});
+$('undo').addEventListener('click',()=>run(()=>history.undo(),'Cambio deshecho'));$('redo').addEventListener('click',()=>run(()=>history.redo(),'Cambio rehecho'));
+$('save').addEventListener('click',()=>run(()=>{const url=URL.createObjectURL(new Blob([encodeScene(history.read())],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='proview-escena-local.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'Descarga solicitada'));
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('Archivo demasiado grande');const s=decodeScene(await f.text());if(!confirm('¿Sustituir escena local?'))return;history=createHistory(s);selected='';render();status('Escena local abierta')}catch(err){status(err.message,true)}finally{e.target.value=''}});
+render();
+</script></body></html>
