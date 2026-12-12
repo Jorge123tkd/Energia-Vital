@@ -410,7 +410,9 @@
  onDestroy(close);
 </script>
 <div class="ev-workspace" aria-label="EV Pro Studio">
- {#if inspection}<div class="ev-inspection" role="status"><span>{inspection.production?'V2':'QA'} · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.projectEdits&&inspection.project?'Edición técnica selectiva.':inspection.catalogWrites&&!inspection.project?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?(inspection.projectOutputs?'Vista previa y copia privada individual.':'Entregas y respaldos deshabilitados.'):inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span><button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
+ {#if inspection}<div class="ev-inspection" role="status"><span>{inspection.production?'V2':'QA'} · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.projectEdits&&inspection.project?'Edición técnica selectiva.':inspection.catalogWrites&&!inspection.project?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?(inspection.projectOutputs?'Vista previa y copia privada individual.':'Entregas y respaldos deshabilitados.'):inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span>{#if import.meta.env.DEV&&!inspection.production&&inspection.project&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0}
+ <a class="ev-proview-lab" href="/tests/fixtures/proview.html" target="_blank" rel="noopener noreferrer">ProView · laboratorio local</a>
+ {/if}<button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
  <div class="ev-workspace-body">
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
@@ -434,6 +436,7 @@
  .ev-workspace{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;background:#f1f6f5;color:#18323a;z-index:100;display:flex;flex-direction:column}
  .ev-workspace-body{position:relative;flex:1;min-height:0;overflow:hidden}
   .ev-inspection{position:relative;flex:none;z-index:5;background:#fff3d8;border-bottom:1px solid #c9a260;color:#583b0a;padding:7px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px;min-height:40px;flex-wrap:wrap}.ev-inspection button{border:1px solid #a48750;border-radius:6px;padding:4px 8px;background:white}
+ .ev-proview-lab{border:1px solid #a48750;border-radius:6px;padding:4px 8px;background:white;color:#18323a;text-decoration:none;font-weight:600}
  .ev-workspace iframe{display:block;width:100%;height:100%;border:0}
  .ev-business{position:absolute;inset:0 0 0 246px;overflow:auto;background:#f1f6f5}
  .ev-business-header{position:sticky;top:0;z-index:2;background:white;border-bottom:1px solid #d9e5e4;min-height:65px;padding:13px 30px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:#62767b}
