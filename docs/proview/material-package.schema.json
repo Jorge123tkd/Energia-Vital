@@ -1,0 +1,443 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:evproview:materials:1",
+  "title": "EV ProView materials package v1 (draft)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "schemaVersion",
+    "packageId",
+    "revision",
+    "title",
+    "license",
+    "materials"
+  ],
+  "properties": {
+    "format": {
+      "const": "ev-proview-materials"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "packageId": {
+      "$ref": "#/$defs/id"
+    },
+    "revision": {
+      "$ref": "#/$defs/revision"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "materials": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "$ref": "#/$defs/material"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$",
+      "maxLength": 128
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 100000
+    },
+    "dimensions": {
+      "type": "object",
+      "required": [
+        "lengthM",
+        "widthM",
+        "heightM"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "lengthM": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        },
+        "widthM": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        },
+        "heightM": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        },
+        "thicknessM": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        }
+      }
+    },
+    "pv": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stcPowerW",
+        "vmpV",
+        "impA",
+        "vocV",
+        "iscA"
+      ],
+      "properties": {
+        "stcPowerW": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        },
+        "vmpV": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "impA": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vocV": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "iscA": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tempCoeffPmaxPctPerC": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -10,
+              "maximum": 10
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tempCoeffVocPctPerC": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -10,
+              "maximum": 10
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tempCoeffIscPctPerC": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -10,
+              "maximum": 10
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maxSystemVoltageV": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bifaciality": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision",
+        "name",
+        "category",
+        "discipline",
+        "geometry",
+        "dimensions",
+        "unit",
+        "appearance",
+        "technicalStatus",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "enum": [
+            "wood",
+            "steel",
+            "roof",
+            "solar",
+            "concrete",
+            "terrain",
+            "architecture",
+            "electrical",
+            "storage",
+            "charging",
+            "obstacle"
+          ]
+        },
+        "discipline": {
+          "enum": [
+            "civil",
+            "electrical",
+            "shared"
+          ]
+        },
+        "geometry": {
+          "enum": [
+            "box",
+            "hollowRect",
+            "sheet",
+            "pvModule"
+          ]
+        },
+        "dimensions": {
+          "$ref": "#/$defs/dimensions"
+        },
+        "unit": {
+          "enum": [
+            "ud",
+            "m",
+            "m2",
+            "m3",
+            "kg"
+          ]
+        },
+        "appearance": {
+          "type": "object",
+          "required": [
+            "color"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          }
+        },
+        "technicalStatus": {
+          "enum": [
+            "illustrative",
+            "preliminary",
+            "documented",
+            "reviewed"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "massKg": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "densityKgM3": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "coverage": {
+          "type": "object",
+          "required": [
+            "usableWidthM",
+            "usableLengthM"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "usableWidthM": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100000
+            },
+            "usableLengthM": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 100000
+            }
+          }
+        },
+        "pv": {
+          "$ref": "#/$defs/pv"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "geometry": {
+                "const": "hollowRect"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "dimensions": {
+                "required": [
+                  "thicknessM"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "category": {
+                "const": "solar"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "pv"
+            ],
+            "properties": {
+              "geometry": {
+                "const": "pvModule"
+              },
+              "discipline": {
+                "const": "electrical"
+              },
+              "unit": {
+                "const": "ud"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "pv"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "geometry": {
+                "const": "pvModule"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "category": {
+                "const": "solar"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
