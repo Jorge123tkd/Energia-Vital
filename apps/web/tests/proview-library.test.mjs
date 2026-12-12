@@ -186,3 +186,20 @@ test('portable project preserves exact material revisions and isolates restore',
  assert.throws(()=>encodeProject(scene,createMaterialLibrary(schema)),/Falta ficha/);
  assert.equal(lib.list().length,4);
 });
+
+test('manual sun projects ground shadows opposite azimuth and excludes below-ground objects',async()=>{
+ const {groundShadows,sunVector}=await import('../src/lib/proview/solar-shadows.js');
+ const {createScene,objectFromMaterial,addObject,editObject}=await import('../src/lib/proview/geometry.js');
+ const m=starter.materials[0],o={...objectFromMaterial(m,'post',{x:5,y:5,z:1.5}),dimensions:{lengthM:.1,widthM:.1,heightM:3}};
+ const s=addObject(createScene('shadow-test',20,20),o);
+ for(const [elevationDeg,expected] of [[45,3],[30,3*Math.sqrt(3)]]){
+  const r=groundShadows(s,{azimuthDeg:90,elevationDeg});
+  assert.equal(r.shadows.length,1);
+  assert.ok(Math.abs(Math.min(...r.shadows[0].polygon.map(p=>p.x))-(4.95-expected))<1e-8);
+ }
+ assert.equal(groundShadows(s,{azimuthDeg:90,elevationDeg:-1}).shadows.length,0);
+ assert.equal(groundShadows(s,{azimuthDeg:90,elevationDeg:.5}).status,'near-horizon');
+ assert.deepEqual(groundShadows(editObject(s,'post',{position:{x:5,y:5,z:0}}),{azimuthDeg:0,elevationDeg:45}).excluded,['post']);
+ assert.ok(Math.abs(sunVector(90,0).x-1)<1e-9);
+ assert.throws(()=>sunVector(0,91));
+});
