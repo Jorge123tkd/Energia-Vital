@@ -31,3 +31,9 @@ Estado 2026-12-12: P0 documentación/contratos propuestos, ejemplos en GitHub. P
 - P1 sigue siendo siguiente acción del módulo nuevo, en rama aislada. PLAN-TECNICO-Y-CALIDAD.md incluye investigación, evaluación de dependencias, pruebas y métricas provisionales. S0 puede publicarse por separado antes de ProView, cuando supere sus propios criterios.
 - D007 decisión propuesta: SVG/Canvas2D inicialmente, motor geométrico independiente, Three.js para 3D tras benchmark; Worker para cálculo, pvlib SPA como referencia de contraste. No dependencias instaladas.
 - Evidencia: plan técnico fbd51bc, auditoría de adjuntos e2e5842. Sin cambios de código funcional ni despliegues.
+
+## 12/12/2026 — Inicio efectivo P1 y normas de continuidad
+- Reglas permanentes 4408149: objetivo cero costo adicional, reutilización, convenciones, plantilla de material basada en contrato y receta de mejora. Un solo producto, rama temporal.
+- P1 abierto: núcleo geométrico 7ac0bcb, historial a9951dc y fixture local 3575f0d/366a81a; pruebas e428002 y 9352d06. Ocho casos PASS en evaluador V8 con adaptador de aserciones; sintaxis fixture válida; Node nativo y navegador pendientes. Detalles P1-MOTOR-GEOMETRICO.md (16c8257).
+- Próximo: pruebas reales Node/Chromium, corregir UX de borradores de propiedades, terreno poligonal, cotas/medición y biblioteca validada. S0 sigue prioridad de mantenimiento del mismo producto, aún no implementada; auditar autorización Worker y consumidores antes de cambiar guardado.
+- Sin instalaciones de dependencias, Cloudflare, datos reales, cambios Windows ni publicación. No se ha cerrado P1.
