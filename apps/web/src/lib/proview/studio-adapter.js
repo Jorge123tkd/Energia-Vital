@@ -21,3 +21,29 @@ export function prepareStudioProViewWrite({result,scope,expected,raw,schema,uuid
 export function confirmStudioProViewWrite(receipt,payload){
  return confirmedWrite(receipt,payload);
 }
+
+// The parent supplies an already authorized transport; no tokens in the editor.
+// Freeze scope, retain exact write bytes if acknowledgement is lost.
+export function createStudioProViewSession({scope,schema,request,authorize,uuid}){
+ if(typeof request!=='function'||typeof authorize!=='function')throw Error('Transporte autorizado requerido');
+ const target=Object.freeze({...scope});let current=null,pending=null,busy=false,blocked=false,closed=false;
+ function guard(){if(closed||!authorize(target))throw Error('Acceso a instalación no autorizado')}
+ async function exclusive(fn){guard();if(busy)throw Error('Operación en curso');busy=true;try{return await fn()}finally{busy=false}}
+ return {
+  status:()=>({busy,blocked,pending:!!pending,revision:current?.revision??null}),
+  close(){closed=true;current=null;pending=null;blocked=true},
+  async load(){return exclusive(async()=>{if(pending)throw Error('Guardado pendiente de confirmación');
+   const result=await request('GET',target);guard();const checked=readStudioProView(result,target,schema);current=structuredClone(result);blocked=false;return checked;
+  })},
+  async save(raw){return exclusive(async()=>{
+   if(blocked||!current)throw Error('Recarga la revisión antes de guardar');
+   if(pending&&raw!==pending.raw)throw Error('Confirma primero el intento pendiente');
+   if(!pending){const payload=prepareStudioProViewWrite({result:current,scope:target,expected:current.revision,raw,schema,uuid});pending={raw,bytes:JSON.stringify(payload),payload}}
+   const attempt=pending;
+   try{
+    const receipt=await request('PUT',target,attempt.bytes);guard();const result=confirmStudioProViewWrite(receipt,attempt.payload);
+    current={...current,revision:result.revision,project:attempt.payload.project};pending=null;blocked=result.conflict;return result;
+   }catch(err){if(err.status===409){blocked=true;pending=null}throw err}
+  })}
+ };
+}
