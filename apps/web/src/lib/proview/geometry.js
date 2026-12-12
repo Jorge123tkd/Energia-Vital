@@ -40,13 +40,64 @@ export function objectFromMaterial(material,id,position){
  if(!isRecord(material))fail('Material inválido');
  return validateObject({id,name:material.name,materialRef:{id:material.id,revision:material.revision},geometry:material.geometry,layer:material.discipline,dimensions:material.dimensions,position,rotation:{x:0,y:0,z:0},color:material.appearance?.color,locked:false});
 }
+// A simple planar boundary, no holes. Exact orientation in integer mm avoids
+// floating-point false intersections, even at the coordinate limit.
+export const MAX_TERRAIN_VERTICES=256;
+function mm(v){
+ const n=finite(v),scaled=n*1000,rounded=Math.round(scaled);
+ if(Math.abs(scaled-rounded)>1e-6)fail('Vértice: precisión máxima de 1 mm');
+ return rounded===0?0:rounded;
+}
+const orientation=(a,b,c)=>BigInt(b.x-a.x)*BigInt(c.y-a.y)-BigInt(b.y-a.y)*BigInt(c.x-a.x);
+const onSegment=(a,b,c)=>c.x>=Math.min(a.x,b.x)&&c.x<=Math.max(a.x,b.x)&&c.y>=Math.min(a.y,b.y)&&c.y<=Math.max(a.y,b.y);
+function intersects(a,b,c,d){
+ const p=orientation(a,b,c),q=orientation(a,b,d),r=orientation(c,d,a),s=orientation(c,d,b);
+ return (p===0n&&onSegment(a,b,c))||(q===0n&&onSegment(a,b,d))||(r===0n&&onSegment(c,d,a))||(s===0n&&onSegment(c,d,b))||((p>0n&&q<0n||p<0n&&q>0n)&&(r>0n&&s<0n||r<0n&&s>0n));
+}
+function polygon(verts){
+ if(!Array.isArray(verts)||verts.length<3||verts.length>MAX_TERRAIN_VERTICES)fail('Terreno: entre 3 y 256 vértices');
+ const p=verts.map(v=>{fields(v,['x','y']);return {x:mm(v.x),y:mm(v.y)}});
+ const n=p.length,seen=new Set();
+ for(let i=0;i<n;i++){
+  const key=p[i].x+','+p[i].y;
+  if(seen.has(key))fail('Vértice duplicado; no repitas el punto inicial');seen.add(key);
+  if(orientation(p[(i+n-1)%n],p[i],p[(i+1)%n])===0n)fail('Vértices consecutivos colineales: elimina el punto redundante');
+ }
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+  if(j===i+1||(i===0&&j===n-1))continue;
+  if(intersects(p[i],p[(i+1)%n],p[j],p[(j+1)%n]))fail('Contorno cruzado o en contacto consigo mismo');
+ }
+ let twice=0n;for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n];twice+=BigInt(a.x)*BigInt(b.y)-BigInt(a.y)*BigInt(b.x)}
+ if(twice===0n)fail('Terreno sin área');
+ return {vertices:p.map(v=>({x:v.x/1000,y:v.y/1000})),areaM2:Number(twice<0n?-twice:twice)/2000000};
+}
+export function validateTerrain(terrain){
+ if(isRecord(terrain)&&Object.hasOwn(terrain,'vertices')){
+  fields(terrain,['vertices']);return {vertices:polygon(terrain.vertices).vertices};
+ }
+ fields(terrain,['lengthM','widthM']);return {lengthM:positive(terrain.lengthM),widthM:positive(terrain.widthM)};
+}
+export function terrainVertices(terrain){
+ const t=validateTerrain(terrain);
+ return (t.vertices??[{x:0,y:0},{x:t.lengthM,y:0},{x:t.lengthM,y:t.widthM},{x:0,y:t.widthM}]).map(v=>({...v,z:0}));
+}
+export function terrainMetrics(terrain){
+ const t=validateTerrain(terrain),pts=terrainVertices(t),xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+ const bounds={minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)};
+ const sidesM=pts.map((p,i)=>{const q=pts[(i+1)%pts.length];return Math.hypot(p.x-q.x,p.y-q.y)});
+ return {areaM2:t.vertices?polygon(t.vertices).areaM2:t.lengthM*t.widthM,perimeterM:sidesM.reduce((a,b)=>a+b,0),sidesM,bounds};
+}
+export function distanceM(a,b){
+ const p=vector(a),q=vector(b);return Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);
+}
+export function projectTerrain(terrain,v){view(v);return terrainVertices(terrain).map(p=>projectPoint(p,v))}
 export function validateScene(scene){
  fields(scene,['format','schemaVersion','id','terrain','objects']);
  if(scene.format!=='ev-proview-scene'||scene.schemaVersion!==1)fail('Formato de escena incompatible');
- fields(scene.terrain,['lengthM','widthM']);
+ const terrain=validateTerrain(scene.terrain);
  if(!Array.isArray(scene.objects)||scene.objects.length>MAX_OBJECTS)fail('Límite de objetos');
  const ids=new Set(),objects=scene.objects.map(o=>{const item=validateObject(o);if(ids.has(item.id))fail('Objeto duplicado');ids.add(item.id);return item});
- return {format:'ev-proview-scene',schemaVersion:1,id:identifier(scene.id),terrain:{lengthM:positive(scene.terrain.lengthM),widthM:positive(scene.terrain.widthM)},objects};
+ return {format:'ev-proview-scene',schemaVersion:1,id:identifier(scene.id),terrain,objects};
 }
 export function createScene(id,lengthM,widthM){return validateScene({format:'ev-proview-scene',schemaVersion:1,id,terrain:{lengthM,widthM},objects:[]})}
 export function encodeScene(scene){return JSON.stringify(validateScene(scene))}
