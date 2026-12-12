@@ -158,6 +158,31 @@ try{
  await page.setViewportSize({width:390,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-mobile.png',fullPage:true});
+ // Fresh rectangular scene: preview, invalidation, atomic placement and undo.
+ await page.reload();
+ await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
+ await page.locator('summary').filter({hasText:'Distribución fotovoltaica'}).click();
+ await page.getByRole('button',{name:'Previsualizar distribución'}).click();
+ assert.match(await page.locator('#pvOutput').innerText(),/módulos/);
+ await page.locator('#pvPlanning input[name=gap]').fill('100');
+ assert.equal(await page.locator('#applyPv').isDisabled(),true);
+ await page.getByRole('button',{name:'Previsualizar distribución'}).click();
+ await page.locator('#applyPv').click();
+ assert.ok(await page.locator('#drawing polygon[data-id]').count()>0);
+ assert.match(await page.locator('#inventorySummary').innerText(),/W nominales/);
+ await page.getByRole('button',{name:'Deshacer',exact:true}).click();
+ assert.equal(await page.locator('#drawing polygon[data-id]').count(),0);
+ await page.locator('#material').selectOption(starter.materials[0].id+'@'+starter.materials[0].revision);
+ await page.locator('#add').click();
+ await page.locator('#edit input[name=lengthM]').fill('2');
+ await page.getByRole('button',{name:'Aplicar propiedades'}).click();
+ await page.locator('summary').filter({hasText:'Despiece de perfiles'}).click();
+ await page.getByRole('button',{name:'Calcular despiece'}).click();
+ assert.match(await page.locator('#cutOutput').innerText(),/1 barras/);
+ assert.equal(await page.locator('#exportCuts').isDisabled(),false);
+ await page.locator('summary').filter({hasText:'Interferencias geométricas'}).click();
+ await page.getByRole('button',{name:'Comprobar envolventes'}).click();
+ assert.match(await page.locator('#overlapOutput').innerText(),/0 posibles interferencias/);
  assert.deepEqual(errors,[]);
  console.log('PASS Chromium: five-view editing, draft guard, move, history, polygon, export/import and responsive width');
 }finally{await browser.close()}
