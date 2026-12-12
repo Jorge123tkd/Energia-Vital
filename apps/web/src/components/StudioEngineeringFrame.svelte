@@ -74,9 +74,30 @@
  function closeOutput(result:OutputResult){const resolve=finishOutput;finishOutput=null;reportOutput=null;qaPreviewOnly=false;qaPrivatePdf=false;verifyOutput=undefined;resolve?.(result)}
  let attachmentCache=createCache();
  let scopedProjectRevision=$state('');
+ let proviewPreview=$state.raw<any>(null),proviewError=$state(''),proviewImportBusy=$state(false);
+ let proviewReadSerial=0;
+ function clearProviewPreview(){proviewReadSerial++;proviewPreview=null;proviewError='';proviewImportBusy=false;}
+ function proviewPreviewAllowed(){return import.meta.env.DEV&&!!inspection?.project&&!inspection.production&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0&&!!scopedProjectSource&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token;}
+ async function previewProviewFile(event:Event){
+  const input=event.currentTarget as HTMLInputElement,file=input.files?.[0];input.value='';clearProviewPreview();
+  if(!file)return;
+  const serial=proviewReadSerial,rev=scopedProjectRevision,site=proviewSite,run=epoch;
+  try{
+   if(!proviewPreviewAllowed()||!inspection?.project)throw Error('Vista previa QA no disponible');
+   if(file.size>1024*1024)throw Error('Paquete supera 1 MiB');
+   proviewImportBusy=true;
+   const scope={dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site};
+   const [{decodeScopedLocalProject},{prepareInventoryTransfer},{default:schema},bytes]=await Promise.all([import('../lib/proview/local-scope.js'),import('../lib/proview/studio-inventory.js'),import('../../../../docs/proview/material-package.schema.json'),file.arrayBuffer()]);
+   if(serial!==proviewReadSerial||run!==epoch||rev!==scopedProjectRevision||site!==proviewSite||!proviewPreviewAllowed())return;
+   const design=decodeScopedLocalProject(new Uint8Array(bytes),schema,scope);
+   const preview=prepareInventoryTransfer({project:scopedProjectSource,scope,scene:design.scene,library:design.library});
+   proviewPreview={added:preview.added,changed:preview.changed,removed:preview.removed,unchanged:preview.unchanged,revision:rev,site};
+  }catch(e){if(serial===proviewReadSerial)proviewError=(e as Error).message}
+  finally{if(serial===proviewReadSerial)proviewImportBusy=false}
+ }
  let proviewSites=$state<{id:string;name:string}[]>([]),proviewSite=$state('');
  function proviewLink(){if(!inspection?.project||!proviewSites.some(s=>s.id===proviewSite))return '';const p=new URLSearchParams({dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site:proviewSite});return '/tests/fixtures/proview.html#'+p.toString()}
- function refreshProviewSites(project:any){proviewSites=(project?.sites||[]).map((s:any)=>({id:s.id,name:typeof s.name==='string'?s.name:'Instalación'}));if(!proviewSites.some(s=>s.id===proviewSite))proviewSite=proviewSites[0]?.id||'';}
+ function refreshProviewSites(project:any){clearProviewPreview();proviewSites=(project?.sites||[]).map((s:any)=>({id:s.id,name:typeof s.name==='string'?s.name:'Instalación'}));if(!proviewSites.some(s=>s.id===proviewSite))proviewSite=proviewSites[0]?.id||'';}
  let scopedProjectSource:any=null,scopedEditPending:{signature:string;payload:any;assets:Map<string,string>;uploaded:Set<string>;mappings:{site:string;key:string;index:number;hash:string;field?:'thumbnail'}[]}|null=null,scopedEditBusy=false,scopedOutputBusy=false;
  let projectCatalogRevision='',projectCatalogPending='',projectCatalogBusy=false,projectCatalogBlocked=false;
  let scopedAlternativePending:{name:string;expected:string;id:string;payload:any}|null=null;
@@ -219,7 +240,7 @@
   }finally{if(current===epoch)scopedOutputBusy=false}
  }
  function close(){
-  projectCatalogRevision='';projectCatalogPending='';projectCatalogBusy=false;projectCatalogBlocked=false;scopedProjectSource=null;scopedProjectRevision='';proviewSites=[];proviewSite='';scopedEditPending=null;scopedAlternativePending=null;scopedEditBusy=false;scopedOutputBusy=false;closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
+  projectCatalogRevision='';projectCatalogPending='';projectCatalogBusy=false;projectCatalogBlocked=false;scopedProjectSource=null;scopedProjectRevision='';clearProviewPreview();proviewSites=[];proviewSite='';scopedEditPending=null;scopedAlternativePending=null;scopedEditBusy=false;scopedOutputBusy=false;closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
   clearTimeout(routeTimer);routePending=null;businessInputChanged=false;teamLocked=false;initialBusiness=false;section='engineering';commercialProject='';
  }
  function requestClose(action:'exit'|'logout'='exit'){
@@ -414,8 +435,18 @@
 </script>
 <div class="ev-workspace" aria-label="EV Pro Studio">
  {#if inspection}<div class="ev-inspection" role="status"><span>{inspection.production?'V2':'QA'} · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.projectEdits&&inspection.project?'Edición técnica selectiva.':inspection.catalogWrites&&!inspection.project?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?(inspection.projectOutputs?'Vista previa y copia privada individual.':'Entregas y respaldos deshabilitados.'):inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span>{#if import.meta.env.DEV&&!inspection.production&&inspection.project&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0}
- <label>Instalación ProView <select bind:value={proviewSite} aria-label="Instalación ProView">{#each proviewSites as site (site.id)}<option value={site.id}>{site.name}</option>{/each}</select></label>
- {#if proviewLink()}<a class="ev-proview-lab" href={proviewLink()} target="_blank" rel="noopener noreferrer">ProView · diseño local QA</a>{/if}
+ <label>Instalación ProView <select bind:value={proviewSite} onchange={clearProviewPreview} aria-label="Instalación ProView">{#each proviewSites as site (site.id)}<option value={site.id}>{site.name}</option>{/each}</select></label>
+ {#if proviewLink()}<a class="ev-proview-lab" href={proviewLink()} target="_blank" rel="noopener noreferrer">ProView · diseño local QA</a>
+ <label>Revisar materiales ProView <input type="file" accept=".json,application/json" onchange={previewProviewFile} disabled={proviewImportBusy}/></label>{/if}
+ {#if proviewImportBusy}<span>Validando diseño…</span>{/if}
+ {#if proviewError}<span role="alert">{proviewError}</span>{/if}
+ {#if proviewPreview&&proviewPreview.revision===scopedProjectRevision&&proviewPreview.site===proviewSite}
+ <details class="ev-proview-preview" open><summary>Propuesta preliminar: {proviewPreview.added.length} nuevas · {proviewPreview.changed.length} cambios · {proviewPreview.removed.length} retiradas · {proviewPreview.unchanged.length} iguales</summary>
+ <p>Solo revisión local. No modifica inventario, precios ni presupuestos.</p>
+ {#each proviewPreview.added as row}<p>Nueva: {row.name} — {row.qty} {row.unit}</p>{/each}
+ {#each proviewPreview.changed as row}<p>Cambio propuesto: {row.previousQty} {row.previousUnit} → {row.proposedQty} {row.proposedUnit}</p>{/each}
+ {#each proviewPreview.removed as row}<p>Retirada propuesta: {row.name}</p>{/each}
+ <button type="button" onclick={clearProviewPreview}>Cerrar revisión</button></details>{/if}
  {/if}<button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
  <div class="ev-workspace-body">
  {#if directoryOpen}
@@ -440,6 +471,7 @@
  .ev-workspace{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;background:#f1f6f5;color:#18323a;z-index:100;display:flex;flex-direction:column}
  .ev-workspace-body{position:relative;flex:1;min-height:0;overflow:hidden}
   .ev-inspection{position:relative;flex:none;z-index:5;background:#fff3d8;border-bottom:1px solid #c9a260;color:#583b0a;padding:7px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px;min-height:40px;flex-wrap:wrap}.ev-inspection button{border:1px solid #a48750;border-radius:6px;padding:4px 8px;background:white}
+ .ev-proview-preview{flex-basis:100%;max-height:220px;overflow:auto;padding:8px;background:white;border:1px solid #a48750;border-radius:6px}
  .ev-proview-lab{border:1px solid #a48750;border-radius:6px;padding:4px 8px;background:white;color:#18323a;text-decoration:none;font-weight:600}
  .ev-workspace iframe{display:block;width:100%;height:100%;border:0}
  .ev-business{position:absolute;inset:0 0 0 246px;overflow:auto;background:#f1f6f5}
