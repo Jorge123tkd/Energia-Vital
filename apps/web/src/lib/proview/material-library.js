@@ -1,0 +1,147 @@
+// ProView P2: strict local library. No network, dependencies, or executable imports.
+// The bundled schema is trusted application code, never supplied by a material package.
+export const MAX_PACKAGE_BYTES=1024*1024;
+export const MAX_LIBRARY_RECORDS=10000;
+const own=(o,k)=>Object.hasOwn(o,k);
+const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
+const fail=m=>{throw Error(m)};
+const clone=x=>JSON.parse(JSON.stringify(x));
+const key=(id,revision)=>id+'@'+revision;
+// RFC 8259 grammar, reject duplicate decoded keys and excessive nesting before JSON.parse.
+// Only plain JSON text allowed; no permissive comments, trailing commas or nonfinite numbers.
+export function parsePackageJSON(input){
+ let text;
+ if(input instanceof Uint8Array){if(input.byteLength>MAX_PACKAGE_BYTES)fail('Paquete supera 1 MiB');text=new TextDecoder('utf-8',{fatal:true}).decode(input)}
+ else if(typeof input==='string'){if(input.length>MAX_PACKAGE_BYTES||new TextEncoder().encode(input).byteLength>MAX_PACKAGE_BYTES)fail('Paquete supera 1 MiB');text=input}
+ else fail('Se requiere JSON UTF-8');
+ const token=/[ \t\r\n]*(?:("(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*")|(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)|(true|false|null)|([{}\[\]:,]))/y;
+ let pos=0,nodes=0;
+ function next(){token.lastIndex=pos;const m=token.exec(text);if(!m)fail('JSON inválido en posición '+pos);pos=token.lastIndex;return m}
+ function value(depth,m=next()){
+  if(depth>24||++nodes>100000)fail('JSON demasiado complejo');
+  if(m[1])return;
+  if(m[2]){if(!Number.isFinite(Number(m[2])))fail('Número no finito');return}
+  if(m[3])return;
+  if(m[4]==='{'){
+   const keys=new Set();let k=next();if(k[4]==='}')return;
+   while(true){if(!k[1])fail('Clave JSON inválida');const decoded=JSON.parse(k[1]);if(keys.has(decoded))fail('Clave JSON duplicada: '+decoded);keys.add(decoded);if(next()[4]!==':')fail('Falta dos puntos');value(depth+1);const delimiter=next()[4];if(delimiter==='}')return;if(delimiter!==',')fail('Separador JSON inválido');k=next()}
+  }
+  if(m[4]==='['){let k=next();if(k[4]===']')return;while(true){value(depth+1,k);const delimiter=next()[4];if(delimiter===']')return;if(delimiter!==',')fail('Separador JSON inválido');k=next()}}
+  fail('Valor JSON inválido');
+ }
+ value(0);if(!/^[ \t\r\n]*$/.test(text.slice(pos)))fail('Contenido extra después del JSON');
+ return JSON.parse(text);
+}
+// Deliberately restricted evaluator for the checked-in v1 schema; NOT a general JSON Schema implementation.
+// Compile all branches first, so an unsupported future keyword cannot be ignored in a conditional.
+const supported=new Set(['$schema','$id','title','$defs','$ref','type','const','enum','required','properties','additionalProperties','items','minItems','maxItems','minLength','maxLength','pattern','minimum','maximum','exclusiveMinimum','anyOf','allOf','if','then','else','not']);
+const types={object:record,array:Array.isArray,string:v=>typeof v==='string',number:v=>typeof v==='number'&&Number.isFinite(v),integer:Number.isSafeInteger,null:v=>v===null};
+function compile(root){
+ if(!record(root)||root.$id!=='urn:evproview:materials:1')fail('Esquema interno incompatible');
+ const seen=new Set();
+ function inspect(s){
+  if(!record(s)||Object.keys(s).some(k=>!supported.has(k)))fail('Palabra de esquema no soportada');
+  if(seen.has(s))return;seen.add(s);
+  if(s.type&&!own(types,s.type))fail('Tipo de esquema no soportado');
+  if(own(s,'additionalProperties')&&s.additionalProperties!==false)fail('Regla de propiedades no soportada');
+  if(s.$ref){const m=/^#\/\$defs\/([a-zA-Z0-9]+)$/.exec(s.$ref);if(!m||!own(root.$defs??{},m[1]))fail('Referencia interna inválida')}
+  if(s.pattern)new RegExp(s.pattern,'u');
+  for(const key of ['$defs','properties'])for(const child of Object.values(s[key]??{}))inspect(child);
+  for(const key of ['items','if','then','else','not'])if(own(s,key))inspect(s[key]);
+  for(const key of ['anyOf','allOf'])for(const child of s[key]??[])inspect(child);
+ }
+ inspect(root);
+ function error(s,v,p,depth=0){
+  if(depth>64)fail('Esquema interno recursivo');
+  const sub=(ss,vv=v,pp=p)=>error(ss,vv,pp,depth+1);
+  if(s.$ref){const e=sub(root.$defs[s.$ref.split('/').pop()]);if(e)return e}
+  if(s.type&&!types[s.type](v))return p+': tipo '+s.type+' requerido';
+  if(own(s,'const')&&v!==s.const)return p+': valor no admitido';
+  if(s.enum&&!s.enum.includes(v))return p+': valor no admitido';
+  if(record(v)){
+   for(const k of s.required??[])if(!own(v,k))return p+'.'+k+': obligatorio';
+   for(const [k,x] of Object.entries(v)){if(own(s.properties??{},k)){const e=sub(s.properties[k],x,p+'.'+k);if(e)return e}else if(s.additionalProperties===false)return p+'.'+k+': campo desconocido'}
+  }
+  if(Array.isArray(v)){
+   if(v.length<(s.minItems??0)||v.length>(s.maxItems??Infinity))return p+': cantidad fuera de límite';
+   if(s.items)for(let i=0;i<v.length;i++){const e=sub(s.items,v[i],p+'['+i+']');if(e)return e}
+  }
+  if(typeof v==='string'){
+   const length=[...v].length;if(length<(s.minLength??0)||length>(s.maxLength??Infinity)||s.pattern&&!new RegExp(s.pattern,'u').test(v))return p+': texto inválido';
+  }
+  if(typeof v==='number'&&(!Number.isFinite(v)||v<(s.minimum??-Infinity)||v>(s.maximum??Infinity)||v<=(s.exclusiveMinimum??-Infinity)))return p+': número fuera de rango';
+  if(s.anyOf&&!s.anyOf.some(child=>!sub(child)))return p+': valor no admite ninguna alternativa';
+  for(const child of s.allOf??[]){const e=sub(child);if(e)return e}
+  if(s.if){const branch=sub(s.if)?s.else:s.then;if(branch){const e=sub(branch);if(e)return e}}
+  if(s.not&&!sub(s.not))return p+': combinación no permitida';
+  return null;
+ }
+ return (s,v,p='$')=>{const e=error(s,v,p);if(e)fail(e)};
+}
+// Stable local comparison; not a cryptographic digest or an implementation of RFC 8785.
+function canonical(v){if(Array.isArray(v))return '['+v.map(canonical).join(',')+']';if(record(v))return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';return JSON.stringify(v)}
+function semantic(m){
+ const d=m.dimensions,w=[];
+ for(const v of [m.name,m.source])if(!v.trim())fail(m.id+': texto vacío');
+ if(!m.id.startsWith('ev.proview.'))fail(m.id+': namespace requerido ev.proview.');
+ if(m.geometry==='hollowRect'&&d.thicknessM*2>=Math.min(d.widthM,d.heightM))fail(m.id+': espesor de perfil inválido');
+ if(m.geometry==='sheet'&&d.thicknessM!==undefined&&d.thicknessM>d.heightM)fail(m.id+': espesor de lámina inválido');
+ if(m.coverage&&(m.coverage.usableWidthM>d.widthM||m.coverage.usableLengthM>d.lengthM))fail(m.id+': cobertura excede dimensiones');
+ if(m.pv){const p=m.pv;
+  if(p.vocV!==null&&p.vmpV!==null&&p.vocV<p.vmpV)fail(m.id+': Voc inferior a Vmp');
+  if(p.iscA!==null&&p.impA!==null&&p.iscA<p.impA)fail(m.id+': Isc inferior a Imp');
+  if(p.vmpV!==null&&p.impA!==null&&Math.abs(p.vmpV*p.impA-p.stcPowerW)/p.stcPowerW>.05)w.push('Pmax difiere más de 5% de Vmp×Imp; revisar ficha');
+  if([p.vmpV,p.impA,p.vocV,p.iscA].some(x=>x===null))w.push('Datos eléctricos incompletos');
+ }
+ if(m.massKg!=null&&m.densityKgM3!=null)w.push('Contrastar masa y densidad con geometría real');
+ if(m.technicalStatus==='illustrative'||m.technicalStatus==='preliminary')w.push('Material sin aprobación técnica');
+ return w;
+}
+export function createMaterialLibrary(schema){
+ const trusted=clone(schema),validate=compile(trusted),records=new Map();
+ function decode(input){
+  const pack=parsePackageJSON(input);validate(trusted,pack);
+  if(!pack.title.trim()||!pack.license.trim()||!pack.packageId.startsWith('ev.proview.'))fail('Metadatos del paquete inválidos');
+  const ids=new Set(),warnings=new Map();
+  for(const m of pack.materials){if(ids.has(m.id))fail('ID duplicado: '+m.id);ids.add(m.id);warnings.set(m.id,semantic(m))}
+  return {pack,warnings};
+ }
+ function plan(input){
+  const {pack,warnings}=decode(input),latest=new Map();
+  for(const r of records.values())latest.set(r.material.id,Math.max(latest.get(r.material.id)??0,r.material.revision));
+  const rows=pack.materials.map(m=>{
+   const existing=records.get(key(m.id,m.revision)),same=existing&&canonical(existing.material)===canonical(m)&&existing.license===pack.license;
+   const status=existing?(same?'repeated':'conflict'):!latest.has(m.id)?'new':m.revision>latest.get(m.id)?'revision':'historical';
+   return {id:m.id,revision:m.revision,name:m.name,status,warnings:warnings.get(m.id)};
+  });
+  return {pack,rows};
+ }
+ return Object.freeze({
+  preview(input){const {pack,rows}=plan(input);return clone({packageId:pack.packageId,revision:pack.revision,title:pack.title,rows})},
+  import(input,selectedIds){
+   const {pack,rows}=plan(input);
+   if(rows.some(r=>r.status==='conflict'))fail('Paquete contiene revisiones en conflicto; no se importó nada');
+   const ids=selectedIds===undefined?rows.map(r=>r.id):selectedIds;
+   if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.some(id=>!rows.some(r=>r.id===id)))fail('Selección de importación inválida');
+   const chosen=new Set(ids),add=pack.materials.filter(m=>chosen.has(m.id)&&!records.has(key(m.id,m.revision)));
+   if(records.size+add.length>MAX_LIBRARY_RECORDS)fail('Límite local de biblioteca');
+   // Prepare all values before changing the catalog.
+   const pending=add.map(m=>[key(m.id,m.revision),{material:clone(m),license:pack.license,packageId:pack.packageId,packageRevision:pack.revision}]);
+   for(const [k,r] of pending)records.set(k,r);
+   return {added:pending.length,repeated:rows.filter(r=>chosen.has(r.id)&&r.status==='repeated').length};
+  },
+  list({allRevisions=false}={}){
+   const values=[...records.values()],latest=new Map();
+   for(const r of values){const old=latest.get(r.material.id);if(!old||old.material.revision<r.material.revision)latest.set(r.material.id,r)}
+   return clone((allRevisions?values:[...latest.values()]).sort((a,b)=>a.material.id.localeCompare(b.material.id)||a.material.revision-b.material.revision));
+  },
+  get(id,revision){const r=records.get(key(id,revision));return r?clone(r):null},
+  export({packageId,revision,title,refs}){
+   if(!Array.isArray(refs)||!refs.length||refs.length>500)fail('Selección de exportación inválida');
+   const picked=refs.map(r=>records.get(key(r.id,r.revision)));
+   if(picked.some(r=>!r)||new Set(picked.map(r=>r.license)).size!==1)fail('Referencias o licencias de exportación incompatibles');
+   const pack={format:'ev-proview-materials',schemaVersion:1,packageId,revision,title,license:picked[0].license,materials:picked.map(r=>r.material)};
+   const text=JSON.stringify(pack,null,2);decode(text);return text;
+  }
+ });
+}
