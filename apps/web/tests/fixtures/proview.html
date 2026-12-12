@@ -7,7 +7,7 @@
 <div id="status" class="status" role="status" aria-live="polite">Escena de prueba</div>
 <main>
 <aside class="stack">
-<h2>Biblioteca local ProView</h2><label>Buscar materiales<input id="materialSearch" type="search" placeholder="Nombre, marca o categoría"></label><label>Material<select id="material"></select></label><p id="libraryCount" class="caption"></p><p id="libraryDetail" class="caption"></p><button id="add" class="primary">Añadir elemento</button><button id="exportMaterial">Exportar material</button><button id="exportLibrary">Exportar catálogo actual</button><label>Importar paquete de materiales<input id="materialFile" type="file" accept=".json,application/json"></label><section id="libraryPreview" hidden aria-label="Vista previa de importación"><h2>Vista previa</h2><p id="packageTitle" class="caption"></p><div id="packageRows" class="stack"></div><button id="confirmMaterialImport" class="primary">Confirmar importación</button><button id="cancelMaterialImport">Cancelar</button></section><p class="notice">Biblioteca local en memoria. Exporta tus materiales antes de salir. No modifica el catálogo comercial ni Cloudflare.</p>
+<h2>Biblioteca local ProView</h2><label>Buscar materiales<input id="materialSearch" type="search" placeholder="Nombre, marca o categoría"></label><label>Material<select id="material"></select></label><p id="libraryCount" class="caption"></p><p id="libraryDetail" class="caption"></p><button id="add" class="primary">Añadir elemento</button><button id="editMaterial" type="button">Editar ficha</button><button id="variantMaterial" type="button">Crear variante</button><form id="materialEditor" class="stack" hidden><h2 id="materialEditorTitle">Ficha de material</h2><p class="caption" id="materialBase"></p><div id="materialFields" class="stack"></div><p class="notice">Los cambios crean una ficha preliminar. Los objetos existentes conservan su referencia.</p><button type="submit">Revisar cambios</button><p id="materialDraftPreview" aria-live="polite"></p><button id="saveMaterialDraft" type="button" class="primary" disabled>Confirmar ficha</button><button id="cancelMaterialDraft" type="button">Cancelar edición</button></form><button id="exportMaterial">Exportar material</button><button id="exportLibrary">Exportar catálogo actual</button><label>Importar paquete de materiales<input id="materialFile" type="file" accept=".json,application/json"></label><section id="libraryPreview" hidden aria-label="Vista previa de importación"><h2>Vista previa</h2><p id="packageTitle" class="caption"></p><div id="packageRows" class="stack"></div><button id="confirmMaterialImport" class="primary">Confirmar importación</button><button id="cancelMaterialImport">Cancelar</button></section><p class="notice">Biblioteca local en memoria. Exporta tus materiales antes de salir. No modifica el catálogo comercial ni Cloudflare.</p>
 <hr><h2>Terreno</h2><form id="terrain" class="stack"><label>Tipo de contorno<select name="mode"><option value="rectangle">Rectangular</option><option value="polygon">Poligonal</option></select></label><div id="rectangleFields" class="stack"><label>Longitud (m)<input name="lengthM" type="number" min=".001" step="any" required></label><label>Anchura (m)<input name="widthM" type="number" min=".001" step="any" required></label></div><label id="polygonFields" hidden>Vértices X, Y en metros (uno por línea; hasta 3 decimales)<textarea name="vertices" rows="7" placeholder="0, 0&#10;10, 0&#10;10, 4&#10;4, 4&#10;4, 10&#10;0, 10"></textarea></label><button>Aplicar terreno</button></form><p class="caption" id="terrainMetrics"></p>
 <hr><label>Abrir escena local JSON<input id="file" type="file" accept=".json,application/json"></label>
 <div class="notice">Prototipo: envolventes geométricas, no cálculo estructural ni energético. No guarda expedientes reales.</div>
@@ -49,7 +49,7 @@ const select=(id,value,text)=>{const o=document.createElement('option');o.value=
 const library=createMaterialLibrary(materialSchema);library.import(JSON.stringify(starter));let pendingPack=null,importRead=0;
 const statusNames={new:'Nuevo',repeated:'Ya existente',revision:'Nueva revisión',historical:'Revisión histórica',conflict:'Conflicto'};
 function selectedMaterial(){const [id,rev]=$('material').value.split('@');return library.get(id,Number(rev))}
-function showMaterial(){const r=selectedMaterial(),m=r?.material;$('add').disabled=$('exportMaterial').disabled=!m;$('libraryDetail').textContent=m?m.name+' · r'+m.revision+' · '+m.dimensions.lengthM+' × '+m.dimensions.widthM+' × '+m.dimensions.heightM+' m'+(m.pv?' · '+m.pv.stcPowerW+' W · Vmp '+(m.pv.vmpV??'sin datos')+' V · Voc '+(m.pv.vocV??'sin datos')+' V':'')+' · '+m.technicalStatus:''}
+function showMaterial(){const r=selectedMaterial(),m=r?.material;$('add').disabled=$('exportMaterial').disabled=$('editMaterial').disabled=$('variantMaterial').disabled=!m;$('libraryDetail').textContent=m?m.name+' · r'+m.revision+' · '+m.dimensions.lengthM+' × '+m.dimensions.widthM+' × '+m.dimensions.heightM+' m'+(m.pv?' · '+m.pv.stcPowerW+' W · Vmp '+(m.pv.vmpV??'sin datos')+' V · Voc '+(m.pv.vocV??'sin datos')+' V':'')+' · '+m.technicalStatus:''}
 function refreshLibrary(){const current=$('material').value,q=$('materialSearch').value.trim().toLocaleLowerCase('es'),list=library.list();$('material').replaceChildren();for(const r of list){const m=r.material;if([m.name,m.id,m.category,m.brand??'',m.model??''].join(' ').toLocaleLowerCase('es').includes(q))select('material',m.id+'@'+m.revision,m.name+' · r'+m.revision)}if([...$('material').options].some(o=>o.value===current))$('material').value=current;$('libraryCount').textContent=list.length+' materiales · '+library.list({allRevisions:true}).length+' revisiones locales';$('exportLibrary').disabled=!list.length;showMaterial()}
 $('materialSearch').addEventListener('input',refreshLibrary);$('material').addEventListener('change',showMaterial);
 function cancelPackage(){importRead++;pendingPack=null;$('libraryPreview').hidden=true;$('packageRows').replaceChildren();$('materialFile').value=''}
@@ -59,6 +59,62 @@ $('confirmMaterialImport').addEventListener('click',()=>{if(!pendingPack)return;
 function downloadPackage(refs){try{const text=library.export({packageId:'ev.proview.export.'+crypto.randomUUID(),revision:1,title:'Exportación ProView',refs}),url=URL.createObjectURL(new Blob([text],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='proview-materiales.evp-materials.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Paquete de materiales preparado')}catch(err){status(err.message,true)}}
 $('exportMaterial').addEventListener('click',()=>{const m=selectedMaterial()?.material;if(m)downloadPackage([{id:m.id,revision:m.revision}])});
 $('exportLibrary').addEventListener('click',()=>downloadPackage(library.list().map(r=>({id:r.material.id,revision:r.material.revision}))));
+
+let materialBase=null,materialDraft=null,materialInputs=[];
+const pvLabels={stcPowerW:'Potencia STC (W)',vmpV:'Vmp (V)',impA:'Imp (A)',vocV:'Voc (V)',iscA:'Isc (A)',tempCoeffPmaxPctPerC:'Coef. Pmax (%/°C)',tempCoeffVocPctPerC:'Coef. Voc (%/°C)',tempCoeffIscPctPerC:'Coef. Isc (%/°C)',maxSystemVoltageV:'Tensión máxima sistema (V)',bifaciality:'Bifacialidad (0–1)'};
+function invalidateMaterialDraft(){materialDraft=null;$('saveMaterialDraft').disabled=true;$('materialDraftPreview').textContent=''}
+function closeMaterialEditor(){materialBase=null;materialInputs=[];invalidateMaterialDraft();$('materialEditor').hidden=true;$('materialFields').replaceChildren()}
+function openMaterialEditor(variant){
+ const r=selectedMaterial();if(!r)return;
+ if(materialBase&&!confirm('¿Descartar la edición de material abierta?'))return;
+ closeMaterialEditor();materialBase={material:r.material,variant,packageId:'ev.proview.local.'+crypto.randomUUID()};
+ const m=r.material;
+ $('materialEditorTitle').textContent=variant?'Crear variante':'Nueva revisión';
+ $('materialBase').textContent=m.id+' · r'+m.revision;
+ function field(path,label,type,value,optional=false){
+  const wrapper=document.createElement('label'),input=document.createElement('input');
+  input.type=type;input.name=path;input.value=value??'';input.required=!optional;
+  if(type==='number')input.step='any';
+  wrapper.append(document.createTextNode(label),input);$('materialFields').append(wrapper);
+  materialInputs.push({path,input,type,optional});
+ }
+ field('name','Nombre','text',m.name);field('brand','Marca','text',m.brand,true);field('model','Modelo','text',m.model,true);
+ field('source','Fuente de datos','text',m.source);
+ for(const [key,label] of Object.entries({lengthM:'Largo (m)',widthM:'Ancho (m)',heightM:'Alto (m)',thicknessM:'Espesor (m)'})){
+  if(key!=='thicknessM'||m.geometry==='hollowRect'||m.geometry==='sheet'||m.dimensions[key]!==undefined)field('dimensions.'+key,label,'number',m.dimensions[key],key==='thicknessM'&&m.geometry!=='hollowRect');
+ }
+ field('appearance.color','Color','color',m.appearance.color);
+ field('massKg','Masa (kg)','number',m.massKg,true);field('densityKgM3','Densidad (kg/m³)','number',m.densityKgM3,true);
+ if(m.coverage)for(const [key,label] of Object.entries({usableWidthM:'Ancho útil (m)',usableLengthM:'Largo útil (m)'}))field('coverage.'+key,label,'number',m.coverage[key]);
+ if(m.pv)for(const [key,label] of Object.entries(pvLabels))field('pv.'+key,label,'number',m.pv[key],key!=='stcPowerW');
+ $('materialEditor').hidden=false;
+}
+$('editMaterial').addEventListener('click',()=>openMaterialEditor(false));
+$('variantMaterial').addEventListener('click',()=>openMaterialEditor(true));
+$('cancelMaterialDraft').addEventListener('click',closeMaterialEditor);
+$('materialEditor').addEventListener('input',invalidateMaterialDraft);
+$('materialEditor').addEventListener('submit',e=>{
+ e.preventDefault();invalidateMaterialDraft();if(!materialBase)return;
+ try{
+  const base=materialBase,m=structuredClone(base.material);
+  for(const {path,input,type,optional} of materialInputs){
+   const parts=path.split('.'),key=parts.pop(),obj=parts.reduce((o,k)=>o[k],m),raw=input.value.trim();
+   if(!raw&&optional){if(path==='dimensions.thicknessM'||type==='text')delete obj[key];else obj[key]=null}
+   else obj[key]=type==='number'?Number(raw):raw;
+  }
+  const options={id:base.material.id,baseRevision:base.material.revision,material:m,packageId:base.packageId,title:'Edición local ProView'};
+  if(base.variant)options.variantId=base.packageId;
+  const row=library.previewDraft(options).rows[0];
+  materialDraft=options;$('materialDraftPreview').textContent=row.name+' · r'+row.revision+' · '+statusNames[row.status]+' · '+row.warnings.join(' · ');
+  $('saveMaterialDraft').disabled=false;
+ }catch(err){status(err.message,true)}
+});
+$('saveMaterialDraft').addEventListener('click',()=>{
+ if(!materialDraft)return;
+ try{const {material:m}=library.saveDraft(materialDraft);closeMaterialEditor();$('materialSearch').value='';refreshLibrary();$('material').value=m.id+'@'+m.revision;showMaterial();status('Ficha preliminar guardada localmente: '+m.name+' · r'+m.revision)}
+ catch(err){invalidateMaterialDraft();status(err.message,true)}
+});
+
 refreshLibrary();
 for(const v of VIEWS){const b=document.createElement('button');b.type='button';b.textContent=labels[v];b.dataset.view=v;b.addEventListener('click',()=>{if(!canLeave())return;draftForms.clear();activeView=v;zoom=1;panU=panV=0;measurePoints=[];render()});$('views').append(b)}
 const shape=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el};
