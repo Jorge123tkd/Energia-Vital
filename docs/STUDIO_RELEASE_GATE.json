@@ -38,7 +38,7 @@
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "approved": false,
-      "blocker": "New R2 backup tools passed seven local blocks, 11 individual tests, seven verified log hashes. Current encrypted production D1/R2 backup, independent storage and isolated restore remain pending.",
+      "blocker": "Operator console confirms both real D1 exports encrypted and restored in memory on 2026-12-13; JSON and physical independent copy unverified. All four R2 listings HTTP 200 but parser rejected optional pagination; actual R2 backup and complete inventory still absent.",
       "scope": "web"
     },
     {
@@ -878,6 +878,38 @@
             "scope": "Two synthetic suites PASS; actual encrypted R2 archive absent, report ready false. No production recovery or approval.",
             "productionApproved": false
           }
+        },
+        "currentRecoveryEvidence": {
+          "date": "2026-12-13",
+          "d1": {
+            "status": "OPERATOR_CONSOLE_PASS",
+            "bonaire": "encrypted and restored in memory",
+            "studio": "encrypted and restored in memory",
+            "report": "informe-d1.json not yet received",
+            "independentPhysicalDiskVerified": false,
+            "repeatRequired": false
+          },
+          "r2": {
+            "status": "AUTHENTICATED_HTTP_200_PAGINATION_UNRESOLVED",
+            "bucketsResponded": 4,
+            "latestReceivedSchema": 2,
+            "latestReceivedUtc": "2026-12-13T15:08:18.947Z",
+            "complete": false,
+            "backupVerified": false,
+            "existingCorrectedOperatorTool": "R2-V3-EJECUTAR-ESTE.zip",
+            "noNewCredentialsRequired": true
+          },
+          "historicalEvidence": {
+            "date": "2026-11-23",
+            "objects": [
+              0,
+              0,
+              4,
+              51
+            ],
+            "note": "Historical inventory and successful retrieval of a single Bonaire backup; not current full R2 backup"
+          },
+          "decision": "Reuse authenticated Wrangler and existing controlled Pages publisher. Stop duplicate D1 exports and editor certifications. Obtain actual R2 inventory and backup, then prepare verified staging and reconcile commercial links. Never interpret HTTP 200 or zero partial counts as an empty bucket."
         }
       }
     }
