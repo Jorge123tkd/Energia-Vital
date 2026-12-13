@@ -52,7 +52,7 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Operator reports all 8 local blocks PASS on 9e8f876. Archive final summary/logs, verify disk and production compatibility, and obtain explicit final approval.",
+      "blocker": "Full local summary reviewed, 8/8 PASS, unchanged exact checkout heads. Archive and independently hash logs; production compatibility, backup/restore, rollback and explicit approval still pending.",
       "scope": "web"
     }
   ],
@@ -495,9 +495,100 @@
           "proview-worker-empresarial"
         ],
         "result": "PASS LOCAL 8/8",
-        "evidence": "Operator supplied CMD transcript after fast-forward to 9e8f876. Summary JSON and individual logs not yet independently reviewed.",
+        "evidence": "Operator supplied full JSON and CMD transcript; 8 exit codes zero, exact pinned Worker, unchanged heads and reported SHA256 reviewed. Actual files not independently hashed.",
         "remoteCertified": false,
-        "productionApproved": false
+        "productionApproved": false,
+        "summary": {
+          "schema": 1,
+          "started": "2026-12-13T03:58:20.773Z",
+          "finished": "2026-12-13T03:59:55.320Z",
+          "candidate": {
+            "web": "638ffad9fc3b840b9198095dbf4bbffa6b680de5",
+            "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+          },
+          "node": "v24.22.0",
+          "platform": "win32",
+          "ready": true,
+          "remoteCertified": false,
+          "productionApproved": false,
+          "scope": "local-only",
+          "before": {
+            "webHead": "9e8f87697816f7a338ce59dd38d920ff0967214d",
+            "workerHead": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+          },
+          "after": {
+            "webHead": "9e8f87697816f7a338ce59dd38d920ff0967214d",
+            "workerHead": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+          },
+          "steps": [
+            {
+              "name": "instalar-miniflare-temporal",
+              "pass": true,
+              "exitCode": 0,
+              "signal": null,
+              "log": "instalar-miniflare-temporal.log",
+              "sha256": "058d8229f02d1ecf1ed3697eb4d8d0acb668d7cd43e73e94c5639abf5aad2c78"
+            },
+            {
+              "name": "web-regresiones",
+              "pass": true,
+              "exitCode": 0,
+              "signal": null,
+              "log": "web-regresiones.log",
+              "sha256": "76f69eb08430ad3770b995825b33fd2b44b23a0c9e2cd7db7d1619474a4914f1"
+            },
+            {
+              "name": "api-prueba-comercial",
+              "pass": true,
+              "exitCode": 0,
+              "signal": null,
+              "log": "api-prueba-comercial.log",
+              "sha256": "5885fcea89dd4375ceee9c2ad359e77278d1e9822e235b0a10a8f8698d114543"
+            },
+            {
+              "name": "api-revision-cotizacion",
+              "pass": true,
+              "exitCode": 0,
+              "signal": null,
+              "log": "api-revision-cotizacion.log",
+              "sha256": "014eae2fadeb90b9761a657db4d3448e7f9bc79f29b7970890751185325fdb66"
+            },
+            {
+              "name": "worker-ejecucion",
+              "pass": true,
+              "exitCode": 0,
+              "signal": null,
+              "log": "worker-ejecucion.log",
+              "sha256": "748fe4e63d0219a75f8a6f2dde38425ab6b2bb4d49530a8b72cc8eaa9ca14b47",
+              "diagnostic": "worker-diagnostico.log",
+              "diagnosticSha256": "7ea2059dbe19a422a6f4cc3b60acd5d19968ae8fb8284598b4a6620705ff3230"
+            },
+            {
+              "name": "proview-regresiones",
+              "pass": true,
+              "exitCode": 0,
+              "signal": null,
+              "log": "proview-regresiones.log",
+              "sha256": "a67c0e5ab7146cfc75f28786243c3bd4ce5b00382cf1c0c505fb42d5204f7e28"
+            },
+            {
+              "name": "proview-worker-individual",
+              "pass": true,
+              "exitCode": 0,
+              "signal": null,
+              "log": "proview-worker-individual.log",
+              "sha256": "0cdbec19680f7a44a68c055a2f9672b5d2e62f04972e0794133636dfbfb9f33f"
+            },
+            {
+              "name": "proview-worker-empresarial",
+              "pass": true,
+              "exitCode": 0,
+              "signal": null,
+              "log": "proview-worker-empresarial.log",
+              "sha256": "db6cb5eb762ee880ad6b5d794a3fe23b0e8de821e10248b12ca8b15825441e97"
+            }
+          ]
+        }
       },
       "latestCI": {
         "run": 49064147692,
