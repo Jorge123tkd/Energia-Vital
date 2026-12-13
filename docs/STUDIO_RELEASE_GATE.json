@@ -799,6 +799,19 @@
           "remoteCertified": false,
           "productionApproved": false
         }
+      },
+      "productionMigrationPreparation": {
+        "date": "2026-12-12",
+        "workerBranch": "feat/studio-v2-production-fence",
+        "workerPreparationCommit": "0d96c4e83779a9f1ed207b4c9d3675854557c0a2",
+        "basedOn": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
+        "scope": "Private offline preparation only; pinned certified Worker unchanged. Existing STUDIO_ENABLED false gate is tested across methods before identity, including GET auto-membership. Offline legacy inventory planner uses original V2 validators and verifies source reconstruction and attachment hashes, separate individual and shared scopes. No remote data access, migration or deployment.",
+        "limits": [
+          "New tests not yet confirmed by CI",
+          "Admission gate is not proof of in-flight request drainage or fencing in Bonaire",
+          "No real backup or inventory obtained",
+          "No production migration authorized"
+        ]
       }
     }
   },
