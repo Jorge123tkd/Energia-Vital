@@ -45,7 +45,7 @@
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "P13 preservation explicitly authorized by operator. P18 conditional name correction prepared, pending execution. 15 private records retained separately. Final coordinated writer freeze, independent recovery copy, generation activation and exact release approval remain unverified.",
+      "blocker": "Commercial correction PASS; P18 aligned, P13 preserved with authorized V2 limitation, 19 registry rows and 4 links preserved. Final coordinated write freeze, cutover and safe rollback evidence still pending.",
       "scope": "web"
     },
     {
@@ -990,7 +990,7 @@
           "requiresFinalFreezeAndCommercialReconciliation": true
         },
         "commercialReconciliation": {
-          "status": "OPERATOR_AUTHORIZED_P13_PRESERVATION_P18_ALIGNMENT_PREPARED",
+          "status": "OPERATOR_CONSOLE_COMMERCIAL_EXCEPTIONS_RESOLVED_WITH_PRESERVATION",
           "generation": "migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e",
           "registry": 19,
           "links": 4,
@@ -1037,7 +1037,26 @@
           "stagedRowsAndObjectsVerified": true,
           "writeFreezeVerified": false,
           "productionApproved": false,
-          "operatorInstruction": "sigue y conserva"
+          "operatorInstruction": "sigue y conserva",
+          "correctionEvidence": {
+            "candidate": "6dd5ebbde08623f85a94e6095fff78696a6a7064",
+            "nameAligned": true,
+            "P18QuotesPreserved": 2,
+            "P13RegistryPreserved": true,
+            "P13LinkedRequestPreserved": true,
+            "P13QuotesPreserved": 2,
+            "P13TechnicalRecoveryPending": true,
+            "P13CommercialV2Unavailable": true,
+            "individualRegistryRecordsPreserved": 15,
+            "registry": 19,
+            "links": 4,
+            "activation": false
+          }
+        },
+        "finalArtifactPreparation": {
+          "candidate": "63bc2d32dbfa564f42093a0ff82e57bdc35e2718",
+          "status": "IMPLEMENTED_NOT_EXECUTED",
+          "scope": "Build actual pinned Pages and both Worker bundles on D drive without broad regression reruns or deployments; runtime commits unchanged."
         }
       }
     }
