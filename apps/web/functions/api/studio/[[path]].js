@@ -38,6 +38,22 @@ function engineeringRoute(path,method){
   return (path==='/v1/engineering/workspace'||path==='/v1/engineering/manifest'||/^\/v1\/engineering\/assets\/[a-f0-9]{64}$/.test(path))&&['GET','PUT'].includes(method);
 }
 function engineeringLimit(path){return path==='/v1/engineering/assets/check'?8192:path.startsWith('/v1/engineering/assets/')?21*1024*1024+1024:8*1024*1024;}
+// V2 writes must be fully bounded before forwarding, even for chunked bodies
+// without Content-Length. Keep the exact bytes for operation-id retries.
+async function boundedV2Body(request,limit){
+ const reader=request.body?.getReader();if(!reader)return {error:400};
+ const chunks=[];let total=0;
+ try{
+  while(true){const {done,value}=await reader.read();if(done)break;
+   total+=value.byteLength;if(total>limit){try{await reader.cancel()}catch{}return {error:413}}
+   chunks.push(value);
+  }
+ }catch{return {error:400}}finally{reader.releaseLock()}
+ if(!total)return {error:400};
+ const bytes=new Uint8Array(total);let offset=0;
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
+ return {bytes};
+}
 async function nativeRequest(request,env,url,path){
   // Browser pages must use their existing browser session. This check is not
   // authentication of a native binary; central Bearer validation is mandatory.
@@ -93,9 +109,15 @@ async function nativeRequest(request,env,url,path){
       if(staffRole!=='admin')return fail(403,'Solo administrador');
       if(method!=='GET'&&!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return fail(400,'Formato inválido');
       if(Number(request.headers.get('Content-Length')||0)>engineeringLimit(path))return fail(413,'Espacio demasiado grande');
+      let body=request.method==='GET'?undefined:request.body;
+      if(request.method!=='GET'&&path.startsWith('/v2/engineering/')){
+        const bounded=await boundedV2Body(request,engineeringLimit(path));
+        if(bounded.error)return fail(bounded.error,bounded.error===413?'Espacio demasiado grande':'Solicitud inválida');
+        body=bounded.bytes;
+      }
       return relay(await env.STUDIO_API.fetch(new Request('https://studio.internal'+path+url.search,{method,
        headers:{Authorization:auth,Accept:'application/json','Content-Type':'application/json'},
-       body:method!=='GET'?request.body:undefined,duplex:'half',redirect:'manual'})));
+       body,duplex:'half',redirect:'manual'})));
     }
     let b;if(method==='POST'){try{b=await smallJson(request)}catch{return fail(400,'Solicitud inválida')}}
     return relay(await studio(path+url.search,auth,b));
@@ -141,9 +163,15 @@ export async function onRequest({request,env}){
       // The Worker independently checks membership, account scope and revisions.
       if(request.method!=='GET'&&!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return fail(400,'Formato inválido');
       if(Number(request.headers.get('Content-Length')||0)>engineeringLimit(path))return fail(413,'Espacio demasiado grande');
+      let body=request.method==='GET'?undefined:request.body;
+      if(request.method!=='GET'&&path.startsWith('/v2/engineering/')){
+        const bounded=await boundedV2Body(request,engineeringLimit(path));
+        if(bounded.error)return fail(bounded.error,bounded.error===413?'Espacio demasiado grande':'Solicitud inválida');
+        body=bounded.bytes;
+      }
       const upstream=await env.STUDIO_API.fetch(new Request('https://studio.internal'+path+url.search,{
         method:request.method,headers:{Authorization:authorization,Accept:'application/json','Content-Type':'application/json'},
-        body:request.method!=='GET'?request.body:undefined,duplex:'half',redirect:'manual'}));
+        body,duplex:'half',redirect:'manual'}));
       if(upstream.status>=300&&upstream.status<400||!upstream.headers.get('content-type')?.includes('application/json'))return fail(502,'Respuesta de Studio inválida');
       return new Response(upstream.body,{status:upstream.status,headers});
     }
