@@ -514,3 +514,14 @@ test('ProView release capability is fail closed on roles, host, mode and indepen
  assert.equal(proviewCapability({...local,env:{...local.env,VITE_API_URL:'https://example.test'}}).write,false);
  assert.equal(proviewCapability({...local,origin:'https://bnergiv.com'}).read,false);
 });
+
+test('design parsing accepts larger escaped envelopes while material imports retain their strict 1 MiB bound',async()=>{
+ const {parseDesignJSON,MAX_DESIGN_BYTES,MAX_SCOPED_DESIGN_BYTES}=await import('../src/lib/proview/material-library.js');
+ const text=JSON.stringify({design:'"\\'.repeat(400000)});
+ assert.ok(text.length>MAX_PACKAGE_BYTES);
+ assert.equal(parseDesignJSON(text,{scoped:true}).design.length,800000);
+ assert.throws(()=>parsePackageJSON(text),/1 MiB/);
+ assert.throws(()=>parseDesignJSON(' '.repeat(MAX_DESIGN_BYTES+1)),/6 MiB/);
+ assert.throws(()=>parseDesignJSON(' '.repeat(MAX_SCOPED_DESIGN_BYTES+1),{scoped:true}),/8 MiB/);
+ for(const raw of ['{"a":1,"\\u0061":2}','"\\q"','"\\u00ZZ"','"unclosed','[1,]'])assert.throws(()=>parseDesignJSON(raw,{scoped:true}));
+});
