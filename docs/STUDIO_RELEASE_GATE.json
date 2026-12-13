@@ -45,7 +45,7 @@
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Actual scope reconciliation: 7 shared + 15 private distinct projects, zero divergent IDs, deployed shared mode. Preserve all scopes separately. Additive staging implemented but not run; final freeze, commercial reconciliation, activation and rollback approval pending.",
+      "blocker": "Production additive staging PASS per operator terminal: 3 scopes, 7 dossiers, 22 projects, 17 verified objects; generation migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e inactive. Final writer freeze, source freshness, commercial reconciliation and activation pending. Do not repeat staging.",
       "scope": "web"
     },
     {
@@ -971,12 +971,23 @@
           "commercialLinksReconciled": false
         },
         "additiveStaging": {
-          "commit": "ce3f2b7a754c804dd0ecdacac2124e407d53f6df",
-          "status": "IMPLEMENTED_NOT_EXECUTED",
+          "commit": "59cfc8197af76c843ffc4ddaa85b919b00f502db",
+          "status": "OPERATOR_CONSOLE_VERIFIED_INACTIVE_STAGING",
           "command": "node cloudflare/scripts/stage-production-v2.mjs DIRECTORY MANIFEST_SHA256",
           "writes": "New V2 schema, unique generation immutable objects and verified staging rows only. Existing V1 and deployed flags untouched. Requires actual legacy inventory comparison, explicit PREPARAR_V2 approval, readback and stable inventory.",
           "activation": false,
-          "productionApproved": false
+          "productionApproved": false,
+          "generation": "migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e",
+          "manifestSha256": "2e78209fd10dd0324ed7697e0b8f3600789c75bea2e455fb7282fcb3d8a2624f",
+          "scopes": 3,
+          "dossiers": 7,
+          "projects": 22,
+          "objects": 17,
+          "bytes": 1401697,
+          "legacyPreserved": true,
+          "productionScope": "shared",
+          "repeatRequired": false,
+          "requiresFinalFreezeAndCommercialReconciliation": true
         }
       }
     }
