@@ -498,3 +498,19 @@ test('private design and explicitly approved new materials share one CAS payload
  const again=await prepareStudioDesignAssetWrite({...options,result:saved,expected:saved.revision,includeNewMaterials:true});
  assert.equal(again.inventory.added,0);assert.equal(again.inventory.unchanged,1);assert.equal(again.payload.project.sites[0].materials.length,2);
 });
+
+test('ProView release capability is fail closed on roles, host, mode and independent flags',async()=>{
+ const {proviewCapability}=await import('../src/lib/proview/release-policy.js');
+ const env={DEV:false,MODE:'production',VITE_QA_MODE:'false',VITE_STUDIO_UI_ENABLED:'true',VITE_STUDIO_V2_PRODUCTION_ENABLED:'true',VITE_PROVIEW_PRODUCTION_ENABLED:'true'};
+ const input={env,origin:'https://bnergiv.com',inspection:{project:'p1',production:true,projectEdits:true},role:'admin'};
+ assert.deepEqual(proviewCapability(input),{read:true,write:true,production:true});
+ for(const key of ['VITE_STUDIO_UI_ENABLED','VITE_STUDIO_V2_PRODUCTION_ENABLED','VITE_PROVIEW_PRODUCTION_ENABLED'])assert.equal(proviewCapability({...input,env:{...env,[key]:'false'}}).read,false);
+ for(const origin of ['http://bnergiv.com','https://energia-vital-web.pages.dev','https://bnergiv.com.evil.test','https://bnergiv.com:8443','http://127.0.0.1:5173'])assert.equal(proviewCapability({...input,origin}).read,false);
+ assert.equal(proviewCapability({...input,role:'worker'}).read,false);
+ assert.equal(proviewCapability({...input,inspection:{...input.inspection,projectEdits:false}}).write,false);
+ assert.equal(proviewCapability({...input,env:{...env,VITE_QA_MODE:'true'}}).read,false);
+ const local={...input,origin:'http://127.0.0.1:5173',inspection:{project:'p1',production:false,projectEdits:true},env:{MODE:'proview-qa',DEV:false,VITE_QA_MODE:'true',VITE_PROVIEW_QA_WRITE_ENABLED:'true'}};
+ assert.deepEqual(proviewCapability(local),{read:true,write:true,production:false});
+ assert.equal(proviewCapability({...local,env:{...local.env,VITE_API_URL:'https://example.test'}}).write,false);
+ assert.equal(proviewCapability({...local,origin:'https://bnergiv.com'}).read,false);
+});
