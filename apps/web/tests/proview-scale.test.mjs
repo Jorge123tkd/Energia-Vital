@@ -27,8 +27,7 @@ test('geometry scale is separate from bounded portable project storage',()=>{
    assert.equal(decodeScopedLocalProject(raw,schema,scope).scene.objects.length,n);
    portableMs=performance.now()-p;
   }catch(e){limit=e.message}
-  if(n===100||n===1000){assert.equal(limit,null);assert.ok(portableBytes>0)}
-  else assert.match(limit,/1 MiB|complejo/);
+  assert.equal(limit,null);assert.ok(portableBytes>0);
   metrics.push({n,modelMs:Math.round(modelMs),fiveViewsMs:Math.round(viewMs),portableBytes,portableMs:portableMs===null?null:Math.round(portableMs),limit});
  }
  console.log('PROVIEW_SCALE '+JSON.stringify(metrics));
