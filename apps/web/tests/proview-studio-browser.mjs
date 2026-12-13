@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {readFile,mkdir} from 'node:fs/promises';
+import {performance} from 'node:perf_hooks';
+import {createScene,objectFromMaterial,validateScene} from '../src/lib/proview/geometry.js';
+import {createMaterialLibrary} from '../src/lib/proview/material-library.js';
+import {encodeScopedLocalProject} from '../src/lib/proview/local-scope.js';
 const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).href);
 const browser=await chromium.launch({headless:true});
 try{
@@ -89,6 +93,32 @@ try{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.ok(await child.locator('body').evaluate(el=>el.scrollWidth<=innerWidth));
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-studio-mobile.png'});
+ // Real large editor round-trip against the isolated transport, not merely a parser benchmark.
+ await page.setViewportSize({width:1440,height:900});
+ const schema=JSON.parse(await readFile(new URL('../../../docs/proview/material-package.schema.json',import.meta.url),'utf8'));
+ const starter=JSON.parse(await readFile(new URL('../../../docs/proview/biblioteca-inicial.evp-materials.json',import.meta.url),'utf8'));
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify(starter));
+ const scene=validateScene({...createScene('large-browser',200,200),objects:Array.from({length:1000},(_,i)=>objectFromMaterial(starter.materials[0],'scale-'+i,{x:i%100*2,y:Math.floor(i/100)*2,z:1}))});
+ const large=encodeScopedLocalProject(scene,lib,scope);
+ const start=performance.now();
+ await child.locator('#projectFile').setInputFiles({name:'large.json',mimeType:'application/json',buffer:Buffer.from(large)});
+ await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
+ assert.equal(await child.locator('#drawing polygon[data-id]').count(),1000);
+ const renderMs=performance.now()-start;
+ await child.locator('#studioReview').click();
+ await page.getByRole('button',{name:'Guardar diseño QA',exact:true}).waitFor();
+ // Another operator advances the revision before this save.
+ state={...state,revision:'concurrent-r2'};
+ await page.getByRole('button',{name:'Guardar diseño QA',exact:true}).click();
+ await page.getByText(/Revisión desactualizada/).waitFor();
+ assert.equal(writes,1);
+ const download=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Descargar respaldo del diseño'}).click();
+ assert.equal(JSON.parse(JSON.parse(await readFile(await (await download).path(),'utf8')).design).scene.objects.length,1000);
+ await page.getByRole('button',{name:'Cerrar editor',exact:true}).click();
+ await legacy.getByText('Renderer listo concurrent-r2').waitFor();
+ assert.equal(writes,1);
+ console.log('PROVIEW_BROWSER_SCALE '+JSON.stringify({objects:1000,importAndRenderMs:Math.round(renderMs),bytes:Buffer.byteLength(large),concurrentWriteBlocked:true}));
  assert.deepEqual(errors,[]);
  console.log('PASS real Studio parent + ProView: exclusive switch, atomic inventory save, lost ACK, reload and lazy reopen (synthetic API only)');
 }finally{await browser.close()}
