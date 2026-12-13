@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "6c7b9c3681d33e052115108cc8fcd1e9d66fcb1f",
+    "web": "f5efa4e37d6f5761aea47a6987515089a6bc60df",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -45,7 +45,7 @@
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Production read-only report confirms Bonaire 36/36 and four revision triggers; Studio V2 objects absent. Existing 001–005 SQL and migration code explicitly QA-only; require safe isolated rehearsal, data reconciliation, write fencing and rollback before production.",
+      "blocker": "Read-only production confirms no V2 tables. Runbook records QA-only primitive limitations, mandatory backup, server-side writer fencing and reconciliation. Real production migration tool and safe rollback not yet certified.",
       "scope": "web"
     },
     {
@@ -674,6 +674,18 @@
         "scope": "Only publication PowerShell and its regression test changed since verified local archive; no runtime app or Worker changes.",
         "publisher": "Explicit -HabilitarProView requires -HabilitarStudio, exact approved gate, production V2 13 tables/4 triggers, prior deployment ID, local artifact and post-deploy HTML/CSP checks. No deploy executed.",
         "status": "Pending CI and Windows verification; no production approval"
+      },
+      "migrationRunbook": {
+        "date": "2026-12-12",
+        "path": "docs/proview/PRODUCCION-MIGRACION-Y-REVERSIÓN.md",
+        "status": "NO-GO",
+        "findings": [
+          "QA migration and rollback explicitly limited to qa- scopes",
+          "V1 rollback export capped at 8 MiB; no blind rollback after V2 writes",
+          "Require server-side write fence, complete D1/R2 snapshot and reconciliation before activation"
+        ],
+        "ciCommit": "491374c959f2bc3ba8c9ae0ba9e66d5b74b0b7b7",
+        "ciScope": "Windows PowerShell syntax, guard regression and invalid option fail-closed; no deployment"
       }
     }
   },
