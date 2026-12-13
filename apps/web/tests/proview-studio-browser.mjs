@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
+import {readFile,mkdir} from 'node:fs/promises';
 const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).href);
 const browser=await chromium.launch({headless:true});
 try{
@@ -61,6 +62,16 @@ try{
  await page.getByRole('button',{name:'Guardar diseño y nuevas partidas QA'}).click();
  const retry=page.getByRole('button',{name:'Reintentar guardado QA'});
  await retry.waitFor();assert.equal(writes,1);assert.equal(assets.size,1);
+ // A lost receipt must not trap the operator without a portable recovery copy.
+ await page.getByRole('button',{name:'Cerrar editor',exact:true}).click();
+ await page.getByText('Hay un guardado pendiente. Reintenta la misma operación.',{exact:true}).waitFor();
+ assert.equal(await page.locator('iframe[title="ProView QA"]').count(),1);
+ const pendingDownload=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Descargar respaldo del diseño'}).click();
+ const backup=JSON.parse(await readFile(await (await pendingDownload).path(),'utf8'));
+ assert.deepEqual(backup.scope,scope);assert.equal(JSON.parse(backup.design).scene.objects.length,1);
+ assert.equal(writes,1);
+
  await retry.click();
  await legacy.getByText('Renderer listo '+state.revision).waitFor();
  assert.equal(writes,1);assert.equal(receipts.size,1);assert.equal(state.project.sites[0].materials.length,2);
@@ -70,6 +81,14 @@ try{
  await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
  assert.equal(await child.locator('#drawing polygon[data-id]').count(),1);
  assert.equal(calls.filter(x=>x.method==='PUT'&&x.key.includes('/assets/')).length,1);
+ if(process.env.EV_VISUAL_EVIDENCE){
+  await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});
+  await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-studio-desktop.png'});
+ }
+ await page.setViewportSize({width:390,height:844});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert.ok(await child.locator('body').evaluate(el=>el.scrollWidth<=innerWidth));
+ if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-studio-mobile.png'});
  assert.deepEqual(errors,[]);
  console.log('PASS real Studio parent + ProView: exclusive switch, atomic inventory save, lost ACK, reload and lazy reopen (synthetic API only)');
 }finally{await browser.close()}
