@@ -332,3 +332,46 @@ test('Studio inventory transfer is additive, scoped and idempotent after confirm
  assert.throws(()=>run(project,scene,{...scope,project:'foreign'}),/ajeno/);
  assert.equal(initial.automaticPriceChange,false);assert.equal(initial.automaticRemoval,false);
 });
+
+test('synthetic CAS server persists once after lost ACK and refuses competing stale writes',async()=>{
+ const {createStudioProViewSession}=await import('../src/lib/proview/studio-adapter.js');
+ const {encodeProject}=await import('../src/lib/proview/project-package.js');
+ const {createScene}=await import('../src/lib/proview/geometry.js');
+ const scope={dossier:'d1',project:'p1',generation:'g1',site:'s1'};
+ const library=createMaterialLibrary(schema),raw=encodeProject(createScene('design',5,5),library),next=encodeProject(createScene('design',6,5),library);
+ let server={dossier:'d1',generation:'g1',revision:'r1',project:{id:'p1',companyId:'d1',sites:[{id:'s1',materials:[{id:'manual',qty:5}]},{id:'s2',notes:'keep'}]}};
+ const operations=new Map();let writes=0,sequence=0,drop=true;
+ const uuid=()=> 'unique-'+(++sequence);
+ async function request(method,target,bytes){
+  assert.deepEqual(target,scope);
+  if(method==='GET')return structuredClone(server);
+  const payload=JSON.parse(bytes),prior=operations.get(payload.operationId);
+  if(prior){assert.equal(prior.bytes,bytes);return {ok:true,revision:prior.revision,currentRevision:server.revision}}
+  if(payload.expected!==server.revision)throw Object.assign(Error('Conflicto CAS'),{status:409});
+  server={...server,project:structuredClone(payload.project),revision:payload.revision};
+  operations.set(payload.operationId,{bytes,revision:payload.revision});writes++;
+  if(drop){drop=false;throw Error('ACK lost after commit')}
+  return {ok:true,revision:server.revision,currentRevision:server.revision};
+ }
+ const create=()=>createStudioProViewSession({scope,schema,request,authorize:()=>true,uuid});
+ const a=create(),b=create();await a.load();await b.load();
+ await assert.rejects(a.save(raw),/ACK lost/);assert.equal(writes,1);
+ assert.equal(server.project.sites[0].proview,raw);
+ await assert.rejects(b.save(next),/Conflicto CAS/);assert.equal(b.status().blocked,true);
+ assert.equal((await a.save(raw)).conflict,false);assert.equal(writes,1);
+ assert.equal((await b.load()).design.scene.terrain.lengthM,5);
+ await b.save(next);assert.equal(writes,2);
+ assert.deepEqual(server.project.sites[0].materials,[{id:'manual',qty:5}]);
+ assert.deepEqual(server.project.sites[1],{id:'s2',notes:'keep'});
+ await assert.rejects(a.save(raw),/Conflicto CAS/);
+ assert.throws(()=>createStudioProViewSession({scope:{...scope,extra:'bad'},schema,request,authorize:()=>true,uuid}),/Contexto/);
+});
+test('closing or revoking access during a pending read prevents loading stale private data',async()=>{
+ const {createStudioProViewSession}=await import('../src/lib/proview/studio-adapter.js');
+ const scope={dossier:'d1',project:'p1',generation:'g1',site:'s1'};
+ let resolve;const response=new Promise(r=>resolve=r);
+ const session=createStudioProViewSession({scope,schema,authorize:()=>true,request:()=>response});
+ const pending=session.load();await assert.rejects(session.load(),/Operación en curso/);
+ session.close();resolve({dossier:'d1',generation:'g1',revision:'r1',project:{id:'p1',companyId:'d1',sites:[{id:'s1'}]}});
+ await assert.rejects(pending,/no autorizado/);assert.equal(session.status().revision,null);
+});
