@@ -17,7 +17,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Operator CMD reports exact local candidate PASS 8/8 including actual Worker D1/R2 individual and company storage; CI 49064147692 success. Review summary/logs and remaining release acceptance before approval.",
+      "blocker": "Exact candidate PASS LOCAL 8/8; independently verified all nine archived log hashes, actual Pages bridge + pinned Worker D1/R2 in both storage scopes. Final integrated acceptance and publication evidence pending.",
       "scope": "web"
     },
     {
@@ -52,7 +52,7 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Full local summary reviewed, 8/8 PASS, unchanged exact checkout heads. Archive and independently hash logs; production compatibility, backup/restore, rollback and explicit approval still pending.",
+      "blocker": "Full local archive independently verified (9/9 log hashes, 8/8 stages). Production compatibility, backup/restore, rollback and explicit approval still pending.",
       "scope": "web"
     }
   ],
@@ -445,9 +445,9 @@
       "visualReview": "Desktop and mobile screenshots manually inspected: desktop three-column layout, mobile drawing ahead of materials; synthetic inspection only, not all Studio screens.",
       "localCertification": "node scripts/certificar-studio-web-local.mjs --install-runtime --proview",
       "pending": [
-        "Archive and review local summary and runtime logs",
         "Current external backup and isolated restoration of production-equivalent data; no test deployment",
         "Read-only production compatibility checks and rollback plan",
+        "Representative network and integrated visual acceptance",
         "Explicit operator approval and gated production flag wiring"
       ],
       "localOperatorRun": {
@@ -495,7 +495,7 @@
           "proview-worker-empresarial"
         ],
         "result": "PASS LOCAL 8/8",
-        "evidence": "Operator supplied full JSON and CMD transcript; 8 exit codes zero, exact pinned Worker, unchanged heads and reported SHA256 reviewed. Actual files not independently hashed.",
+        "evidence": "Full operator JSON and all nine actual log files reviewed. Each SHA-256 independently matched; exact pinned candidates and stable checkout heads verified against reported summary.",
         "remoteCertified": false,
         "productionApproved": false,
         "summary": {
@@ -588,6 +588,40 @@
               "sha256": "db6cb5eb762ee880ad6b5d794a3fe23b0e8de821e10248b12ca8b15825441e97"
             }
           ]
+        },
+        "archiveVerification": {
+          "date": "2026-12-12",
+          "file": "ProView-638ffad-20261212-230509-cdd1e0f4.zip",
+          "archiveSha256": "9eaeeb03312eacbe9d79289f99d018a87769acbf44406a81de14613a8a3925e1",
+          "files": 10,
+          "verifiedLogDigests": 9,
+          "verifiedLogDigestsTotal": 9,
+          "webTests": {
+            "pass": 105,
+            "fail": 0
+          },
+          "proviewTests": {
+            "pass": 54,
+            "fail": 0
+          },
+          "quoteTests": {
+            "pass": 6,
+            "fail": 0
+          },
+          "workerDiagnosticBlocks": 10,
+          "runtime": "4.20260730.0",
+          "actualPagesBridgeScopes": [
+            "individual",
+            "company"
+          ],
+          "scale": {
+            "objects": 10000,
+            "portableBytes": 3698838,
+            "fiveViewsMs": 1668,
+            "encodeDecodeMs": 2660
+          },
+          "result": "PASS LOCAL; archive and log digests independently checked; runtime output inspected",
+          "limits": "No remote production evidence, real external backup, integrated visual acceptance or publication approval."
         }
       },
       "latestCI": {
