@@ -16,7 +16,7 @@
   import StudioTechnicalShare from './StudioTechnicalShare.svelte';
   import StudioProjectReader from './StudioProjectReader.svelte';
   import {savedProjects} from '../lib/studio-technical-share.js';
-  let {token,onExit,onLogout,desktopSection='',desktopProject=''}: {token:string;onExit:()=>void;onLogout:()=>Promise<void>;desktopSection?:string;desktopProject?:string} = $props();
+  let {token,onExit,onLogout,desktopSection='',desktopProject='',entryMode='studio'}: {token:string;onExit:()=>void;onLogout:()=>Promise<void>;desktopSection?:string;desktopProject?:string;entryMode?:'studio'|'proview'} = $props();
   const names:Record<string,string>={residential:'Gestión comercial residencial',contracts:'Contratos con clientes',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
   let account=$state({email:'',role:'worker'});
   type Project = {id:string;name:string};
@@ -178,7 +178,7 @@
     </main>
   </section>
 {:else if ready&&isAdministrator&&(scopedWorkspaceQa||scopedWorkspaceProduction)}
-  <StudioV2Workspace {token} {account} {onExit} {onLogout} production={scopedWorkspaceProduction}/>
+  <StudioV2Workspace {token} {account} {onExit} {onLogout} production={scopedWorkspaceProduction} {entryMode}/>
 {:else if ready&&isAdministrator}
   <StudioEngineeringFrame {token} {business} {onExit} {onLogout} {account} quickDirectory={true} urlRouting={true} onBusinessOpen={refreshBusiness}/>
 {:else if ready}

@@ -1,8 +1,8 @@
 <script lang="ts">
  import StudioV2Editor from './StudioV2Editor.svelte';
  import StudioEngineeringFrame from './StudioEngineeringFrame.svelte';
- type Target={dossier:string;generation:string;project:string;companyName:string};
- let {token,account,onExit,onLogout,production=false}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;production?:boolean}=$props();
+ type Target={dossier:string;generation:string;project:string;companyName:string;openProview?:boolean};
+ let {token,account,onExit,onLogout,production=false,entryMode='studio'}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;production?:boolean;entryMode?:'studio'|'proview'}=$props();
  let target=$state<Target|null>(null);
  function openTechnical(next:Target){
   if(account.role!=='admin'||target)return;
@@ -19,5 +19,5 @@
   <StudioEngineeringFrame {token} {account} business={restrictedBusiness} onExit={returnDirectory} {onLogout} inspection={{...target,projectEdits:true,projectOutputs:true,catalogWrites:true,production}}/>
  {/key}
 {:else}
- <StudioV2Editor {token} {account} {onExit} {onLogout} catalogQa={true} {production} onOpenTechnical={openTechnical}/>
+ <StudioV2Editor {token} {account} {onExit} {onLogout} catalogQa={true} {production} {entryMode} onOpenTechnical={openTechnical}/>
 {/if}

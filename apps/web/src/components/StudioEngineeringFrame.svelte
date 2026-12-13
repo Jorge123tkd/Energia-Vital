@@ -13,7 +13,7 @@
  import StudioQuickDirectory from './StudioQuickDirectory.svelte';
  import {engineeringHash,parseStudioRoute,studioHash,type StudioRoute} from '../lib/studio-route.js';
  import {outputRequest,type OutputRequest,type OutputResult} from '../lib/studio-report-output';
- let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false,urlRouting=false,inspection}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean;urlRouting?:boolean;inspection?:{dossier:string;generation:string;project?:string;companyName?:string;globals?:boolean;catalogWrites?:boolean;projectEdits?:boolean;projectOutputs?:boolean;production?:boolean}}=$props();
+ let {token,business,onExit,onLogout,account,onBusinessOpen,quickDirectory=false,urlRouting=false,inspection}:{token:string;business:Snippet<[string,string]>;onExit:()=>void;onLogout:()=>Promise<void>;account:{email:string;role:string};onBusinessOpen?:(section:string)=>Promise<void>;quickDirectory?:boolean;urlRouting?:boolean;inspection?:{dossier:string;generation:string;project?:string;companyName?:string;globals?:boolean;catalogWrites?:boolean;projectEdits?:boolean;projectOutputs?:boolean;production?:boolean;openProview?:boolean}}=$props();
  let directoryOpen=$state(false);
  let frame:HTMLIFrameElement|undefined=$state(),opened=$state(false),busy=$state(false),error=$state(''),workspaceError=$state(''),startupProgress=$state({done:0,total:0}),startupElapsed=$state(0);
  let port:MessagePort|null=null,epoch=0,loads=0,operations=$state(0),firstRead:any=null,connected=false,closePending=$state(false);
@@ -84,6 +84,7 @@
  let proviewInitTimer:ReturnType<typeof setTimeout>|undefined;
  function resetProviewInit(){clearTimeout(proviewInitTimer);proviewInitialized=false;proviewInitSent=false;proviewInitNonce=''}
  let proviewOpening=$state(false),proviewExclusive=$state(false);
+ let directProviewConsumed=false;
  let proviewSaving=$state(false),proviewSavePending=$state(false),proviewSaveBlocked=$state(false);
  let proviewSaveChoice=false;
  let proviewSaveSession:ReturnType<typeof import('../lib/proview/studio-design-assets.js').createStudioDesignAssetSession>|null=null;
@@ -452,6 +453,8 @@
    if(run!==epoch)return;
    if(!result||!Object.hasOwn(result,'snapshot')||typeof result.rev!=='string')throw Error('Respuesta de ingeniería online inválida');
    firstRead=result;loads=0;connected=false;opened=true;
+   // Direct entry has no prior renderer or unsaved edits to drain. Reuse scoped authorization and existing design recovery.
+   if(!directProviewConsumed&&inspection?.production&&inspection.openProview&&proviewAccess().production&&proviewSites.length){directProviewConsumed=true;firstRead=null;proviewExclusive=true;await recoverProviewDesign();}
 
   }catch(e){if(run===epoch){opened=false;error=(e as Error).message||'Ingeniería online todavía no disponible.'}}
   finally{clearInterval(timer);if(run===epoch)busy=false}
@@ -608,10 +611,10 @@
 </script>
 <svelte:window onmessage={receiveProviewReview}/>
 <div class="ev-workspace" aria-label="EV Pro Studio">
- {#if inspection}<div class="ev-inspection" role="status"><span>{inspection.production?'V2':'QA'} · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.projectEdits&&inspection.project?'Edición técnica selectiva.':inspection.catalogWrites&&!inspection.project?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?(inspection.projectOutputs?'Vista previa y copia privada individual.':'Entregas y respaldos deshabilitados.'):inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span>{#if proviewAccess().read&&inspection.project&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0}
+ {#if inspection}<div class="ev-inspection" role="status"><span>{inspection.production?'EV Pro Studio':'QA'} · {inspection.project?'Proyecto · adjuntos bajo demanda':'Expediente'} · {inspection.projectEdits&&inspection.project?'Edición técnica.':inspection.catalogWrites&&!inspection.project?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?(inspection.projectOutputs?'Vista previa y copia privada individual.':'Entregas y respaldos deshabilitados.'):inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span>{#if proviewAccess().read&&inspection.project&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0}
  <label>Instalación ProView <select bind:value={proviewSite} onchange={clearProviewPreview} disabled={proviewExclusive||proviewOpening||proviewImportBusy} aria-label="Instalación ProView">{#each proviewSites as site (site.id)}<option value={site.id}>{site.name}</option>{/each}</select></label>
  {#if proviewLink()&&!proviewExclusive}{#if !proviewAccess().production}<a class="ev-proview-lab" href={proviewLink()} target="_blank" rel="noopener noreferrer">ProView · diseño local QA</a>{/if}
- <button type="button" disabled={proviewImportBusy||proviewOpening} onclick={requestProviewOpen}>{proviewAccess().production?'Abrir ProView':'Abrir ProView integrado (QA)'}</button>
+ <button type="button" disabled={proviewImportBusy||proviewOpening} onclick={requestProviewOpen}>{proviewAccess().production?'Abrir EV ProView':'Abrir ProView integrado (QA)'}</button>
  <label>Revisar materiales ProView <input type="file" accept=".json,application/json" onchange={previewProviewFile} disabled={proviewImportBusy}/></label>{/if}
  {#if proviewOpening}<span>Verificando cambios del editor original…</span>{/if}
  {#if proviewImportBusy}<span>Validando diseño…</span>{/if}
@@ -625,7 +628,7 @@
  {#each proviewPreview.changed as row}<p>Cambio propuesto: {row.previousQty} {row.previousUnit} → {row.proposedQty} {row.proposedUnit}</p>{/each}
  {#each proviewPreview.removed as row}<p>Retirada propuesta: {row.name}</p>{/each}
  {#if proviewWriteAllowed()&&proviewExclusive&&proviewPreview.designRaw}{#if proviewSavePending}<button type="button" disabled={proviewSaving} onclick={()=>saveEmbeddedProview(proviewSaveChoice)}>{proviewLabel('Reintentar guardado')}</button><button type="button" disabled={proviewSaving} onclick={abandonProviewPending}>Consultar revisión y cerrar intento</button>{:else}<button type="button" disabled={proviewSaving||proviewSaveBlocked} onclick={()=>saveEmbeddedProview(false)}>{proviewLabel('Guardar diseño')}</button><button type="button" disabled={proviewSaving||proviewSaveBlocked||!proviewPreview.added.length} onclick={()=>saveEmbeddedProview(true)}>{proviewLabel('Guardar diseño y nuevas partidas')}</button>{/if}<button type="button" onclick={exportProviewRecovery}>Descargar respaldo del diseño</button>{#if proviewSaving}<p role="status">Confirmando guardado…</p>{/if}{:else if proviewPreview.rehearsed}<p role="status">Ensayo confirmado. Ninguna escritura realizada; guardado remoto pendiente de autorización y certificación.</p>{:else}<button type="button" disabled={!proviewPreview.added.length||proviewImportBusy} onclick={confirmProviewPreview}>Confirmar ensayo local</button>{/if} <button type="button" disabled={proviewSaving||proviewSavePending} onclick={()=>{proviewPreview=null;proviewError=''}}>Cerrar revisión</button></details>{/if}
- {/if}<button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
+ {/if}<button type="button" onclick={()=>requestClose('exit')}>{inspection.production?'Volver a expedientes':'Salir de inspección'}</button></div>{/if}
  {#if proviewEmbedded&&proviewExclusive}
  <section class="ev-proview-embedded" aria-label={proviewLabel("ProView integrado")}><header><strong>ProView · instalación {proviewSite}</strong><button type="button" onclick={closeEmbeddedProview}>Cerrar editor</button></header>
  <iframe inert={!proviewInitialized||!embeddedCurrent()||!!proviewPreview||proviewSaving||proviewSavePending} bind:this={proviewFrame} onload={initializeProviewFrame} title={proviewLabel("ProView")} src={proviewEmbedded.url} referrerpolicy="no-referrer"></iframe></section>
