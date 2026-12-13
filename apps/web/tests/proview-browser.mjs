@@ -229,7 +229,13 @@ try{
  await child.locator('#material option').nth(3).waitFor({state:'attached'});
  await child.locator('#studioReview').click();
  assert.match(await child.locator('#status').innerText(),/espera la conexión/);
- await parent.evaluate(raw=>document.querySelector('#qa-child').contentWindow.postMessage({type:'proview-initialize',raw},location.origin),envelope);
+ await parent.evaluate(()=>document.querySelector('#qa-child').contentWindow.postMessage({type:'proview-initialize',nonce:'invalid-init',raw:'not-json'},location.origin));
+ await parent.waitForFunction(()=>window.received.some(m=>m.type==='proview-init-error'&&m.nonce==='invalid-init'));
+ await child.locator('#studioReview').click();
+ assert.match(await child.locator('#status').innerText(),/espera la conexión/);
+ assert.equal(await parent.evaluate(()=>window.received.some(m=>m.type==='proview-review')),false);
+ await parent.evaluate(raw=>document.querySelector('#qa-child').contentWindow.postMessage({type:'proview-initialize',nonce:'valid-init',raw},location.origin),envelope);
+ await parent.waitForFunction(()=>window.received.some(m=>m.type==='proview-initialized'&&m.nonce==='valid-init'));
  await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
  assert.equal(await child.locator('#drawing polygon[data-id]').count(),1);
  await child.locator('#studioReview').click();
