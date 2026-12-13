@@ -174,13 +174,26 @@
    // A valid design is independently saveable even if the preliminary bill of materials is incomplete.
    try{
     const preview=prepareInventoryTransfer({project:scopedProjectSource,scope,scene:design.scene,library:design.library});
-    proviewPreview={added:preview.added,changed:preview.changed,removed:preview.removed,unchanged:preview.unchanged,revision:rev,site,change:preview.change,designRaw};
+    proviewPreview={added:preview.added,changed:preview.changed,removed:preview.removed,unchanged:preview.unchanged,revision:rev,site,change:preview.change,designRaw,scopedRaw:raw};
    }catch(err){
-    proviewPreview={added:[],changed:[],removed:[],unchanged:[],revision:rev,site,designRaw,inventoryError:(err as Error).message};
+    proviewPreview={added:[],changed:[],removed:[],unchanged:[],revision:rev,site,designRaw,scopedRaw:raw,inventoryError:(err as Error).message};
    }
    proviewNotice='Propuesta recibida desde ProView. No se han guardado cambios.';
   }catch(e){if(serial===proviewReadSerial&&embeddedCurrent())proviewError=(e as Error).message}
   finally{if(serial===proviewReadSerial)proviewImportBusy=false}
+ }
+ function exportProviewRecovery(){
+  if(!proviewExclusive||!embeddedCurrent()||typeof proviewPreview?.scopedRaw!=='string')return;
+  const url=URL.createObjectURL(new Blob([proviewPreview.scopedRaw],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='proview-respaldo-instalacion.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ async function abandonProviewPending(){
+  if(!proviewSavePending||proviewSaving||!proviewExclusive||!embeddedCurrent())return;
+  if(!window.confirm('La operación podría haberse guardado aunque no llegó su confirmación. Exporta el respaldo antes de abandonar. ¿Consultar nuevamente el servidor y cerrar este intento?'))return;
+  resetProviewSave();
+  await returnFromProview();
+  proviewNotice=opened?'Revisión consultada nuevamente. Comprueba el diseño antes de repetir la operación.':'No se pudo consultar la revisión; conserva el respaldo.';
  }
  async function saveEmbeddedProview(include:boolean){
   if(!proviewWriteQA()||!proviewExclusive||!embeddedCurrent()||!proviewPreview?.designRaw||proviewImportBusy||proviewSaving||proviewSaveBlocked||!inspection?.project)return;
@@ -210,7 +223,7 @@
    if(!current())return;
    proviewSaving=false;proviewSavePending=false;
    await returnFromProview();
-   proviewNotice=receipt.conflict?'Guardado confirmado. Se ha solicitado la revisión más reciente de Studio.':'Guardado QA confirmado. Studio recargado desde el servidor.';
+   proviewNotice=!opened?'Guardado QA confirmado; no se pudo reabrir Studio. Reintenta la conexión.':receipt.conflict?'Guardado confirmado. Se ha consultado la revisión más reciente de Studio.':'Guardado QA confirmado. Studio recargado desde el servidor.';
   }catch(e){
    if(serial!==proviewReadSerial||run!==epoch)return;
    proviewSavePending=proviewSaveSession?.status().pending===true;
@@ -591,7 +604,7 @@
  {#each proviewPreview.added as row}<p>Nueva: {row.name} — {row.qty} {row.unit}</p>{/each}
  {#each proviewPreview.changed as row}<p>Cambio propuesto: {row.previousQty} {row.previousUnit} → {row.proposedQty} {row.proposedUnit}</p>{/each}
  {#each proviewPreview.removed as row}<p>Retirada propuesta: {row.name}</p>{/each}
- {#if proviewWriteQA()&&proviewExclusive&&proviewPreview.designRaw}{#if proviewSavePending}<button type="button" disabled={proviewSaving} onclick={()=>saveEmbeddedProview(proviewSaveChoice)}>Reintentar guardado QA</button>{:else}<button type="button" disabled={proviewSaving||proviewSaveBlocked} onclick={()=>saveEmbeddedProview(false)}>Guardar diseño QA</button><button type="button" disabled={proviewSaving||proviewSaveBlocked||!proviewPreview.added.length} onclick={()=>saveEmbeddedProview(true)}>Guardar diseño y nuevas partidas QA</button>{/if}{#if proviewSaving}<p role="status">Confirmando guardado…</p>{/if}{:else if proviewPreview.rehearsed}<p role="status">Ensayo confirmado. Ninguna escritura realizada; guardado remoto pendiente de autorización y certificación.</p>{:else}<button type="button" disabled={!proviewPreview.added.length||proviewImportBusy} onclick={confirmProviewPreview}>Confirmar ensayo local</button>{/if} <button type="button" disabled={proviewSaving||proviewSavePending} onclick={()=>{proviewPreview=null;proviewError=''}}>Cerrar revisión</button></details>{/if}
+ {#if proviewWriteQA()&&proviewExclusive&&proviewPreview.designRaw}{#if proviewSavePending}<button type="button" disabled={proviewSaving} onclick={()=>saveEmbeddedProview(proviewSaveChoice)}>Reintentar guardado QA</button><button type="button" disabled={proviewSaving} onclick={abandonProviewPending}>Consultar revisión y cerrar intento</button>{:else}<button type="button" disabled={proviewSaving||proviewSaveBlocked} onclick={()=>saveEmbeddedProview(false)}>Guardar diseño QA</button><button type="button" disabled={proviewSaving||proviewSaveBlocked||!proviewPreview.added.length} onclick={()=>saveEmbeddedProview(true)}>Guardar diseño y nuevas partidas QA</button>{/if}<button type="button" onclick={exportProviewRecovery}>Descargar respaldo del diseño</button>{#if proviewSaving}<p role="status">Confirmando guardado…</p>{/if}{:else if proviewPreview.rehearsed}<p role="status">Ensayo confirmado. Ninguna escritura realizada; guardado remoto pendiente de autorización y certificación.</p>{:else}<button type="button" disabled={!proviewPreview.added.length||proviewImportBusy} onclick={confirmProviewPreview}>Confirmar ensayo local</button>{/if} <button type="button" disabled={proviewSaving||proviewSavePending} onclick={()=>{proviewPreview=null;proviewError=''}}>Cerrar revisión</button></details>{/if}
  {/if}<button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
  {#if proviewEmbedded&&embeddedCurrent()}
  <section class="ev-proview-embedded" aria-label="ProView integrado QA"><header><strong>ProView · instalación {proviewSite}</strong><button type="button" onclick={closeEmbeddedProview}>Cerrar editor</button></header>
