@@ -424,3 +424,56 @@ test('ProView private asset preparation stores only a digest in project and retr
  const old=await readStudioDesignAsset({result:legacy,scope,schema,request:async()=>{throw Error('No download')},authorize:()=>true});
  assert.equal(old.design.scene.terrain.widthM,5);
 });
+
+test('private design session verifies asset before CAS, retries identical bytes and never duplicates acknowledged upload',async()=>{
+ const {createStudioDesignAssetSession}=await import('../src/lib/proview/studio-design-assets.js');
+ const {encodeProject}=await import('../src/lib/proview/project-package.js');
+ const {createScene}=await import('../src/lib/proview/geometry.js');
+ const scope={dossier:'d1',project:'p1',generation:'g1',site:'s1'};
+ const raw=encodeProject(createScene('design',12,8),createMaterialLibrary(schema));
+ let server={dossier:'d1',generation:'g1',revision:'r1',project:{id:'p1',companyId:'d1',sites:[{id:'s1',materials:[]},{id:'s2',notes:'keep'}]}};
+ const assets=new Map(),receipts=new Map(),writes=[],calls=[];let n=0,dropAsset=true,dropProject=true,allowed=true;
+ const request=async(method,path,bytes)=>{
+  calls.push({method,path});
+  if(path.includes('/assets/')){
+   const hash=path.split('/').at(-1);
+   if(method==='GET')return {data:assets.get(hash)};
+   const {data}=JSON.parse(bytes);if(assets.has(hash))assert.equal(assets.get(hash),data);assets.set(hash,data);
+   if(dropAsset){dropAsset=false;throw Error('asset ACK lost')}return {ok:true,hash};
+  }
+  if(method==='GET')return structuredClone(server);
+  writes.push(bytes);const p=JSON.parse(bytes),old=receipts.get(p.operationId);
+  if(old){assert.equal(old.bytes,bytes);return {ok:true,revision:p.revision,currentRevision:server.revision}}
+  if(p.expected!==server.revision)throw Object.assign(Error('CAS conflict'),{status:409});
+  assert.ok(assets.has(p.project.sites[0].proview.__evAsset));
+  server={...server,project:p.project,revision:p.revision};receipts.set(p.operationId,{bytes});
+  if(dropProject){dropProject=false;throw Error('project ACK lost')}return {ok:true,revision:p.revision,currentRevision:p.revision};
+ };
+ const options={scope,schema,request,authorize:()=>allowed,uuid:()=> 'op-'+(++n)};
+ assert.throws(()=>createStudioDesignAssetSession(options),/deshabilitado/);
+ const a=createStudioDesignAssetSession({...options,qaEnabled:true});
+ await a.load();await assert.rejects(a.save(raw),/asset ACK lost/);assert.equal(writes.length,0);assert.equal(a.status().pending,true);
+ await assert.rejects(a.save(raw),/project ACK lost/);assert.equal(writes.length,1);
+ await assert.rejects(a.save(raw+' '),/pendiente/);
+ await a.save(raw);assert.equal(writes.length,2);assert.equal(writes[0],writes[1]);
+ assert.equal(receipts.size,1);assert.equal(assets.size,1);
+ assert.equal(calls.filter(c=>c.method==='PUT'&&c.path.includes('/assets/')).length,2);
+ assert.deepEqual(server.project.sites[1],{id:'s2',notes:'keep'});
+ assert.equal((await a.load()).design.scene.terrain.lengthM,12);
+ allowed=false;await assert.rejects(a.load(),/no autorizada/);
+});
+test('unconfirmed private asset never advances project revision',async()=>{
+ const {createStudioDesignAssetSession}=await import('../src/lib/proview/studio-design-assets.js');
+ const {encodeProject}=await import('../src/lib/proview/project-package.js');
+ const {createScene}=await import('../src/lib/proview/geometry.js');
+ const scope={dossier:'d1',project:'p1',generation:'g1',site:'s1'};
+ let projectWrites=0;
+ const session=createStudioDesignAssetSession({scope,schema,qaEnabled:true,authorize:()=>true,request:async(method,path)=>{
+  if(method==='GET')return {dossier:'d1',generation:'g1',revision:'r1',project:{id:'p1',companyId:'d1',sites:[{id:'s1'}]}};
+  if(path.includes('/assets/'))return {ok:true,hash:'wrong'};
+  projectWrites++;throw Error('unexpected project PUT');
+ }});
+ await session.load();
+ await assert.rejects(session.save(encodeProject(createScene('d',5,5),createMaterialLibrary(schema))),/no confirmado/);
+ assert.equal(projectWrites,0);assert.equal(session.status().revision,'r1');assert.equal(session.status().pending,true);
+});
