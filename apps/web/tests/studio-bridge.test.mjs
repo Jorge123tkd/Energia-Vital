@@ -743,3 +743,22 @@ test('V2 structural mutation is POST-only with verified central admin in both cl
   for(const method of ['GET','PUT','DELETE'])assert.ok([404,405].includes((await call(method)).status));
  }
 });
+
+test('V2 relay enforces actual body size without trusting Content-Length in both channels',async()=>{
+ const limit=8*1024*1024,seen=[];
+ const env={ADMIN_SESSION_API:{fetch:async()=>Response.json({user:{id:'a',role:'admin'}})},STUDIO_API:{fetch:async req=>{seen.push(new Uint8Array(await req.arrayBuffer()));return Response.json({ok:true})}}};
+ const route='/v2/engineering/dossiers/c1/projects/p1?generation=g1';
+ const bytes=new TextEncoder().encode('{"notes":"áé"}');
+ for(const prefix of ['/api/studio','/api/studio/native']){
+  const call=(body,declared)=>onRequest({request:new Request(origin+prefix+route,{method:'PUT',headers:{Authorization:auth,'Content-Type':'application/json',...(declared===undefined?{}:{'Content-Length':String(declared)})},body,duplex:'half'}),env});
+  seen.length=0;
+  const stream=new ReadableStream({start(c){c.enqueue(bytes.subarray(0,5));c.enqueue(bytes.subarray(5));c.close()}});
+  assert.equal((await call(stream)).status,200);assert.deepEqual(seen[0],bytes);
+  const oversized=()=>new ReadableStream({start(c){c.enqueue(new Uint8Array(limit));c.enqueue(new Uint8Array(1));c.close()}});
+  assert.equal((await call(oversized())).status,413);
+  assert.equal((await call(oversized(),1)).status,413);
+  assert.equal((await call(bytes,limit+1)).status,413);
+  assert.equal((await call(null)).status,400);
+  assert.equal(seen.length,1);
+ }
+});
