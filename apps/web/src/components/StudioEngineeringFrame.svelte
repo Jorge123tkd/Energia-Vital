@@ -1,6 +1,7 @@
 <script lang="ts">
  import {onMount,onDestroy,type Snippet} from 'svelte';
  import '../lib/studio-visual.css';
+ import {MAX_SCOPED_DESIGN_BYTES} from '../lib/proview/material-library.js';
  import {proviewCapability} from '../lib/proview/release-policy.js';
  import StudioContracts from './StudioContracts.svelte';
  import {apiRequest,ADMIN_TOKEN_KEY} from '../lib/api';
@@ -115,7 +116,7 @@
   const serial=proviewReadSerial,rev=scopedProjectRevision,site=proviewSite,run=epoch;
   try{
    if(!proviewPreviewAllowed()||!inspection?.project)throw Error('Vista previa QA no disponible');
-   if(file.size>1024*1024)throw Error('Paquete supera 1 MiB');
+   if(file.size>MAX_SCOPED_DESIGN_BYTES)throw Error('Paquete vinculado supera 8 MiB');
    proviewImportBusy=true;
    const scope={dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site};
    const [{decodeScopedLocalProject},{prepareInventoryTransfer},{default:schema},bytes]=await Promise.all([import('../lib/proview/local-scope.js'),import('../lib/proview/studio-inventory.js'),import('../../../../docs/proview/material-package.schema.json'),file.arrayBuffer()]);
@@ -173,7 +174,7 @@
   const raw=event.data.raw,serial=proviewReadSerial,rev=scopedProjectRevision,site=proviewSite;
   proviewImportBusy=true;proviewError='';proviewPreview=null;
   try{
-   if(new TextEncoder().encode(raw).length>1024*1024)throw Error('Paquete supera 1 MiB');
+   if(new TextEncoder().encode(raw).length>MAX_SCOPED_DESIGN_BYTES)throw Error('Paquete vinculado supera 8 MiB');
    const scope={dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site};
    const [{decodeScopedLocalProject},{prepareInventoryTransfer},{default:schema}]=await Promise.all([import('../lib/proview/local-scope.js'),import('../lib/proview/studio-inventory.js'),import('../../../../docs/proview/material-package.schema.json')]);
    if(serial!==proviewReadSerial||!embeddedCurrent())return;
