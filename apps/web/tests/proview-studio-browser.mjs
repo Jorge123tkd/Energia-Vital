@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
+import {createHash} from 'node:crypto';
+const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).href);
+const browser=await chromium.launch({headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:900}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ const origin='http://127.0.0.1:5173',scope={dossier:'qa-dossier',project:'qa-project',generation:'qa-generation',site:'qa-site'};
+ const path='/api/studio/v2/engineering/dossiers/qa-dossier/projects/qa-project?generation=qa-generation';
+ const assets=new Map(),receipts=new Map(),calls=[];let writes=0,drop=true,denyClose=true;
+ let state={dossier:scope.dossier,generation:scope.generation,revision:'r1',project:{id:scope.project,companyId:scope.dossier,name:'QA',sites:[{id:scope.site,name:'Principal',materials:[{id:'manual',name:'Manual',qty:2,unit:'ud'}],budget:[{cost:15}]},{id:'other',name:'Otra',materials:[]}]}};
+ // Mock only the old renderer protocol; exercise the actual Svelte parent and actual ProView child.
+ await page.route('**/studio-engineering/index.html*',async route=>{
+  await route.fulfill({contentType:'text/html',body:`<!doctype html><p id="ready">Renderer QA</p><script>
+  addEventListener('message',e=>{if(e.source!==parent||e.data?.type!=='evpro-engineering-connect-v1')return;
+   const port=e.ports[0];port.onmessage=ev=>{if(ev.data.type==='check-close')port.postMessage({type:'close-state',pending:${denyClose}});if(ev.data.id===1&&ev.data.ok)document.querySelector('#ready').textContent='Renderer listo '+ev.data.result.rev};
+   port.start();port.postMessage({id:1,action:'read'});
+  });parent.postMessage({type:'evpro-engineering-ready-v2'},'*');
+  </script>`});
+ });
+ await page.route('**/api/**',async route=>{
+  const req=route.request(),url=new URL(req.url()),key=url.pathname+url.search,method=req.method();
+  assert.equal(url.origin,origin);assert.equal(req.headers().authorization,'Bearer synthetic.qa.only');
+  calls.push({key,method});
+  const json=(body,status=200)=>route.fulfill({status,json:body});
+  if(key===path){
+   if(method==='GET')return json(state);
+   assert.equal(method,'PUT');const bytes=req.postData(),p=JSON.parse(bytes),previous=receipts.get(p.operationId);
+   if(previous){assert.equal(previous,bytes);return json({ok:true,revision:p.revision,currentRevision:state.revision})}
+   if(p.expected!==state.revision)return json({error:'conflict'},409);
+   assert.ok(assets.has(p.project.sites[0].proview.__evAsset));
+   state={...state,revision:p.revision,project:p.project};receipts.set(p.operationId,bytes);writes++;
+   if(drop){drop=false;return route.abort('failed')}
+   return json({ok:true,revision:p.revision,currentRevision:p.revision});
+  }
+  const match=key.match(/^\/api\/studio\/v1\/engineering\/assets\/([a-f0-9]{64})$/);
+  if(match){
+   const hash=match[1];
+   if(method==='GET')return assets.has(hash)?json({data:assets.get(hash)}):json({error:'missing'},404);
+   assert.equal(method,'PUT');const {data}=JSON.parse(req.postData());assert.equal(createHash('sha256').update(data).digest('hex'),hash);
+   assets.set(hash,data);return json({ok:true,hash});
+  }
+  return json({error:'unexpected synthetic route'},404);
+ });
+ await page.goto(origin+'/tests/fixtures/proview-studio.html');
+ const legacy=page.frameLocator('iframe[title="EV Pro Ingeniería original"]');
+ await legacy.getByText('Renderer listo r1').waitFor();
+ await page.getByRole('button',{name:'Abrir ProView integrado (QA)'}).click();
+ await page.getByText('Guarda o descarta los cambios del editor original antes de abrir ProView.').waitFor();
+ assert.equal(writes,0);
+ denyClose=false;
+ // A fresh inspection allows the original renderer to return a clean close acknowledgement.
+ await page.reload();await legacy.getByText('Renderer listo r1').waitFor();
+ await page.getByRole('button',{name:'Abrir ProView integrado (QA)'}).click();
+ const child=page.frameLocator('iframe[title="ProView QA"]');
+ await child.getByText('Diseño nuevo · QA',{exact:true}).waitFor();
+ assert.equal(await page.locator('iframe[title="EV Pro Ingeniería original"]').count(),0);
+ await child.locator('#material').selectOption({index:3});await child.locator('#add').click();
+ await child.locator('#studioReview').click();
+ await page.getByRole('button',{name:'Guardar diseño y nuevas partidas QA'}).click();
+ const retry=page.getByRole('button',{name:'Reintentar guardado QA'});
+ await retry.waitFor();assert.equal(writes,1);assert.equal(assets.size,1);
+ await retry.click();
+ await legacy.getByText('Renderer listo '+state.revision).waitFor();
+ assert.equal(writes,1);assert.equal(receipts.size,1);assert.equal(state.project.sites[0].materials.length,2);
+ assert.equal(state.project.sites[0].materials[0].id,'manual');
+ assert.deepEqual(state.project.sites[0].budget,[{cost:15}]);assert.deepEqual(state.project.sites[1],{id:'other',name:'Otra',materials:[]});
+ await page.getByRole('button',{name:'Abrir ProView integrado (QA)'}).click();
+ await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
+ assert.equal(await child.locator('#drawing polygon[data-id]').count(),1);
+ assert.equal(calls.filter(x=>x.method==='PUT'&&x.key.includes('/assets/')).length,1);
+ assert.deepEqual(errors,[]);
+ console.log('PASS real Studio parent + ProView: exclusive switch, atomic inventory save, lost ACK, reload and lazy reopen (synthetic API only)');
+}finally{await browser.close()}
