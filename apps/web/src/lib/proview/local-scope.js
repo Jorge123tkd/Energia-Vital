@@ -1,5 +1,5 @@
 import {encodeProject,decodeProject} from './project-package.js';
-import {parsePackageJSON,MAX_PACKAGE_BYTES} from './material-library.js';
+import {parseDesignJSON,MAX_SCOPED_DESIGN_BYTES} from './material-library.js';
 const keys=['dossier','project','generation','site'];
 const valid=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(v);
 export function validateLocalScope(scope){
@@ -15,11 +15,11 @@ export function parseLocalScope(fragment){
 export function encodeScopedLocalProject(scene,library,scope){
  if(!scope)return encodeProject(scene,library);
  const raw=JSON.stringify({format:'ev-proview-scoped-local',schemaVersion:1,scope:validateLocalScope(scope),design:encodeProject(scene,library)});
- if(new TextEncoder().encode(raw).byteLength>MAX_PACKAGE_BYTES)throw Error('Paquete vinculado supera 1 MiB');
+ if(new TextEncoder().encode(raw).byteLength>MAX_SCOPED_DESIGN_BYTES)throw Error('Paquete vinculado supera 8 MiB');
  return raw;
 }
 export function decodeScopedLocalProject(raw,schema,scope){
- const parsed=parsePackageJSON(raw);
+ const parsed=parseDesignJSON(raw,{scoped:true});
  if(parsed?.format!=='ev-proview-scoped-local'){
   if(scope)throw Error('Paquete sin vínculo: abre el laboratorio independiente para importarlo');
   return decodeProject(raw,schema);
