@@ -1,0 +1,48 @@
+name: Studio - navegación de producción
+on:
+  push:
+    branches: [feat/ev-proview]
+    paths: ['apps/web/src/AdminPage.svelte','apps/web/src/components/Studio*.svelte','apps/web/src/lib/studio-visual.css','apps/web/public/studio-engineering/**','apps/web/tests/studio-production-navigation-browser.mjs','.github/workflows/studio-navigation-hotfix.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: studio-navigation-hotfix
+  cancel-in-progress: true
+jobs:
+  navigation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Build actual production Pages
+        env:
+          VITE_API_URL: 'https://energia-vital-api.astrustrus.workers.dev'
+          VITE_QA_MODE: 'false'
+          VITE_STUDIO_V2_QA_ENABLED: 'false'
+          VITE_STUDIO_UI_ENABLED: 'true'
+          VITE_STUDIO_V2_PRODUCTION_ENABLED: 'true'
+          VITE_PROVIEW_PRODUCTION_ENABLED: 'true'
+        run: |
+          npm run build --workspace=apps/web
+          node apps/web/tests/pages-build-output.mjs
+          node apps/web/tests/proview-release-output.mjs
+      - name: Real navigation without production access
+        run: |
+          npm install --prefix "$RUNNER_TEMP/evpro-browser" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/evpro-browser/node_modules/.bin/playwright" install --with-deps chromium
+          EV_VISUAL_EVIDENCE="$RUNNER_TEMP/studio-navigation" EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/evpro-browser/node_modules/playwright/index.mjs" node apps/web/tests/studio-production-navigation-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: studio-navigation-visual
+          path: ${{ runner.temp }}/studio-navigation/
+          if-no-files-found: warn
+          retention-days: 3
