@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "07af684e759e96537c81516bc437a1048ae0e699",
+    "web": "638ffad9fc3b840b9198095dbf4bbffa6b680de5",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -17,7 +17,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Operator reports 6/8 checks passed including pinned Worker diagnostic; both integration tests failed at runtime initialization, fixed explicit Miniflare path/version, exact candidate rerun pending.",
+      "blocker": "6/8 local blocks PASS; corrected runtime version verified. Workerd startup failed with sibling checkout module path; fixed cwd and modulesRoot, exact candidate rerun pending.",
       "scope": "web"
     },
     {
@@ -464,6 +464,16 @@
           "proview-worker-empresarial"
         ],
         "cause": "Web-local Miniflare selected before NODE_PATH; explicit temporary runtime resolution added.",
+        "status": "pending rerun"
+      },
+      "localOperatorRun2": {
+        "date": "2026-12-12",
+        "candidate": "07af684e759e96537c81516bc437a1048ae0e699",
+        "passed": 6,
+        "failed": 2,
+        "runtime": "4.20260730.0 confirmed from temporary installation",
+        "failure": "ERR_RUNTIME_FAILURE: workerd module path escapes starting directory; before obtaining D1/R2 bindings",
+        "fix": "Launch from exact Worker checkout, explicit modulesRoot, test wrapper asserts cwd; print failure logs automatically",
         "status": "pending rerun"
       }
     }
