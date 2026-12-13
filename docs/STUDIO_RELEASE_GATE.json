@@ -45,7 +45,7 @@
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Production additive staging PASS per operator terminal: 3 scopes, 7 dossiers, 22 projects, 17 verified objects; generation migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e inactive. Final writer freeze, source freshness, commercial reconciliation and activation pending. Do not repeat staging.",
+      "blocker": "Staging verified; 15 individual registry projects preserved, 3 shared registered, one linked registry-only project P13 with 2 quotes and one shared name mismatch P18. Resolve exact exceptions without deleting or automatically sharing private records. Final writer freeze and activation remain pending.",
       "scope": "web"
     },
     {
@@ -988,6 +988,55 @@
           "productionScope": "shared",
           "repeatRequired": false,
           "requiresFinalFreezeAndCommercialReconciliation": true
+        },
+        "commercialReconciliation": {
+          "status": "OPERATOR_CONSOLE_TWO_SPECIFIC_EXCEPTIONS",
+          "generation": "migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e",
+          "registry": 19,
+          "links": 4,
+          "registryByEngineeringScope": {
+            "shared": 3,
+            "individual": 15,
+            "registry_only": 1
+          },
+          "linksByEngineeringScope": {
+            "shared": 3,
+            "individual": 0,
+            "registry_only": 1
+          },
+          "unregisteredSharedProjects": 4,
+          "existingRevisionBindings": 0,
+          "issues": [
+            {
+              "code": "P13",
+              "category": "registry_only",
+              "linked": true,
+              "requestStatus": "pending",
+              "quotes": 2,
+              "assignments": 0,
+              "sections": 0,
+              "assets": 0,
+              "events": 0,
+              "disposition": "Preserve existing commercial ID, request and quotes. Recover actual technical record or obtain explicit approval for a documented limitation; never invent or silently relink."
+            },
+            {
+              "code": "P18",
+              "category": "shared",
+              "nameMismatch": true,
+              "linked": true,
+              "requestStatus": "pending",
+              "quotes": 2,
+              "disposition": "Exact-ID technical/commercial name alignment requires operator approval; retain original name in private recovery evidence."
+            }
+          ],
+          "previousDeployments": {
+            "evpro-sync-api": "43d5c9bf-5213-44d3-9e91-93ced551fa38",
+            "energia-vital-api": "5538e62b-51d0-4b6b-bea6-ed9adecfd55e"
+          },
+          "sourceInventoryUnchanged": true,
+          "stagedRowsAndObjectsVerified": true,
+          "writeFreezeVerified": false,
+          "productionApproved": false
         }
       }
     }
