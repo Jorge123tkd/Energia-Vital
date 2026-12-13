@@ -170,9 +170,14 @@
    const [{decodeScopedLocalProject},{prepareInventoryTransfer},{default:schema}]=await Promise.all([import('../lib/proview/local-scope.js'),import('../lib/proview/studio-inventory.js'),import('../../../../docs/proview/material-package.schema.json')]);
    if(serial!==proviewReadSerial||!embeddedCurrent())return;
    const design=decodeScopedLocalProject(raw,schema,scope);
-   const preview=prepareInventoryTransfer({project:scopedProjectSource,scope,scene:design.scene,library:design.library});
-   proviewPreview={added:preview.added,changed:preview.changed,removed:preview.removed,unchanged:preview.unchanged,revision:rev,site,change:preview.change};
-   proviewPreview={...proviewPreview,designRaw:JSON.parse(raw).design};
+   const designRaw=JSON.parse(raw).design;
+   // A valid design is independently saveable even if the preliminary bill of materials is incomplete.
+   try{
+    const preview=prepareInventoryTransfer({project:scopedProjectSource,scope,scene:design.scene,library:design.library});
+    proviewPreview={added:preview.added,changed:preview.changed,removed:preview.removed,unchanged:preview.unchanged,revision:rev,site,change:preview.change,designRaw};
+   }catch(err){
+    proviewPreview={added:[],changed:[],removed:[],unchanged:[],revision:rev,site,designRaw,inventoryError:(err as Error).message};
+   }
    proviewNotice='Propuesta recibida desde ProView. No se han guardado cambios.';
   }catch(e){if(serial===proviewReadSerial&&embeddedCurrent())proviewError=(e as Error).message}
   finally{if(serial===proviewReadSerial)proviewImportBusy=false}
@@ -582,7 +587,7 @@
  {#if proviewNotice}<span role="status">{proviewNotice}</span>{/if}
  {#if proviewPreview&&proviewPreview.revision===scopedProjectRevision&&proviewPreview.site===proviewSite}
  <details class="ev-proview-preview" open><summary>Propuesta preliminar: {proviewPreview.added.length} nuevas · {proviewPreview.changed.length} cambios · {proviewPreview.removed.length} retiradas · {proviewPreview.unchanged.length} iguales</summary>
- <p>Revisión preliminar. Los precios, cantidades existentes y presupuestos no se modifican automáticamente.</p>
+ <p>Revisión preliminar. Los precios, cantidades existentes y presupuestos no se modifican automáticamente.</p>{#if proviewPreview.inventoryError}<p role="alert">Inventario no disponible: {proviewPreview.inventoryError}. Puedes guardar solo el diseño en QA.</p>{/if}
  {#each proviewPreview.added as row}<p>Nueva: {row.name} — {row.qty} {row.unit}</p>{/each}
  {#each proviewPreview.changed as row}<p>Cambio propuesto: {row.previousQty} {row.previousUnit} → {row.proposedQty} {row.proposedUnit}</p>{/each}
  {#each proviewPreview.removed as row}<p>Retirada propuesta: {row.name}</p>{/each}
