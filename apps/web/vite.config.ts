@@ -12,7 +12,7 @@ export default defineConfig(({mode})=>{
       sourcemap: true,
       ...(proviewQA?{rollupOptions:{input:{
         main:resolve(process.cwd(),'index.html'),
-        proview:resolve(process.cwd(),'tests/fixtures/proview.html'),
+        proview:resolve(process.cwd(),'proview/index.html'),
         proviewStudio:resolve(process.cwd(),'tests/fixtures/proview-studio.html'),
       }}}:{}),
     },
