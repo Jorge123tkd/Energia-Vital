@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "4a5d9258261d955183672340dae372f1c7c4e323",
+    "web": "e1436686720a76b187b37f026b7946d38c2b7f3c",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -52,7 +52,7 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Earlier local archive verified 8/8; publisher-only change requires fresh exact candidate evidence. Production V2 missing; backup/restore and explicit approval pending.",
+      "blocker": "Prior archive 8/8 independently verified. New certification adds four isolated recovery suites and Windows directory identity fix; exact 12-block run pending. Backup, production migration and operator approval still pending.",
       "scope": "web"
     }
   ],
@@ -682,7 +682,18 @@
           "studioIntegration": "failure: guard source assertion",
           "fix": "fda44f0af37c13c1768f3bc66e5eab77a99d4efe",
           "regression": "Exactly one Pages deploy instruction",
-          "rerun": "pending"
+          "rerun": "pending",
+          "secondRun": {
+            "run": 49066811576,
+            "geometry": "success",
+            "browser": "success",
+            "studioIntegration": "success",
+            "powershellParser": "success",
+            "publicationGuards": "failure in local certifier test due Windows 8.3 directory alias",
+            "fix": "4c97e6f396932f892eb790d4ab9378f1b83fbe81",
+            "test": "43a3ec4b67a5ae1fa9616b91fcf974e7c2982b1d",
+            "rerun": "pending"
+          }
         }
       },
       "migrationRunbook": {
@@ -696,6 +707,17 @@
         ],
         "ciCommit": "491374c959f2bc3ba8c9ae0ba9e66d5b74b0b7b7",
         "ciScope": "Windows PowerShell syntax, guard regression and invalid option fail-closed; no deployment"
+      },
+      "recoveryExtension": {
+        "commit": "050dde7363c0a21d3750e0a26cbf55569808fd18",
+        "checks": [
+          "proview-migracion-reversion",
+          "proview-gestion-historial",
+          "proview-recursos-globales",
+          "proview-conciliacion-local"
+        ],
+        "scope": "Exact pinned Worker existing permanent test suites with fictional fixtures only; 12 total blocks with install. Not yet executed on this candidate. Does not replace fresh production backup, production migration tool, external reconciliation or rollback proof.",
+        "approved": false
       }
     }
   },
