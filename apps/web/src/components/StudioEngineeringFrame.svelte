@@ -84,7 +84,8 @@
  let proviewSaveChoice=false;
  let proviewSaveSession:ReturnType<typeof import('../lib/proview/studio-design-assets.js').createStudioDesignAssetSession>|null=null;
  // Explicit opt-in for isolated loopback QA only. Never use a configured remote API.
- const proviewWriteQA=()=>import.meta.env.DEV&&import.meta.env.VITE_QA_MODE==='true'&&import.meta.env.VITE_PROVIEW_QA_WRITE_ENABLED==='true'&&!import.meta.env.VITE_API_URL&&['localhost','127.0.0.1'].includes(location.hostname)&&inspection?.projectEdits===true&&!inspection.production;
+ const proviewLocalQA=()=> (import.meta.env.DEV||import.meta.env.MODE==='proview-qa')&&['localhost','127.0.0.1'].includes(location.hostname);
+ const proviewWriteQA=()=>proviewLocalQA()&&import.meta.env.VITE_QA_MODE==='true'&&import.meta.env.VITE_PROVIEW_QA_WRITE_ENABLED==='true'&&!import.meta.env.VITE_API_URL&&['localhost','127.0.0.1'].includes(location.hostname)&&inspection?.projectEdits===true&&!inspection.production;
  function resetProviewSave(){proviewSaveSession?.close();proviewSaveSession=null;proviewSaving=false;proviewSavePending=false;proviewSaveBlocked=false}
  let proviewSwitchTimer:ReturnType<typeof setTimeout>|undefined;
  function cancelProviewSwitch(){clearTimeout(proviewSwitchTimer);proviewOpening=false}
@@ -100,7 +101,7 @@
  }
  let proviewNotice=$state('');
  function clearProviewPreview(){resetProviewSave();proviewEmbedded=null;proviewInitialized=false;proviewNotice='';proviewReadSerial++;proviewPreview=null;proviewError='';proviewImportBusy=false;}
- function proviewPreviewAllowed(){return import.meta.env.DEV&&!!inspection?.project&&!inspection.production&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0&&!!scopedProjectSource&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token;}
+ function proviewPreviewAllowed(){return proviewLocalQA()&&!!inspection?.project&&!inspection.production&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0&&!!scopedProjectSource&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token;}
  async function previewProviewFile(event:Event){
   const input=event.currentTarget as HTMLInputElement,file=input.files?.[0];input.value='';clearProviewPreview();
   if(!file)return;
@@ -588,7 +589,7 @@
 </script>
 <svelte:window onmessage={receiveProviewReview}/>
 <div class="ev-workspace" aria-label="EV Pro Studio">
- {#if inspection}<div class="ev-inspection" role="status"><span>{inspection.production?'V2':'QA'} · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.projectEdits&&inspection.project?'Edición técnica selectiva.':inspection.catalogWrites&&!inspection.project?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?(inspection.projectOutputs?'Vista previa y copia privada individual.':'Entregas y respaldos deshabilitados.'):inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span>{#if import.meta.env.DEV&&!inspection.production&&inspection.project&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0}
+ {#if inspection}<div class="ev-inspection" role="status"><span>{inspection.production?'V2':'QA'} · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.projectEdits&&inspection.project?'Edición técnica selectiva.':inspection.catalogWrites&&!inspection.project?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?(inspection.projectOutputs?'Vista previa y copia privada individual.':'Entregas y respaldos deshabilitados.'):inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span>{#if proviewLocalQA()&&!inspection.production&&inspection.project&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0}
  <label>Instalación ProView <select bind:value={proviewSite} onchange={clearProviewPreview} disabled={proviewExclusive||proviewOpening||proviewImportBusy} aria-label="Instalación ProView">{#each proviewSites as site (site.id)}<option value={site.id}>{site.name}</option>{/each}</select></label>
  {#if proviewLink()&&!proviewExclusive}<a class="ev-proview-lab" href={proviewLink()} target="_blank" rel="noopener noreferrer">ProView · diseño local QA</a>
  <button type="button" disabled={proviewImportBusy||proviewOpening} onclick={requestProviewOpen}>Abrir ProView integrado (QA)</button>
