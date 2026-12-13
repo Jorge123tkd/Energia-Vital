@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "638ffad9fc3b840b9198095dbf4bbffa6b680de5",
+    "web": "6c7b9c3681d33e052115108cc8fcd1e9d66fcb1f",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -52,7 +52,7 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Full local archive independently verified (9/9 log hashes, 8/8 stages). Production compatibility, backup/restore, rollback and explicit approval still pending.",
+      "blocker": "Earlier local archive verified 8/8; publisher-only change requires fresh exact candidate evidence. Production V2 missing; backup/restore and explicit approval pending.",
       "scope": "web"
     }
   ],
@@ -448,7 +448,7 @@
         "Current external backup and isolated restoration of production-equivalent data; no test deployment",
         "Read-only production compatibility checks and rollback plan",
         "Representative network and integrated visual acceptance",
-        "Explicit operator approval and gated production flag wiring"
+        "Explicit operator approval, publication tooling validation and confirmed safe rollback"
       ],
       "localOperatorRun": {
         "date": "2026-12-12",
@@ -664,6 +664,16 @@
         "systemFreeBytes": 5514178560,
         "workVolumeFreeBytes": 319272271872,
         "restoreVerified": false
+      },
+      "releasePreparation": {
+        "date": "2026-12-12",
+        "candidate": {
+          "web": "6c7b9c3681d33e052115108cc8fcd1e9d66fcb1f",
+          "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+        },
+        "scope": "Only publication PowerShell and its regression test changed since verified local archive; no runtime app or Worker changes.",
+        "publisher": "Explicit -HabilitarProView requires -HabilitarStudio, exact approved gate, production V2 13 tables/4 triggers, prior deployment ID, local artifact and post-deploy HTML/CSP checks. No deploy executed.",
+        "status": "Pending CI and Windows verification; no production approval"
       }
     }
   },
