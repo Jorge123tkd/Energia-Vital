@@ -52,7 +52,7 @@ import {proposeInventory,compareInventoryProposals} from '../src/lib/proview/inv
 import {createHistory} from '../src/lib/proview/history.js';
 import starter from '../../../docs/proview/biblioteca-inicial.evp-materials.json';
 import materialSchema from '../../../docs/proview/material-package.schema.json';
-import {createMaterialLibrary,MAX_PACKAGE_BYTES,parsePackageJSON} from '../src/lib/proview/material-library.js';
+import {createMaterialLibrary,MAX_PACKAGE_BYTES,MAX_DESIGN_BYTES,MAX_SCOPED_DESIGN_BYTES,parsePackageJSON} from '../src/lib/proview/material-library.js';
 const $=id=>document.getElementById(id), ns='http://www.w3.org/2000/svg', labels={top:'Superior',front:'Frontal',back:'Posterior',left:'Izquierda',right:'Derecha',axon:'3D'};
 let history=createHistory(createScene(localScope?crypto.randomUUID():'laboratorio-p1',20,12)),activeView='top',selected='',selection=new Set(),draftForms=new Set(),drag=null,zoom=1,panU=0,panV=0,measureMode=false,measurePoints=[];
 const status=(message,error=false)=>{$('status').textContent=message;$('status').dataset.error=String(error)};
@@ -275,7 +275,7 @@ function restoreLocalDesign(p){
 let projectRead=0;
 $('projectFile').addEventListener('change',async e=>{
  const input=e.target,file=input.files[0],seq=++projectRead;if(!file)return;
- try{if(file.size>MAX_PACKAGE_BYTES)throw Error('Proyecto supera 1 MiB');const p=decodeScopedLocalProject(new Uint8Array(await file.arrayBuffer()),materialSchema,localScope);if(seq!==projectRead)return;
+ try{if(file.size>(localScope?MAX_SCOPED_DESIGN_BYTES:MAX_DESIGN_BYTES))throw Error('Proyecto supera el límite de almacenamiento');const p=decodeScopedLocalProject(new Uint8Array(await file.arrayBuffer()),materialSchema,localScope);if(seq!==projectRead)return;
  if(!canLeave()||!confirm('¿Sustituir escena y biblioteca local por las fichas del proyecto? Exporta antes cualquier material que quieras conservar.'))return;
  restoreLocalDesign(p);
  }catch(err){if(seq===projectRead)status(err.message,true)}finally{if(seq===projectRead)input.value=''}
@@ -452,7 +452,7 @@ if(embedded){
   try{
    if(e.data.production===true&&import.meta.env.VITE_PROVIEW_PRODUCTION_ENABLED==='true')$('scopeLabel').textContent='Instalación '+localScope.site+' · diseño de ingeniería';
    if(e.data.raw===null){status(e.data.production===true?'Diseño nuevo':'Diseño nuevo · QA');return}
-   if(typeof e.data.raw!=='string'||new TextEncoder().encode(e.data.raw).length>MAX_PACKAGE_BYTES)throw Error('Paquete inválido');
+   if(typeof e.data.raw!=='string'||new TextEncoder().encode(e.data.raw).length>MAX_SCOPED_DESIGN_BYTES)throw Error('Paquete inválido');
    const p=decodeScopedLocalProject(e.data.raw,materialSchema,localScope);
    if(drag||draftForms.size||history.status().undo||materialBase)throw Error('Hay cambios locales; no se ha sustituido el diseño');
    restoreLocalDesign(p);
@@ -467,6 +467,6 @@ if(embedded){
   }catch(err){status(err.message,true)}
  });
 }
-if(localScope)$('scopeLabel').textContent='Instalación '+localScope.site+' · diseño local QA · paquete máximo 1 MiB';
+if(localScope)$('scopeLabel').textContent='Instalación '+localScope.site+' · diseño local QA · paquete vinculado máximo 8 MiB';
 render();
 </script></body></html>
