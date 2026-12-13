@@ -34,7 +34,7 @@ function npmCli(){
  if(!found)throw Error('No se encontro npm-cli.js. Instala Miniflare '+runtimeVersion+' en un entorno temporal y define NODE_PATH.');
  return found;
 }
-export function certifyLocal({root,worker,record,outDir,installRuntime=false,run=spawnSync,notify=console.log}){
+export function certifyLocal({root,worker,record,outDir,installRuntime=false,proview=false,run=spawnSync,notify=console.log}){
  root=realpathSync(root);worker=realpathSync(worker);outDir=realpathSync(outDir);
  if(inside(root,outDir)||inside(worker,outDir))throw Error('Los registros deben estar fuera de ambos repositorios.');
  const summary={schema:1,started:new Date().toISOString(),candidate:record.candidate,node:process.version,platform:process.platform,steps:[],ready:false,remoteCertified:false,productionApproved:false,scope:'local-only'};
@@ -68,6 +68,11 @@ export function certifyLocal({root,worker,record,outDir,installRuntime=false,run
    workerStep.pass=workerStep.pass&&lines.includes('Miniflare '+runtimeVersion)&&lines.some(l=>l.startsWith('PASS LOCAL ·'))&&!lines.some(l=>l.startsWith('FAIL '));
   }else workerStep.pass=false;
   notify((workerStep.pass?'PASS ':'FAIL ')+'worker-ejecucion');
+  if(proview){
+   step('proview-regresiones',root,['--test','apps/web/tests/proview-geometry.test.mjs','apps/web/tests/proview-history.test.mjs','apps/web/tests/proview-terrain.test.mjs','apps/web/tests/proview-editing.test.mjs','apps/web/tests/proview-library.test.mjs','apps/web/tests/proview-api-routing.test.mjs'],env);
+   step('proview-worker-individual',root,['apps/web/tests/proview-worker-local.mjs',worker],env);
+   step('proview-worker-empresarial',root,['apps/web/tests/proview-worker-local.mjs',worker,'--shared'],env);
+  }
   summary.after=checkTrees(root,worker,record);
   summary.ready=summary.steps.length>=4&&summary.steps.every(s=>s.pass)&&summary.before.webHead===summary.after.webHead&&summary.before.workerHead===summary.after.workerHead;
  }catch(e){summary.error=e.message;summary.ready=false;notify('FAIL '+summary.error)}
@@ -78,11 +83,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const root=fileURLToPath(new URL('..',import.meta.url));
   const args=process.argv.slice(2);
-  if(args.some(a=>a!=='--install-runtime'&&!a.startsWith('--worker='))||args.filter(a=>a.startsWith('--worker=')).length>1)throw Error('Uso: node scripts/certificar-studio-web-local.mjs [--worker=RUTA] [--install-runtime]');
+  if(args.some(a=>a!=='--install-runtime'&&a!=='--proview'&&!a.startsWith('--worker='))||args.filter(a=>a.startsWith('--worker=')).length>1)throw Error('Uso: node scripts/certificar-studio-web-local.mjs [--worker=RUTA] [--install-runtime] [--proview]');
   const worker=resolve(args.find(a=>a.startsWith('--worker='))?.slice(9)||process.env.STUDIO_WORKER_REPO||join(root,'..','EV-Pro-Estudio'));
   const record=JSON.parse(readFileSync(join(root,'docs','STUDIO_RELEASE_GATE.json'),'utf8'));
   const outDir=mkdtempSync(join(tmpdir(),'bonaire-certificacion-web-'));
-  const result=certifyLocal({root,worker,record,outDir,installRuntime:args.includes('--install-runtime')});
+  const result=certifyLocal({root,worker,record,outDir,installRuntime:args.includes('--install-runtime'),proview:args.includes('--proview')});
   if(!result.ready)process.exitCode=1;
  }catch(e){console.error('NO-GO · '+e.message);process.exitCode=1}
 }
