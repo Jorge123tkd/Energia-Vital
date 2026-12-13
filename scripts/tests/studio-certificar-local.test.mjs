@@ -20,7 +20,7 @@ test('local certification checks exact Git trees and never approves production',
   writeFileSync(join(root,'docs','STUDIO_RELEASE_GATE.json'),'evidence only');
   git(root,'add','.');git(root,'commit','-qm','evidence');
   assert.notEqual(checkTrees(root,worker,record).webHead,record.candidate.web);
-  const runCase=(label,mode='ok',candidate=record)=>{
+  const runCase=(label,mode='ok',candidate=record,proview=false)=>{
    const outDir=join(temp,label);mkdirSync(outDir);let calls=0;
    const run=(_node,args)=>{
     calls++;
@@ -28,9 +28,9 @@ test('local certification checks exact Git trees and never approves production',
      if(mode!=='missing')writeFileSync(args[1],mode==='wrong-runtime'?'Miniflare 0.0.0\nPASS LOCAL · fixture':mode==='failed-log'?'Miniflare '+runtimeVersion+'\nFAIL runtime\nPASS LOCAL · fixture':'Miniflare '+runtimeVersion+'\nPASS LOCAL · fixture');
      if(mode==='changed-tree')writeFileSync(join(worker,'code.txt'),'modified');
     }
-    return {status:mode==='web-failure'&&args[0]==='--test'?1:0,stdout:'fixture',stderr:''};
+    return {status:mode==='web-failure'&&args[0]==='--test'||mode==='proview-failure'&&args[0]==='apps/web/tests/proview-worker-local.mjs'?1:0,stdout:'fixture',stderr:''};
    };
-   const result=certifyLocal({root,worker,record:candidate,outDir,run,notify:()=>{}});
+   const result=certifyLocal({root,worker,record:candidate,outDir,run,proview,notify:()=>{}});
    assert.equal(result.productionApproved,false);
    assert.equal(result.remoteCertified,false);
    assert.deepEqual(JSON.parse(readFileSync(join(outDir,'resumen-certificacion.json'),'utf8')),result);
@@ -41,6 +41,9 @@ test('local certification checks exact Git trees and never approves production',
   for(const mode of ['missing','wrong-runtime','failed-log','web-failure']){
    const bad=runCase(mode,mode);assert.equal(bad.result.ready,false);assert.equal(bad.calls,4);
   }
+  const withProview=runCase('proview','ok',record,true);assert.equal(withProview.calls,7);assert.equal(withProview.result.ready,true);
+  assert.deepEqual(withProview.result.steps.slice(-3).map(s=>s.name),['proview-regresiones','proview-worker-individual','proview-worker-empresarial']);
+  const badProview=runCase('proview-bad','proview-failure',record,true);assert.equal(badProview.result.ready,false);assert.equal(badProview.calls,7);
   const wrong=runCase('wrong','ok',{...record,candidate:{...record.candidate,worker:'a'.repeat(40)}});assert.equal(wrong.result.ready,false);assert.equal(wrong.calls,0);
   writeFileSync(join(root,'code.txt'),'dirty');
   const dirty=runCase('dirty');assert.equal(dirty.result.ready,false);assert.equal(dirty.calls,0);
