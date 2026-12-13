@@ -2,7 +2,7 @@ name: ProView - validación local aislada
 on:
   push:
     branches: [feat/ev-proview]
-    paths: ['apps/web/src/lib/proview/**','apps/web/src/components/StudioEngineeringFrame.svelte','apps/web/src/lib/studio-v2-editor.js','apps/web/src/lib/quote-materials.js','apps/web/package.json','package-lock.json','apps/web/tests/proview-*.mjs','apps/web/tests/fixtures/proview.html','docs/proview/*.json','.github/workflows/proview-validation.yml']
+    paths: ['apps/web/src/lib/proview/**','apps/web/src/components/StudioEngineeringFrame.svelte','apps/web/src/lib/studio-v2-editor.js','apps/web/src/lib/quote-materials.js','apps/web/functions/api/studio/**','apps/web/tests/studio-bridge.test.mjs','apps/web/tests/studio-discipline.test.mjs','apps/web/package.json','package-lock.json','apps/web/tests/proview-*.mjs','apps/web/tests/fixtures/proview.html','docs/proview/*.json','.github/workflows/proview-validation.yml']
   workflow_dispatch:
 permissions:
   contents: read
