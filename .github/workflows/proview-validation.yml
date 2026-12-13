@@ -2,7 +2,7 @@ name: ProView - validación local aislada
 on:
   push:
     branches: [feat/ev-proview]
-    paths: ['apps/web/src/lib/proview/**','apps/web/src/components/StudioEngineeringFrame.svelte','apps/web/src/lib/studio-v2-editor.js','apps/web/src/lib/quote-materials.js','apps/web/functions/api/studio/**','apps/web/tests/studio-bridge.test.mjs','apps/web/tests/studio-discipline.test.mjs','apps/web/package.json','package-lock.json','apps/web/tests/proview-*.mjs','apps/web/tests/fixtures/proview*.html','docs/proview/*.json','.github/workflows/proview-validation.yml']
+    paths: ['apps/web/src/lib/proview/**','apps/web/src/components/StudioEngineeringFrame.svelte','apps/web/src/lib/studio-v2-editor.js','apps/web/src/lib/quote-materials.js','apps/web/functions/api/studio/**','apps/web/tests/studio-bridge.test.mjs','apps/web/tests/studio-discipline.test.mjs','apps/web/package.json','apps/web/vite.config.ts','package-lock.json','apps/web/tests/proview-*.mjs','apps/web/tests/fixtures/proview*.html','docs/proview/*.json','.github/workflows/proview-validation.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,14 +37,20 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/evpro-browser" --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/evpro-browser/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Editor local, datos sintéticos
+      - name: Compilar paquete QA aislado
+        env:
+          VITE_QA_MODE: 'true'
+          VITE_PROVIEW_QA_WRITE_ENABLED: 'true'
+          VITE_API_URL: ''
+        run: npm run build --workspace=apps/web -- --mode proview-qa
+      - name: Editor compilado, datos sintéticos
         run: |
-          VITE_QA_MODE=true VITE_PROVIEW_QA_WRITE_ENABLED=true VITE_API_URL='' npm run dev --workspace=apps/web -- --host 127.0.0.1 > "$RUNNER_TEMP/proview-vite.log" 2>&1 &
+          npm run preview --workspace=apps/web -- --mode proview-qa --host 127.0.0.1 --port 5173 --strictPort > "$RUNNER_TEMP/proview-vite.log" 2>&1 &
           PID=$!
           trap 'kill "$PID" 2>/dev/null || true' EXIT
           for n in $(seq 1 40); do if curl -fsS http://127.0.0.1:5173/tests/fixtures/proview.html >/dev/null; then break; fi; sleep 1; done
           EV_VISUAL_EVIDENCE="$RUNNER_TEMP/proview-visual" EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/evpro-browser/node_modules/playwright/index.mjs" node apps/web/tests/proview-browser.mjs
-          EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/evpro-browser/node_modules/playwright/index.mjs" node apps/web/tests/proview-studio-browser.mjs
+          EV_VISUAL_EVIDENCE="$RUNNER_TEMP/proview-visual" EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/evpro-browser/node_modules/playwright/index.mjs" node apps/web/tests/proview-studio-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         continue-on-error: true
@@ -72,5 +78,9 @@ jobs:
         env:
           VITE_STUDIO_UI_ENABLED: 'false'
         run: npm run build --workspace=apps/web
+      - name: Verificar exclusión del laboratorio en producción
+        run: |
+          test ! -e apps/web/dist/tests/fixtures/proview.html
+          test ! -e apps/web/dist/tests/fixtures/proview-studio.html
       - name: Regresión de puente y disciplinas
         run: node --test apps/web/tests/studio-bridge.test.mjs apps/web/tests/studio-discipline.test.mjs
