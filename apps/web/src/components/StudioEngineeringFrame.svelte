@@ -80,6 +80,12 @@
  let proviewEmbedded=$state.raw<{url:string;raw:string|null;revision:string;site:string;epoch:number}|null>(null);
  let proviewInitialized=false;
  let proviewOpening=$state(false),proviewExclusive=$state(false);
+ let proviewSaving=$state(false),proviewSavePending=$state(false),proviewSaveBlocked=$state(false);
+ let proviewSaveChoice=false;
+ let proviewSaveSession:ReturnType<typeof import('../lib/proview/studio-design-assets.js').createStudioDesignAssetSession>|null=null;
+ // Explicit opt-in for isolated loopback QA only. Never use a configured remote API.
+ const proviewWriteQA=()=>import.meta.env.DEV&&import.meta.env.VITE_QA_MODE==='true'&&import.meta.env.VITE_PROVIEW_QA_WRITE_ENABLED==='true'&&!import.meta.env.VITE_API_URL&&['localhost','127.0.0.1'].includes(location.hostname)&&inspection?.projectEdits===true&&!inspection.production;
+ function resetProviewSave(){proviewSaveSession?.close();proviewSaveSession=null;proviewSaving=false;proviewSavePending=false;proviewSaveBlocked=false}
  let proviewSwitchTimer:ReturnType<typeof setTimeout>|undefined;
  function cancelProviewSwitch(){clearTimeout(proviewSwitchTimer);proviewOpening=false}
  function requestProviewOpen(){
@@ -89,10 +95,11 @@
   proviewSwitchTimer=setTimeout(()=>{cancelProviewSwitch();proviewError='No se pudo verificar el estado del editor original.'},8000);
  }
  async function returnFromProview(){
+  if(proviewSaving||proviewSavePending){proviewError='Confirma o reintenta el guardado antes de cerrar.';return}
   cancelProviewSwitch();proviewExclusive=false;close();await open();
  }
  let proviewNotice=$state('');
- function clearProviewPreview(){proviewEmbedded=null;proviewInitialized=false;proviewNotice='';proviewReadSerial++;proviewPreview=null;proviewError='';proviewImportBusy=false;}
+ function clearProviewPreview(){resetProviewSave();proviewEmbedded=null;proviewInitialized=false;proviewNotice='';proviewReadSerial++;proviewPreview=null;proviewError='';proviewImportBusy=false;}
  function proviewPreviewAllowed(){return import.meta.env.DEV&&!!inspection?.project&&!inspection.production&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0&&!!scopedProjectSource&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token;}
  async function previewProviewFile(event:Event){
   const input=event.currentTarget as HTMLInputElement,file=input.files?.[0];input.value='';clearProviewPreview();
@@ -150,10 +157,11 @@
   proviewFrame.contentWindow.postMessage({type:'proview-initialize',raw:proviewEmbedded!.raw},location.origin);
  }
  function closeEmbeddedProview(){
+  if(proviewSaving||proviewSavePending){proviewError='Hay un guardado pendiente. Reintenta la misma operación.';return}
   if(window.confirm('¿Cerrar ProView? Exporta el proyecto completo antes de cerrar si deseas conservar los cambios locales.'))void returnFromProview();
  }
  async function receiveProviewReview(event:MessageEvent){
-  if(!embeddedCurrent()||!proviewInitialized||event.origin!==location.origin||event.source!==proviewFrame?.contentWindow||event.data?.type!=='proview-review'||typeof event.data.raw!=='string'||!inspection?.project||proviewImportBusy)return;
+  if(!embeddedCurrent()||!proviewInitialized||event.origin!==location.origin||event.source!==proviewFrame?.contentWindow||event.data?.type!=='proview-review'||typeof event.data.raw!=='string'||!inspection?.project||proviewImportBusy||proviewSaving||proviewSavePending||proviewSaveBlocked)return;
   const raw=event.data.raw,serial=proviewReadSerial,rev=scopedProjectRevision,site=proviewSite;
   proviewImportBusy=true;proviewError='';proviewPreview=null;
   try{
@@ -164,9 +172,47 @@
    const design=decodeScopedLocalProject(raw,schema,scope);
    const preview=prepareInventoryTransfer({project:scopedProjectSource,scope,scene:design.scene,library:design.library});
    proviewPreview={added:preview.added,changed:preview.changed,removed:preview.removed,unchanged:preview.unchanged,revision:rev,site,change:preview.change};
+   proviewPreview={...proviewPreview,designRaw:JSON.parse(raw).design};
    proviewNotice='Propuesta recibida desde ProView. No se han guardado cambios.';
   }catch(e){if(serial===proviewReadSerial&&embeddedCurrent())proviewError=(e as Error).message}
   finally{if(serial===proviewReadSerial)proviewImportBusy=false}
+ }
+ async function saveEmbeddedProview(include:boolean){
+  if(!proviewWriteQA()||!proviewExclusive||!embeddedCurrent()||!proviewPreview?.designRaw||proviewImportBusy||proviewSaving||proviewSaveBlocked||!inspection?.project)return;
+  if(proviewSavePending&&include!==proviewSaveChoice)return;
+  if(!proviewSavePending&&!window.confirm(include?'¿Guardar diseño e incorporar únicamente las partidas nuevas? Los precios y cantidades existentes no se modificarán.':'¿Guardar únicamente este diseño en la instalación QA?'))return;
+  const serial=proviewReadSerial,rev=scopedProjectRevision,run=epoch,site=proviewSite,raw=proviewPreview.designRaw;
+  const scope={dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site};
+  const current=()=>serial===proviewReadSerial&&run===epoch&&site===proviewSite&&rev===scopedProjectRevision&&proviewExclusive&&embeddedCurrent()&&proviewWriteQA()&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token;
+  proviewSaving=true;proviewError='';
+  try{
+   if(!proviewSaveSession){
+    const [{createStudioDesignAssetSession},{default:schema}]=await Promise.all([import('../lib/proview/studio-design-assets.js'),import('../../../../docs/proview/material-package.schema.json')]);
+    if(!current())return;
+    const projectUrl=projectPath(scope.dossier,scope.project,scope.generation);
+    proviewSaveSession=createStudioDesignAssetSession({scope,schema,qaEnabled:true,authorize:current,request:async(method,path,body)=>{
+     if(!current()||!['GET','PUT'].includes(method)||(path!==projectUrl&&!/^\/api\/studio\/v1\/engineering\/assets\/[a-f0-9]{64}$/.test(path)))throw Error('Ruta QA no autorizada');
+     const response=await fetch(path,{method,body,headers:{...auth(),'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(120000)});
+     const data=await response.json();if(!response.ok)throw Object.assign(Error(data.error||'Guardado QA no confirmado'),{status:response.status});
+     return data;
+    }});
+    const loaded=await proviewSaveSession.load();
+    if(!current())return;
+    if(loaded.revision!==rev)throw Object.assign(Error('Revisión desactualizada; exporta el diseño y vuelve a abrir Studio.'),{status:409});
+   }
+   proviewSaveChoice=include;
+   const receipt=await proviewSaveSession.save(raw,{includeNewMaterials:include});
+   if(!current())return;
+   proviewSaving=false;proviewSavePending=false;
+   await returnFromProview();
+   proviewNotice=receipt.conflict?'Guardado confirmado. Se ha solicitado la revisión más reciente de Studio.':'Guardado QA confirmado. Studio recargado desde el servidor.';
+  }catch(e){
+   if(serial!==proviewReadSerial||run!==epoch)return;
+   proviewSavePending=proviewSaveSession?.status().pending===true;
+   proviewSaveBlocked=(e as Error&{status?:number}).status===409&&!proviewSavePending;
+   if(!proviewSavePending){proviewSaveSession?.close();proviewSaveSession=null}
+   proviewError=(e as Error).message+(proviewSavePending?' · Reintenta exactamente el mismo guardado.':'');
+  }finally{if(serial===proviewReadSerial)proviewSaving=false}
  }
  function confirmProviewPreview(){
   if(!proviewPreviewAllowed()||!proviewPreview||proviewPreview.revision!==scopedProjectRevision||proviewPreview.site!==proviewSite||!proviewPreview.added.length||scopedEditPending||scopedEditBusy||scopedAlternativePending||projectCatalogPending||projectCatalogBusy)return;
@@ -536,15 +582,15 @@
  {#if proviewNotice}<span role="status">{proviewNotice}</span>{/if}
  {#if proviewPreview&&proviewPreview.revision===scopedProjectRevision&&proviewPreview.site===proviewSite}
  <details class="ev-proview-preview" open><summary>Propuesta preliminar: {proviewPreview.added.length} nuevas · {proviewPreview.changed.length} cambios · {proviewPreview.removed.length} retiradas · {proviewPreview.unchanged.length} iguales</summary>
- <p>Solo revisión local. No modifica inventario, precios ni presupuestos.</p>
+ <p>Revisión preliminar. Los precios, cantidades existentes y presupuestos no se modifican automáticamente.</p>
  {#each proviewPreview.added as row}<p>Nueva: {row.name} — {row.qty} {row.unit}</p>{/each}
  {#each proviewPreview.changed as row}<p>Cambio propuesto: {row.previousQty} {row.previousUnit} → {row.proposedQty} {row.proposedUnit}</p>{/each}
  {#each proviewPreview.removed as row}<p>Retirada propuesta: {row.name}</p>{/each}
- {#if proviewPreview.rehearsed}<p role="status">Ensayo confirmado. Ninguna escritura realizada; guardado remoto pendiente de autorización y certificación.</p>{:else}<button type="button" disabled={!proviewPreview.added.length||proviewImportBusy} onclick={confirmProviewPreview}>Confirmar ensayo local</button>{/if} <button type="button" onclick={()=>{proviewPreview=null;proviewError=''}}>Cerrar revisión</button></details>{/if}
+ {#if proviewWriteQA()&&proviewExclusive&&proviewPreview.designRaw}{#if proviewSavePending}<button type="button" disabled={proviewSaving} onclick={()=>saveEmbeddedProview(proviewSaveChoice)}>Reintentar guardado QA</button>{:else}<button type="button" disabled={proviewSaving||proviewSaveBlocked} onclick={()=>saveEmbeddedProview(false)}>Guardar diseño QA</button><button type="button" disabled={proviewSaving||proviewSaveBlocked||!proviewPreview.added.length} onclick={()=>saveEmbeddedProview(true)}>Guardar diseño y nuevas partidas QA</button>{/if}{#if proviewSaving}<p role="status">Confirmando guardado…</p>{/if}{:else if proviewPreview.rehearsed}<p role="status">Ensayo confirmado. Ninguna escritura realizada; guardado remoto pendiente de autorización y certificación.</p>{:else}<button type="button" disabled={!proviewPreview.added.length||proviewImportBusy} onclick={confirmProviewPreview}>Confirmar ensayo local</button>{/if} <button type="button" disabled={proviewSaving||proviewSavePending} onclick={()=>{proviewPreview=null;proviewError=''}}>Cerrar revisión</button></details>{/if}
  {/if}<button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
  {#if proviewEmbedded&&embeddedCurrent()}
  <section class="ev-proview-embedded" aria-label="ProView integrado QA"><header><strong>ProView · instalación {proviewSite}</strong><button type="button" onclick={closeEmbeddedProview}>Cerrar editor</button></header>
- <iframe bind:this={proviewFrame} onload={initializeProviewFrame} title="ProView QA" src={proviewEmbedded.url} referrerpolicy="no-referrer"></iframe></section>
+ <iframe inert={!!proviewPreview||proviewSaving||proviewSavePending} bind:this={proviewFrame} onload={initializeProviewFrame} title="ProView QA" src={proviewEmbedded.url} referrerpolicy="no-referrer"></iframe></section>
  {/if}
  <div class="ev-workspace-body" class:ev-proview-suspended={proviewExclusive&&!!proviewEmbedded}>
  {#if directoryOpen}
