@@ -240,7 +240,7 @@
   proviewPreview={...proviewPreview,rehearsed:true};
  }
  let proviewSites=$state<{id:string;name:string}[]>([]),proviewSite=$state('');
- function proviewLink(){if(!inspection?.project||!proviewSites.some(s=>s.id===proviewSite))return '';const p=new URLSearchParams({dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site:proviewSite});return '/tests/fixtures/proview.html#'+p.toString()}
+ function proviewLink(){if(!inspection?.project||!proviewSites.some(s=>s.id===proviewSite))return '';const p=new URLSearchParams({dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site:proviewSite});return '/proview/index.html#'+p.toString()}
  function refreshProviewSites(project:any){clearProviewPreview();proviewSites=(project?.sites||[]).map((s:any)=>({id:s.id,name:typeof s.name==='string'?s.name:'Instalación'}));if(!proviewSites.some(s=>s.id===proviewSite))proviewSite=proviewSites[0]?.id||'';}
  let scopedProjectSource:any=null,scopedEditPending:{signature:string;payload:any;assets:Map<string,string>;uploaded:Set<string>;mappings:{site:string;key:string;index:number;hash:string;field?:'thumbnail'}[]}|null=null,scopedEditBusy=false,scopedOutputBusy=false;
  let projectCatalogRevision='',projectCatalogPending='',projectCatalogBusy=false,projectCatalogBlocked=false;
