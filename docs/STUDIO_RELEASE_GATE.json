@@ -45,7 +45,7 @@
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Independently verified local synthetic migration and frozen rollback after edits, management and global resources; reconciliation PASS. Studio production V2 absent; need current backup, production migration tool, server-side fencing and real inventory reconciliation.",
+      "blocker": "Five production-shaped offline rehearsal tests passed; real encrypted R2 archive absent. Need current D1/R2 backup, production migration and real reconciliation under verified freeze.",
       "scope": "web"
     },
     {
@@ -856,13 +856,26 @@
             "rehearse-production-offline.test.mjs",
             "rehearse-r2-snapshot.test.mjs"
           ],
-          "status": "Implemented; five new synthetic tests pending confirmed execution; previous private CI 49070280287 failed without job steps. Existing certified candidates unchanged.",
+          "status": "Five synthetic tests PASS on operator Windows; archive CRC and two log SHA256 independently verified. No further repeated synthetic certification requested. Actual backup absent.",
           "productionApproved": false,
           "operatorTool": {
             "commit": "a936b44bcb287c7ff2e86741d872f54a4143e2df",
             "mode": "--ensayar DIRECTORY",
             "package": "Ensayo-Migracion-Studio-V2.zip",
             "scope": "Exact source from isolated prep branch; two new synthetic test suites only, optional authenticated local R2 rehearsal. Package CRC and embedded launcher digest checked; Windows execution and real snapshot still pending.",
+            "productionApproved": false
+          },
+          "operatorVerification": {
+            "candidate": "a936b44bcb287c7ff2e86741d872f54a4143e2df",
+            "archive": "Studio-Ensayo-V2-20261213-093403-022.zip",
+            "sha256": "7c11ae43885c4a4e0a6ba6849d07fe572c9e80b63bbb9da92113e9e72a03c66d",
+            "files": 3,
+            "verifiedLogDigests": 2,
+            "testsPassed": 5,
+            "testsFailed": 0,
+            "startedUtc": "2026-12-13T14:34:03.0968596Z",
+            "finishedUtc": "2026-12-13T14:35:22.0277361Z",
+            "scope": "Two synthetic suites PASS; actual encrypted R2 archive absent, report ready false. No production recovery or approval.",
             "productionApproved": false
           }
         }
