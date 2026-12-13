@@ -69,7 +69,7 @@ export function certifyLocal({root,worker,record,outDir,installRuntime=false,pro
   }else workerStep.pass=false;
   notify((workerStep.pass?'PASS ':'FAIL ')+'worker-ejecucion');
   if(proview){
-   step('proview-regresiones',root,['--test','apps/web/tests/proview-geometry.test.mjs','apps/web/tests/proview-history.test.mjs','apps/web/tests/proview-terrain.test.mjs','apps/web/tests/proview-editing.test.mjs','apps/web/tests/proview-library.test.mjs','apps/web/tests/proview-api-routing.test.mjs'],env);
+   step('proview-regresiones',root,['--test','apps/web/tests/proview-geometry.test.mjs','apps/web/tests/proview-history.test.mjs','apps/web/tests/proview-terrain.test.mjs','apps/web/tests/proview-editing.test.mjs','apps/web/tests/proview-library.test.mjs','apps/web/tests/proview-scale.test.mjs','apps/web/tests/proview-api-routing.test.mjs'],env);
    step('proview-worker-individual',root,['apps/web/tests/proview-worker-local.mjs',worker],env);
    step('proview-worker-empresarial',root,['apps/web/tests/proview-worker-local.mjs',worker,'--shared'],env);
   }
