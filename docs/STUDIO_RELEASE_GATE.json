@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "87da15e3ed0bd7295dd524f4aa17de61a2b921d9",
+    "web": "a6b3e3cf0017cdc33505b6d0e45420c3afd5802a",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -17,7 +17,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Bonaire QA 36/36 and isolated Studio D1, two QA R2 buckets and Pages created. Local candidate PASS. Pending Studio schema initialization, access controls and integrated remote flow.",
+      "blocker": "ProView previous CI PASS (49056952205); exact new candidate requires CI and local Miniflare individual/company scope. No test publication per operator; prior remote acceptance requirements remain unapproved pending an agreed equivalent evidence plan.",
       "scope": "web"
     },
     {
@@ -411,6 +411,29 @@
       "scope": "V1 and shared renderer: exclusive sidebar group, collapsed overview cards, cache version bump, exact asset provenance. No new storage, routes, database or Worker changes. User reports all options together in production; deployed asset version not independently verified.",
       "sourceChecks": "PASS five extracted navigation checks in JS; permanent Node and Chromium regressions added; CI not yet verified.",
       "publication": "Use existing V1 Pages release mode after production D1 36/36 and compatible Worker checks; do not activate V2 or mark remote approval."
+    },
+    "proviewClosure": {
+      "date": "2026-12-12",
+      "previousCandidate": {
+        "web": "a6b3e3cf0017cdc33505b6d0e45420c3afd5802a",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "webCandidate": "a6b3e3cf0017cdc33505b6d0e45420c3afd5802a",
+      "workerCandidate": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
+      "previousCI": {
+        "run": 49056952205,
+        "conclusion": "success",
+        "scope": "Prior web candidate, synthetic API and production build"
+      },
+      "publication": "Single final production publication; no test deployment per operator. Existing NO-GO gate remains.",
+      "localCertification": "node scripts/certificar-studio-web-local.mjs --install-runtime --proview",
+      "pending": [
+        "Re-run candidate CI",
+        "Execute exact Worker on local Miniflare individual and company scope",
+        "Review real production migration, backup and rollback evidence without test deployment",
+        "Visual and representative scale verification",
+        "Explicit approval of exact candidate"
+      ]
     }
   },
   "scope": "web"
