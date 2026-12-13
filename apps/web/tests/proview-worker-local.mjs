@@ -28,6 +28,10 @@ for(;;){
 }
 console.log('Miniflare '+version+' · '+runtimeEntry);
 assert.equal(version,'4.20260730.0','Use the exact certified runtime, not the web dependency');
+// Workerd resolves module names relative to its starting directory. Match the
+// already-certified Worker diagnostic, even if this script is launched from web.
+process.chdir(worker);
+console.log('Worker root: '+process.cwd());
 const {Miniflare}=require(runtimeEntry);
 const shared=process.argv.includes('--shared');
 const storageScope=shared?'@company':'qa-admin';
@@ -37,9 +41,10 @@ const actor='qa.admin.token',other='qa.other.token',operator='qa.worker.token';
 const ids=new Map([[actor,'qa-admin'],[other,'qa-other'],[operator,'qa-worker']]);
 const people=new Map([[actor,'admin'],[other,'admin'],[operator,'operator']]);
 const central=async request=>{const id=request.headers.get('Authorization')?.slice(7),role=people.get(id);return role?Response.json({user:{id:ids.get(id),email:ids.get(id)+'@qa.invalid',role}}):new Response(null,{status:401})};
-const mf=new Miniflare({compatibilityDate:'2025-01-01',modules:true,scriptPath:join(worker,'cloudflare/src/index.mjs'),bindings:{STUDIO_ENABLED:'true',STUDIO_ENGINEERING_SHARED_ENABLED:shared?'true':'false',STUDIO_ENGINEERING_ONLINE_ENABLED:'true',STUDIO_ENGINEERING_ONLINE_WRITES:'true',STUDIO_ENGINEERING_V2_INDEX_ENABLED:'true',STUDIO_ENGINEERING_V2_STORAGE_ENABLED:'true',STUDIO_ENGINEERING_V2_WRITES:'true'},d1Databases:{STUDIO_DB:'proview-local-only'},r2Buckets:{STUDIO_FILES:'proview-local-only'},serviceBindings:{BONAIRE_AUTH:central}});
+const mf=new Miniflare({compatibilityDate:'2025-01-01',modules:true,modulesRoot:worker,scriptPath:join(worker,'cloudflare/src/index.mjs'),bindings:{STUDIO_ENABLED:'true',STUDIO_ENGINEERING_SHARED_ENABLED:shared?'true':'false',STUDIO_ENGINEERING_ONLINE_ENABLED:'true',STUDIO_ENGINEERING_ONLINE_WRITES:'true',STUDIO_ENGINEERING_V2_INDEX_ENABLED:'true',STUDIO_ENGINEERING_V2_STORAGE_ENABLED:'true',STUDIO_ENGINEERING_V2_WRITES:'true'},d1Databases:{STUDIO_DB:'proview-local-only'},r2Buckets:{STUDIO_FILES:'proview-local-only'},serviceBindings:{BONAIRE_AUTH:central}});
 try{
  const db=await mf.getD1Database('STUDIO_DB'),bucket=await mf.getR2Bucket('STUDIO_FILES');
+ console.log('PASS runtime startup and isolated D1/R2 bindings');
  await db.exec('CREATE TABLE studio_members(user_id TEXT PRIMARY KEY,role TEXT,active INTEGER);');
  for(const [id,role] of people)await db.prepare('INSERT INTO studio_members VALUES(?,?,1)').bind(ids.get(id),role==='operator'?'worker':'admin').run();
  for(const name of ['001_index.sql','002_storage.sql']){
