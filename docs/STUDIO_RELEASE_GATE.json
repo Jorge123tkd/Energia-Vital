@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "f5efa4e37d6f5761aea47a6987515089a6bc60df",
+    "web": "4a5d9258261d955183672340dae372f1c7c4e323",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -673,7 +673,17 @@
         },
         "scope": "Only publication PowerShell and its regression test changed since verified local archive; no runtime app or Worker changes.",
         "publisher": "Explicit -HabilitarProView requires -HabilitarStudio, exact approved gate, production V2 13 tables/4 triggers, prior deployment ID, local artifact and post-deploy HTML/CSP checks. No deploy executed.",
-        "status": "Pending CI and Windows verification; no production approval"
+        "status": "Pending CI and Windows verification; no production approval",
+        "validation": {
+          "run": 49066671426,
+          "geometry": "success",
+          "browser": "success",
+          "publicationGuards": "failure: PowerShell syntax and duplicated deployment instructions introduced by replacement; reconstructed from original baseline",
+          "studioIntegration": "failure: guard source assertion",
+          "fix": "fda44f0af37c13c1768f3bc66e5eab77a99d4efe",
+          "regression": "Exactly one Pages deploy instruction",
+          "rerun": "pending"
+        }
       },
       "migrationRunbook": {
         "date": "2026-12-12",
