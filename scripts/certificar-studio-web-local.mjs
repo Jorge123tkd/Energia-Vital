@@ -53,7 +53,7 @@ export function certifyLocal({root,worker,record,outDir,installRuntime=false,pro
   if(installRuntime){
    const prefix=join(outDir,'runtime');
    const result=step('instalar-miniflare-temporal',outDir,[npmCli(),'install','--prefix',prefix,'--no-save','--package-lock=false','--no-audit','--no-fund','miniflare@'+runtimeVersion],env);
-   if(result.pass)env.NODE_PATH=[join(prefix,'node_modules'),env.NODE_PATH].filter(Boolean).join(process.platform==='win32'?';':':');
+   if(result.pass){env.STUDIO_MINIFLARE_ROOT=prefix;env.NODE_PATH=[join(prefix,'node_modules'),env.NODE_PATH].filter(Boolean).join(process.platform==='win32'?';':':')}
   }
   // Run each independent section even when another section fails, to preserve diagnostics.
   step('web-regresiones',root,['--test',...webTests]);
@@ -76,7 +76,7 @@ export function certifyLocal({root,worker,record,outDir,installRuntime=false,pro
   summary.after=checkTrees(root,worker,record);
   summary.ready=summary.steps.length>=4&&summary.steps.every(s=>s.pass)&&summary.before.webHead===summary.after.webHead&&summary.before.workerHead===summary.after.workerHead;
  }catch(e){summary.error=e.message;summary.ready=false;notify('FAIL '+summary.error)}
- notify(summary.ready?'PASS LOCAL · pendiente QA remota y aprobacion de publicacion':'NO-GO · diagnostico local incompleto o fallido');
+ notify(summary.ready?'PASS LOCAL · pendiente evidencia de recuperacion y aprobacion de publicacion':'NO-GO · diagnostico local incompleto o fallido');
  return finish();
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
