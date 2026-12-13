@@ -811,7 +811,20 @@
           "Admission gate is not proof of in-flight request drainage or fencing in Bonaire",
           "No real backup or inventory obtained",
           "No production migration authorized"
-        ]
+        ],
+        "r2Preparation": {
+          "workerBranch": "feat/studio-v2-production-fence",
+          "commit": "a100fe28caeea6ff24670537e134343617004018",
+          "implemented": [
+            "Streaming AES-256-GCM encrypted local snapshot with encrypted metadata manifest",
+            "SHA256 and authenticated decryption of every object, strict sizes, no overwrite",
+            "Complete four-bucket pagination and second inventory comparison",
+            "Synthetic tests for wrong password, tampering, missing/changed data, duplicate keys, pagination"
+          ],
+          "status": "Implemented; private CI 49068391605 failed with no job steps; new tests not yet confirmed. Real Cloudflare read-only adapter and current backup still pending.",
+          "productionApproved": false,
+          "remoteInventoryComplete": false
+        }
       }
     }
   },
