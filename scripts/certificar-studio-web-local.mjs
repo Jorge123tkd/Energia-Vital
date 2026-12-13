@@ -1,7 +1,7 @@
 // Local evidence only. Does not invoke Wrangler, deploy, migrate, or build Windows.
 import {execFileSync,spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {existsSync,mkdtempSync,readFileSync,realpathSync,writeFileSync} from 'node:fs';
+import {existsSync,mkdtempSync,readFileSync,realpathSync,statSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join,resolve,relative,isAbsolute} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -15,13 +15,23 @@ export const webTests=[
  'apps/web/tests/studio-project-deletion.test.mjs'
 ];
 const sha256=file=>createHash('sha256').update(readFileSync(file)).digest('hex');
+export const canonicalDirectory=path=>realpathSync.native(path);
+export function sameDirectory(a,b){
+ const x=canonicalDirectory(a),y=canonicalDirectory(b);
+ if(x===y)return true;
+ if(process.platform!=='win32')return false;
+ // Git and Node may use distinct long/8.3 spellings on Windows. Require the
+ // actual directory identity, never a name-only or ancestor match.
+ const s=statSync(x,{bigint:true}),t=statSync(y,{bigint:true});
+ return s.isDirectory()&&t.isDirectory()&&s.ino!==0n&&s.dev===t.dev&&s.ino===t.ino;
+}
 const inside=(parent,child)=>{const r=relative(parent,child);return r===''||(!isAbsolute(r)&&r!=='..'&&!r.startsWith('..'+(process.platform==='win32'?'\\':'/')))};
 export function checkTrees(root,worker,record){
  if(record?.scope!=='web')throw Error('El registro debe certificar solo web y Worker.');
  const gitAt=(cwd,args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
  // Enforce the actual checkout roots, not a subfolder of another repository.
  for(const dir of [root,worker]){
-  if(realpathSync(gitAt(dir,['rev-parse','--show-toplevel']).trim())!==realpathSync(dir))throw Error('Ruta de repositorio incorrecta: '+dir);
+  if(!sameDirectory(gitAt(dir,['rev-parse','--show-toplevel']).trim(),dir))throw Error('Ruta de repositorio incorrecta: '+dir);
  }
  verifyCandidateTree(record.candidate?.web,args=>gitAt(root,args));
  verifyWorkerTree(record.candidate?.worker,args=>gitAt(worker,args));
@@ -35,7 +45,7 @@ function npmCli(){
  return found;
 }
 export function certifyLocal({root,worker,record,outDir,installRuntime=false,proview=false,run=spawnSync,notify=console.log}){
- root=realpathSync(root);worker=realpathSync(worker);outDir=realpathSync(outDir);
+ root=canonicalDirectory(root);worker=canonicalDirectory(worker);outDir=canonicalDirectory(outDir);
  if(inside(root,outDir)||inside(worker,outDir))throw Error('Los registros deben estar fuera de ambos repositorios.');
  const summary={schema:1,started:new Date().toISOString(),candidate:record.candidate,node:process.version,platform:process.platform,steps:[],ready:false,remoteCertified:false,productionApproved:false,scope:'local-only'};
  const report=join(outDir,'resumen-certificacion.json');
