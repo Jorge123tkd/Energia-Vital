@@ -64,6 +64,11 @@ $('terrain').elements.mode.addEventListener('change',terrainMode);
 function parseVertices(raw){if(typeof raw!=='string'||raw.length>16000)throw Error('Contorno demasiado grande');return raw.trim().split(/\r?\n/).map(line=>{const values=line.split(',').map(v=>v.trim());if(values.length!==2||values.some(v=>!/^[-+]?\d+(?:\.\d{1,3})?$/.test(v)))throw Error('Introduce X, Y con punto decimal, un vértice por línea');return {x:Number(values[0]),y:Number(values[1])}})}
 const select=(id,value,text)=>{const o=document.createElement('option');o.value=value;o.textContent=text;$(id).append(o)};
 let library=createMaterialLibrary(materialSchema);library.import(JSON.stringify(starter));let pendingPack=null,importRead=0;
+function scopedHistory(scene,lib=library){
+ return createHistory(scene,localScope?{validateCommit:next=>encodeScopedLocalProject(next,lib,localScope)}:{});
+}
+if(localScope)history=scopedHistory(history.read());
+
 const statusNames={new:'Nuevo',repeated:'Ya existente',revision:'Nueva revisión',historical:'Revisión histórica',conflict:'Conflicto'};
 function selectedMaterial(){const [id,rev]=$('material').value.split('@');return library.get(id,Number(rev))}
 function showMaterial(){const r=selectedMaterial(),m=r?.material;$('add').disabled=$('exportMaterial').disabled=$('editMaterial').disabled=$('variantMaterial').disabled=$('historyMaterial').disabled=!m;$('libraryDetail').textContent=m?m.name+' · r'+m.revision+' · '+m.dimensions.lengthM+' × '+m.dimensions.widthM+' × '+m.dimensions.heightM+' m'+(m.pv?' · '+m.pv.stcPowerW+' W · Vmp '+(m.pv.vmpV??'sin datos')+' V · Voc '+(m.pv.vocV??'sin datos')+' V':'')+' · '+m.technicalStatus:''}
@@ -265,7 +270,7 @@ $('applyFrame').addEventListener('click',()=>{const d=frameDraft;if(!d)return;le
 $('exportFrame').addEventListener('click',()=>{if(frameReport)planningDownload('proview-despece-estructural.json',frameReport)});
 $('saveProject').addEventListener('click',()=>{try{if(drag||draftForms.size||materialBase)throw Error('Aplica o cancela las ediciones antes de guardar');const raw=encodeScopedLocalProject(history.read(),library,localScope);planningDownload('proview-proyecto.json',raw);status('Proyecto completo preparado')}catch(err){status(err.message,true)}});
 function restoreLocalDesign(p){
- cancelPackage();closeMaterialEditor();$('materialHistory').hidden=true;historyId=null;library=p.library;history=createHistory(p.scene);draftForms.clear();selection.clear();selected='';zoom=1;panU=panV=0;measureMode=false;measurePoints=[];$('materialSearch').value='';refreshLibrary();render();status('Proyecto completo recuperado');
+ cancelPackage();closeMaterialEditor();$('materialHistory').hidden=true;historyId=null;const nextHistory=scopedHistory(p.scene,p.library);library=p.library;history=nextHistory;draftForms.clear();selection.clear();selected='';zoom=1;panU=panV=0;measureMode=false;measurePoints=[];$('materialSearch').value='';refreshLibrary();render();status('Proyecto completo recuperado');
 }
 let projectRead=0;
 $('projectFile').addEventListener('change',async e=>{
@@ -426,7 +431,7 @@ $('array').addEventListener('submit',e=>{e.preventDefault();run(()=>{const f=e.t
 $('lock').addEventListener('click',()=>run(()=>{const s=history.read(),o=s.objects.find(v=>v.id===selected);history.commit(editObject(s,selected,{locked:!o.locked}))},'Bloqueo actualizado'));
 $('undo').addEventListener('click',()=>run(()=>history.undo(),'Cambio deshecho'));$('redo').addEventListener('click',()=>run(()=>history.redo(),'Cambio rehecho'));
 $('save').addEventListener('click',()=>run(()=>{const url=URL.createObjectURL(new Blob([encodeScene(history.read())],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='proview-escena-local.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'Descarga solicitada'));
-$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('Archivo demasiado grande');const s=decodeScene(await f.text());if(!canLeave()||!confirm('¿Sustituir escena local?'))return;history=createHistory(s);draftForms.clear();selected='';selection.clear();zoom=1;panU=panV=0;measurePoints=[];measureMode=false;render();status('Escena local abierta')}catch(err){status(err.message,true)}finally{e.target.value=''}});
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('Archivo demasiado grande');const s=decodeScene(await f.text());if(!canLeave()||!confirm('¿Sustituir escena local?'))return;history=scopedHistory(s);draftForms.clear();selected='';selection.clear();zoom=1;panU=panV=0;measurePoints=[];measureMode=false;render();status('Escena local abierta')}catch(err){status(err.message,true)}finally{e.target.value=''}});
 const drawing=$('drawing');
 function camera(fn){if(!canLeave())return;draftForms.clear();fn();render()}
 $('zoomIn').addEventListener('click',()=>camera(()=>{zoom=Math.min(16,zoom*1.25)}));$('zoomOut').addEventListener('click',()=>camera(()=>{zoom=Math.max(.25,zoom/1.25)}));$('fit').addEventListener('click',()=>camera(()=>{zoom=1;panU=panV=0}));
@@ -462,6 +467,6 @@ if(embedded){
   }catch(err){status(err.message,true)}
  });
 }
-if(localScope)$('scopeLabel').textContent='Instalación '+localScope.site+' · diseño local QA · no guarda en servidor';
+if(localScope)$('scopeLabel').textContent='Instalación '+localScope.site+' · diseño local QA · paquete máximo 1 MiB';
 render();
 </script></body></html>
