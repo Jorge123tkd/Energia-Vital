@@ -53,3 +53,20 @@ test('production V2 selection is separate from QA and the publisher retains exac
  assert.ok(publisher.indexOf(gate)<flag&&publisher.lastIndexOf(gate)>flag&&publisher.lastIndexOf(gate)<deploy);
  assert.match(publisher,/Remove-Item Env:VITE_STUDIO_V2_PRODUCTION_ENABLED/);
 });
+
+test('ProView production is opt-in, exact-gated, schema checked and verified after upload',()=>{
+ const p=readFileSync(new URL('../pages-publicacion-controlada.ps1',import.meta.url),'utf8');
+ assert.match(p,/\[switch\]\$HabilitarProView/);
+ assert.match(p,/if\(\$HabilitarProView -and \(!\$HabilitarStudio -or \$RestaurarStudioActual\)\)/);
+ assert.match(p,/\$branch=if\(\$HabilitarProView\)\{'feat\/ev-proview'\}/);
+ assert.match(p,/PUBLICAR_PAGES_STUDIO_PROVIEW/);
+ assert.match(p,/\$env:VITE_PROVIEW_PRODUCTION_ENABLED=if\(\$HabilitarProView\)\{'true'\}else\{'false'\}/);
+ const deploy=p.indexOf('pages deploy dist');
+ for(const before of ['scripts/studio-release-gate.mjs --require-approved','apps/web/tests/proview-release-output.mjs','tables_ready -ne 13','triggers_ready -ne 4','previousDeploymentId=']){
+  assert.ok(p.lastIndexOf(before)>=0&&p.lastIndexOf(before)<deploy,before);
+ }
+ for(const after of ['published-proview-index.html','published-proview-headers.txt','connect-src','frame-ancestors']){
+  assert.ok(p.indexOf(after)>deploy,after);
+ }
+ assert.match(p,/Remove-Item Env:VITE_PROVIEW_PRODUCTION_ENABLED/);
+});
