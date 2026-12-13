@@ -1,5 +1,5 @@
 # Pages only: no API Worker deploy, D1 migration, bucket writes or DNS changes.
-param([switch]$Publicar,[string]$Confirmacion='',[switch]$HabilitarStudio,[switch]$DependenciasYaInstaladas,[switch]$CompiladorTemporal,[switch]$RestaurarStudioActual)
+param([switch]$Publicar,[string]$Confirmacion='',[switch]$HabilitarStudio,[switch]$DependenciasYaInstaladas,[switch]$CompiladorTemporal,[switch]$RestaurarStudioActual,[switch]$HabilitarProView)
 $ErrorActionPreference='Stop'
 
 # Windows PowerShell 5.1 does not stop on a native executable's exit code.
@@ -11,9 +11,10 @@ function Invoke-CheckedGit {
 }
 # Restore the existing V1 entry only; V2 certification remains independent.
 if($RestaurarStudioActual -and $HabilitarStudio){throw 'Elige restaurar Studio actual o habilitar una version certificada, no ambos.'}
+if($HabilitarProView -and (!$HabilitarStudio -or $RestaurarStudioActual)){throw 'ProView exige Studio V2 certificado; no se permite junto con V1.'}
 $studioVisible=$HabilitarStudio -or $RestaurarStudioActual
 $root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$branch='feat/cloudflare-customer-accounts-hardening'
+$branch=if($HabilitarProView){'feat/ev-proview'}else{'feat/cloudflare-customer-accounts-hardening'}
 $site='https://bnergiv.com'
 Set-Location $root
 function MustSucceed([string]$message){if($LASTEXITCODE -ne 0){throw $message}}
@@ -95,7 +96,7 @@ if(!$Publicar){
  Write-Host '[PENDIENTE] Ejecutar -Publicar con confirmacion explicita para subir Pages.'
  exit 0
 }
-$requiredConfirmation=if($HabilitarStudio){'PUBLICAR_PAGES_STUDIO_PRIVADO'}elseif($RestaurarStudioActual){'RESTAURAR_STUDIO_ACTUAL_PAGES'}else{'PUBLICAR_SOLO_PAGES_BONAIRE'}
+$requiredConfirmation=if($HabilitarProView){'PUBLICAR_PAGES_STUDIO_PROVIEW'}elseif($HabilitarStudio){'PUBLICAR_PAGES_STUDIO_PRIVADO'}elseif($RestaurarStudioActual){'RESTAURAR_STUDIO_ACTUAL_PAGES'}else{'PUBLICAR_SOLO_PAGES_BONAIRE'}
 if($Confirmacion -cne $requiredConfirmation){
  throw 'Falta confirmacion explicita de Pages exclusivamente. No se publico.'
 }
@@ -117,8 +118,8 @@ try{
  $env:VITE_API_URL='https://energia-vital-api.astrustrus.workers.dev'
  $env:VITE_QA_MODE='false'
  $env:VITE_STUDIO_V2_QA_ENABLED='false'
- # ProView release remains locked until its exact acceptance evidence is approved.
- $env:VITE_PROVIEW_PRODUCTION_ENABLED='false'
+ # Explicit opt-in only, behind the same exact web and Worker approval gate.
+ $env:VITE_PROVIEW_PRODUCTION_ENABLED=if($HabilitarProView){'true'}else{'false'}
  # V2 production is independent of QA and only selected after the release gate above.
  $env:VITE_STUDIO_V2_PRODUCTION_ENABLED=if($HabilitarStudio){'true'}else{'false'}
  # Explicit UI activation only; existing server-side authorization remains in force.
@@ -142,6 +143,10 @@ try{
  }
  & node apps/web/tests/pages-build-output.mjs
  MustSucceed 'Rutas Pages no validas.'
+ if($HabilitarProView){
+  & node apps/web/tests/proview-release-output.mjs
+  MustSucceed 'Artefacto ProView o CSP no validos; no publicar.'
+ }
  if($studioVisible){
   & node --test apps/web/tests/studio-technical-share.test.mjs
   MustSucceed 'Pruebas de colaboracion no superadas.'
@@ -166,6 +171,241 @@ try{
  if(Invoke-CheckedGit status --porcelain){throw 'Cambios locales durante la preparacion. Operacion cancelada.'}
  if((Invoke-CheckedGit rev-parse HEAD).Trim() -cne $head){throw 'El commit cambio durante el build.'}
  if($HabilitarStudio){& node scripts/studio-release-gate.mjs --require-approved;MustSucceed 'La certificacion exacta cambio durante el build. No publicar.'}
+ if($HabilitarProView){
+  # A release gate is not a replacement for live schema readiness. Use exact
+  # approved Worker checkout and production config; only query metadata.
+  $workerRoot=if($env:STUDIO_WORKER_REPO){(Resolve-Path $env:STUDIO_WORKER_REPO).Path}else{(Resolve-Path (Join-Path $root '../EV-Pro-Estudio')).Path}
+  $workerConfig=Join-Path $workerRoot 'cloudflare/wrangler.production.toml'
+  $cfg=Get-Content -LiteralPath $workerConfig -Raw
+  if($cfg -notmatch '(?m)^database_name\s*=\s*"evpro-sync-db"\s*
+ Push-Location (Join-Path $root 'apps/web')
+ try{
+  & npx.cmd --yes wrangler@4.151.2 pages deploy dist --project-name energia-vital-web --branch main
+  MustSucceed 'Fallo publicacion Pages. Revisar Cloudflare.'
+ }finally{Pop-Location}
+ foreach($path in @('/api/studio/v1/me','/api/studio/native/v1/me')){
+  $response=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}|%{content_type}' ($site+$path)
+  MustSucceed ('Fallo verificacion web '+$path)
+  if("$response" -notmatch '^401\|application/json'){
+   throw ("Pages YA se publico, pero "+$path+" no devolvio 401 JSON. Revisar rollback. HTTP: "+$response)
+  }
+  Write-Host "[OK] $path 401 JSON"
+ }
+ $withoutCookie=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' -X POST "$site/api/admin-session/refresh" -H "Origin: $site" -H 'Content-Type: application/json' --data '{}'
+ MustSucceed 'Fallo verificacion de sesion admin.'
+ if("$withoutCookie".Trim() -ne '401'){throw 'Pages publicado pero session refresh no devuelve 401. Revisar binding ADMIN_SESSION_API y rollback.'}
+ Write-Host '[OK] Refresh admin protegido: 401 sin cookie.'
+ $homeStatus=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' "$site/"
+ MustSucceed 'Fallo verificacion de inicio.'
+ if("$homeStatus".Trim() -ne '200'){throw 'Pages YA se publico; inicio no responde 200. Revisar rollback.'}
+ $adminDeep=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' "$site/admin/citas"
+ MustSucceed 'Fallo verificacion de enlace directo admin.'
+ if("$adminDeep".Trim() -ne '200'){throw 'Pages publicado pero /admin/citas no responde 200; revisar rollback.'}
+ & node scripts/tests/production-public-sharing.cjs
+ MustSucceed 'Pages YA se publico, pero la verificacion de publicaciones compartidas fallo. Revisar el diagnostico antes de reintentar.'
+ if($studioVisible){
+  $adminStudio=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' ($site+'/admin/ev-pro-studio')
+  MustSucceed 'Fallo comprobacion ruta Studio admin'
+  if("$adminStudio".Trim() -ne '200'){throw ('Pages publicado, pero ruta Studio admin no responde 200: '+$adminStudio)}
+  # Pages may canonicalize /index.html to the directory URL. Verify the
+  # actual engineering HTML, not merely a 200 from the SPA fallback.
+  $target=Join-Path $tmp 'published-studio-index.html'
+  $response=& curl.exe -sS --location --max-redirs 3 --proto-redir '=https' --max-time 30 -o $target -w '%{http_code}|%{url_effective}' ($site+'/studio-engineering/index.html?verify='+$head)
+  MustSucceed 'Fallo comprobacion HTML Studio'
+  if("$response" -notmatch '^200\|https://bnergiv\.com/studio-engineering/(index\.html)?(\?[^#]*)?\z'){throw ('Pages publicado, pero respuesta final Studio inesperada: '+$response)}
+  $expected=(Get-FileHash -Algorithm SHA256 (Join-Path $root 'apps/web/dist/studio-engineering/index.html')).Hash
+  if((Get-FileHash -Algorithm SHA256 $target).Hash -ne $expected){throw 'Pages publicado, pero HTML Studio no coincide con el build.'}
+  Write-Host '[OK] HTML Studio publicado: destino final y SHA256 comprobados.'
+  if($HabilitarProView){
+   $proviewTarget=Join-Path $tmp 'published-proview-index.html'
+   $proviewHeaders=Join-Path $tmp 'published-proview-headers.txt'
+   $status=& curl.exe -sS --location --max-redirs 3 --proto-redir '=https' --max-time 30 -D $proviewHeaders -o $proviewTarget -w '%{http_code}|%{url_effective}' ($site+'/proview/index.html?verify='+$head)
+   MustSucceed 'Fallo comprobacion de ProView publicado.'
+   if("$status" -notmatch '^200\|https://bnergiv\.com/proview/(index\.html)?(\?[^#]*)?\z'){throw 'ProView publicado con destino inesperado; detener y revisar.'}
+   $localProview=Join-Path $root 'apps/web/dist/proview/index.html'
+   if((Get-FileHash -Algorithm SHA256 $proviewTarget).Hash -ne (Get-FileHash -Algorithm SHA256 $localProview).Hash){throw 'ProView publicado no coincide con el artefacto.'}
+   $security=Get-Content -LiteralPath $proviewHeaders -Raw
+   if($security -notmatch "(?im)^content-security-policy:.*connect-src 'none'" -or $security -notmatch "(?im)^content-security-policy:.*frame-ancestors 'self'"){throw 'ProView publicado no confirma CSP; detener y revisar.'}
+   Write-Host '[OK] ProView publicado: HTML exacto y CSP verificados.'
+  }
+  # The commercial editor lives in Vite's JavaScript, not the engineering iframe.
+  # Verify the actual SPA shell and the exact bundle containing this release marker.
+  $shell=Join-Path $tmp 'published-admin-studio.html'
+  $shellStatus=& curl.exe -sS --max-time 30 -o $shell -w '%{http_code}' ($site+'/admin/ev-pro-studio?verify='+$head)
+  MustSucceed 'Fallo verificacion shell comercial.'
+  if("$shellStatus".Trim() -ne '200' -or (Get-FileHash -Algorithm SHA256 $shell).Hash -ne (Get-FileHash -Algorithm SHA256 (Join-Path $root 'apps/web/dist/index.html')).Hash){throw 'Pages YA publicado, pero shell comercial no coincide con el build.'}
+  $contractBundles=@($bundles | Where-Object {Select-String -LiteralPath $_.FullName -SimpleMatch 'contract-flow-2026-12-06.2' -Quiet})
+  if($contractBundles.Count -lt 1){throw 'Falta el marcador de flujo contractual en el build.'}
+  foreach($bundle in $contractBundles){
+   if($bundle.Name -notmatch '^[A-Za-z0-9_.-]+\.js\z'){throw 'Nombre de bundle inesperado.'}
+   $bundleTarget=Join-Path $tmp ('published-'+$bundle.Name)
+   $bundleStatus=& curl.exe -sS --max-time 45 -o $bundleTarget -w '%{http_code}' ($site+'/assets/'+$bundle.Name+'?verify='+$head)
+   MustSucceed 'Fallo verificacion bundle contractual.'
+   if("$bundleStatus".Trim() -ne '200' -or (Get-FileHash -Algorithm SHA256 $bundleTarget).Hash -ne (Get-FileHash -Algorithm SHA256 $bundle.FullName).Hash){throw 'Pages YA publicado, pero bundle contractual no coincide con el build.'}
+  }
+  Write-Host ('[OK] Flujo contractual publicado y comprobado por SHA256: contract-flow-2026-12-06.2; commit '+$head)
+  if($RestaurarStudioActual){Write-Host '[OK] Acceso original V1 restaurado en Pages. No se activo V2 ni se migraron datos. Comprueba con tu cuenta.'}
+  else{Write-Host '[OK] SOLO Pages desplegado; Studio UI habilitada. Acceso a expedientes sujeto a autorizacion del Worker. Falta prueba con cuenta real.'}
+ }else{Write-Host '[OK] SOLO Pages desplegado y revisado: inicio y /admin/citas OK; Worker y D1 sin cambios; Studio UI apagada.'}
+}finally{
+ Remove-Item Env:VITE_API_URL -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_QA_MODE -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_STUDIO_V2_QA_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_PROVIEW_PRODUCTION_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_STUDIO_V2_PRODUCTION_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_STUDIO_UI_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+ -or $cfg -notmatch '(?m)^database_id\s*=\s*"f134b175-6670-4a6a-8ce3-35d5b2c288c5"\s*
+ Push-Location (Join-Path $root 'apps/web')
+ try{
+  & npx.cmd --yes wrangler@4.151.2 pages deploy dist --project-name energia-vital-web --branch main
+  MustSucceed 'Fallo publicacion Pages. Revisar Cloudflare.'
+ }finally{Pop-Location}
+ foreach($path in @('/api/studio/v1/me','/api/studio/native/v1/me')){
+  $response=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}|%{content_type}' ($site+$path)
+  MustSucceed ('Fallo verificacion web '+$path)
+  if("$response" -notmatch '^401\|application/json'){
+   throw ("Pages YA se publico, pero "+$path+" no devolvio 401 JSON. Revisar rollback. HTTP: "+$response)
+  }
+  Write-Host "[OK] $path 401 JSON"
+ }
+ $withoutCookie=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' -X POST "$site/api/admin-session/refresh" -H "Origin: $site" -H 'Content-Type: application/json' --data '{}'
+ MustSucceed 'Fallo verificacion de sesion admin.'
+ if("$withoutCookie".Trim() -ne '401'){throw 'Pages publicado pero session refresh no devuelve 401. Revisar binding ADMIN_SESSION_API y rollback.'}
+ Write-Host '[OK] Refresh admin protegido: 401 sin cookie.'
+ $homeStatus=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' "$site/"
+ MustSucceed 'Fallo verificacion de inicio.'
+ if("$homeStatus".Trim() -ne '200'){throw 'Pages YA se publico; inicio no responde 200. Revisar rollback.'}
+ $adminDeep=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' "$site/admin/citas"
+ MustSucceed 'Fallo verificacion de enlace directo admin.'
+ if("$adminDeep".Trim() -ne '200'){throw 'Pages publicado pero /admin/citas no responde 200; revisar rollback.'}
+ & node scripts/tests/production-public-sharing.cjs
+ MustSucceed 'Pages YA se publico, pero la verificacion de publicaciones compartidas fallo. Revisar el diagnostico antes de reintentar.'
+ if($studioVisible){
+  $adminStudio=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' ($site+'/admin/ev-pro-studio')
+  MustSucceed 'Fallo comprobacion ruta Studio admin'
+  if("$adminStudio".Trim() -ne '200'){throw ('Pages publicado, pero ruta Studio admin no responde 200: '+$adminStudio)}
+  # Pages may canonicalize /index.html to the directory URL. Verify the
+  # actual engineering HTML, not merely a 200 from the SPA fallback.
+  $target=Join-Path $tmp 'published-studio-index.html'
+  $response=& curl.exe -sS --location --max-redirs 3 --proto-redir '=https' --max-time 30 -o $target -w '%{http_code}|%{url_effective}' ($site+'/studio-engineering/index.html?verify='+$head)
+  MustSucceed 'Fallo comprobacion HTML Studio'
+  if("$response" -notmatch '^200\|https://bnergiv\.com/studio-engineering/(index\.html)?(\?[^#]*)?\z'){throw ('Pages publicado, pero respuesta final Studio inesperada: '+$response)}
+  $expected=(Get-FileHash -Algorithm SHA256 (Join-Path $root 'apps/web/dist/studio-engineering/index.html')).Hash
+  if((Get-FileHash -Algorithm SHA256 $target).Hash -ne $expected){throw 'Pages publicado, pero HTML Studio no coincide con el build.'}
+  Write-Host '[OK] HTML Studio publicado: destino final y SHA256 comprobados.'
+  # The commercial editor lives in Vite's JavaScript, not the engineering iframe.
+  # Verify the actual SPA shell and the exact bundle containing this release marker.
+  $shell=Join-Path $tmp 'published-admin-studio.html'
+  $shellStatus=& curl.exe -sS --max-time 30 -o $shell -w '%{http_code}' ($site+'/admin/ev-pro-studio?verify='+$head)
+  MustSucceed 'Fallo verificacion shell comercial.'
+  if("$shellStatus".Trim() -ne '200' -or (Get-FileHash -Algorithm SHA256 $shell).Hash -ne (Get-FileHash -Algorithm SHA256 (Join-Path $root 'apps/web/dist/index.html')).Hash){throw 'Pages YA publicado, pero shell comercial no coincide con el build.'}
+  $contractBundles=@($bundles | Where-Object {Select-String -LiteralPath $_.FullName -SimpleMatch 'contract-flow-2026-12-06.2' -Quiet})
+  if($contractBundles.Count -lt 1){throw 'Falta el marcador de flujo contractual en el build.'}
+  foreach($bundle in $contractBundles){
+   if($bundle.Name -notmatch '^[A-Za-z0-9_.-]+\.js\z'){throw 'Nombre de bundle inesperado.'}
+   $bundleTarget=Join-Path $tmp ('published-'+$bundle.Name)
+   $bundleStatus=& curl.exe -sS --max-time 45 -o $bundleTarget -w '%{http_code}' ($site+'/assets/'+$bundle.Name+'?verify='+$head)
+   MustSucceed 'Fallo verificacion bundle contractual.'
+   if("$bundleStatus".Trim() -ne '200' -or (Get-FileHash -Algorithm SHA256 $bundleTarget).Hash -ne (Get-FileHash -Algorithm SHA256 $bundle.FullName).Hash){throw 'Pages YA publicado, pero bundle contractual no coincide con el build.'}
+  }
+  Write-Host ('[OK] Flujo contractual publicado y comprobado por SHA256: contract-flow-2026-12-06.2; commit '+$head)
+  if($RestaurarStudioActual){Write-Host '[OK] Acceso original V1 restaurado en Pages. No se activo V2 ni se migraron datos. Comprueba con tu cuenta.'}
+  else{Write-Host '[OK] SOLO Pages desplegado; Studio UI habilitada. Acceso a expedientes sujeto a autorizacion del Worker. Falta prueba con cuenta real.'}
+ }else{Write-Host '[OK] SOLO Pages desplegado y revisado: inicio y /admin/citas OK; Worker y D1 sin cambios; Studio UI apagada.'}
+}finally{
+ Remove-Item Env:VITE_API_URL -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_QA_MODE -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_STUDIO_V2_QA_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_PROVIEW_PRODUCTION_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_STUDIO_V2_PRODUCTION_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_STUDIO_UI_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+){throw 'D1 Studio no coincide con produccion.'}
+  $sql="SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('engineering_v2_generations','engineering_v2_dossiers','engineering_v2_projects','engineering_v2_deleted_dossiers','engineering_v2_index_epochs','engineering_v2_heads','engineering_v2_receipts','engineering_v2_migration_evidence','engineering_v2_management','engineering_v2_deleted_projects','engineering_v2_global_heads','engineering_v2_global_receipts','engineering_v2_global_origin')) AS tables_ready,(SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('engineering_v2_record_initial','engineering_v2_record_revision','engineering_v2_global_insert','engineering_v2_global_update')) AS triggers_ready"
+  $raw=& npx.cmd --yes wrangler@4.151.2 d1 execute evpro-sync-db --remote --config $workerConfig --json --command $sql
+  MustSucceed 'No se pudo comprobar D1 Studio.'
+  $row=@(($raw -join [Environment]::NewLine)|ConvertFrom-Json)[0].results[0]
+  if([int]$row.tables_ready -ne 13 -or [int]$row.triggers_ready -ne 4){throw 'Studio V2 requiere 13 tablas y cuatro triggers; no publicar.'}
+  # Capture the previous production deployment identifier before any upload.
+  $beforeDeployments=@(((Read-PagesDeployments) -join [Environment]::NewLine)|ConvertFrom-Json)
+  $previous=@($beforeDeployments | Where-Object {$_.Environment -eq 'Production' -and $_.Branch -eq 'main'})
+  if($previous.Count -lt 1 -or [string]$previous[0].Id -notmatch '^[a-f0-9-]{36}
+ Push-Location (Join-Path $root 'apps/web')
+ try{
+  & npx.cmd --yes wrangler@4.151.2 pages deploy dist --project-name energia-vital-web --branch main
+  MustSucceed 'Fallo publicacion Pages. Revisar Cloudflare.'
+ }finally{Pop-Location}
+ foreach($path in @('/api/studio/v1/me','/api/studio/native/v1/me')){
+  $response=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}|%{content_type}' ($site+$path)
+  MustSucceed ('Fallo verificacion web '+$path)
+  if("$response" -notmatch '^401\|application/json'){
+   throw ("Pages YA se publico, pero "+$path+" no devolvio 401 JSON. Revisar rollback. HTTP: "+$response)
+  }
+  Write-Host "[OK] $path 401 JSON"
+ }
+ $withoutCookie=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' -X POST "$site/api/admin-session/refresh" -H "Origin: $site" -H 'Content-Type: application/json' --data '{}'
+ MustSucceed 'Fallo verificacion de sesion admin.'
+ if("$withoutCookie".Trim() -ne '401'){throw 'Pages publicado pero session refresh no devuelve 401. Revisar binding ADMIN_SESSION_API y rollback.'}
+ Write-Host '[OK] Refresh admin protegido: 401 sin cookie.'
+ $homeStatus=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' "$site/"
+ MustSucceed 'Fallo verificacion de inicio.'
+ if("$homeStatus".Trim() -ne '200'){throw 'Pages YA se publico; inicio no responde 200. Revisar rollback.'}
+ $adminDeep=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' "$site/admin/citas"
+ MustSucceed 'Fallo verificacion de enlace directo admin.'
+ if("$adminDeep".Trim() -ne '200'){throw 'Pages publicado pero /admin/citas no responde 200; revisar rollback.'}
+ & node scripts/tests/production-public-sharing.cjs
+ MustSucceed 'Pages YA se publico, pero la verificacion de publicaciones compartidas fallo. Revisar el diagnostico antes de reintentar.'
+ if($studioVisible){
+  $adminStudio=& curl.exe -sS --max-time 20 -o NUL -w '%{http_code}' ($site+'/admin/ev-pro-studio')
+  MustSucceed 'Fallo comprobacion ruta Studio admin'
+  if("$adminStudio".Trim() -ne '200'){throw ('Pages publicado, pero ruta Studio admin no responde 200: '+$adminStudio)}
+  # Pages may canonicalize /index.html to the directory URL. Verify the
+  # actual engineering HTML, not merely a 200 from the SPA fallback.
+  $target=Join-Path $tmp 'published-studio-index.html'
+  $response=& curl.exe -sS --location --max-redirs 3 --proto-redir '=https' --max-time 30 -o $target -w '%{http_code}|%{url_effective}' ($site+'/studio-engineering/index.html?verify='+$head)
+  MustSucceed 'Fallo comprobacion HTML Studio'
+  if("$response" -notmatch '^200\|https://bnergiv\.com/studio-engineering/(index\.html)?(\?[^#]*)?\z'){throw ('Pages publicado, pero respuesta final Studio inesperada: '+$response)}
+  $expected=(Get-FileHash -Algorithm SHA256 (Join-Path $root 'apps/web/dist/studio-engineering/index.html')).Hash
+  if((Get-FileHash -Algorithm SHA256 $target).Hash -ne $expected){throw 'Pages publicado, pero HTML Studio no coincide con el build.'}
+  Write-Host '[OK] HTML Studio publicado: destino final y SHA256 comprobados.'
+  # The commercial editor lives in Vite's JavaScript, not the engineering iframe.
+  # Verify the actual SPA shell and the exact bundle containing this release marker.
+  $shell=Join-Path $tmp 'published-admin-studio.html'
+  $shellStatus=& curl.exe -sS --max-time 30 -o $shell -w '%{http_code}' ($site+'/admin/ev-pro-studio?verify='+$head)
+  MustSucceed 'Fallo verificacion shell comercial.'
+  if("$shellStatus".Trim() -ne '200' -or (Get-FileHash -Algorithm SHA256 $shell).Hash -ne (Get-FileHash -Algorithm SHA256 (Join-Path $root 'apps/web/dist/index.html')).Hash){throw 'Pages YA publicado, pero shell comercial no coincide con el build.'}
+  $contractBundles=@($bundles | Where-Object {Select-String -LiteralPath $_.FullName -SimpleMatch 'contract-flow-2026-12-06.2' -Quiet})
+  if($contractBundles.Count -lt 1){throw 'Falta el marcador de flujo contractual en el build.'}
+  foreach($bundle in $contractBundles){
+   if($bundle.Name -notmatch '^[A-Za-z0-9_.-]+\.js\z'){throw 'Nombre de bundle inesperado.'}
+   $bundleTarget=Join-Path $tmp ('published-'+$bundle.Name)
+   $bundleStatus=& curl.exe -sS --max-time 45 -o $bundleTarget -w '%{http_code}' ($site+'/assets/'+$bundle.Name+'?verify='+$head)
+   MustSucceed 'Fallo verificacion bundle contractual.'
+   if("$bundleStatus".Trim() -ne '200' -or (Get-FileHash -Algorithm SHA256 $bundleTarget).Hash -ne (Get-FileHash -Algorithm SHA256 $bundle.FullName).Hash){throw 'Pages YA publicado, pero bundle contractual no coincide con el build.'}
+  }
+  Write-Host ('[OK] Flujo contractual publicado y comprobado por SHA256: contract-flow-2026-12-06.2; commit '+$head)
+  if($RestaurarStudioActual){Write-Host '[OK] Acceso original V1 restaurado en Pages. No se activo V2 ni se migraron datos. Comprueba con tu cuenta.'}
+  else{Write-Host '[OK] SOLO Pages desplegado; Studio UI habilitada. Acceso a expedientes sujeto a autorizacion del Worker. Falta prueba con cuenta real.'}
+ }else{Write-Host '[OK] SOLO Pages desplegado y revisado: inicio y /admin/citas OK; Worker y D1 sin cambios; Studio UI apagada.'}
+}finally{
+ Remove-Item Env:VITE_API_URL -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_QA_MODE -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_STUDIO_V2_QA_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_PROVIEW_PRODUCTION_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_STUDIO_V2_PRODUCTION_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_STUDIO_UI_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+){throw 'No se pudo identificar el despliegue anterior; no publicar.'}
+  $journal=Join-Path $env:USERPROFILE 'Respaldos-Energia-Vital'
+  New-Item -ItemType Directory -Path $journal -Force|Out-Null
+  $rollbackRecord=Join-Path $journal ('pages-previo-proview-'+[guid]::NewGuid().ToString('N')+'.json')
+  [pscustomobject]@{candidate=$head;previousDeploymentId=[string]$previous[0].Id;recordedUtc=[DateTime]::UtcNow.ToString('o');scope='Pages only; never restore old D1 or reactivate V1 writes blindly'}|ConvertTo-Json|Set-Content -LiteralPath $rollbackRecord -Encoding UTF8
+  Write-Host "[OK] Identificador previo de Pages conservado: $rollbackRecord"
+ }
  Write-Host '[PUBLICANDO] Exclusivamente Pages energia-vital-web, rama de Pages main.'
  Push-Location (Join-Path $root 'apps/web')
  try{
