@@ -397,3 +397,30 @@ test('Studio aggregate write limit uses UTF-8 bytes and never sends oversized pr
  assert.equal(session.status().busy,false);
  assert.equal(calls,0);
 });
+
+test('ProView private asset preparation stores only a digest in project and retrieves only the chosen design',async()=>{
+ const {prepareStudioDesignAssetWrite,readStudioDesignAsset}=await import('../src/lib/proview/studio-design-assets.js');
+ const {encodeProject}=await import('../src/lib/proview/project-package.js');
+ const {createScene}=await import('../src/lib/proview/geometry.js');
+ const scope={dossier:'d1',project:'p1',generation:'g1',site:'s1'},lib=createMaterialLibrary(schema);
+ const raw=encodeProject(createScene('design',5,5),lib);
+ const base={dossier:'d1',generation:'g1',revision:'r1',project:{id:'p1',companyId:'d1',sites:[{id:'s1',files:[{data:{__evAsset:'a'.repeat(64)}}],budget:[{cost:5}]},{id:'s2',proview:{__evAsset:'b'.repeat(64)}}]}};
+ let n=0;const p=await prepareStudioDesignAssetWrite({result:base,scope,expected:'r1',raw,schema,uuid:()=> 'u'+(++n)});
+ assert.match(p.hash,/^[a-f0-9]{64}$/);assert.deepEqual(p.payload.project.sites[0].proview,{__evAsset:p.hash});
+ assert.match(p.asset.data,/^data:application\/json;base64,/);
+ assert.deepEqual(p.payload.project.sites[0].files,base.project.sites[0].files);
+ assert.deepEqual(p.payload.project.sites[1],base.project.sites[1]);
+ assert.equal(base.project.sites[0].proview,undefined);assert.ok(!p.bytes.includes(p.asset.data));
+ const saved={...base,revision:p.payload.revision,project:p.payload.project};
+ const calls=[];const request=async path=>{calls.push(path);return {data:p.asset.data}};
+ const result=await readStudioDesignAsset({result:saved,scope,schema,request,authorize:()=>true});
+ assert.equal(result.design.scene.terrain.lengthM,5);
+ assert.deepEqual(calls,['/api/studio/v1/engineering/assets/'+p.hash]);
+ await assert.rejects(readStudioDesignAsset({result:saved,scope,schema,request:async()=>({data:p.asset.data+'A'}),authorize:()=>true}),/Integridad/);
+ let allowed=true;
+ await assert.rejects(readStudioDesignAsset({result:saved,scope,schema,request:async()=>{allowed=false;return {data:p.asset.data}},authorize:()=>allowed}),/no autorizada/);
+ await assert.rejects(prepareStudioDesignAssetWrite({result:base,scope,expected:'stale',raw,schema}),e=>e.status===409);
+ const legacy=structuredClone(base);legacy.project.sites[0].proview=raw;
+ const old=await readStudioDesignAsset({result:legacy,scope,schema,request:async()=>{throw Error('No download')},authorize:()=>true});
+ assert.equal(old.design.scene.terrain.widthM,5);
+});
