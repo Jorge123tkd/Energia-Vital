@@ -211,6 +211,35 @@ try{
  const portable=await readFile(await (await portableDownload).path());
  assert.ok(portable.length<=1024*1024);
  assert.equal(JSON.parse(portable).scene.objects.length,1);
+ // Exercise the actual child editor protocol from an isolated same-origin parent.
+ const scope={dossier:'qa-dossier',project:'qa-project',generation:'qa-generation',site:'qa-site'};
+ const envelope=JSON.stringify({format:'ev-proview-scoped-local',schemaVersion:1,scope,design:portable.toString('utf8')});
+ const parent=await browser.newPage({viewport:{width:1440,height:900}});
+ parent.on('pageerror',e=>errors.push(e.message));
+ await parent.goto('http://127.0.0.1:5173/tests/fixtures/proview.html');
+ await parent.evaluate(scope=>{
+  document.body.replaceChildren();
+  window.received=[];
+  const frame=document.createElement('iframe');frame.id='qa-child';frame.style='width:100%;height:850px';
+  window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===frame.contentWindow)window.received.push(e.data)});
+  frame.src='/tests/fixtures/proview.html#'+new URLSearchParams(scope);
+  document.body.append(frame);
+ },scope);
+ const child=parent.frameLocator('#qa-child');
+ await child.locator('#material option').nth(3).waitFor({state:'attached'});
+ await child.locator('#studioReview').click();
+ assert.match(await child.locator('#status').innerText(),/espera la conexión/);
+ await parent.evaluate(raw=>document.querySelector('#qa-child').contentWindow.postMessage({type:'proview-initialize',raw},location.origin),envelope);
+ await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
+ assert.equal(await child.locator('#drawing polygon[data-id]').count(),1);
+ await child.locator('#studioReview').click();
+ await parent.waitForFunction(()=>window.received.some(m=>m.type==='proview-review'));
+ const message=await parent.evaluate(()=>window.received.find(m=>m.type==='proview-review'));
+ assert.deepEqual(JSON.parse(message.raw).scope,scope);
+ assert.equal(JSON.parse(JSON.parse(message.raw).design).scene.objects.length,1);
+ await parent.evaluate(()=>document.querySelector('#qa-child').contentWindow.postMessage({type:'proview-initialize',raw:null},location.origin));
+ assert.equal(await child.locator('#drawing polygon[data-id]').count(),1);
+ await parent.close();
  assert.deepEqual(errors,[]);
  console.log('PASS Chromium: five-view editing, draft guard, move, history, polygon, export/import and responsive width');
 }finally{await browser.close()}
