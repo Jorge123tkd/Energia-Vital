@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "d56b6b269180ff2b9b397c2150e7220e7fd602cf",
+    "web": "07af684e759e96537c81516bc437a1048ae0e699",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -17,7 +17,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Exact web CI 49058626165 PASS; pending real local Miniflare with pinned Worker; remote test deployment excluded by operator; previous acceptance criteria not marked approved.",
+      "blocker": "Operator reports 6/8 checks passed including pinned Worker diagnostic; both integration tests failed at runtime initialization, fixed explicit Miniflare path/version, exact candidate rerun pending.",
       "scope": "web"
     },
     {
@@ -448,7 +448,24 @@
         "Exact local Worker in individual and company scope",
         "Representative local backup/restore and rollback evidence, production read-only schema/binding checks",
         "Explicit operator approval and production publication flag wiring"
-      ]
+      ],
+      "localOperatorRun": {
+        "date": "2026-12-12",
+        "passed": [
+          "instalar-miniflare-temporal",
+          "web-regresiones",
+          "api-prueba-comercial",
+          "api-revision-cotizacion",
+          "worker-ejecucion",
+          "proview-regresiones"
+        ],
+        "failed": [
+          "proview-worker-individual",
+          "proview-worker-empresarial"
+        ],
+        "cause": "Web-local Miniflare selected before NODE_PATH; explicit temporary runtime resolution added.",
+        "status": "pending rerun"
+      }
     }
   },
   "scope": "web"
