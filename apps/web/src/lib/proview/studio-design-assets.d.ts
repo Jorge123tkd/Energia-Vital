@@ -1,0 +1,4 @@
+import type {LocalScope,DecodedLocalDesign} from './local-scope.js';
+export function readStudioDesignAsset(input:{result:unknown;scope:LocalScope;schema:unknown;request:(path:string)=>Promise<unknown>;authorize:(scope:LocalScope)=>boolean}):Promise<{revision:string;design:DecodedLocalDesign|null}>;
+export function prepareStudioDesignAssetWrite(input:{result:unknown;scope:LocalScope;expected:string;raw:string;schema:unknown;uuid?:()=>string}):Promise<{hash:string;asset:{data:string};payload:unknown;bytes:string}>;
+export function createStudioDesignAssetSession(input:{scope:LocalScope;schema:unknown;request:(method:string,path:string,body?:string)=>Promise<unknown>;authorize:(scope:LocalScope)=>boolean;qaEnabled:boolean;uuid?:()=>string}):{status():{busy:boolean;blocked:boolean;pending:boolean;revision:string|null};close():void;load():Promise<{revision:string;design:DecodedLocalDesign|null}>;save(raw:string):Promise<{revision:string;conflict:boolean}>};
