@@ -92,6 +92,19 @@ try{
  await page.setViewportSize({width:390,height:844});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.ok(await child.locator('body').evaluate(el=>el.scrollWidth<=innerWidth));
+ const mobileLayout=await child.locator('body').evaluate(()=>{
+  const drawing=document.querySelector('#drawingPanel').getBoundingClientRect(),library=document.querySelector('#libraryPanel').getBoundingClientRect();
+  return {drawingTop:drawing.top,libraryTop:library.top,viewport:innerHeight};
+ });
+ assert.ok(mobileLayout.drawingTop<mobileLayout.viewport/2,'Drawing must be visible immediately on mobile');
+ assert.ok(mobileLayout.libraryTop>mobileLayout.drawingTop,'Drawing must precede the library on mobile');
+ const fragment=await child.locator('body').evaluate(()=>location.hash);
+ await child.getByRole('link',{name:'Materiales',exact:true}).click();
+ assert.equal(await child.locator('body').evaluate(()=>location.hash),fragment);
+ await child.getByRole('link',{name:'Plano',exact:true}).click();
+ assert.equal(await child.locator('body').evaluate(()=>location.hash),fragment);
+ await child.locator('body').evaluate(()=>window.scrollTo(0,0));
+
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-studio-mobile.png'});
  // Real large editor round-trip against the isolated transport, not merely a parser benchmark.
  await page.setViewportSize({width:1440,height:900});
