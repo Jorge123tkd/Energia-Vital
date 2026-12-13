@@ -61,6 +61,7 @@ test('ProView production is opt-in, exact-gated, schema checked and verified aft
  assert.match(p,/\$branch=if\(\$HabilitarProView\)\{'feat\/ev-proview'\}/);
  assert.match(p,/PUBLICAR_PAGES_STUDIO_PROVIEW/);
  assert.match(p,/\$env:VITE_PROVIEW_PRODUCTION_ENABLED=if\(\$HabilitarProView\)\{'true'\}else\{'false'\}/);
+ assert.equal((p.match(/pages deploy dist/g)||[]).length,1,'Only one actual Pages deploy instruction');
  const deploy=p.indexOf('pages deploy dist');
  for(const before of ['scripts/studio-release-gate.mjs --require-approved','apps/web/tests/proview-release-output.mjs','tables_ready -ne 13','triggers_ready -ne 4','previousDeploymentId=']){
   assert.ok(p.lastIndexOf(before)>=0&&p.lastIndexOf(before)<deploy,before);
