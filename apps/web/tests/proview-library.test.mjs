@@ -477,3 +477,24 @@ test('unconfirmed private asset never advances project revision',async()=>{
  await assert.rejects(session.save(encodeProject(createScene('d',5,5),createMaterialLibrary(schema))),/no confirmado/);
  assert.equal(projectWrites,0);assert.equal(session.status().revision,'r1');assert.equal(session.status().pending,true);
 });
+
+test('private design and explicitly approved new materials share one CAS payload without replacing prices or manual rows',async()=>{
+ const {prepareStudioDesignAssetWrite}=await import('../src/lib/proview/studio-design-assets.js');
+ const {encodeProject}=await import('../src/lib/proview/project-package.js');
+ const {createScene,objectFromMaterial,addObject}=await import('../src/lib/proview/geometry.js');
+ const scope={dossier:'d1',project:'p1',generation:'g1',site:'s1'},lib=createMaterialLibrary(schema);lib.import(JSON.stringify(starter));
+ const m=starter.materials.find(x=>x.unit==='ud'),scene=addObject(createScene('atomic-design',12,8),objectFromMaterial(m,'pv1',{x:5,y:4,z:2})),raw=encodeProject(scene,lib);
+ const manual={id:'manual',name:'Manual',qty:2,unit:'ud',cost:10};
+ const base={dossier:'d1',generation:'g1',revision:'r1',project:{id:'p1',companyId:'d1',sites:[{id:'s1',materials:[manual],budget:[{cost:10}],materialCosts:{manual:{cost:10}}},{id:'s2',materials:[]}]}};
+ let i=0;const options={result:base,scope,expected:'r1',raw,schema,uuid:()=> 'tx-'+(++i)};
+ const no=await prepareStudioDesignAssetWrite(options);assert.equal(no.inventory,null);assert.deepEqual(no.payload.project.sites[0].materials,[manual]);
+ const yes=await prepareStudioDesignAssetWrite({...options,includeNewMaterials:true});
+ assert.equal(yes.hash,no.hash);assert.equal(yes.inventory.added,1);assert.equal(yes.payload.project.sites[0].materials.length,2);
+ assert.deepEqual(yes.payload.project.sites[0].materials[0],manual);
+ assert.deepEqual(yes.payload.project.sites[0].budget,base.project.sites[0].budget);
+ assert.deepEqual(yes.payload.project.sites[0].materialCosts,base.project.sites[0].materialCosts);
+ assert.deepEqual(yes.payload.project.sites[1],base.project.sites[1]);assert.equal(base.project.sites[0].materials.length,1);
+ const saved={...base,revision:yes.payload.revision,project:yes.payload.project};
+ const again=await prepareStudioDesignAssetWrite({...options,result:saved,expected:saved.revision,includeNewMaterials:true});
+ assert.equal(again.inventory.added,0);assert.equal(again.inventory.unchanged,1);assert.equal(again.payload.project.sites[0].materials.length,2);
+});
