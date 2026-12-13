@@ -75,8 +75,9 @@
  let attachmentCache=createCache();
  let scopedProjectRevision=$state('');
  let proviewPreview=$state.raw<any>(null),proviewError=$state(''),proviewImportBusy=$state(false);
- let proviewReadSerial=0;
- function clearProviewPreview(){proviewReadSerial++;proviewPreview=null;proviewError='';proviewImportBusy=false;}
+ let proviewReadSerial=0,proviewDownloadUrl='';
+ let proviewNotice=$state('');
+ function clearProviewPreview(){if(proviewDownloadUrl){URL.revokeObjectURL(proviewDownloadUrl);proviewDownloadUrl=''}proviewNotice='';proviewReadSerial++;proviewPreview=null;proviewError='';proviewImportBusy=false;}
  function proviewPreviewAllowed(){return import.meta.env.DEV&&!!inspection?.project&&!inspection.production&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0&&!!scopedProjectSource&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token;}
  async function previewProviewFile(event:Event){
   const input=event.currentTarget as HTMLInputElement,file=input.files?.[0];input.value='';clearProviewPreview();
@@ -93,6 +94,32 @@
    const preview=prepareInventoryTransfer({project:scopedProjectSource,scope,scene:design.scene,library:design.library});
    proviewPreview={added:preview.added,changed:preview.changed,removed:preview.removed,unchanged:preview.unchanged,revision:rev,site,change:preview.change};
   }catch(e){if(serial===proviewReadSerial)proviewError=(e as Error).message}
+  finally{if(serial===proviewReadSerial)proviewImportBusy=false}
+ }
+ async function recoverProviewDesign(){
+  clearProviewPreview();
+  const serial=proviewReadSerial,rev=scopedProjectRevision,site=proviewSite,run=epoch;
+  if(!proviewPreviewAllowed()||!inspection?.project)return;
+  proviewImportBusy=true;
+  const scope={dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site};
+  const current=()=>serial===proviewReadSerial&&run===epoch&&rev===scopedProjectRevision&&site===proviewSite&&proviewPreviewAllowed()&&inspection?.dossier===scope.dossier&&inspection?.project===scope.project&&inspection?.generation===scope.generation;
+  try{
+   const [{readStudioDesignAsset},{encodeScopedLocalProject},{default:schema}]=await Promise.all([import('../lib/proview/studio-design-assets.js'),import('../lib/proview/local-scope.js'),import('../../../../docs/proview/material-package.schema.json')]);
+   if(!current())return;
+   const latest=validateProject(await apiRequest(projectPath(scope.dossier,scope.project,scope.generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),scope.dossier,scope.project,scope.generation);
+   if(!current())return;
+   if(latest.revision!==rev)throw Error('El proyecto cambió. Vuelve a abrir la inspección.');
+   const recovered=await readStudioDesignAsset({result:latest,scope,schema,authorize:current,request:path=>apiRequest(path,{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)})});
+   if(!current())return;
+   if(!recovered.design){proviewNotice='Esta instalación no tiene un diseño ProView guardado.';return}
+   const check=validateProject(await apiRequest(projectPath(scope.dossier,scope.project,scope.generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),scope.dossier,scope.project,scope.generation);
+   if(!current())return;
+   if(check.revision!==rev)throw Error('El proyecto cambió durante la recuperación. Vuelve a abrirlo.');
+   const raw=encodeScopedLocalProject(recovered.design.scene,recovered.design.library,scope);
+   proviewDownloadUrl=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+   const a=document.createElement('a');a.href=proviewDownloadUrl;a.download='proview-instalacion.json';a.click();
+   proviewNotice='Diseño recuperado. Ábrelo en el editor local de esta instalación.';
+  }catch(e){if(current())proviewError=(e as Error).message}
   finally{if(serial===proviewReadSerial)proviewImportBusy=false}
  }
  function confirmProviewPreview(){
@@ -443,9 +470,11 @@
  {#if inspection}<div class="ev-inspection" role="status"><span>{inspection.production?'V2':'QA'} · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.projectEdits&&inspection.project?'Edición técnica selectiva.':inspection.catalogWrites&&!inspection.project?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?(inspection.projectOutputs?'Vista previa y copia privada individual.':'Entregas y respaldos deshabilitados.'):inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span>{#if import.meta.env.DEV&&!inspection.production&&inspection.project&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0}
  <label>Instalación ProView <select bind:value={proviewSite} onchange={clearProviewPreview} aria-label="Instalación ProView">{#each proviewSites as site (site.id)}<option value={site.id}>{site.name}</option>{/each}</select></label>
  {#if proviewLink()}<a class="ev-proview-lab" href={proviewLink()} target="_blank" rel="noopener noreferrer">ProView · diseño local QA</a>
+ <button type="button" disabled={proviewImportBusy} onclick={recoverProviewDesign}>Recuperar diseño guardado (QA)</button>
  <label>Revisar materiales ProView <input type="file" accept=".json,application/json" onchange={previewProviewFile} disabled={proviewImportBusy}/></label>{/if}
  {#if proviewImportBusy}<span>Validando diseño…</span>{/if}
  {#if proviewError}<span role="alert">{proviewError}</span>{/if}
+ {#if proviewNotice}<span role="status">{proviewNotice}</span>{/if}
  {#if proviewPreview&&proviewPreview.revision===scopedProjectRevision&&proviewPreview.site===proviewSite}
  <details class="ev-proview-preview" open><summary>Propuesta preliminar: {proviewPreview.added.length} nuevas · {proviewPreview.changed.length} cambios · {proviewPreview.removed.length} retiradas · {proviewPreview.unchanged.length} iguales</summary>
  <p>Solo revisión local. No modifica inventario, precios ni presupuestos.</p>
