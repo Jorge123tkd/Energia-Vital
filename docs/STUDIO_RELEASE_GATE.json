@@ -38,14 +38,14 @@
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "approved": false,
-      "blocker": "Prueba permanente de recuperación SQLite y objetos locales del Worker exacto PASS, incluida concurrencia colaborativa y replay. Falta respaldo externo vigente y restauración real D1/R2 aislada de ambos servicios.",
+      "blocker": "Inventory reports older encrypted D1 copies, no independent physical disk and no current restore verification. Fresh D1/R2 backups and isolated recovery required.",
       "scope": "web"
     },
     {
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Falta probar migración QA 036, activación V2 y reversión sin pérdida ni escritor V1/nativo incompatible; no sustituir por flag QA o rollback de código ciego.",
+      "blocker": "Production read-only report confirms Bonaire 36/36 and four revision triggers; Studio V2 objects absent. Existing 001–005 SQL and migration code explicitly QA-only; require safe isolated rehearsal, data reconciliation, write fencing and rollback before production.",
       "scope": "web"
     },
     {
@@ -628,6 +628,42 @@
         "run": 49064147692,
         "commit": "638ffad9fc3b840b9198095dbf4bbffa6b680de5",
         "conclusion": "success"
+      },
+      "productionReadOnly": {
+        "date": "2026-12-13T04:13:09.9128570Z",
+        "source": "Operator JSON preflight-produccion-20261212-231309-905.json",
+        "bonaire": {
+          "total": 36,
+          "last_id": 36,
+          "editable_column": 1,
+          "migration36": 1,
+          "revision_bindings": 1,
+          "revision_binding_triggers": 4
+        },
+        "studio": {
+          "members_table": 1,
+          "generations_table": 0,
+          "dossiers_table": 0,
+          "projects_table": 0,
+          "heads_table": 0,
+          "v2_tables": 0,
+          "v2_triggers": 0
+        },
+        "errors": [],
+        "schemaCompatible": false,
+        "productionApproved": false,
+        "limits": "Metadata only; no production data or remote modifications. Studio V2 schema and verified migration/rollback still missing."
+      },
+      "backupInventory": {
+        "date": "2026-12-13T04:12:07.3773732Z",
+        "encryptedFormat": 5,
+        "plaintextSql": 11,
+        "latestBonaire": "2026-12-11 before 036",
+        "latestStudio": "2026-11-24 before 0002–0005",
+        "separatePhysicalDiskDetected": false,
+        "systemFreeBytes": 5514178560,
+        "workVolumeFreeBytes": 319272271872,
+        "restoreVerified": false
       }
     }
   },
