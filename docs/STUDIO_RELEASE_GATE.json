@@ -839,6 +839,14 @@
           "failures": 0,
           "scope": "Offline synthetic verification; no production reads or writes. All seven actual log hashes match manifest; ZIP CRC verified. Adapter uses mock SDK; PowerShell capture script parsed only. No actual backup, production migration or deployment authorized.",
           "productionApproved": false
+        },
+        "productionShapeRehearsal": {
+          "workerBranch": "feat/studio-v2-production-fence",
+          "commit": "576ebe944274074989a93f25d9828bf5478d51f2",
+          "scope": "Own in-memory SQLite only, all five V2 SQL files, private in-memory content-addressed staging objects, original scope names preserved including @company; exact source reconstruction, attachment hash verification, global resource and receipt validation, foreign key/integrity checks; no externally supplied D1/R2 write bindings. Original QA guard unchanged.",
+          "status": "Implemented; three synthetic tests added; execution pending confirmation.",
+          "productionApproved": false,
+          "migrationAuthorized": false
         }
       }
     }
