@@ -1,0 +1,1 @@
+export function proviewCapability(input:{env:Record<string,unknown>;origin:string;inspection?:{project?:string;production?:boolean;projectEdits?:boolean};role:string}):{read:boolean;write:boolean;production:boolean};
