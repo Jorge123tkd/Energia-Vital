@@ -17,14 +17,14 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "6/8 local blocks PASS; corrected runtime version verified. Workerd startup failed with sibling checkout module path; fixed cwd and modulesRoot, exact candidate rerun pending.",
+      "blocker": "Operator CMD reports exact local candidate PASS 8/8 including actual Worker D1/R2 individual and company storage; CI 49064147692 success. Review summary/logs and remaining release acceptance before approval.",
       "scope": "web"
     },
     {
       "id": "scale",
       "description": "Volumen web, adjuntos y red lenta",
       "approved": false,
-      "blocker": "Node 10000 objects round-trip PASS; Chromium 1000 objects and conflict PASS; real local storage and representative slow network still pending.",
+      "blocker": "Local integration individual and company PASS; prior Node 10000 objects round-trip and Chromium 1000 objects conflict PASS. Representative network and full storage scale evidence pending.",
       "scope": "web"
     },
     {
@@ -52,7 +52,7 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Git limpio y revalidación local PASS reportados tras reinstalar Miniflare. Pendiente comprobar capacidad de disco para build y QA remota, archivar evidencia final y aprobación explícita.",
+      "blocker": "Operator reports all 8 local blocks PASS on 9e8f876. Archive final summary/logs, verify disk and production compatibility, and obtain explicit final approval.",
       "scope": "web"
     }
   ],
@@ -419,7 +419,7 @@
         "web": "d56b6b269180ff2b9b397c2150e7220e7fd602cf",
         "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
       },
-      "decision": "NO-GO: local runtime, recovery and operator evidence pending",
+      "decision": "NO-GO: local integration PASS 8/8, recovery and release evidence pending",
       "publication": "Single final deployment. No Cloudflare test deployment.",
       "ci": {
         "run": 49058626165,
@@ -445,9 +445,10 @@
       "visualReview": "Desktop and mobile screenshots manually inspected: desktop three-column layout, mobile drawing ahead of materials; synthetic inspection only, not all Studio screens.",
       "localCertification": "node scripts/certificar-studio-web-local.mjs --install-runtime --proview",
       "pending": [
-        "Exact local Worker in individual and company scope",
-        "Representative local backup/restore and rollback evidence, production read-only schema/binding checks",
-        "Explicit operator approval and production publication flag wiring"
+        "Archive and review local summary and runtime logs",
+        "Current external backup and isolated restoration of production-equivalent data; no test deployment",
+        "Read-only production compatibility checks and rollback plan",
+        "Explicit operator approval and gated production flag wiring"
       ],
       "localOperatorRun": {
         "date": "2026-12-12",
@@ -475,6 +476,33 @@
         "failure": "ERR_RUNTIME_FAILURE: workerd module path escapes starting directory; before obtaining D1/R2 bindings",
         "fix": "Launch from exact Worker checkout, explicit modulesRoot, test wrapper asserts cwd; print failure logs automatically",
         "status": "pending rerun"
+      },
+      "localOperatorRun3": {
+        "date": "2026-12-12",
+        "candidate": {
+          "web": "638ffad9fc3b840b9198095dbf4bbffa6b680de5",
+          "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+        },
+        "reportedCheckout": "9e8f87697816f7a338ce59dd38d920ff0967214d",
+        "passed": [
+          "instalar-miniflare-temporal",
+          "web-regresiones",
+          "api-prueba-comercial",
+          "api-revision-cotizacion",
+          "worker-ejecucion",
+          "proview-regresiones",
+          "proview-worker-individual",
+          "proview-worker-empresarial"
+        ],
+        "result": "PASS LOCAL 8/8",
+        "evidence": "Operator supplied CMD transcript after fast-forward to 9e8f876. Summary JSON and individual logs not yet independently reviewed.",
+        "remoteCertified": false,
+        "productionApproved": false
+      },
+      "latestCI": {
+        "run": 49064147692,
+        "commit": "638ffad9fc3b840b9198095dbf4bbffa6b680de5",
+        "conclusion": "success"
       }
     }
   },
