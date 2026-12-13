@@ -22,13 +22,14 @@ test('local certification checks exact Git trees and never approves production',
   assert.notEqual(checkTrees(root,worker,record).webHead,record.candidate.web);
   const runCase=(label,mode='ok',candidate=record,proview=false)=>{
    const outDir=join(temp,label);mkdirSync(outDir);let calls=0;
-   const run=(_node,args)=>{
+   const run=(_node,args,options)=>{
     calls++;
     if(args[0]==='cloudflare/scripts/diagnosticar-candidato-v2.cjs'){
      if(mode!=='missing')writeFileSync(args[1],mode==='wrong-runtime'?'Miniflare 0.0.0\nPASS LOCAL · fixture':mode==='failed-log'?'Miniflare '+runtimeVersion+'\nFAIL runtime\nPASS LOCAL · fixture':'Miniflare '+runtimeVersion+'\nPASS LOCAL · fixture');
      if(mode==='changed-tree')writeFileSync(join(worker,'code.txt'),'modified');
     }
-    return {status:mode==='web-failure'&&args[0]==='--test'||mode==='proview-failure'&&args[0]==='apps/web/tests/proview-worker-local.mjs'?1:0,stdout:'fixture',stderr:''};
+    if(args[0]===join(root,'apps/web/tests/proview-worker-local.mjs')){assert.equal(options.cwd,worker);assert.equal(args[1],worker)}
+    return {status:mode==='web-failure'&&args[0]==='--test'||mode==='proview-failure'&&args[0]===join(root,'apps/web/tests/proview-worker-local.mjs')?1:0,stdout:'fixture',stderr:''};
    };
    const result=certifyLocal({root,worker,record:candidate,outDir,run,proview,notify:()=>{}});
    assert.equal(result.productionApproved,false);
