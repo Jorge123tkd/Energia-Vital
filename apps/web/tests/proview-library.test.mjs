@@ -375,3 +375,25 @@ test('closing or revoking access during a pending read prevents loading stale pr
  session.close();resolve({dossier:'d1',generation:'g1',revision:'r1',project:{id:'p1',companyId:'d1',sites:[{id:'s1'}]}});
  await assert.rejects(pending,/no autorizado/);assert.equal(session.status().revision,null);
 });
+
+test('Studio aggregate write limit uses UTF-8 bytes and never sends oversized projects',async()=>{
+ const {encodeStudioProjectWrite,MAX_STUDIO_PROJECT_WRITE_BYTES,createStudioProViewTransport,createStudioProViewSession}=await import('../src/lib/proview/studio-adapter.js');
+ const {encodeProject}=await import('../src/lib/proview/project-package.js');
+ const {createScene}=await import('../src/lib/proview/geometry.js');
+ const overhead=JSON.stringify({note:''}).length;
+ assert.equal(new TextEncoder().encode(encodeStudioProjectWrite({note:'a'.repeat(MAX_STUDIO_PROJECT_WRITE_BYTES-overhead)})).length,MAX_STUDIO_PROJECT_WRITE_BYTES);
+ const large='é'.repeat(MAX_STUDIO_PROJECT_WRITE_BYTES/2);
+ assert.throws(()=>encodeStudioProjectWrite({note:large}),e=>e.status===413);
+ let calls=0;
+ const scope={dossier:'d1',project:'p1',generation:'g1',site:'s1'};
+ const request=createStudioProViewTransport({qaEnabled:true,authorize:()=>true,auth:()=>({}),apiRequest:async()=>{calls++;return {ok:true}}});
+ await assert.rejects(request('PUT',scope,JSON.stringify({note:large})),e=>e.status===413);
+ assert.equal(calls,0);
+ const raw=encodeProject(createScene('design',5,5),createMaterialLibrary(schema));
+ const session=createStudioProViewSession({scope,schema,authorize:()=>true,request:async(method)=>{if(method==='PUT'){calls++;throw Error('Unexpected PUT')}return {dossier:'d1',generation:'g1',revision:'r1',project:{id:'p1',companyId:'d1',sites:[{id:'s1',notes:large}]}}}});
+ await session.load();
+ await assert.rejects(session.save(raw),e=>e.status===413);
+ assert.equal(session.status().pending,false);
+ assert.equal(session.status().busy,false);
+ assert.equal(calls,0);
+});
