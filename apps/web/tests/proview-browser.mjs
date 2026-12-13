@@ -183,6 +183,34 @@ try{
  await page.locator('summary').filter({hasText:'Interferencias geométricas'}).click();
  await page.getByRole('button',{name:'Comprobar envolventes'}).click();
  assert.match(await page.locator('#overlapOutput').innerText(),/0 posibles interferencias/);
+ // Exercise recently added tools in the actual browser, not merely the geometry unit tests.
+ await page.reload();
+ await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
+ await page.locator('#add').click();
+ await page.getByRole('button',{name:'3D',exact:true}).click();
+ assert.ok(await page.locator('#drawing polygon[data-face]').count()>0);
+ assert.equal(await page.locator('#duplicate').isDisabled(),true);
+ await page.locator('#cameraAz').evaluate(el=>{el.value='45';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await page.locator('#exit3d').click();
+ assert.equal(await page.locator('#drawing polygon[data-id]').count(),1);
+ await page.locator('summary').filter({hasText:'Simulación solar y energética'}).click();
+ await page.locator('#sunMode').selectOption('utc');
+ await page.locator('#sunLat').fill('23');
+ await page.locator('#sunLon').fill('-82');
+ await page.locator('#sunDate').fill('2026-06-21');
+ await page.locator('#sunProgress').evaluate(el=>{el.value='70';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ assert.match(await page.locator('#sunStatus').innerText(),/2026-06-21T/);
+ await page.locator('#energyPlanning button').click();
+ assert.match(await page.locator('#energyOutput').innerText(),/kWh\/día estimados/);
+ await page.locator('#analyzeShade').click();
+ assert.match(await page.locator('#shadeSummary').innerText(),/1 módulos analizados/);
+ await page.locator('#proposeInventory').click();
+ assert.match(await page.locator('#proposalSummary').innerText(),/1 partidas/);
+ const portableDownload=page.waitForEvent('download');
+ await page.locator('#saveProject').click();
+ const portable=await readFile(await (await portableDownload).path());
+ assert.ok(portable.length<=1024*1024);
+ assert.equal(JSON.parse(portable).scene.objects.length,1);
  assert.deepEqual(errors,[]);
  console.log('PASS Chromium: five-view editing, draft guard, move, history, polygon, export/import and responsive width');
 }finally{await browser.close()}
