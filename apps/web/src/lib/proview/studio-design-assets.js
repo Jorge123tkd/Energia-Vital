@@ -3,7 +3,7 @@ import {prepareInventoryTransfer} from './studio-inventory.js';
 import {validateProject,prepareProjectWrite,loadAttachment,confirmedWrite,projectPath,applyScopedEdits} from '../studio-v2-editor.js';
 import {validateLocalScope} from './local-scope.js';
 import {encodeProject,decodeProject} from './project-package.js';
-import {MAX_PACKAGE_BYTES} from './material-library.js';
+import {MAX_DESIGN_BYTES} from './material-library.js';
 import {encodeStudioProjectWrite} from './studio-adapter.js';
 const prefix='data:application/json;base64,';
 const validHash=h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h);
@@ -15,14 +15,14 @@ function checkedSite(result,scope){
 }
 function toData(raw){
  const bytes=new TextEncoder().encode(raw);
- if(bytes.length>MAX_PACKAGE_BYTES)throw Error('Diseño supera 1 MiB');
+ if(bytes.length>MAX_DESIGN_BYTES)throw Error('Diseño supera 6 MiB');
  let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return prefix+btoa(binary);
 }
 function fromData(data){
- if(typeof data!=='string'||!data.startsWith(prefix)||data.length>prefix.length+4*Math.ceil(MAX_PACKAGE_BYTES/3))throw Error('Adjunto ProView inválido');
+ if(typeof data!=='string'||!data.startsWith(prefix)||data.length>prefix.length+4*Math.ceil(MAX_DESIGN_BYTES/3))throw Error('Adjunto ProView inválido');
  const encoded=data.slice(prefix.length),binary=atob(encoded);
- if(btoa(binary)!==encoded||binary.length>MAX_PACKAGE_BYTES)throw Error('Adjunto ProView inválido');
+ if(btoa(binary)!==encoded||binary.length>MAX_DESIGN_BYTES)throw Error('Adjunto ProView inválido');
  return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(binary,c=>c.charCodeAt(0)));
 }
 export async function readStudioDesignAsset({result,scope,schema,request,authorize}){
