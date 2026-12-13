@@ -4,10 +4,10 @@ import {execFileSync} from 'node:child_process';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {certifyLocal,checkTrees,runtimeVersion} from '../certificar-studio-web-local.mjs';
+import {certifyLocal,checkTrees,runtimeVersion,canonicalDirectory,sameDirectory} from '../certificar-studio-web-local.mjs';
 
 test('local certification checks exact Git trees and never approves production',()=>{
- const temp=mkdtempSync(join(tmpdir(),'studio-certify-test-'));
+ const temp=canonicalDirectory(mkdtempSync(join(tmpdir(),'studio-certify-test-')));
  const root=join(temp,'web'),worker=join(temp,'worker');
  const git=(cwd,...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
  try{
@@ -15,7 +15,12 @@ test('local certification checks exact Git trees and never approves production',
    mkdirSync(repo);git(repo,'init','-q');git(repo,'config','user.name','QA');git(repo,'config','user.email','qa@example.invalid');
    writeFileSync(join(repo,'code.txt'),'fixture');git(repo,'add','.');git(repo,'commit','-qm','fixture');
   }
+  assert.equal(sameDirectory(root,worker),false);
+  assert.equal(sameDirectory(root,join(root,'.')),true);
+  const sub=join(root,'subdirectory');mkdirSync(sub);
+  assert.equal(sameDirectory(root,sub),false);
   const record={scope:'web',candidate:{web:git(root,'rev-parse','HEAD'),worker:git(worker,'rev-parse','HEAD')}};
+  assert.throws(()=>checkTrees(sub,worker,record),/Ruta de repositorio incorrecta/);
   mkdirSync(join(root,'docs'));
   writeFileSync(join(root,'docs','STUDIO_RELEASE_GATE.json'),'evidence only');
   git(root,'add','.');git(root,'commit','-qm','evidence');
