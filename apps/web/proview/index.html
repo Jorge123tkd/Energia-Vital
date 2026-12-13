@@ -448,15 +448,23 @@ if(embedded){
  $('studioReview').hidden=false;
  window.addEventListener('message',e=>{
   if(e.source!==window.parent||e.origin!==location.origin||initialized||e.data?.type!=='proview-initialize')return;
-  initialized=true;
   try{
+   if(e.data.raw!==null){
+    if(typeof e.data.raw!=='string'||new TextEncoder().encode(e.data.raw).length>MAX_SCOPED_DESIGN_BYTES)throw Error('Paquete inválido');
+    const p=decodeScopedLocalProject(e.data.raw,materialSchema,localScope);
+    if(drag||draftForms.size||history.status().undo||materialBase)throw Error('Hay cambios locales; no se ha sustituido el diseño');
+    restoreLocalDesign(p);
+   }else{
+    if(drag||draftForms.size||history.status().undo||materialBase)throw Error('Hay cambios locales; no se ha sustituido el diseño');
+    status(e.data.production===true?'Diseño nuevo':'Diseño nuevo · QA');
+   }
    if(e.data.production===true&&import.meta.env.VITE_PROVIEW_PRODUCTION_ENABLED==='true')$('scopeLabel').textContent='Instalación '+localScope.site+' · diseño de ingeniería';
-   if(e.data.raw===null){status(e.data.production===true?'Diseño nuevo':'Diseño nuevo · QA');return}
-   if(typeof e.data.raw!=='string'||new TextEncoder().encode(e.data.raw).length>MAX_SCOPED_DESIGN_BYTES)throw Error('Paquete inválido');
-   const p=decodeScopedLocalProject(e.data.raw,materialSchema,localScope);
-   if(drag||draftForms.size||history.status().undo||materialBase)throw Error('Hay cambios locales; no se ha sustituido el diseño');
-   restoreLocalDesign(p);
-  }catch(err){status(err.message,true)}
+   initialized=true;
+   window.parent.postMessage({type:'proview-initialized',nonce:e.data.nonce},location.origin);
+  }catch(err){
+   status(err.message,true);
+   window.parent.postMessage({type:'proview-init-error',nonce:e.data.nonce},location.origin);
+  }
  });
  $('studioReview').addEventListener('click',()=>{
   try{
