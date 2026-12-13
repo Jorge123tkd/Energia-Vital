@@ -38,7 +38,7 @@
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "approved": false,
-      "blocker": "Inventory reports older encrypted D1 copies, no independent physical disk and no current restore verification. Fresh D1/R2 backups and isolated recovery required.",
+      "blocker": "New R2 backup tools passed seven local blocks, 11 individual tests, seven verified log hashes. Current encrypted production D1/R2 backup, independent storage and isolated restore remain pending.",
       "scope": "web"
     },
     {
@@ -821,9 +821,24 @@
             "Complete four-bucket pagination and second inventory comparison",
             "Synthetic tests for wrong password, tampering, missing/changed data, duplicate keys, pagination"
           ],
-          "status": "Implemented; private CI 49068391605 failed with no job steps; new tests not yet confirmed. Real Cloudflare read-only adapter and current backup still pending.",
+          "status": "Local synthetic tests passed and archived on 2fbb11e; mock read-only adapter, snapshot encryption, pagination, changed inventory detection and capture syntax verified. Live credentials, quota, inventory, backup and restore remain pending.",
           "productionApproved": false,
           "remoteInventoryComplete": false
+        },
+        "localVerification": {
+          "candidate": "2fbb11e1f0302a18f02e20caadf50a0504e29d85",
+          "archive": "Studio-Herramientas-20261212-235602-253.zip",
+          "archiveSha256": "d05ac5c66b2668a5e1959ece3d1fab32b7b861d0aed768df4110c3a27e448191",
+          "startedUtc": "2026-12-13T04:56:02.3605740Z",
+          "finishedUtc": "2026-12-13T04:56:24.6152584Z",
+          "node": "v24.22.0",
+          "files": 8,
+          "logDigestsVerified": 7,
+          "blocksPassed": 7,
+          "individualTestsPassed": 11,
+          "failures": 0,
+          "scope": "Offline synthetic verification; no production reads or writes. All seven actual log hashes match manifest; ZIP CRC verified. Adapter uses mock SDK; PowerShell capture script parsed only. No actual backup, production migration or deployment authorized.",
+          "productionApproved": false
         }
       }
     }
