@@ -38,14 +38,14 @@
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "approved": false,
-      "blocker": "Operator console confirms both real D1 exports encrypted and restored in memory on 2026-12-13; JSON and physical independent copy unverified. All four R2 listings HTTP 200 but parser rejected optional pagination; actual R2 backup and complete inventory still absent.",
+      "blocker": "Operator console PASS: both D1 exports and 149 encrypted R2 objects verified, stable inventories and metadata; independent physical copy and freeze-bound consistency remain unverified. Do not repeat existing backup unnecessarily.",
       "scope": "web"
     },
     {
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Five production-shaped offline rehearsal tests passed; real encrypted R2 archive absent. Need current D1/R2 backup, production migration and real reconciliation under verified freeze.",
+      "blocker": "Actual offline reconstruction PASS: three scopes, seven dossiers, 22 project occurrences, 86 attachment references. Shared and two individual scopes require reconciliation; real production staging, write fence and activation pending.",
       "scope": "web"
     },
     {
@@ -890,14 +890,51 @@
             "repeatRequired": false
           },
           "r2": {
-            "status": "AUTHENTICATED_HTTP_200_PAGINATION_UNRESOLVED",
-            "bucketsResponded": 4,
-            "latestReceivedSchema": 2,
-            "latestReceivedUtc": "2026-12-13T15:08:18.947Z",
-            "complete": false,
-            "backupVerified": false,
-            "existingCorrectedOperatorTool": "R2-V3-EJECUTAR-ESTE.zip",
-            "noNewCredentialsRequired": true
+            "status": "OPERATOR_CONSOLE_PASS_STABLE_ENCRYPTED_CAPTURE",
+            "candidate": "d36565235f8c6596f55583016ad6f3dfdbc41953",
+            "date": "2026-12-13T17:06:39.003Z",
+            "objects": 149,
+            "bytes": 188086213,
+            "buckets": {
+              "evpro-archivos-private": {
+                "objects": 93,
+                "bytes": 116577177
+              },
+              "evpro-backups-private": {
+                "objects": 0,
+                "bytes": 0
+              },
+              "energia-vital-backups-private": {
+                "objects": 4,
+                "bytes": 1186729
+              },
+              "energia-vital-assets": {
+                "objects": 52,
+                "bytes": 70322307
+              }
+            },
+            "manifestSha256": "2e78209fd10dd0324ed7697e0b8f3600789c75bea2e455fb7282fcb3d8a2624f",
+            "allObjectsDecryptedAndVerified": true,
+            "stableInventories": true,
+            "stableListMetadata": true,
+            "conditionalGetVerified": false,
+            "remoteInventoryComplete": false,
+            "independentPhysicalDiskVerified": false,
+            "consistentCutoverVerified": false,
+            "offlineRehearsal": {
+              "workspaces": 3,
+              "dossiers": 7,
+              "projects": 22,
+              "assets": 86,
+              "globalReceipts": 7,
+              "dossierReceipts": 7,
+              "sharedWorkspace": true,
+              "individualWorkspaces": 2,
+              "allDiscoveredWorkspacesRehearsed": true,
+              "requiresScopeReconciliation": true
+            },
+            "repeatRequired": false,
+            "source": "Operator terminal output; archive and report bytes not independently inspected"
           },
           "historicalEvidence": {
             "date": "2026-11-23",
