@@ -10,8 +10,8 @@ const key=(id,revision)=>id+'@'+revision;
 // RFC 8259 grammar, reject duplicate decoded keys and excessive nesting before JSON.parse.
 // Only plain JSON text allowed; no permissive comments, trailing commas or nonfinite numbers.
 // Separate bounded profiles: importing materials never inherits the larger design allowance.
-export const MAX_DESIGN_BYTES=6*1024*1024;
-export const MAX_SCOPED_DESIGN_BYTES=8*1024*1024;
+import {MAX_DESIGN_BYTES,MAX_SCOPED_DESIGN_BYTES} from './design-capacity.js';
+export {MAX_DESIGN_BYTES,MAX_SCOPED_DESIGN_BYTES};
 export function parsePackageJSON(input){return strictJSON(input,MAX_PACKAGE_BYTES,100000,'Paquete supera 1 MiB')}
 export function parseDesignJSON(input,{scoped=false}={}){
  return strictJSON(input,scoped?MAX_SCOPED_DESIGN_BYTES:MAX_DESIGN_BYTES,500000,scoped?'Paquete vinculado supera 8 MiB':'Proyecto portátil supera 6 MiB');
