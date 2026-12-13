@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "e1436686720a76b187b37f026b7946d38c2b7f3c",
+    "web": "0c02c0a2e51befb068a72002d5ce8f27a874b7f9",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -45,14 +45,14 @@
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Read-only production confirms no V2 tables. Runbook records QA-only primitive limitations, mandatory backup, server-side writer fencing and reconciliation. Real production migration tool and safe rollback not yet certified.",
+      "blocker": "Operator reports local synthetic migration/reversal, management, globals and reconciliation all PASS on pinned Worker. Production V2 absent; real data backup, writer fencing, production migration and reconciliation still pending.",
       "scope": "web"
     },
     {
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Prior archive 8/8 independently verified. New certification adds four isolated recovery suites and Windows directory identity fix; exact 12-block run pending. Backup, production migration and operator approval still pending.",
+      "blocker": "Operator reports 12/12 PASS on c72acc7; archive pending. Subsequent CI-only exit-status correction, exact final candidate evidence still required. Production backup, migration and approval pending.",
       "scope": "web"
     }
   ],
@@ -693,6 +693,17 @@
             "fix": "4c97e6f396932f892eb790d4ab9378f1b83fbe81",
             "test": "43a3ec4b67a5ae1fa9616b91fcf974e7c2982b1d",
             "rerun": "pending"
+          },
+          "thirdRun": {
+            "run": 49067188001,
+            "geometry": "success",
+            "browser": "success",
+            "studioIntegration": "success",
+            "powershellParser": "success",
+            "releaseGuardTests": "5/5 PASS on Windows",
+            "invalidOptionGuard": "Expected nonzero child exit and required rejection message both confirmed; CI step falsely failed by propagating child LASTEXITCODE",
+            "fix": "0c02c0a2e51befb068a72002d5ce8f27a874b7f9",
+            "rerun": "pending"
           }
         }
       },
@@ -717,7 +728,32 @@
           "proview-conciliacion-local"
         ],
         "scope": "Exact pinned Worker existing permanent test suites with fictional fixtures only; 12 total blocks with install. Not yet executed on this candidate. Does not replace fresh production backup, production migration tool, external reconciliation or rollback proof.",
-        "approved": false
+        "approved": false,
+        "operatorResult": {
+          "date": "2026-12-12",
+          "candidate": {
+            "web": "e1436686720a76b187b37f026b7946d38c2b7f3c",
+            "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+          },
+          "reportedCheckout": "c72acc71e5b268164fd9fca3d19c01ac085aa54c",
+          "passed": [
+            "instalar-miniflare-temporal",
+            "web-regresiones",
+            "api-prueba-comercial",
+            "api-revision-cotizacion",
+            "worker-ejecucion",
+            "proview-regresiones",
+            "proview-worker-individual",
+            "proview-worker-empresarial",
+            "proview-migracion-reversion",
+            "proview-gestion-historial",
+            "proview-recursos-globales",
+            "proview-conciliacion-local"
+          ],
+          "result": "PASS LOCAL 12/12",
+          "evidence": "Operator PowerShell transcript; summary and actual log digests pending independent review.",
+          "productionApproved": false
+        }
       }
     }
   },
