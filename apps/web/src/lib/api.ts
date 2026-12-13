@@ -361,7 +361,7 @@ export async function apiRequest(path: string, options: RequestInit = {}): Promi
   const token = suppliedAuth ? null : customerToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
   // Studio always uses the same-origin Pages service binding, not the public API base.
-  const target = path.startsWith('/api/studio/v1/') ? path : `${API_BASE}${path}`;
+  const target = path.startsWith('/api/studio/') ? path : `${API_BASE}${path}`;
   let response = await fetch(target, { credentials: QA_CREDENTIALS, ...options, headers });
   // Renovar admin únicamente si el Bearer explícito corresponde a esta sesión.
   // Nunca renovar login, logout, token externo ni permisos denegados (403).
