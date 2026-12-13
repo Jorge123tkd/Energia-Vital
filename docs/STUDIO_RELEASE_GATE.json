@@ -45,7 +45,7 @@
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Actual offline reconstruction PASS: three scopes, seven dossiers, 22 project occurrences, 86 attachment references. Shared and two individual scopes require reconciliation; real production staging, write fence and activation pending.",
+      "blocker": "Actual scope reconciliation: 7 shared + 15 private distinct projects, zero divergent IDs, deployed shared mode. Preserve all scopes separately. Additive staging implemented but not run; final freeze, commercial reconciliation, activation and rollback approval pending.",
       "scope": "web"
     },
     {
@@ -947,6 +947,36 @@
             "note": "Historical inventory and successful retrieval of a single Bonaire backup; not current full R2 backup"
           },
           "decision": "Reuse authenticated Wrangler and existing controlled Pages publisher. Stop duplicate D1 exports and editor certifications. Obtain actual R2 inventory and backup, then prepare verified staging and reconcile commercial links. Never interpret HTTP 200 or zero partial counts as an empty bucket."
+        },
+        "scopeReconciliation": {
+          "status": "OPERATOR_CONSOLE_PASS_NO_DIVERGENT_IDS",
+          "candidate": "8c14f562f2f820e703670d3aa53799a5cfb2a9da",
+          "manifestSha256": "2e78209fd10dd0324ed7697e0b8f3600789c75bea2e455fb7282fcb3d8a2624f",
+          "productionScopeMode": "shared",
+          "shared": {
+            "dossiers": 5,
+            "projects": 7,
+            "library": 409
+          },
+          "private": {
+            "dossiers": 2,
+            "projects": 15,
+            "libraryOccurrencesIdenticalToShared": 482
+          },
+          "divergentIds": 0,
+          "preferencesIdentical": 2,
+          "sharedMarkerComplete": true,
+          "sharedMarkerRevisionMatches": false,
+          "policy": "Preserve all three scopes separately. Retain deployed shared scope; no private data merge. Individual projects remain preserved but are not exposed by shared mode.",
+          "commercialLinksReconciled": false
+        },
+        "additiveStaging": {
+          "commit": "ce3f2b7a754c804dd0ecdacac2124e407d53f6df",
+          "status": "IMPLEMENTED_NOT_EXECUTED",
+          "command": "node cloudflare/scripts/stage-production-v2.mjs DIRECTORY MANIFEST_SHA256",
+          "writes": "New V2 schema, unique generation immutable objects and verified staging rows only. Existing V1 and deployed flags untouched. Requires actual legacy inventory comparison, explicit PREPARAR_V2 approval, readback and stable inventory.",
+          "activation": false,
+          "productionApproved": false
         }
       }
     }
