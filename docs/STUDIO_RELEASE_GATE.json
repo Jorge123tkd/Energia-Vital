@@ -17,7 +17,7 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Exact candidate PASS LOCAL 8/8; independently verified all nine archived log hashes, actual Pages bridge + pinned Worker D1/R2 in both storage scopes. Final integrated acceptance and publication evidence pending.",
+      "blocker": "12/12 local stages independently verified on e143668 with exact pinned Worker, both bridge scopes and 106 web tests; subsequent CI-only change passed. Final integrated production acceptance remains pending.",
       "scope": "web"
     },
     {
@@ -45,14 +45,14 @@
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Operator reports local synthetic migration/reversal, management, globals and reconciliation all PASS on pinned Worker. Production V2 absent; real data backup, writer fencing, production migration and reconciliation still pending.",
+      "blocker": "Independently verified local synthetic migration and frozen rollback after edits, management and global resources; reconciliation PASS. Studio production V2 absent; need current backup, production migration tool, server-side fencing and real inventory reconciliation.",
       "scope": "web"
     },
     {
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Operator reports 12/12 PASS on c72acc7; archive pending. Subsequent CI-only exit-status correction, exact final candidate evidence still required. Production backup, migration and approval pending.",
+      "blocker": "12/12 local stages and 13/13 archived hashes independently verified on e143668; subsequent CI-only exit correction passed run 49067582436. Actual production backup, migration, final acceptance and explicit approval remain pending.",
       "scope": "web"
     }
   ],
@@ -445,10 +445,10 @@
       "visualReview": "Desktop and mobile screenshots manually inspected: desktop three-column layout, mobile drawing ahead of materials; synthetic inspection only, not all Studio screens.",
       "localCertification": "node scripts/certificar-studio-web-local.mjs --install-runtime --proview",
       "pending": [
-        "Current external backup and isolated restoration of production-equivalent data; no test deployment",
-        "Read-only production compatibility checks and rollback plan",
+        "Fresh external encrypted D1 and R2 backups and isolated restore",
+        "Production Studio V2 migration tool with server-side write fence, complete inventories and reconciliation",
         "Representative network and integrated visual acceptance",
-        "Explicit operator approval, publication tooling validation and confirmed safe rollback"
+        "Explicit operator approval and controlled production publication"
       ],
       "localOperatorRun": {
         "date": "2026-12-12",
@@ -704,6 +704,12 @@
             "invalidOptionGuard": "Expected nonzero child exit and required rejection message both confirmed; CI step falsely failed by propagating child LASTEXITCODE",
             "fix": "0c02c0a2e51befb068a72002d5ce8f27a874b7f9",
             "rerun": "pending"
+          },
+          "finalCI": {
+            "run": 49067582436,
+            "commit": "0c02c0a2e51befb068a72002d5ce8f27a874b7f9",
+            "conclusion": "success",
+            "deltaFromLocal": "CI exit 0 after asserting expected nonzero guard result; no app, Worker or local certifier change."
           }
         }
       },
@@ -727,7 +733,7 @@
           "proview-recursos-globales",
           "proview-conciliacion-local"
         ],
-        "scope": "Exact pinned Worker existing permanent test suites with fictional fixtures only; 12 total blocks with install. Not yet executed on this candidate. Does not replace fresh production backup, production migration tool, external reconciliation or rollback proof.",
+        "scope": "Archived and independently verified 12/12 isolated local checks, including migration/reversal, history, globals and reconciliation. Production recovery and migration remain unapproved.",
         "approved": false,
         "operatorResult": {
           "date": "2026-12-12",
@@ -752,6 +758,45 @@
           ],
           "result": "PASS LOCAL 12/12",
           "evidence": "Operator PowerShell transcript; summary and actual log digests pending independent review.",
+          "productionApproved": false
+        },
+        "archiveVerification": {
+          "file": "ProView-12-PASS-e143668-20261212-234137-cdb34855.zip",
+          "sha256": "2e0ea81c9bc375352b5fbe85d65ccd8425bdfcab9805106e02f6ecc74f2ac1c2",
+          "files": 14,
+          "verifiedLogDigests": 13,
+          "expectedLogDigests": 13,
+          "started": "2026-12-13T04:34:56.847Z",
+          "finished": "2026-12-13T04:36:55.232Z",
+          "candidate": {
+            "web": "e1436686720a76b187b37f026b7946d38c2b7f3c",
+            "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+          },
+          "before": {
+            "webHead": "c72acc71e5b268164fd9fca3d19c01ac085aa54c",
+            "workerHead": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+          },
+          "after": {
+            "webHead": "c72acc71e5b268164fd9fca3d19c01ac085aa54c",
+            "workerHead": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+          },
+          "node": "v24.22.0",
+          "runtime": "4.20260730.0",
+          "pass": 12,
+          "fail": 0,
+          "webTests": 106,
+          "proviewTests": 54,
+          "quoteTests": 6,
+          "reconciliationTests": 2,
+          "workerDiagnosticBlocks": 10,
+          "scale": {
+            "objects": 10000,
+            "portableBytes": 3698838,
+            "fiveViewsMs": 878,
+            "encodeDecodeMs": 1005
+          },
+          "result": "Independently inspected actual log contents and verified all 13 SHA256 digests against manifest. Both real bridge scopes and four additional migration/recovery blocks PASS.",
+          "remoteCertified": false,
           "productionApproved": false
         }
       }
