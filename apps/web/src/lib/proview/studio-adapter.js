@@ -1,3 +1,4 @@
+import {validateLocalScope} from './local-scope.js';
 import {decodeProject,encodeProject} from './project-package.js';
 import {validateProject,prepareProjectWrite,confirmedWrite,projectPath} from '../studio-v2-editor.js';
 // Pure QA adapter. Caller must authorize scope server-side; does not perform network writes.
@@ -26,7 +27,7 @@ export function confirmStudioProViewWrite(receipt,payload){
 // Freeze scope, retain exact write bytes if acknowledgement is lost.
 export function createStudioProViewSession({scope,schema,request,authorize,uuid}){
  if(typeof request!=='function'||typeof authorize!=='function')throw Error('Transporte autorizado requerido');
- const target=Object.freeze({...scope});let current=null,pending=null,busy=false,blocked=false,closed=false;
+ const target=Object.freeze(validateLocalScope(scope));let current=null,pending=null,busy=false,blocked=false,closed=false;
  function guard(){if(closed||!authorize(target))throw Error('Acceso a instalación no autorizado')}
  async function exclusive(fn){guard();if(busy)throw Error('Operación en curso');busy=true;try{return await fn()}finally{busy=false}}
  return {
@@ -53,6 +54,7 @@ export function createStudioProViewSession({scope,schema,request,authorize,uuid}
 export function createStudioProViewTransport({apiRequest,auth,qaEnabled,authorize}){
  if(typeof apiRequest!=='function'||typeof auth!=='function'||typeof authorize!=='function'||qaEnabled!==true)throw Error('Transporte ProView deshabilitado');
  return async(method,scope,bytes)=>{
+  scope=validateLocalScope(scope);
   if(!authorize(scope))throw Object.assign(Error('Instalación no autorizada'),{status:403});
   if(!['GET','PUT'].includes(method))throw Error('Método no admitido');
   if(method==='PUT'&&(typeof bytes!=='string'||!bytes.length))throw Error('Operación de guardado inválida');
