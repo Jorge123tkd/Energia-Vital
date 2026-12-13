@@ -69,3 +69,8 @@ Validación posterior P2.1: run 49018820340 geometry SUCCESS (24 casos), browser
 - CI reportada exitosa: 49033837870, 49034560024, 49035207370, 49036233566. No atribuir cobertura específica sin revisar comandos, logs y pruebas realmente ejecutadas. Transporte nuevo pendiente de pruebas.
 - Próxima acción: localizar handler Worker PUT de proyecto V2, verificar autorización, tamaño, preservación de adjuntos y campo proview; conectar padre con feature flag desactivada por defecto y pruebas de rechazo/ACK/CAS. No utilizar PUT de proyecto como bypass de la lista de campos. Resolver almacenamiento bajo demanda: guardar paquete completo inline es provisional y puede aumentar las lecturas del proyecto; decidir tras medir límites, no activar en producción.
 - S0 carga de adjuntos: sigue pendiente de implementación; no confundir con avance ProView. Mantener reglas permanentes, no crear infraestructura adicional sin evaluación de cuota.
+
+## Certificación ampliada — 1b1723d
+- CI 49052333853: geometry, browser y studio-integration PASS. Typecheck y build completos, regresión bridge/disciplinas y Chromium ampliado. No prueba remota ni certificación de precisión técnica.
+- Acceso QA por instalación, paquete local vinculado, revisión comercial y confirmación de ensayo sin PUT. Adaptador de materiales preserva filas manuales y precios. No habilitar escritura hasta resolver sincronización con renderer y verificar Worker.
+- Próxima acción: ensayo de integración con servidor sintético que reproduzca revisión/ACK/conflictos, y verificación del servicio real evpro-sync-api. No confundir prueba simulada con autorización real. P3, P5 y P6 siguen parciales. Mantener producción y Windows intactos.
