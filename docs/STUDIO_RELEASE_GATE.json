@@ -45,7 +45,7 @@
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Staging verified; 15 individual registry projects preserved, 3 shared registered, one linked registry-only project P13 with 2 quotes and one shared name mismatch P18. Resolve exact exceptions without deleting or automatically sharing private records. Final writer freeze and activation remain pending.",
+      "blocker": "P13 preservation explicitly authorized by operator. P18 conditional name correction prepared, pending execution. 15 private records retained separately. Final coordinated writer freeze, independent recovery copy, generation activation and exact release approval remain unverified.",
       "scope": "web"
     },
     {
@@ -990,7 +990,7 @@
           "requiresFinalFreezeAndCommercialReconciliation": true
         },
         "commercialReconciliation": {
-          "status": "OPERATOR_CONSOLE_TWO_SPECIFIC_EXCEPTIONS",
+          "status": "OPERATOR_AUTHORIZED_P13_PRESERVATION_P18_ALIGNMENT_PREPARED",
           "generation": "migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e",
           "registry": 19,
           "links": 4,
@@ -1017,7 +1017,7 @@
               "sections": 0,
               "assets": 0,
               "events": 0,
-              "disposition": "Preserve existing commercial ID, request and quotes. Recover actual technical record or obtain explicit approval for a documented limitation; never invent or silently relink."
+              "disposition": "Operator authorized preservation of registry, existing pending request and two quotes; no fabricated technical record, no automatic relink. P13 commercial V2 remains unavailable pending technical recovery."
             },
             {
               "code": "P18",
@@ -1026,7 +1026,7 @@
               "linked": true,
               "requestStatus": "pending",
               "quotes": 2,
-              "disposition": "Exact-ID technical/commercial name alignment requires operator approval; retain original name in private recovery evidence."
+              "disposition": "Exact-ID name alignment script 6dd5ebbde08623f85a94e6095fff78696a6a7064 prepared. Uses local private report, conditional update, and before/after commercial identity verification. Not executed."
             }
           ],
           "previousDeployments": {
@@ -1036,7 +1036,8 @@
           "sourceInventoryUnchanged": true,
           "stagedRowsAndObjectsVerified": true,
           "writeFreezeVerified": false,
-          "productionApproved": false
+          "productionApproved": false,
+          "operatorInstruction": "sigue y conserva"
         }
       }
     }
