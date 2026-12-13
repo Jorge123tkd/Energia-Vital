@@ -82,6 +82,11 @@ export function certifyLocal({root,worker,record,outDir,installRuntime=false,pro
    step('proview-regresiones',root,['--test','apps/web/tests/proview-geometry.test.mjs','apps/web/tests/proview-history.test.mjs','apps/web/tests/proview-terrain.test.mjs','apps/web/tests/proview-editing.test.mjs','apps/web/tests/proview-library.test.mjs','apps/web/tests/proview-scale.test.mjs','apps/web/tests/proview-api-routing.test.mjs'],env);
    step('proview-worker-individual',worker,[join(root,'apps/web/tests/proview-worker-local.mjs'),worker],env);
    step('proview-worker-empresarial',worker,[join(root,'apps/web/tests/proview-worker-local.mjs'),worker,'--shared'],env);
+   // Permanent tests from the pinned private Worker, synthetic fixtures only.
+   step('proview-migracion-reversion',worker,['cloudflare/tests/engineering-v2-migration-runtime.cjs'],env);
+   step('proview-gestion-historial',worker,['cloudflare/tests/engineering-v2-management-runtime.cjs'],env);
+   step('proview-recursos-globales',worker,['cloudflare/tests/engineering-v2-globals-runtime.cjs'],env);
+   step('proview-conciliacion-local',worker,['--test','cloudflare/tests/engineering_v2_reconcile.test.mjs'],env);
   }
   summary.after=checkTrees(root,worker,record);
   summary.ready=summary.steps.length>=4&&summary.steps.every(s=>s.pass)&&summary.before.webHead===summary.after.webHead&&summary.before.workerHead===summary.after.workerHead;
