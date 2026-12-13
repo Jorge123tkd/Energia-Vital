@@ -75,9 +75,12 @@
  let attachmentCache=createCache();
  let scopedProjectRevision=$state('');
  let proviewPreview=$state.raw<any>(null),proviewError=$state(''),proviewImportBusy=$state(false);
- let proviewReadSerial=0,proviewDownloadUrl='';
+ let proviewReadSerial=0;
+ let proviewFrame:HTMLIFrameElement|undefined=$state();
+ let proviewEmbedded=$state.raw<{url:string;raw:string|null;revision:string;site:string;epoch:number}|null>(null);
+ let proviewInitialized=false;
  let proviewNotice=$state('');
- function clearProviewPreview(){if(proviewDownloadUrl){URL.revokeObjectURL(proviewDownloadUrl);proviewDownloadUrl=''}proviewNotice='';proviewReadSerial++;proviewPreview=null;proviewError='';proviewImportBusy=false;}
+ function clearProviewPreview(){proviewEmbedded=null;proviewInitialized=false;proviewNotice='';proviewReadSerial++;proviewPreview=null;proviewError='';proviewImportBusy=false;}
  function proviewPreviewAllowed(){return import.meta.env.DEV&&!!inspection?.project&&!inspection.production&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0&&!!scopedProjectSource&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token;}
  async function previewProviewFile(event:Event){
   const input=event.currentTarget as HTMLInputElement,file=input.files?.[0];input.value='';clearProviewPreview();
@@ -111,15 +114,45 @@
    if(latest.revision!==rev)throw Error('El proyecto cambió. Vuelve a abrir la inspección.');
    const recovered=await readStudioDesignAsset({result:latest,scope,schema,authorize:current,request:path=>apiRequest(path,{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)})});
    if(!current())return;
-   if(!recovered.design){proviewNotice='Esta instalación no tiene un diseño ProView guardado.';return}
+   
    const check=validateProject(await apiRequest(projectPath(scope.dossier,scope.project,scope.generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),scope.dossier,scope.project,scope.generation);
    if(!current())return;
    if(check.revision!==rev)throw Error('El proyecto cambió durante la recuperación. Vuelve a abrirlo.');
-   const raw=encodeScopedLocalProject(recovered.design.scene,recovered.design.library,scope);
-   proviewDownloadUrl=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
-   const a=document.createElement('a');a.href=proviewDownloadUrl;a.download='proview-instalacion.json';a.click();
-   proviewNotice='Diseño recuperado. Ábrelo en el editor local de esta instalación.';
+   const raw=recovered.design?encodeScopedLocalProject(recovered.design.scene,recovered.design.library,scope):null;
+   proviewInitialized=false;
+   proviewEmbedded={url:proviewLink(),raw,revision:rev,site,epoch:run};
+   proviewNotice=raw?'Diseño privado recuperado en ProView.':'Instalación sin diseño: editor nuevo.';
+
   }catch(e){if(current())proviewError=(e as Error).message}
+  finally{if(serial===proviewReadSerial)proviewImportBusy=false}
+ }
+ function embeddedCurrent(){
+  const e=proviewEmbedded;
+  return !!e&&e.epoch===epoch&&e.revision===scopedProjectRevision&&e.site===proviewSite&&e.url===proviewLink()&&proviewPreviewAllowed();
+ }
+ function initializeProviewFrame(){
+  if(!embeddedCurrent()||!proviewFrame?.contentWindow)return;
+  if(proviewInitialized){clearProviewPreview();return}
+  proviewInitialized=true;
+  proviewFrame.contentWindow.postMessage({type:'proview-initialize',raw:proviewEmbedded!.raw},location.origin);
+ }
+ function closeEmbeddedProview(){
+  if(window.confirm('¿Cerrar ProView? Exporta el proyecto completo antes de cerrar si deseas conservar los cambios locales.'))clearProviewPreview();
+ }
+ async function receiveProviewReview(event:MessageEvent){
+  if(!embeddedCurrent()||!proviewInitialized||event.origin!==location.origin||event.source!==proviewFrame?.contentWindow||event.data?.type!=='proview-review'||typeof event.data.raw!=='string'||!inspection?.project||proviewImportBusy)return;
+  const raw=event.data.raw,serial=proviewReadSerial,rev=scopedProjectRevision,site=proviewSite;
+  proviewImportBusy=true;proviewError='';proviewPreview=null;
+  try{
+   if(new TextEncoder().encode(raw).length>1024*1024)throw Error('Paquete supera 1 MiB');
+   const scope={dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site};
+   const [{decodeScopedLocalProject},{prepareInventoryTransfer},{default:schema}]=await Promise.all([import('../lib/proview/local-scope.js'),import('../lib/proview/studio-inventory.js'),import('../../../../docs/proview/material-package.schema.json')]);
+   if(serial!==proviewReadSerial||!embeddedCurrent())return;
+   const design=decodeScopedLocalProject(raw,schema,scope);
+   const preview=prepareInventoryTransfer({project:scopedProjectSource,scope,scene:design.scene,library:design.library});
+   proviewPreview={added:preview.added,changed:preview.changed,removed:preview.removed,unchanged:preview.unchanged,revision:rev,site,change:preview.change};
+   proviewNotice='Propuesta recibida desde ProView. No se han guardado cambios.';
+  }catch(e){if(serial===proviewReadSerial&&embeddedCurrent())proviewError=(e as Error).message}
   finally{if(serial===proviewReadSerial)proviewImportBusy=false}
  }
  function confirmProviewPreview(){
@@ -466,11 +499,12 @@
  onMount(()=>{window.addEventListener('message',connect);window.addEventListener('popstate',addressChanged);window.addEventListener('hashchange',addressChanged);window.addEventListener('beforeunload',warnBeforeUnload);initializeRoute();return()=>{window.removeEventListener('message',connect);window.removeEventListener('popstate',addressChanged);window.removeEventListener('hashchange',addressChanged);window.removeEventListener('beforeunload',warnBeforeUnload)}});
  onDestroy(close);
 </script>
+<svelte:window onmessage={receiveProviewReview}/>
 <div class="ev-workspace" aria-label="EV Pro Studio">
  {#if inspection}<div class="ev-inspection" role="status"><span>{inspection.production?'V2':'QA'} · {inspection.project?'Inspección de un proyecto · adjuntos bajo demanda':'Inspección de un expediente'} · {inspection.projectEdits&&inspection.project?'Edición técnica selectiva.':inspection.catalogWrites&&!inspection.project?'Solo guarda catálogo.':'No guarda cambios.'} · {inspection.project?(inspection.projectOutputs?'Vista previa y copia privada individual.':'Entregas y respaldos deshabilitados.'):inspection.globals?'Recursos generales separados.':'Biblioteca y preferencias globales no cargadas.'}</span>{#if import.meta.env.DEV&&!inspection.production&&inspection.project&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0}
- <label>Instalación ProView <select bind:value={proviewSite} onchange={clearProviewPreview} aria-label="Instalación ProView">{#each proviewSites as site (site.id)}<option value={site.id}>{site.name}</option>{/each}</select></label>
- {#if proviewLink()}<a class="ev-proview-lab" href={proviewLink()} target="_blank" rel="noopener noreferrer">ProView · diseño local QA</a>
- <button type="button" disabled={proviewImportBusy} onclick={recoverProviewDesign}>Recuperar diseño guardado (QA)</button>
+ <label>Instalación ProView <select bind:value={proviewSite} onchange={clearProviewPreview} disabled={!!proviewEmbedded||proviewImportBusy} aria-label="Instalación ProView">{#each proviewSites as site (site.id)}<option value={site.id}>{site.name}</option>{/each}</select></label>
+ {#if proviewLink()&&!proviewEmbedded}<a class="ev-proview-lab" href={proviewLink()} target="_blank" rel="noopener noreferrer">ProView · diseño local QA</a>
+ <button type="button" disabled={proviewImportBusy} onclick={recoverProviewDesign}>Abrir ProView integrado (QA)</button>
  <label>Revisar materiales ProView <input type="file" accept=".json,application/json" onchange={previewProviewFile} disabled={proviewImportBusy}/></label>{/if}
  {#if proviewImportBusy}<span>Validando diseño…</span>{/if}
  {#if proviewError}<span role="alert">{proviewError}</span>{/if}
@@ -481,8 +515,12 @@
  {#each proviewPreview.added as row}<p>Nueva: {row.name} — {row.qty} {row.unit}</p>{/each}
  {#each proviewPreview.changed as row}<p>Cambio propuesto: {row.previousQty} {row.previousUnit} → {row.proposedQty} {row.proposedUnit}</p>{/each}
  {#each proviewPreview.removed as row}<p>Retirada propuesta: {row.name}</p>{/each}
- {#if proviewPreview.rehearsed}<p role="status">Ensayo confirmado. Ninguna escritura realizada; guardado remoto pendiente de autorización y certificación.</p>{:else}<button type="button" disabled={!proviewPreview.added.length||proviewImportBusy} onclick={confirmProviewPreview}>Confirmar ensayo local</button>{/if} <button type="button" onclick={clearProviewPreview}>Cerrar revisión</button></details>{/if}
+ {#if proviewPreview.rehearsed}<p role="status">Ensayo confirmado. Ninguna escritura realizada; guardado remoto pendiente de autorización y certificación.</p>{:else}<button type="button" disabled={!proviewPreview.added.length||proviewImportBusy} onclick={confirmProviewPreview}>Confirmar ensayo local</button>{/if} <button type="button" onclick={()=>{proviewPreview=null;proviewError=''}}>Cerrar revisión</button></details>{/if}
  {/if}<button type="button" onclick={()=>requestClose('exit')}>Salir de inspección</button></div>{/if}
+ {#if proviewEmbedded&&embeddedCurrent()}
+ <section class="ev-proview-embedded" aria-label="ProView integrado QA"><header><strong>ProView · instalación {proviewSite}</strong><button type="button" onclick={closeEmbeddedProview}>Cerrar editor</button></header>
+ <iframe bind:this={proviewFrame} onload={initializeProviewFrame} title="ProView QA" src={proviewEmbedded.url} referrerpolicy="no-referrer"></iframe></section>
+ {/if}
  <div class="ev-workspace-body">
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
@@ -506,7 +544,7 @@
  .ev-workspace{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;background:#f1f6f5;color:#18323a;z-index:100;display:flex;flex-direction:column}
  .ev-workspace-body{position:relative;flex:1;min-height:0;overflow:hidden}
   .ev-inspection{position:relative;flex:none;z-index:5;background:#fff3d8;border-bottom:1px solid #c9a260;color:#583b0a;padding:7px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px;min-height:40px;flex-wrap:wrap}.ev-inspection button{border:1px solid #a48750;border-radius:6px;padding:4px 8px;background:white}
- .ev-proview-preview{flex-basis:100%;max-height:220px;overflow:auto;padding:8px;background:white;border:1px solid #a48750;border-radius:6px}
+ .ev-proview-embedded{display:flex;flex-direction:column;min-height:420px;height:75vh;background:white;overflow:hidden}.ev-proview-embedded header{display:flex;align-items:center;justify-content:space-between;padding:8px}.ev-proview-embedded iframe{width:100%;flex:1;min-height:0;border:0}.ev-proview-preview{flex-basis:100%;max-height:220px;overflow:auto;padding:8px;background:white;border:1px solid #a48750;border-radius:6px}
  .ev-proview-lab{border:1px solid #a48750;border-radius:6px;padding:4px 8px;background:white;color:#18323a;text-decoration:none;font-weight:600}
  .ev-workspace iframe{display:block;width:100%;height:100%;border:0}
  .ev-business{position:absolute;inset:0 0 0 246px;overflow:auto;background:#f1f6f5}
