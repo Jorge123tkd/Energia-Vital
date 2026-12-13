@@ -117,6 +117,8 @@ try{
  $env:VITE_API_URL='https://energia-vital-api.astrustrus.workers.dev'
  $env:VITE_QA_MODE='false'
  $env:VITE_STUDIO_V2_QA_ENABLED='false'
+ # ProView release remains locked until its exact acceptance evidence is approved.
+ $env:VITE_PROVIEW_PRODUCTION_ENABLED='false'
  # V2 production is independent of QA and only selected after the release gate above.
  $env:VITE_STUDIO_V2_PRODUCTION_ENABLED=if($HabilitarStudio){'true'}else{'false'}
  # Explicit UI activation only; existing server-side authorization remains in force.
@@ -226,6 +228,7 @@ try{
  Remove-Item Env:VITE_API_URL -ErrorAction SilentlyContinue
  Remove-Item Env:VITE_QA_MODE -ErrorAction SilentlyContinue
  Remove-Item Env:VITE_STUDIO_V2_QA_ENABLED -ErrorAction SilentlyContinue
+ Remove-Item Env:VITE_PROVIEW_PRODUCTION_ENABLED -ErrorAction SilentlyContinue
  Remove-Item Env:VITE_STUDIO_V2_PRODUCTION_ENABLED -ErrorAction SilentlyContinue
  Remove-Item Env:VITE_STUDIO_UI_ENABLED -ErrorAction SilentlyContinue
  Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
