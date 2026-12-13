@@ -7,7 +7,7 @@ try{
  const page=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  let accept=true;page.on('dialog',d=>accept?d.accept():d.dismiss());
- await page.goto('http://127.0.0.1:5173/tests/fixtures/proview.html');
+ await page.goto('http://127.0.0.1:5173/proview/index.html');
  await page.locator('#material option').nth(3).waitFor({state:'attached'});
  await page.getByRole('button',{name:'Añadir elemento'}).click();
  await page.getByLabel('Alto (m)',{exact:true}).fill('2');
@@ -216,13 +216,13 @@ try{
  const envelope=JSON.stringify({format:'ev-proview-scoped-local',schemaVersion:1,scope,design:portable.toString('utf8')});
  const parent=await browser.newPage({viewport:{width:1440,height:900}});
  parent.on('pageerror',e=>errors.push(e.message));
- await parent.goto('http://127.0.0.1:5173/tests/fixtures/proview.html');
+ await parent.goto('http://127.0.0.1:5173/proview/index.html');
  await parent.evaluate(scope=>{
   document.body.replaceChildren();
   window.received=[];
   const frame=document.createElement('iframe');frame.id='qa-child';frame.style='width:100%;height:850px';
   window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===frame.contentWindow)window.received.push(e.data)});
-  frame.src='/tests/fixtures/proview.html#'+new URLSearchParams(scope);
+  frame.src='/proview/index.html#'+new URLSearchParams(scope);
   document.body.append(frame);
  },scope);
  const child=parent.frameLocator('#qa-child');
