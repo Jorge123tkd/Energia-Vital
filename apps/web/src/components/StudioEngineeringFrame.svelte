@@ -1,7 +1,7 @@
 <script lang="ts">
  import {onMount,onDestroy,type Snippet} from 'svelte';
  import '../lib/studio-visual.css';
- import {MAX_SCOPED_DESIGN_BYTES} from '../lib/proview/material-library.js';
+ import {MAX_SCOPED_DESIGN_BYTES} from '../lib/proview/design-capacity.js';
  import {proviewCapability} from '../lib/proview/release-policy.js';
  import StudioContracts from './StudioContracts.svelte';
  import {apiRequest,ADMIN_TOKEN_KEY} from '../lib/api';
