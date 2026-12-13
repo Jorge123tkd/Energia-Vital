@@ -9,16 +9,37 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 const key=(id,revision)=>id+'@'+revision;
 // RFC 8259 grammar, reject duplicate decoded keys and excessive nesting before JSON.parse.
 // Only plain JSON text allowed; no permissive comments, trailing commas or nonfinite numbers.
-export function parsePackageJSON(input){
+// Separate bounded profiles: importing materials never inherits the larger design allowance.
+export const MAX_DESIGN_BYTES=6*1024*1024;
+export const MAX_SCOPED_DESIGN_BYTES=8*1024*1024;
+export function parsePackageJSON(input){return strictJSON(input,MAX_PACKAGE_BYTES,100000,'Paquete supera 1 MiB')}
+export function parseDesignJSON(input,{scoped=false}={}){
+ return strictJSON(input,scoped?MAX_SCOPED_DESIGN_BYTES:MAX_DESIGN_BYTES,500000,scoped?'Paquete vinculado supera 8 MiB':'Proyecto portátil supera 6 MiB');
+}
+function strictJSON(input,maxBytes,maxNodes,sizeError){
  let text;
- if(input instanceof Uint8Array){if(input.byteLength>MAX_PACKAGE_BYTES)fail('Paquete supera 1 MiB');text=new TextDecoder('utf-8',{fatal:true}).decode(input)}
- else if(typeof input==='string'){if(input.length>MAX_PACKAGE_BYTES||new TextEncoder().encode(input).byteLength>MAX_PACKAGE_BYTES)fail('Paquete supera 1 MiB');text=input}
+ if(input instanceof Uint8Array){if(input.byteLength>maxBytes)fail(sizeError);text=new TextDecoder('utf-8',{fatal:true}).decode(input)}
+ else if(typeof input==='string'){if(input.length>maxBytes||new TextEncoder().encode(input).byteLength>maxBytes)fail(sizeError);text=input}
  else fail('Se requiere JSON UTF-8');
- const token=/[ \t\r\n]*(?:("(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*")|(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)|(true|false|null)|([{}\[\]:,]))/y;
+ const token=/(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)|(true|false|null)|([{}\[\]:,])/y;
  let pos=0,nodes=0;
- function next(){token.lastIndex=pos;const m=token.exec(text);if(!m)fail('JSON inválido en posición '+pos);pos=token.lastIndex;return m}
+ // Scan strings linearly rather than using a repeated regex over multi-MiB escaped design envelopes.
+ function next(){
+  while(pos<text.length&&/[ \t\r\n]/.test(text[pos]))pos++;
+  if(text[pos]==='"'){
+   const start=pos++;
+   while(pos<text.length){
+    const code=text.charCodeAt(pos++);
+    if(code===34){const raw=text.slice(start,pos);JSON.parse(raw);return [raw,raw]}
+    if(code<32)fail('Control JSON inválido');
+    if(code===92){if(pos>=text.length)fail('Escape JSON incompleto');pos++}
+   }
+   fail('Cadena JSON incompleta');
+  }
+  token.lastIndex=pos;const m=token.exec(text);if(!m)fail('JSON inválido en posición '+pos);pos=token.lastIndex;return [m[0],undefined,m[1],m[2],m[3]];
+ }
  function value(depth,m=next()){
-  if(depth>24||++nodes>100000)fail('JSON demasiado complejo');
+  if(depth>24||++nodes>maxNodes)fail('JSON demasiado complejo');
   if(m[1])return;
   if(m[2]){if(!Number.isFinite(Number(m[2])))fail('Número no finito');return}
   if(m[3])return;
