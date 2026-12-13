@@ -1,8 +1,8 @@
 // Local-only integration. Requires the exact existing Worker checkout and Miniflare.
 // Never invokes Wrangler, connects to Cloudflare, or reads production data.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {resolve,join} from 'node:path';
+import {readFileSync,existsSync} from 'node:fs';
+import {resolve,join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
@@ -17,8 +17,18 @@ const gate=JSON.parse(readFileSync(join(root,'docs/STUDIO_RELEASE_GATE.json'),'u
 const worker=resolve(process.argv[2]||join(root,'../EV-Pro-Estudio'));
 assert.equal(execFileSync('git',['-C',worker,'rev-parse','HEAD'],{encoding:'utf8'}).trim(),gate.candidate.worker,'Use exact pinned Worker checkout');
 assert.equal(execFileSync('git',['-C',worker,'status','--porcelain'],{encoding:'utf8'}).trim(),'','Worker must be clean');
-const require=createRequire(import.meta.url);
-const {Miniflare}=require('miniflare');
+// Resolve from the temporary installation explicitly, not the web's Wrangler dependency.
+const require=createRequire(process.env.STUDIO_MINIFLARE_ROOT?join(resolve(process.env.STUDIO_MINIFLARE_ROOT),'package.json'):join(worker,'cloudflare/tests/engineering-v2-runtime.cjs'));
+const runtimeEntry=require.resolve('miniflare');
+let runtimeDir=dirname(runtimeEntry),version;
+for(;;){
+ const file=join(runtimeDir,'package.json');
+ if(existsSync(file)){const pkg=JSON.parse(readFileSync(file,'utf8'));if(pkg.name==='miniflare'){version=pkg.version;break}}
+ const parent=dirname(runtimeDir);if(parent===runtimeDir)break;runtimeDir=parent;
+}
+console.log('Miniflare '+version+' · '+runtimeEntry);
+assert.equal(version,'4.20260730.0','Use the exact certified runtime, not the web dependency');
+const {Miniflare}=require(runtimeEntry);
 const shared=process.argv.includes('--shared');
 const storageScope=shared?'@company':'qa-admin';
 const schema=JSON.parse(readFileSync(join(root,'docs/proview/material-package.schema.json'),'utf8'));
@@ -48,12 +58,12 @@ try{
  for(const p of snapshot.projects)await db.prepare("INSERT INTO engineering_v2_projects VALUES(?,'g1','c1',?,?,?,'draft')").bind(storageScope,p.id,p.name,p.name.toLowerCase()).run();
  await bucket.put('engineering-dossiers/v2/'+storageScope+'/g1/c1/'+hash+'.json',bytes);
  await db.prepare("INSERT INTO engineering_v2_heads VALUES(?,'g1','c1','r0',?,'seed')").bind(storageScope,hash).run();
- const env={ADMIN_SESSION_API:{fetch:central},STUDIO_API:{fetch:r=>mf.dispatchFetch(r.url,{method:r.method,headers:r.headers,body:r.method==='GET'?undefined:r.body,duplex:'half'})}};
+ const env={ADMIN_SESSION_API:{fetch:central},STUDIO_API:{fetch:async r=>mf.dispatchFetch(r.url,{method:r.method,headers:Object.fromEntries(r.headers),...(r.method==='GET'||r.method==='HEAD'?{}:{body:await r.arrayBuffer()})})}};
  const requestAs=async(id,method,path,body)=>onRequest({request:new Request('https://bnergiv.com'+path,{method,headers:{Authorization:'Bearer '+id,'Content-Type':'application/json','Sec-Fetch-Site':'same-origin'},body}),env});
  let loseReceipt=true;const calls=[];
  const request=async(method,path,body)=>{
   calls.push({method,path,body});const response=await requestAs(actor,method,path,body),data=await response.json();
-  if(!response.ok)throw Object.assign(Error(data.error||'Worker denied'),{status:response.status});
+  if(!response.ok)throw Object.assign(Error(method+' '+path+' HTTP '+response.status+': '+JSON.stringify(data)),{status:response.status});
   if(method==='PUT'&&path.includes('/v2/')&&loseReceipt){loseReceipt=false;throw Error('Synthetic loss after actual commit')}
   return data;
  };
