@@ -847,6 +847,17 @@
           "status": "Implemented; three synthetic tests added; execution pending confirmation.",
           "productionApproved": false,
           "migrationAuthorized": false
+        },
+        "encryptedSnapshotRehearsal": {
+          "workerBranch": "feat/studio-v2-production-fence",
+          "commit": "be037e6fcb14b88602afa9d7cae7368437f66df5",
+          "scope": "Read verified encrypted R2 archive, reauthenticate bounded object reads, enumerate all discovered V1 workspace keys and reconstruct each scope in independent memory-only SQLite staging. No plaintext output file, no remote writes, no activation. Shared and individual scopes remain distinct; discovery is not proof of remote completeness.",
+          "tests": [
+            "rehearse-production-offline.test.mjs",
+            "rehearse-r2-snapshot.test.mjs"
+          ],
+          "status": "Implemented; five new synthetic tests pending confirmed execution; previous private CI 49070280287 failed without job steps. Existing certified candidates unchanged.",
+          "productionApproved": false
         }
       }
     }
