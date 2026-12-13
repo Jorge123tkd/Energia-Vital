@@ -61,7 +61,7 @@
  let businessInputChanged=false;
  let teamLocked=$state(false);
  function markBusinessInput(){if(section!=='engineering')businessInputChanged=true}
- function warnBeforeUnload(event:BeforeUnloadEvent){if(proviewExclusive||proviewOpening||businessInputChanged||teamLocked||operations||routePending||reportOutput||scopedEditPending||scopedAlternativePending||projectCatalogPending){event.preventDefault();event.returnValue=''}}
+ function warnBeforeUnload(event:BeforeUnloadEvent){if(businessInputChanged||teamLocked||operations||proviewExclusive||proviewOpening||routePending||reportOutput||scopedEditPending||scopedAlternativePending||projectCatalogPending){event.preventDefault();event.returnValue=''}}
  function initializeRoute(){
   if(!routing()){if(quickDirectory)directoryOpen=true;else void open();return}
   const requested=parseStudioRoute(location.hash);
