@@ -857,7 +857,14 @@
             "rehearse-r2-snapshot.test.mjs"
           ],
           "status": "Implemented; five new synthetic tests pending confirmed execution; previous private CI 49070280287 failed without job steps. Existing certified candidates unchanged.",
-          "productionApproved": false
+          "productionApproved": false,
+          "operatorTool": {
+            "commit": "a936b44bcb287c7ff2e86741d872f54a4143e2df",
+            "mode": "--ensayar DIRECTORY",
+            "package": "Ensayo-Migracion-Studio-V2.zip",
+            "scope": "Exact source from isolated prep branch; two new synthetic test suites only, optional authenticated local R2 rehearsal. Package CRC and embedded launcher digest checked; Windows execution and real snapshot still pending.",
+            "productionApproved": false
+          }
         }
       }
     }
