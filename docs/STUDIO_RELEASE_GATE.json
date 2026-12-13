@@ -1055,8 +1055,18 @@
         },
         "finalArtifactPreparation": {
           "candidate": "63bc2d32dbfa564f42093a0ff82e57bdc35e2718",
-          "status": "IMPLEMENTED_NOT_EXECUTED",
-          "scope": "Build actual pinned Pages and both Worker bundles on D drive without broad regression reruns or deployments; runtime commits unchanged."
+          "status": "OPERATOR_CONSOLE_PRODUCTION_ARTIFACTS_BUILT",
+          "scope": "Actual Vite production build, ProView/CSP checks, Pages functions compilation, exact Studio and Bonaire Worker dry runs. No deployment.",
+          "manifestSha256": "4852cccfa4248565c8817bbaaaeeeb2dff24af16dbe20007e75e6c62098daa16",
+          "pagesFiles": 37,
+          "studioFiles": 3,
+          "apiFiles": 3,
+          "productionDeployed": false,
+          "warnings": [
+            "Svelte non_reactive_update modal",
+            "Svelte state_referenced_locally generation",
+            "Main chunk exceeds 500 kB"
+          ]
         }
       }
     }
