@@ -45,7 +45,7 @@ export function certifyLocal({root,worker,record,outDir,installRuntime=false,pro
   const result=run(process.execPath,args,{cwd,env,encoding:'utf8',timeout:15*60*1000,maxBuffer:32*1024*1024,windowsHide:true});
   writeFileSync(log,[result.stdout||'',result.stderr||'',result.error?.message||''].join('\n'),{encoding:'utf8',mode:0o600});
   const item={name,pass:result.status===0&&!result.error,exitCode:result.status??null,signal:result.signal??null,log: name+'.log',sha256:sha256(log)};
-  summary.steps.push(item);if(!deferNotice)notify((item.pass?'PASS ':'FAIL ')+name);return item;
+  summary.steps.push(item);if(!deferNotice){notify((item.pass?'PASS ':'FAIL ')+name);if(!item.pass)notify('  '+log+'\n'+readFileSync(log,'utf8').trim().slice(-5000))}return item;
  };
  try{
   summary.before=checkTrees(root,worker,record);
@@ -70,8 +70,8 @@ export function certifyLocal({root,worker,record,outDir,installRuntime=false,pro
   notify((workerStep.pass?'PASS ':'FAIL ')+'worker-ejecucion');
   if(proview){
    step('proview-regresiones',root,['--test','apps/web/tests/proview-geometry.test.mjs','apps/web/tests/proview-history.test.mjs','apps/web/tests/proview-terrain.test.mjs','apps/web/tests/proview-editing.test.mjs','apps/web/tests/proview-library.test.mjs','apps/web/tests/proview-scale.test.mjs','apps/web/tests/proview-api-routing.test.mjs'],env);
-   step('proview-worker-individual',root,['apps/web/tests/proview-worker-local.mjs',worker],env);
-   step('proview-worker-empresarial',root,['apps/web/tests/proview-worker-local.mjs',worker,'--shared'],env);
+   step('proview-worker-individual',worker,[join(root,'apps/web/tests/proview-worker-local.mjs'),worker],env);
+   step('proview-worker-empresarial',worker,[join(root,'apps/web/tests/proview-worker-local.mjs'),worker,'--shared'],env);
   }
   summary.after=checkTrees(root,worker,record);
   summary.ready=summary.steps.length>=4&&summary.steps.every(s=>s.pass)&&summary.before.webHead===summary.after.webHead&&summary.before.workerHead===summary.after.workerHead;
