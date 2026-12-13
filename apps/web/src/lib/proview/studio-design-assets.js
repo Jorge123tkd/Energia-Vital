@@ -1,5 +1,6 @@
 import {pack} from '../engineering-assets.js';
-import {validateProject,prepareProjectWrite,loadAttachment,confirmedWrite,projectPath} from '../studio-v2-editor.js';
+import {prepareInventoryTransfer} from './studio-inventory.js';
+import {validateProject,prepareProjectWrite,loadAttachment,confirmedWrite,projectPath,applyScopedEdits} from '../studio-v2-editor.js';
 import {validateLocalScope} from './local-scope.js';
 import {encodeProject,decodeProject} from './project-package.js';
 import {MAX_PACKAGE_BYTES} from './material-library.js';
@@ -38,15 +39,18 @@ export async function readStudioDesignAsset({result,scope,schema,request,authori
 }
 // Pure preparation. Upload via existing asset endpoint before committing project
 // revision. Never remove old immutable objects or write to the Worker here.
-export async function prepareStudioDesignAssetWrite({result,scope,expected,raw,schema,uuid}){
+export async function prepareStudioDesignAssetWrite({result,scope,expected,raw,schema,uuid,includeNewMaterials=false}){
  const {s,r}=checkedSite(result,scope);
  if(r.revision!==expected)throw Object.assign(Error('Revisión desactualizada'),{status:409});
  const design=decodeProject(raw,schema),canonical=encodeProject(design.scene,design.library);
  const {snapshot,assets}=await pack({design:toData(canonical)});
- const hash=snapshot.design.__evAsset,project=structuredClone(r.project);
+ const hash=snapshot.design.__evAsset;
+ if(typeof includeNewMaterials!=='boolean')throw Error('Confirmación de materiales inválida');
+ const inventory=includeNewMaterials?prepareInventoryTransfer({project:r.project,scope:s,scene:design.scene,library:design.library,uuid}):null;
+ const project=inventory?applyScopedEdits(r.project,[inventory.change]):structuredClone(r.project);
  project.sites.find(site=>site.id===s.site).proview={__evAsset:hash};
  const payload=prepareProjectWrite(project,s.dossier,expected,uuid);
- return {hash,asset:{data:assets.get(hash)},payload,bytes:encodeStudioProjectWrite(payload)};
+ return {hash,asset:{data:assets.get(hash)},payload,bytes:encodeStudioProjectWrite(payload),inventory:inventory?{added:inventory.added.length,changed:inventory.changed.length,removed:inventory.removed.length,unchanged:inventory.unchanged.length}:null};
 }
 
 // QA-only session. The parent owns credentials, authorization and renderer lifecycle.
@@ -67,12 +71,12 @@ export function createStudioDesignAssetSession({scope,schema,request,authorize,q
    const value=await readStudioDesignAsset({result,scope:target,schema,request:path=>call('GET',path),authorize:()=>!closed&&authorize(target)});
    guard();current=structuredClone(result);blocked=false;return value;
   })},
-  async save(raw){return exclusive(async()=>{
+  async save(raw,{includeNewMaterials=false}={}){return exclusive(async()=>{
    if(blocked||!current)throw Error('Recarga la revisión antes de guardar');
-   if(pending&&pending.raw!==raw)throw Error('Confirma primero el intento pendiente');
+   if(pending&&(pending.raw!==raw||pending.includeNewMaterials!==includeNewMaterials))throw Error('Confirma primero el intento pendiente');
    if(!pending){
-    const prepared=await prepareStudioDesignAssetWrite({result:current,scope:target,expected:current.revision,raw,schema,uuid});
-    guard();pending={...prepared,raw,uploaded:false};
+    const prepared=await prepareStudioDesignAssetWrite({result:current,scope:target,expected:current.revision,raw,schema,uuid,includeNewMaterials});
+    guard();pending={...prepared,raw,includeNewMaterials,uploaded:false};
    }
    const attempt=pending;
    if(!attempt.uploaded){
