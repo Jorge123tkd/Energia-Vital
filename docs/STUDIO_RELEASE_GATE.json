@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "a6b3e3cf0017cdc33505b6d0e45420c3afd5802a",
+    "web": "d56b6b269180ff2b9b397c2150e7220e7fd602cf",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -17,21 +17,21 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "ProView previous CI PASS (49056952205); exact new candidate requires CI and local Miniflare individual/company scope. No test publication per operator; prior remote acceptance requirements remain unapproved pending an agreed equivalent evidence plan.",
+      "blocker": "Exact web CI 49058626165 PASS; pending real local Miniflare with pinned Worker; remote test deployment excluded by operator; previous acceptance criteria not marked approved.",
       "scope": "web"
     },
     {
       "id": "scale",
       "description": "Volumen web, adjuntos y red lenta",
       "approved": false,
-      "blocker": "Pruebas sintéticas anteriores PASS; falta volumen con adjuntos representativos y latencia en QA remota del candidato final.",
+      "blocker": "Node 10000 objects round-trip PASS; Chromium 1000 objects and conflict PASS; real local storage and representative slow network still pending.",
       "scope": "web"
     },
     {
       "id": "visual",
       "description": "Aprobación visual y funcional web",
       "approved": false,
-      "blocker": "Nueva corrección de menú multidisciplinario en V1, pruebas de interacción agregadas; falta ejecutar CI y verificar versión publicada y vista real.",
+      "blocker": "Reviewed latest actual synthetic desktop and mobile captures; corrected layout passes 49058626165. Full integrated visual acceptance and operator approval pending.",
       "scope": "web"
     },
     {
@@ -414,25 +414,40 @@
     },
     "proviewClosure": {
       "date": "2026-12-12",
-      "previousCandidate": {
-        "web": "a6b3e3cf0017cdc33505b6d0e45420c3afd5802a",
+      "previousWeb": "a6b3e3cf0017cdc33505b6d0e45420c3afd5802a",
+      "candidate": {
+        "web": "d56b6b269180ff2b9b397c2150e7220e7fd602cf",
         "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
       },
-      "webCandidate": "a6b3e3cf0017cdc33505b6d0e45420c3afd5802a",
-      "workerCandidate": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
-      "previousCI": {
-        "run": 49056952205,
+      "decision": "NO-GO: local runtime, recovery and operator evidence pending",
+      "publication": "Single final deployment. No Cloudflare test deployment.",
+      "ci": {
+        "run": 49058626165,
         "conclusion": "success",
-        "scope": "Prior web candidate, synthetic API and production build"
+        "scope": "Compiled production artifact, geometry and Chromium with synthetic API",
+        "visualArtifact": 16652930922
       },
-      "publication": "Single final production publication; no test deployment per operator. Existing NO-GO gate remains.",
+      "scale": {
+        "run": 49057726387,
+        "objects": 10000,
+        "portableBytes": 3698838,
+        "fiveViewsMs": 299,
+        "encodeDecodeMs": 324,
+        "scope": "Node synthetic scene, not remote storage"
+      },
+      "browserScale": {
+        "run": 49058137229,
+        "objects": 1000,
+        "importAndRenderMs": 229,
+        "concurrentWriteBlocked": true,
+        "scope": "Chromium with synthetic API"
+      },
+      "visualReview": "Desktop and mobile screenshots manually inspected: desktop three-column layout, mobile drawing ahead of materials; synthetic inspection only, not all Studio screens.",
       "localCertification": "node scripts/certificar-studio-web-local.mjs --install-runtime --proview",
       "pending": [
-        "Re-run candidate CI",
-        "Execute exact Worker on local Miniflare individual and company scope",
-        "Review real production migration, backup and rollback evidence without test deployment",
-        "Visual and representative scale verification",
-        "Explicit approval of exact candidate"
+        "Exact local Worker in individual and company scope",
+        "Representative local backup/restore and rollback evidence, production read-only schema/binding checks",
+        "Explicit operator approval and production publication flag wiring"
       ]
     }
   },
