@@ -134,3 +134,5 @@ jobs:
           $ErrorActionPreference='Stop'
           if($code -eq 0 -or ($output|Out-String) -notmatch 'ProView exige Studio V2 certificado'){throw 'Expected fail-closed option guard'}
           Write-Host 'PASS ProView cannot activate without V2; no Cloudflare commands.'
+          # The child exit 1 was expected and asserted above. Do not propagate it.
+          exit 0
