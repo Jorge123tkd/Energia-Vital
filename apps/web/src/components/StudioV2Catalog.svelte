@@ -1,14 +1,14 @@
 <script lang="ts">
  import {onMount} from 'svelte';
  import {createCatalogSession,type CatalogKind,type CatalogState,type CatalogRow} from '../lib/studio-v2-catalog.js';
- let {generation,request,onClose}:{generation:string;request:(path:string,method?:string,payload?:unknown)=>Promise<any>;onClose:()=>void}=$props();
+ let {generation,request,onClose,production=false,initialKind='library'}:{generation:string;request:(path:string,method?:string,payload?:unknown)=>Promise<any>;onClose:()=>void;production?:boolean;initialKind?:CatalogKind}=$props();
  let active=true;
  const session=createCatalogSession({generation,request:(path,options)=>{
   if(!active)throw Error('Sesión de catálogo cerrada');
   return request('/api/studio'+path,options.method,options.body===undefined?undefined:JSON.parse(options.body));
  }});
  let view=$state.raw<CatalogState>(session.inspect()),busy=$state(false),error=$state(''),notice=$state(''),denied=$state(false);
- let kind=$state<CatalogKind>('library'),query=$state(''),offset=$state(0),editing=$state(''),name=$state(''),family=$state(''),unit=$state('ud'),mode=$state<'create'|'update'|null>(null);
+ let kind=$state<CatalogKind>(initialKind),query=$state(''),offset=$state(0),editing=$state(''),name=$state(''),family=$state(''),unit=$state('ud'),mode=$state<'create'|'update'|null>(null);
  let rows=$derived((view.value?.[kind]||[]).filter(r=>String(r.name||'').toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es'))));
  let visible=$derived(rows.slice(offset,offset+25));
  let locked=$derived(busy||view.blocked||!!view.pendingOperation||denied||!view.value);
@@ -31,8 +31,8 @@
  function discard(){if(busy||mode||denied||!window.confirm('¿Descartar los cambios locales del catálogo? Si hubo un envío sin confirmar, consulta la revisión del servidor al volver a abrir.'))return;onClose()}
  onMount(()=>{const guard=(e:BeforeUnloadEvent)=>{if(view.dirty||view.pendingOperation||mode||busy){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);void load();return()=>{active=false;session.close();window.removeEventListener('beforeunload',guard)}});
 </script>
-<section class="bg-white border rounded-xl p-4 space-y-4" aria-label="Catálogo selectivo QA">
- <div class="flex flex-wrap items-center justify-between gap-2"><div><h2 class="font-bold text-lg">Biblioteca y plantillas V2</h2><p class="text-sm">QA · edición de referencias y nombres sin cargar expedientes. Las fichas completas se conservan; la edición técnica integral todavía no está conectada.</p></div><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mode||view.dirty||!!view.pendingOperation} onclick={close}>Cerrar catálogo</button></div>
+<section class="bg-white border rounded-xl p-4 space-y-4" aria-label={production?"Biblioteca técnica y plantillas":"Catálogo selectivo QA"}>
+ <div class="flex flex-wrap items-center justify-between gap-2"><div><h2 class="font-bold text-lg">{production?'Biblioteca técnica y plantillas':'Biblioteca y plantillas V2'}</h2><p class="text-sm">{production?'Gestiona referencias y nombres sin cargar expedientes. Las fichas completas se conservan.':'QA · edición de referencias y nombres sin cargar expedientes. Las fichas completas se conservan; la edición técnica integral todavía no está conectada.'}</p></div><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mode||view.dirty||!!view.pendingOperation} onclick={close}>Cerrar catálogo</button></div>
  {#if error}<p role="alert" class="bg-amber-50 rounded p-3 break-words">{error}</p>{/if}
  {#if notice}<p role="status" class="bg-teal-50 rounded p-3">{notice}</p>{/if}
  {#if denied}<p>Acceso retirado. Vuelve a autenticarte.</p>{:else}

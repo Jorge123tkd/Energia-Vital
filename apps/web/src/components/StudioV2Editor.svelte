@@ -7,6 +7,10 @@
  type TechnicalTarget={dossier:string;generation:string;project:string;companyName:string;openProview?:boolean};
  let {token,account,onExit,onLogout,catalogQa=false,onOpenTechnical,production=false,entryMode='studio'}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;catalogQa?:boolean;production?:boolean;entryMode?:'studio'|'proview';onOpenTechnical?:(target:TechnicalTarget)=>void}=$props();
  let catalogOpen=$state(false);
+ let navigation=$state<'home'|'dossiers'|'projects'|'library'|'templates'|'retired'>(entryMode==='proview'?'projects':'home');
+ let navigationOpen=$state(false);
+ let catalogKind=$state<'library'|'templates'>('library');
+ const workspaceMenu=[{id:'home',label:'Panel principal',icon:'⌂'},{id:'dossiers',label:'Expedientes',icon:'▦'},{id:'projects',label:'Proyectos',icon:'▤'},{id:'library',label:'Biblioteca técnica',icon:'▥'},{id:'templates',label:'Plantillas',icon:'▧'},{id:'retired',label:'Expedientes retirados',icon:'↧'}] as const;
  type Row={id:string;name:string;type:string;archived:number;projectCount:number};
  type ProjectRow={id:string;name:string;status:string};
  let projectDirectory=$state<Row|null>(null),projectRows=$state.raw<ProjectRow[]>([]),projectNext=$state<string|null>(null),projectCursor=$state(''),projectPrevious=$state<string[]>([]),projectIndexRevision=$state<number|null>(null),projectQuery=$state(''),projectSearch=$state(''),projectDirectoryError=$state('');
@@ -79,6 +83,13 @@
   if(busy||denied||historyOpen||mutationPending||dirty||pending||!generation||projectDirectory?.id!==row.id||!projectRows.some(v=>v.id===p.id))return;
   if(onOpenTechnical){onOpenTechnical({dossier:row.id,generation,project:p.id,companyName:row.name,openProview});return}
   void open(row,p.id);
+ }
+ function navigateWorkspace(next:typeof navigation){
+  if(busy||dirty||pending||mutationPending||modal?.open||catalogOpen||historyOpen||assetLoading)return;
+  if(selected)clearEditor();else closeProjectDirectory();
+  navigation=next;navigationOpen=false;
+  if(next==='library'||next==='templates'){if(!generation||denied)return;catalogKind=next;catalogOpen=true}
+  else if(next==='retired')void showHistory();
  }
  function openSavedProject(p:ProjectRow,openProview=false){
   if(!selected||!snapshot||!onOpenTechnical||!generation||!canManage||!snapshot.projects.some((x:any)=>x.id===p.id))return;
@@ -214,10 +225,24 @@
  }
  onMount(()=>{online=navigator.onLine;const guard=(e:BeforeUnloadEvent)=>{if(dirty||pending||mutationPending||busy||fieldFocused){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);window.addEventListener('online',networkChanged);window.addEventListener('offline',networkChanged);void page();return()=>{active=false;window.removeEventListener('beforeunload',guard);window.removeEventListener('online',networkChanged);window.removeEventListener('offline',networkChanged);clearEditor()}});
 </script>
-<section class="ev-studio-business h-full min-h-screen overflow-auto" aria-label="Editor selectivo V2">
+<section class="ev-studio-business h-full min-h-screen overflow-auto" aria-label={production?"EV Pro Studio":"Editor selectivo V2"}>
  <header class="ev-business-header-common sticky top-0 z-10 px-4 sm:px-6 py-3"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>{production?(entryMode==='proview'?'EV ProView':'EV Pro Studio')+' / Expedientes':'Studio / Expedientes V2'}</span><div class="ev-business-session"><span class="ev-business-identity"><small>{production?'Administrador':'Administrador · QA'}</small>{account.email}</span><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={()=>leave(onExit)}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={()=>leave(()=>void onLogout())}>Cerrar sesión</button></div></header>
- <main class="max-w-[1540px] mx-auto p-4 sm:p-8 space-y-4">
- <div class="ev-business-title"><p>ENERGÍA VITAL · INGENIERÍA</p><h1 class="text-2xl font-bold">{individualProject?project?.name:selected?selected.name:production?(entryMode==='proview'?'EV ProView · Seleccionar proyecto':'EV Pro Studio · Expedientes'):'Expedientes V2'}</h1><p class="text-sm">{onOpenTechnical?(production?(entryMode==='proview'?'Selecciona un proyecto para abrir el diseñador visual.':'Abre el proyecto en el editor completo de ingeniería. Los adjuntos se consultan cuando los necesitas.'):'Directorio de pruebas V2. Abre el proyecto seleccionado en la interfaz integral sin recuperar el espacio global.'):'Piloto de edición técnica selectiva. Gestiona datos técnicos y metadatos del expediente sin cargar el espacio global. Biblioteca y editor integral aún en desarrollo.'}</p></div>
+ <div class:ev-studio-directory-shell={production}>
+ {#if production}<aside class="ev-studio-directory-nav" aria-label="Navegación de EV Pro Studio">
+ <button class="ev-studio-directory-toggle" type="button" aria-expanded={navigationOpen} onclick={()=>navigationOpen=!navigationOpen}>☰ Menú de Studio</button>
+ <div class:ev-studio-directory-links-open={navigationOpen} class="ev-studio-directory-links">
+ <div class="ev-studio-directory-brand"><img src="/studio-engineering/favicon.svg" alt=""/><div><strong>ENERGÍA VITAL</strong><small>{entryMode==='proview'?'PRO VIEW':'PRO STUDIO'}</small></div></div>
+ <p class="ev-studio-directory-label">GESTIÓN DE EXPEDIENTES</p>
+ {#each workspaceMenu as item}<button type="button" class:ev-studio-directory-active={navigation===item.id&&!selected} aria-current={navigation===item.id&&!selected?'page':undefined} disabled={busy||dirty||!!pending||!!mutationPending||!!modal?.open||catalogOpen||historyOpen||assetLoading||((item.id==='library'||item.id==='templates'||item.id==='retired')&&!generation)} onclick={()=>navigateWorkspace(item.id)}><span aria-hidden="true">{item.icon}</span>{item.label}</button>{/each}
+ <p class="ev-studio-directory-label">INGENIERÍA ONLINE</p>
+ <p class="ev-studio-directory-account">Cuenta de Bonaire<br/><small>Guardado privado por revisión</small></p>
+ </div></aside>{/if}
+ <main class="max-w-[1540px] mx-auto p-4 sm:p-8 space-y-4 min-w-0">
+ <div class="ev-business-title"><p>ENERGÍA VITAL · INGENIERÍA</p><h1 class="text-2xl font-bold">{individualProject?project?.name:selected?selected.name:production?(entryMode==='proview'?'EV ProView · Seleccionar proyecto':navigation==='home'?'Panel principal':workspaceMenu.find(item=>item.id===navigation)?.label||'Expedientes'):'Expedientes V2'}</h1><p class="text-sm">{onOpenTechnical?(production?(entryMode==='proview'?'Selecciona un proyecto para abrir el diseñador visual.':'Abre el proyecto en el editor completo de ingeniería. Los adjuntos se consultan cuando los necesitas.'):'Directorio de pruebas V2. Abre el proyecto seleccionado en la interfaz integral sin recuperar el espacio global.'):'Piloto de edición técnica selectiva. Gestiona datos técnicos y metadatos del expediente sin cargar el espacio global. Biblioteca y editor integral aún en desarrollo.'}</p></div>
+ {#if production&&navigation==='home'&&!selected&&!catalogOpen&&!historyOpen}
+ <section class="ev-studio-directory-hero"><div><p>Centro de ingeniería empresarial</p><h2>Diseña. Simula. Presenta.</h2><p>Gestiona tus expedientes y abre el editor técnico o el diseñador visual sin recuperar todo el espacio.</p></div><div class="flex flex-wrap gap-2"><button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={busy} onclick={()=>navigateWorkspace('dossiers')}>Abrir expedientes</button><button type="button" class="border rounded-lg px-4 py-2" disabled={busy} onclick={()=>navigateWorkspace('projects')}>Explorar proyectos</button></div></section>
+ {#if !busy&&!error}<div class="ev-studio-directory-metrics"><article><small>Expedientes {next||previous.length?'en esta página':'consultados'}</small><strong>{rows.length}</strong></article><article><small>Proyectos de estos expedientes</small><strong>{rows.reduce((sum,r)=>sum+r.projectCount,0)}</strong></article><article><small>Expedientes archivados en esta página</small><strong>{rows.filter(r=>r.archived===1).length}</strong></article></div>{/if}
+ {/if}
  <p class="text-sm" role="status">{online?'Red disponible · los guardados requieren confirmación del servidor':'Sin conexión · los cambios abiertos permanecen en memoria; no recargues ni cierres la página.'}</p>
  {#if error}<p role="alert" class="bg-amber-50 p-3 rounded-lg break-words">{error}</p>{/if}
  {#if notice}<p role="status" class="bg-teal-50 p-3 rounded-lg">{notice}</p>{/if}
@@ -232,12 +257,12 @@
  </section>
  {/if}
  {#if catalogOpen&&catalogQa}
- <StudioV2Catalog {generation} {request} onClose={()=>catalogOpen=false}/>
+ {#key generation+catalogKind}<StudioV2Catalog {generation} {request} {production} initialKind={catalogKind} onClose={()=>{catalogOpen=false;navigation="dossiers"}}/>{/key}
  {:else if !selected}
- {#if catalogQa&&generation&&!denied&&!historyOpen}<button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending||!!modal?.open} onclick={()=>{closeProjectDirectory();catalogOpen=true}}>{production?'Biblioteca técnica':'Abrir biblioteca V2'}</button>{/if}
- {#if indexRevision!==null}<div class="flex flex-wrap gap-2"><button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={!canManage} onclick={()=>showManagement('create')}>Nuevo expediente</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showHistory()}>Expedientes retirados</button></div>{/if}
+ {#if catalogQa&&generation&&!denied&&!historyOpen}<button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending||!!modal?.open} onclick={()=>{closeProjectDirectory();catalogKind="library";navigation="library";catalogOpen=true}}>{production?'Biblioteca técnica':'Abrir biblioteca V2'}</button>{/if}
+ {#if indexRevision!==null}<div class="flex flex-wrap gap-2"><button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={!canManage} onclick={()=>showManagement('create')}>Nuevo expediente</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>{navigation="retired";void showHistory()}}>Expedientes retirados</button></div>{/if}
  <form class="flex flex-wrap gap-2" onsubmit={e=>{e.preventDefault();void page('','',search,[])}}><input aria-label="Buscar expediente V2" placeholder="Buscar por nombre o tipo de expediente" maxlength="80" class="min-w-0 flex-1 border rounded-lg p-2" bind:value={search} disabled={busy}/><button class="border rounded-lg px-3 py-2" type="submit" disabled={busy}>Buscar</button><button class="border rounded-lg px-3 py-2" type="button" disabled={busy} onclick={()=>page('','',query,[])}>Actualizar directorio</button></form>
- <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{#each rows as r (r.id)}<article class="bg-white border rounded-xl p-3 min-w-0 break-words"><h2 class="font-bold">{r.name}</h2><p>{r.type} · {r.projectCount} proyectos {r.archived?'· Archivado':''}</p><button class="border rounded-lg px-3 py-2 mt-2" type="button" disabled={busy||denied||historyOpen} onclick={()=>open(r)}>Abrir expediente</button><button class="border rounded-lg px-3 py-2 mt-2 ml-1" type="button" disabled={busy||denied||historyOpen} aria-label={'Consultar proyectos: '+r.name} onclick={()=>projectPage(r,'','',[],true)}>Consultar proyectos</button></article>{/each}</div>
+ <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{#each rows as r (r.id)}<article class="bg-white border rounded-xl p-3 min-w-0 break-words"><h2 class="font-bold">{r.name}</h2><p>{r.type} · {r.projectCount} proyectos {r.archived?'· Archivado':''}</p><button class="border rounded-lg px-3 py-2 mt-2" type="button" disabled={busy||denied||historyOpen} onclick={()=>{navigation="dossiers";void open(r)}}>Abrir expediente</button><button class="border rounded-lg px-3 py-2 mt-2 ml-1" type="button" disabled={busy||denied||historyOpen} aria-label={'Consultar proyectos: '+r.name} onclick={()=>{navigation="projects";void projectPage(r,"","",[],true)}}>Consultar proyectos</button></article>{/each}</div>
  {#if projectDirectory}
  <section class="bg-white border rounded-xl p-4 space-y-3" aria-label="Índice de proyectos V2">
   <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-bold">Proyectos · {projectDirectory.name}</h2><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={closeProjectDirectory}>Cerrar proyectos</button></div>
@@ -276,6 +301,7 @@
  </section>
  {/if}
  </main>
+ </div>
 </section>
 <dialog bind:this={modal} class="rounded-xl border shadow-xl p-5 w-[min(94vw,560px)] max-h-[90dvh] overflow-auto backdrop:bg-slate-900/50 text-slate-900" aria-labelledby="v2-management-title" oncancel={e=>{e.preventDefault();closeManagement()}}>
  <form class="space-y-4" onsubmit={e=>{e.preventDefault();void applyManagement()}}>
