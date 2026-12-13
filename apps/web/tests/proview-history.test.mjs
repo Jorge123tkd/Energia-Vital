@@ -14,3 +14,12 @@ test('history bounded by number of steps and rejects invalid snapshots atomicall
  assert.deepEqual(h.status(),{undo:2,redo:0});assert.throws(()=>h.commit({}));
  assert.equal(h.read().terrain.lengthM,15);h.undo();h.undo();assert.equal(h.undo(),false);assert.equal(h.read().terrain.lengthM,13);
 });
+
+test('linked project capacity guard preserves the previous design and redo on rejection',()=>{
+ const a=createScene('demo',10,10),b=createScene('demo',20,10),c=createScene('demo',30,10);
+ const h=createHistory(a,{validateCommit:s=>{if(s.terrain.lengthM>20)throw Error('Paquete supera 1 MiB')}});
+ h.commit(b);h.undo();
+ assert.throws(()=>h.commit(c),/1 MiB/);
+ assert.deepEqual(h.read(),a);assert.deepEqual(h.status(),{undo:0,redo:1});
+ assert.equal(h.redo(),true);assert.deepEqual(h.read(),b);
+});
