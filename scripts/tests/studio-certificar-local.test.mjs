@@ -34,7 +34,7 @@ test('local certification checks exact Git trees and never approves production',
      if(mode==='changed-tree')writeFileSync(join(worker,'code.txt'),'modified');
     }
     if(args[0]===join(root,'apps/web/tests/proview-worker-local.mjs')){assert.equal(options.cwd,worker);assert.equal(args[1],worker)}
-    return {status:mode==='web-failure'&&args[0]==='--test'||mode==='proview-failure'&&args[0]===join(root,'apps/web/tests/proview-worker-local.mjs')?1:0,stdout:'fixture',stderr:''};
+    return {status:mode==='web-failure'&&args[0]==='--test'||mode==='proview-failure'&&args[0]===join(root,'apps/web/tests/proview-worker-local.mjs')||mode==='migration-failure'&&args[0]==='cloudflare/tests/engineering-v2-migration-runtime.cjs'?1:0,stdout:'fixture',stderr:''};
    };
    const result=certifyLocal({root,worker,record:candidate,outDir,run,proview,notify:()=>{}});
    assert.equal(result.productionApproved,false);
@@ -47,9 +47,10 @@ test('local certification checks exact Git trees and never approves production',
   for(const mode of ['missing','wrong-runtime','failed-log','web-failure']){
    const bad=runCase(mode,mode);assert.equal(bad.result.ready,false);assert.equal(bad.calls,4);
   }
-  const withProview=runCase('proview','ok',record,true);assert.equal(withProview.calls,7);assert.equal(withProview.result.ready,true);
-  assert.deepEqual(withProview.result.steps.slice(-3).map(s=>s.name),['proview-regresiones','proview-worker-individual','proview-worker-empresarial']);
-  const badProview=runCase('proview-bad','proview-failure',record,true);assert.equal(badProview.result.ready,false);assert.equal(badProview.calls,7);
+  const withProview=runCase('proview','ok',record,true);assert.equal(withProview.calls,11);assert.equal(withProview.result.ready,true);
+  assert.deepEqual(withProview.result.steps.slice(-7).map(s=>s.name),['proview-regresiones','proview-worker-individual','proview-worker-empresarial','proview-migracion-reversion','proview-gestion-historial','proview-recursos-globales','proview-conciliacion-local']);
+  const badProview=runCase('proview-bad','proview-failure',record,true);assert.equal(badProview.result.ready,false);assert.equal(badProview.calls,11);
+  const failedMigration=runCase('migration-bad','migration-failure',record,true);assert.equal(failedMigration.result.ready,false);assert.equal(failedMigration.calls,11);
   const wrong=runCase('wrong','ok',{...record,candidate:{...record.candidate,worker:'a'.repeat(40)}});assert.equal(wrong.result.ready,false);assert.equal(wrong.calls,0);
   writeFileSync(join(root,'code.txt'),'dirty');
   const dirty=runCase('dirty');assert.equal(dirty.result.ready,false);assert.equal(dirty.calls,0);
