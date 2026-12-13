@@ -1,5 +1,5 @@
 import {pack} from '../engineering-assets.js';
-import {validateProject,prepareProjectWrite,loadAttachment} from '../studio-v2-editor.js';
+import {validateProject,prepareProjectWrite,loadAttachment,confirmedWrite,projectPath} from '../studio-v2-editor.js';
 import {validateLocalScope} from './local-scope.js';
 import {encodeProject,decodeProject} from './project-package.js';
 import {MAX_PACKAGE_BYTES} from './material-library.js';
@@ -31,7 +31,7 @@ export async function readStudioDesignAsset({result,scope,schema,request,authori
  if(saved==null)return {revision:r.revision,design:null};
  // Legacy experimental inline packages remain readable without fetching attachments.
  if(typeof saved==='string')return {revision:r.revision,design:decodeProject(saved,schema)};
- if(!validHash(saved.__evAsset)||Object.keys(saved).length!==1)throw Error('Referencia ProView inválida');
+ if(!saved||typeof saved!=='object'||Array.isArray(saved)||!validHash(saved.__evAsset)||Object.keys(saved).length!==1)throw Error('Referencia ProView inválida');
  const data=await loadAttachment(r.project,saved.__evAsset,request);
  if(!authorize(s))throw Error('Instalación no autorizada');
  return {revision:r.revision,design:decodeProject(fromData(data),schema)};
@@ -47,4 +47,46 @@ export async function prepareStudioDesignAssetWrite({result,scope,expected,raw,s
  project.sites.find(site=>site.id===s.site).proview={__evAsset:hash};
  const payload=prepareProjectWrite(project,s.dossier,expected,uuid);
  return {hash,asset:{data:assets.get(hash)},payload,bytes:encodeStudioProjectWrite(payload)};
+}
+
+// QA-only session. The parent owns credentials, authorization and renderer lifecycle.
+// Transport is injected so the same code can be exercised without remote resources.
+export function createStudioDesignAssetSession({scope,schema,request,authorize,qaEnabled,uuid}){
+ if(qaEnabled!==true||typeof request!=='function'||typeof authorize!=='function')throw Error('Guardado ProView deshabilitado');
+ const target=Object.freeze(validateLocalScope(scope)),url=projectPath(target.dossier,target.project,target.generation),assetBase='/api/studio/v1/engineering/assets/';
+ let current=null,pending=null,busy=false,blocked=false,closed=false;
+ const guard=()=>{if(closed||!authorize(target))throw Error('Instalación no autorizada')};
+ async function call(method,path,body){guard();const value=await request(method,path,body);guard();return value}
+ async function exclusive(fn){guard();if(busy)throw Error('Operación en curso');busy=true;try{return await fn()}finally{busy=false}}
+ return {
+  status:()=>({busy,blocked,pending:!!pending,revision:current?.revision??null}),
+  close(){closed=true;current=null;pending=null;blocked=true},
+  async load(){return exclusive(async()=>{
+   if(pending)throw Error('Guardado pendiente de confirmación');
+   const result=await call('GET',url);
+   const value=await readStudioDesignAsset({result,scope:target,schema,request:path=>call('GET',path),authorize:()=>!closed&&authorize(target)});
+   guard();current=structuredClone(result);blocked=false;return value;
+  })},
+  async save(raw){return exclusive(async()=>{
+   if(blocked||!current)throw Error('Recarga la revisión antes de guardar');
+   if(pending&&pending.raw!==raw)throw Error('Confirma primero el intento pendiente');
+   if(!pending){
+    const prepared=await prepareStudioDesignAssetWrite({result:current,scope:target,expected:current.revision,raw,schema,uuid});
+    guard();pending={...prepared,raw,uploaded:false};
+   }
+   const attempt=pending;
+   if(!attempt.uploaded){
+    // The existing PUT is content-addressed and verifies stored bytes before ACK.
+    // Do not trust a metadata-only existence check as proof of integrity.
+    const assetReceipt=await call('PUT',assetBase+attempt.hash,JSON.stringify(attempt.asset));
+    if(assetReceipt?.ok!==true||assetReceipt.hash!==attempt.hash)throw Error('Adjunto no confirmado');
+    attempt.uploaded=true;
+   }
+   try{
+    const receipt=await call('PUT',url,attempt.bytes),result=confirmedWrite(receipt,attempt.payload);
+    current={...current,revision:result.revision,project:attempt.payload.project};
+    pending=null;blocked=result.conflict;return result;
+   }catch(e){if(e.status===409){pending=null;blocked=true}throw e}
+  })}
+ };
 }
