@@ -76,7 +76,8 @@ export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35,library
   for(let i=0;i<surfaces.length;i++){
    const polygon=surfaces[i].polygon.map(project),[p,q,r]=polygon;
    const signed=(q.u-p.u)*(r.v-p.v)-(q.v-p.v)*(r.u-p.u);
-   if(signed<=1e-10)continue;
+   // Screen basis U×V points away from the camera; outward near faces have negative signed area.
+   if(signed>=-1e-10)continue;
    faces.push({objectId:o.id,face:i,color:surfaces[i].color,polygon,depth:polygon.reduce((n,p)=>n+p.depth,0)/4});
   }
  }
