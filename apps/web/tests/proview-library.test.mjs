@@ -795,3 +795,22 @@ test('inclined PV support array follows actual face, preserves module dimensions
  assert.equal(scene.objects.length,1);
  assert.throws(()=>applyPvSupport(scene,pv,'roof',options,[]),/Cantidad/);
 });
+
+test('electrical routing counts installed centerline length without structural cuts or altered section',async()=>{
+ const {buildElectricalRoute}=await import('../src/lib/proview/spatial-tools.js');
+ const {createScene}=await import('../src/lib/proview/geometry.js');
+ const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');
+ const {proposeInventory}=await import('../src/lib/proview/inventory-proposal.js');
+ const m={...material(),id:'ev.test.electrical.cable',name:'Cable de prueba',category:'electrical',discipline:'electrical',unit:'m',dimensions:{lengthM:20,widthM:.01,heightM:.01},massKg:2};
+ const lib=createMaterialLibrary(schema);lib.import(pack([m]));
+ const scene=createScene('route',20,12),points=[{x:1,y:1,z:0},{x:4,y:1,z:0},{x:4,y:5,z:0},{x:4,y:5,z:2}];
+ const r=buildElectricalRoute(scene,m,points,['a','b','c']);
+ assert.equal(r.lengthM,9);assert.equal(r.scene.objects.length,3);assert.equal(scene.objects.length,0);
+ assert.ok(r.scene.objects.every(o=>o.dimensions.widthM===.01&&o.layer==='electrical'&&o.materialRef.id===m.id));
+ const report=inspectSceneMaterials(r.scene,lib);
+ assert.equal(report.complete,true);assert.equal(report.cuts.length,0);assert.equal(report.groups[0].installedLengthM,9);assert.ok(Math.abs(report.groups[0].knownMassKg-.9)<1e-9);
+ assert.equal(proposeInventory(r.scene,lib).items[0].quantity,9);
+ assert.throws(()=>buildElectricalRoute(scene,m,[points[0],points[0]],['a']),/inferior/);
+ assert.throws(()=>buildElectricalRoute(scene,{...m,dimensions:{...m.dimensions,lengthM:8}},points,['a','b','c']),/recorrido supera/);
+ assert.throws(()=>buildElectricalRoute(scene,starter.materials[3],points,['a','b','c']),/eléctrico lineal/);
+});
