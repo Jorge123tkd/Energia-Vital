@@ -124,10 +124,11 @@ try{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.ok(await child.locator('body').evaluate(el=>el.scrollWidth<=innerWidth));
  const mobileLayout=await child.locator('body').evaluate(()=>{
-  const drawing=document.querySelector('#drawingPanel').getBoundingClientRect(),library=document.querySelector('#libraryPanel').getBoundingClientRect();
-  return {drawingTop:drawing.top,libraryTop:library.top,viewport:innerHeight};
+  const drawing=document.querySelector('#drawingPanel').getBoundingClientRect(),library=document.querySelector('#libraryPanel').getBoundingClientRect(),surface=document.querySelector('#viewportSurface').getBoundingClientRect();
+  return {drawingTop:drawing.top,libraryTop:library.top,viewport:innerHeight,surfaceTop:surface.top,surfaceHeight:surface.height};
  });
  assert.ok(mobileLayout.drawingTop<mobileLayout.viewport/2,'Drawing must be visible immediately on mobile');
+ assert.ok(mobileLayout.surfaceTop<mobileLayout.viewport*.6&&mobileLayout.surfaceHeight>=240,'Actual mobile drawing surface must begin within the first 60% of the viewport');
  assert.ok(mobileLayout.libraryTop>mobileLayout.drawingTop,'Drawing must precede the library on mobile');
  const fragment=await child.locator('body').evaluate(()=>location.hash);
  await child.getByRole('link',{name:'Materiales',exact:true}).click();
