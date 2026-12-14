@@ -769,3 +769,29 @@ test('traced profiles preserve section and catalog revision, including vertical 
  assert.throws(()=>profileBetween(m,'too-long',{x:0,y:0,z:0},{x:7,y:0,z:0}),/largo comercial/);
  assert.throws(()=>profileBetween(starter.materials[3],'pv',{x:0,y:0,z:0},{x:1,y:0,z:0}),/perfil lineal/);
 });
+
+test('inclined PV support array follows actual face, preserves module dimensions and excludes blocked positions',async()=>{
+ const {createScene,addObject,objectFromMaterial,objectVertices}=await import('../src/lib/proview/geometry.js');
+ const {localAxis}=await import('../src/lib/proview/spatial-tools.js');
+ const {planPvSupport,applyPvSupport}=await import('../src/lib/proview/planning.js');
+ const pv=starter.materials[3],support={...objectFromMaterial(starter.materials[0],'roof',{x:10,y:6,z:4}),dimensions:{lengthM:6,widthM:4,heightM:.15},rotation:{x:12,y:-20,z:35}};
+ const scene=addObject(createScene('inclined',20,12),support);
+ const options={marginM:.2,gapM:.02,clearanceM:.05,orientation:'auto'};
+ const p=planPvSupport(scene,pv,'roof',options);
+ assert.ok(p.availableCount>0);assert.equal(p.blockedCount,0);
+ const normal=localAxis(support.rotation,'z'),basis=['x','y','z'].map(k=>localAxis(support.rotation,k)),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+ for(const o of p.candidates){
+  assert.deepEqual(o.dimensions,pv.dimensions);
+  assert.deepEqual(o.materialRef,{id:pv.id,revision:pv.revision});
+  assert.ok(dot(localAxis(o.rotation,'z'),normal)>1-1e-10);
+  for(const v of objectVertices(o)){const d={x:v.x-support.position.x,y:v.y-support.position.y,z:v.z-support.position.z};assert.ok(Math.abs(dot(d,basis[0]))<=3-.2+1e-8);assert.ok(Math.abs(dot(d,basis[1]))<=2-.2+1e-8);assert.ok(dot(d,basis[2])>=.15/2+.05-1e-8)}
+ }
+ const withObstacle=addObject(scene,{...p.candidates[0],id:'existing'});
+ const blocked=planPvSupport(withObstacle,pv,'roof',options);
+ assert.equal(blocked.blockedCount,1);assert.equal(blocked.availableCount,p.availableCount-1);
+ const applied=applyPvSupport(withObstacle,pv,'roof',options,blocked.candidates.map((_,i)=>'new-'+i));
+ assert.equal(applied.scene.objects.length,1+p.availableCount);
+ assert.equal(planPvSupport(applied.scene,pv,'roof',options).availableCount,0);
+ assert.equal(scene.objects.length,1);
+ assert.throws(()=>applyPvSupport(scene,pv,'roof',options,[]),/Cantidad/);
+});
