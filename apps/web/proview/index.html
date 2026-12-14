@@ -248,7 +248,7 @@ function renderInventory(){
  $('inventoryRows').replaceChildren();
  for(const row of report.groups){
   const el=document.createElement('div');el.className='caption';
-  el.textContent=row.name+' · r'+row.materialRef.revision+' · '+row.count+' ud · '+fmt(row.installedLengthM)+' m instalados · '+row.cutCount+' cortes · '+fmt(row.nominalFaceM2)+' m² de cara nominal · '+fmt(row.usableCoverageM2)+' m² útiles nominales · '+fmt(row.knownMassKg)+' kg conocidos · '+row.unknownMassCount+' masas desconocidas · '+row.overridden+' modificados';
+  el.textContent=row.name+' · r'+row.materialRef.revision+' · '+row.count+' ud · '+fmt(row.installedLengthM)+' m instalados · '+row.cutCount+' cortes · '+fmt(row.nominalVolumeM3)+' m³ de volumen · '+fmt(row.nominalFaceM2)+' m² de cara nominal · '+fmt(row.usableCoverageM2)+' m² útiles nominales · '+fmt(row.knownMassKg)+' kg conocidos · '+row.unknownMassCount+' masas desconocidas · '+row.overridden+' modificados';
   $('inventoryRows').append(el);
  }
  for(const row of [...report.missing,...report.overrides]){
@@ -522,7 +522,7 @@ $('addOnSupport').addEventListener('click',()=>run(()=>{
 $('wallBuilder').addEventListener('submit',e=>{e.preventDefault();run(()=>{
  const f=e.target.elements,m=selectedMaterial()?.material;if(!isBulkConstruction(m))throw Error('Selecciona un material macizo en m³');
  const openings=f.openings.value.trim()?f.openings.value.trim().split(/\n+/).map(line=>{const parts=line.split(',').map(s=>s.trim());if(parts.length!==4||parts.some(s=>!s))throw Error('Cada hueco requiere cuatro medidas');const [x,z,widthM,heightM]=parts.map(Number);return {x,z,widthM,heightM}}):[];
- const options={lengthM:f.length.valueAsNumber,heightM:f.height.valueAsNumber,thicknessM:f.thickness.valueAsNumber,angleDeg:f.angle.valueAsNumber,originX:f.originX.valueAsNumber,originY:f.originY.valueAsNumber,baseZ:f.baseZ.valueAsNumber,openings};
+ const options={lengthM:f.namedItem("length").valueAsNumber,heightM:f.height.valueAsNumber,thicknessM:f.thickness.valueAsNumber,angleDeg:f.angle.valueAsNumber,originX:f.originX.valueAsNumber,originY:f.originY.valueAsNumber,baseZ:f.baseZ.valueAsNumber,openings};
  const plan=planWall(options),ids=plan.segments.map(()=>crypto.randomUUID()),result=buildWall(history.read(),m,options,ids);
  history.commit(result.scene);hiddenFamilies.delete(materialFamily(m));selection=new Set(ids);selected=ids[0];
  $('wallResult').textContent=plan.netAreaM2.toFixed(3)+' m² netos · '+plan.netVolumeM3.toFixed(3)+' m³ de material';
