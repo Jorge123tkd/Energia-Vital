@@ -92,13 +92,26 @@ export function distanceM(a,b){
 }
 export function projectTerrain(terrain,v){view(v);return terrainVertices(terrain).map(p=>projectPoint(p,v))}
 export function validateScene(scene){
- fields(scene,['format','schemaVersion','id','terrain','objects'],['reference']);
+ fields(scene,['format','schemaVersion','id','terrain','objects'],['reference','references']);
  if(scene.format!=='ev-proview-scene'||scene.schemaVersion!==1)fail('Formato de escena incompatible');
  const terrain=validateTerrain(scene.terrain);
  if(!Array.isArray(scene.objects)||scene.objects.length>MAX_OBJECTS)fail('Límite de objetos');
  const ids=new Set(),objects=scene.objects.map(o=>{const item=validateObject(o);if(ids.has(item.id))fail('Objeto duplicado');ids.add(item.id);return item});
  const result={format:'ev-proview-scene',schemaVersion:1,id:identifier(scene.id),terrain,objects};
- if(scene.reference!==undefined){const r=scene.reference;fields(r,['data','x','y','widthM','heightM']);if(typeof r.data!=='string'||r.data.length>1000000||!/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(r.data))fail('Imagen de terreno inválida o demasiado grande');result.reference={data:r.data,x:finite(r.x),y:finite(r.y),widthM:positive(r.widthM),heightM:positive(r.heightM)};}
+ const refs=scene.references??(scene.reference!==undefined?{top:scene.reference}:undefined);
+ if(scene.references!==undefined&&scene.reference!==undefined)fail('Referencias duplicadas');
+ if(refs!==undefined){
+  fields(refs,[],VIEWS);
+  const valid={};let total=0;
+  for(const [key,r] of Object.entries(refs)){
+   fields(r,['data','x','y','widthM','heightM']);
+   if(typeof r.data!=='string'||r.data.length>1000000||!/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(r.data))fail('Imagen de referencia inválida o demasiado grande');
+   total+=r.data.length;
+   valid[key]={data:r.data,x:finite(r.x),y:finite(r.y),widthM:positive(r.widthM),heightM:positive(r.heightM)};
+  }
+  if(total>3000000)fail('Las imágenes de referencia superan el límite conjunto');
+  if(Object.keys(valid).length)result.references=valid;
+ }
  return result;
 }
 export function createScene(id,lengthM,widthM){return validateScene({format:'ev-proview-scene',schemaVersion:1,id,terrain:{lengthM,widthM},objects:[]})}
