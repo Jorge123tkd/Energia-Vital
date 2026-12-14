@@ -92,7 +92,7 @@ export function distanceM(a,b){
 }
 export function projectTerrain(terrain,v){view(v);return terrainVertices(terrain).map(p=>projectPoint(p,v))}
 export function validateScene(scene){
- fields(scene,['format','schemaVersion','id','terrain','objects'],['reference','references']);
+ fields(scene,['format','schemaVersion','id','terrain','objects'],['reference','references','electricalRoutes']);
  if(scene.format!=='ev-proview-scene'||scene.schemaVersion!==1)fail('Formato de escena incompatible');
  const terrain=validateTerrain(scene.terrain);
  if(!Array.isArray(scene.objects)||scene.objects.length>MAX_OBJECTS)fail('Límite de objetos');
@@ -111,6 +111,19 @@ export function validateScene(scene){
   }
   if(total>3000000)fail('Las imágenes de referencia superan el límite conjunto');
   if(Object.keys(valid).length)result.references=valid;
+ }
+ // Keep broken links as reviewable records when a member is moved or removed.
+ if(scene.electricalRoutes!==undefined){
+  if(!Array.isArray(scene.electricalRoutes)||scene.electricalRoutes.length>500)fail('Límite de recorridos vinculados');
+  const routeIds=new Set(),segmentIds=new Set(),faces=['+x','-x','+y','-y','+z','-z'];
+  const endpoint=e=>{fields(e,['objectId','face']);if(!faces.includes(e.face))fail('Cara de referencia inválida');return {objectId:identifier(e.objectId),face:e.face}};
+  const routes=scene.electricalRoutes.map(r=>{fields(r,['id','name','segments','from','to']);const id=identifier(r.id);if(routeIds.has(id))fail('Recorrido duplicado');routeIds.add(id);
+   const from=endpoint(r.from),to=endpoint(r.to);if(from.objectId===to.objectId)fail('Selecciona equipos diferentes');
+   if(!Array.isArray(r.segments)||!r.segments.length||r.segments.length>128)fail('Tramos inválidos');
+   const segments=r.segments.map(v=>{const k=identifier(v);if(segmentIds.has(k)||k===from.objectId||k===to.objectId)fail('Tramo repetido o equipo incluido');segmentIds.add(k);return k});
+   return {id,name:name(r.name),segments,from,to};
+  });
+  if(routes.length)result.electricalRoutes=routes;
  }
  return result;
 }
