@@ -44,6 +44,7 @@ export function createCatalogSession({generation,request,newId=()=>globalThis.cr
   const i=rows.findIndex(x=>x.id===rowId);
   if(action==='create'){if(i!==-1)throw Error('Identificador existente');rows.push(clone(rowOrId))}
   else {if(i===-1)throw Error('Referencia inexistente');if(action==='delete')rows.splice(i,1);else rows[i]=clone(rowOrId)}
+  if(kind==='library'&&draft.library.some(r=>r.proviewFormat==='ev-proview-shared-v1'&&!next.library.some(n=>n.id===r.id&&equal(n,r))))throw Error('Referencia compartida de ProView protegida');
   check(next);draft=next;changedSinceLoad=!equal(draft,current.value);return inspect();
  }
  // A batch from an existing form is one draft change, not N remote writes.
@@ -51,6 +52,7 @@ export function createCatalogSession({generation,request,newId=()=>globalThis.cr
   assertOpen();if(!current||busy||pending||blocked)throw Error('Catálogo no disponible para edición');
   if(!kinds.includes(kind)||!Array.isArray(rows))throw Error('Colección inválida');
   const next=clone(draft);next[kind]=clone(rows);check(next);
+  if(kind==='library'&&draft.library.some(r=>r.proviewFormat==='ev-proview-shared-v1'&&!next.library.some(n=>n.id===r.id&&equal(n,r))))throw Error('Referencia compartida de ProView protegida');
   draft=next;changedSinceLoad=!equal(draft,current.value);return inspect();
  }
  // Restore only a previously persisted exact operation, never manufacture a new
