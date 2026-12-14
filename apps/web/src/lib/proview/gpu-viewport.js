@@ -5,7 +5,7 @@ const rgb=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255);
 const rad=n=>n*Math.PI/180;
 export function cameraProjection(azimuthDeg,elevationDeg){
  const a=rad(azimuthDeg),e=rad(elevationDeg),ca=Math.cos(a),sa=Math.sin(a),ce=Math.cos(e),se=Math.sin(e);
- const u=[ca,-sa,0],v=[-se*sa,-se*ca,ce],d=[ce*sa,ce*ca,se];
+ const u=[ca,sa,0],v=[-se*sa,se*ca,ce],d=[ce*sa,-ce*ca,se];
  const dot=(p,r)=>p.x*r[0]+p.y*r[1]+p.z*r[2];
  return {u,v,d,project:p=>({u:dot(p,u),v:dot(p,v),depth:dot(p,d)})};
 }
@@ -51,7 +51,7 @@ export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true)
  return {vertices:new Float32Array(data),ids,count:data.length/9};
 }
 export function createGpuViewport(canvas){
- const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:true});
+ const gl=canvas.getContext('webgl2',{antialias:false,alpha:true,preserveDrawingBuffer:true});
  if(!gl)throw Error('WebGL2 no disponible');
  const shader=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const message=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(message)}return s};
  const vs=shader(gl.VERTEX_SHADER,`#version 300 es
@@ -76,15 +76,15 @@ export function createGpuViewport(canvas){
   // Match SVG xMidYMid meet exactly, including letterboxing.
   const [x,y,bw,bh]=viewBox,scale=Math.min(w/bw,h/bh),vw=w/scale,vh=h/scale;
   gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.disable(gl.DITHER);gl.disable(gl.CULL_FACE);
-  gl.clearColor(...(picking?[0,0,0,1]:[.078,.145,.176,1]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.clearColor(...(picking?[0,0,0,1]:[0,0,0,0]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.useProgram(program);gl.bindVertexArray(vao);gl.uniform3fv(loc.axisU,camera.u);gl.uniform3fv(loc.axisV,camera.v);gl.uniform3fv(loc.axisD,camera.d);
   gl.uniform4f(loc.bounds,x-(vw-bw)/2,-y-bh-(vh-bh)/2,vw,vh);gl.uniform2f(loc.depthRange,depth[0],depth[1]);gl.uniform1i(loc.picking,picking?1:0);const ref=last.reference;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(loc.referenceTexture,0);gl.uniform1i(loc.hasReference,ref&&referenceReady?1:0);gl.uniform4f(loc.referenceBounds,ref?.x??0,ref?.y??0,ref?.widthM??1,ref?.heightM??1);gl.drawArrays(gl.TRIANGLES,0,mesh.count);
  }
- return {render(scene,library,selection,showTerrain,camera,viewBox,depth){
+ return {render(scene,library,selection,showTerrain,camera,viewBox,depth,referenceView='axon'){
   if(gl.isContextLost())throw Error('Contexto gráfico perdido');
   const key=JSON.stringify([scene,[...selection],showTerrain]);
   if(key!==lastKey){mesh=buildGpuMesh(scene,library,selection,showTerrain);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);lastKey=key}
-  last={camera,viewBox,depth,reference:showTerrain?scene.reference:null};loadReference(last.reference);draw();
+  last={camera,viewBox,depth,reference:showTerrain&&['top','axon'].includes(referenceView)?scene.references?.top??null:null};loadReference(last.reference);draw();
  },pick(clientX,clientY){
   const r=canvas.getBoundingClientRect();if(!last||!r.width||!r.height)return '';
   draw(true);const pixel=new Uint8Array(4),x=Math.floor((clientX-r.left)*canvas.width/r.width),y=canvas.height-1-Math.floor((clientY-r.top)*canvas.height/r.height);
