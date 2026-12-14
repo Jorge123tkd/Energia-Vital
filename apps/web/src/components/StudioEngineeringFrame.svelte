@@ -421,6 +421,11 @@
   }catch(e){if([400,401,403,409,413,422].includes((e as Error&{status?:number}).status||0))scopedAlternativePending=null;throw e}
   finally{if(current===epoch)scopedEditBusy=false}
  }
+ async function verifyPrivateRevision(current:number,revision:string){
+  projectCapability(current,'outputs');const {dossier,project,generation}=inspection!;
+  const latest=validateProject(await apiRequest(projectPath(dossier,project!,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,project!,generation);
+  projectCapability(current,'outputs');if(latest.revision!==revision||scopedProjectRevision!==revision)throw Error('La revisión cambió. Cierra la salida y vuelve a abrir el proyecto.');
+ }
  async function scopedBackup(current:number,progress:()=>void,format='json'){
   projectCapability(current,'outputs');
   if(projectCatalogBusy||projectCatalogPending||scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy||reportOutput)throw Error('Resuelve el guardado pendiente antes de generar la copia.');
@@ -435,7 +440,8 @@
    const latest=validateProject(await apiRequest(projectPath(dossier,project!,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,project!,generation);
    projectCapability(current,'outputs');if(latest.revision!==r.revision||scopedProjectRevision!==r.revision)throw Error('La revisión cambió durante la recuperación. No se generó una copia desactualizada.');
    const bytes=new TextEncoder().encode(JSON.stringify({kind:'studio-v2-private-project-copy',scope:'project-only',generation,dossier,revision:r.revision,project:hydrated}));
-   const job=outputRequest('save-file',format==='zip'?{name:'QA-PRIVADO-proyecto-'+project+'.zip',bytes:privateProjectZip(bytes),mime:'application/zip'}:{name:'QA-proyecto-'+project+'.json',bytes,mime:'application/json'});
+   const job=outputRequest('save-file',format==='zip'?{name:'PRIVADO-proyecto-'+project+'.zip',bytes:privateProjectZip(bytes),mime:'application/zip'}:{name:'PRIVADO-proyecto-'+project+'.json',bytes,mime:'application/json'});
+   verifyOutput=()=>verifyPrivateRevision(current,r.revision);
    return await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});
   }finally{if(current===epoch)scopedOutputBusy=false}
  }
@@ -599,11 +605,13 @@
      projectCapability(current,'outputs');
      if(scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy||reportOutput||data.payload?.revision!==scopedProjectRevision)throw Error('Vista previa no disponible con operaciones pendientes.');
      if(data.payload.format!==undefined&&!['preview','pdf'].includes(data.payload.format))throw Error('Formato QA inválido');
-     const pdf=data.payload.format==='pdf';
-     const job=outputRequest('preview',{html:data.payload.html,options:{name:pdf?'QA-PRIVADO-informe-'+inspection!.project:'QA · Informe técnico de prueba',intent:pdf?'pdf':'preview',approved:false}});
+     const pdf=data.payload.format==='pdf',revision=scopedProjectRevision;
+     await verifyPrivateRevision(current,revision);
+     if(reportOutput||scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy)throw Error('El espacio cambió durante la verificación');
+     const job=outputRequest('preview',{html:data.payload.html,options:{name:pdf?'PRIVADO-informe-'+inspection!.project:'Informe técnico privado',intent:pdf?'pdf':'preview',approved:false}});
      // A trusted label in the sanitized document, including on printed pages.
      if(pdf&&job.kind==='preview')job.document=job.document.replace('<body>','<body><div style="position:fixed;bottom:0;left:0;right:0;text-align:center;font:bold 10pt Arial;color:#8a2000;background:white;border-top:1px solid #8a2000;z-index:2147483647">QA · COPIA TÉCNICA PRIVADA · NO AUTORIZADA PARA ENTREGA</div>');
-     qaPreviewOnly=!pdf;qaPrivatePdf=pdf;const result=await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});reply({ok:true,result});return;
+     verifyOutput=()=>verifyPrivateRevision(current,revision);qaPreviewOnly=!pdf;qaPrivatePdf=pdf;const result=await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});reply({ok:true,result});return;
     }
     if(data.action==='asset-read'){
      if(!inspection?.project||!scopedProjectSource||account.role!=='admin'||section!=='engineering'||typeof data.payload?.hash!=='string'||!attachmentRefs(scopedProjectSource).includes(data.payload.hash))throw Object.assign(Error('Adjunto fuera del proyecto autorizado.'),{status:403});
