@@ -337,3 +337,15 @@ test('supplier RFQ is a scoped preliminary projection, never a private project e
  assert.throws(()=>supplierRequestDraft(p,'r1',['outside']),/fuera del proyecto/);
  assert.throws(()=>supplierRequestDraft(p,'r1',['a','a']),/válidas/);
 });
+
+test('supplier workbook and ZIP use the same reviewed projection, with inert text cells and numeric quantities',async()=>{
+ const {supplierRequestDraft}=await import('../src/lib/studio-v2-editor.js');
+ const p={id:'rfq-test',sites:[{id:'a',name:'PRIVATE_SITE',materials:[{name:'=1+1',qty:3.5,unit:'m',cost:999,notes:'PRIVATE_NOTE'},{name:'Pendiente',qty:null,unit:'ud'},{name:'Retirado',qty:0,dataStatus:'Retirado del diseño'}]}]};
+ const result=supplierRequestDraft(p,'r1',['a']);
+ const unzip=b=>{const view=new DataView(b.buffer,b.byteOffset,b.byteLength),files=new Map();let i=0;while(view.getUint32(i,true)===0x04034b50){assert.equal(view.getUint16(i+8,true),0);const size=view.getUint32(i+18,true),len=view.getUint16(i+26,true),extra=view.getUint16(i+28,true),name=new TextDecoder().decode(b.slice(i+30,i+30+len));assert.ok(!files.has(name));const start=i+30+len+extra;files.set(name,b.slice(start,start+size));i=start+size}assert.equal(view.getUint32(i,true),0x02014b50);return files};
+ const workbook=unzip(result.xlsx),sheet=new TextDecoder().decode(workbook.get('xl/worksheets/sheet1.xml'));
+ assert.equal(workbook.size,5);assert.match(sheet,/<c r="E2"><v>3.5<\/v><\/c>/);assert.match(sheet,/<t xml:space="preserve">=1\+1<\/t>/);assert.doesNotMatch(sheet,/<f[ >]|PRIVATE_|999|Retirado/);assert.match(sheet,/Por confirmar/);
+ const bundle=unzip(result.bytes);assert.deepEqual([...bundle.keys()],['solicitud.html','materiales.xlsx','LEEME.txt']);
+ assert.deepEqual(bundle.get('materiales.xlsx'),result.xlsx);
+ assert.equal(new TextDecoder().decode(bundle.get('solicitud.html')),result.html);
+});
