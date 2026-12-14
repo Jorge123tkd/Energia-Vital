@@ -1,0 +1,66 @@
+name: ProView - paquete Pages sin publicar
+on:
+  push:
+    branches: [feat/ev-proview]
+    paths: ['.github/workflows/proview-pages-package.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CANDIDATE: '67fc7c3c80b2a6dc83b0971760ec6295455bd77a'
+      VITE_API_URL: 'https://energia-vital-api.astrustrus.workers.dev'
+      VITE_QA_MODE: 'false'
+      VITE_STUDIO_V2_QA_ENABLED: 'false'
+      VITE_STUDIO_UI_ENABLED: 'true'
+      VITE_STUDIO_V2_PRODUCTION_ENABLED: 'true'
+      VITE_PROVIEW_PRODUCTION_ENABLED: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '67fc7c3c80b2a6dc83b0971760ec6295455bd77a'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: test "$(git rev-parse HEAD)" = "$CANDIDATE"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build --workspace=apps/web
+      - run: |
+          node apps/web/tests/pages-build-output.mjs
+          node apps/web/tests/proview-release-output.mjs
+      - name: Compile Functions and stage exact package
+        run: |
+          mkdir -p "$RUNNER_TEMP/pages-candidate/compiled"
+          cd apps/web
+          ../../node_modules/.bin/wrangler pages functions build functions --outfile "$RUNNER_TEMP/pages-candidate/compiled/functions.js" --output-routes-path "$RUNNER_TEMP/pages-candidate/compiled/routes.json"
+          cp -a dist functions lib wrangler.toml "$RUNNER_TEMP/pages-candidate/"
+          cd ../..
+          node --input-type=module <<'JS'
+          import {verifySourceRoutes} from './apps/web/tests/pages-package-preflight.mjs';
+          import {readFileSync,writeFileSync,readdirSync,statSync} from 'node:fs';
+          import {join,relative} from 'node:path';
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const root=join(process.env.RUNNER_TEMP,'pages-candidate');
+          verifySourceRoutes(JSON.parse(readFileSync(join(root,'dist/_routes.json'),'utf8')));
+          const compiled=JSON.parse(readFileSync(join(root,'compiled/routes.json'),'utf8'));
+          assert.ok(compiled&&typeof compiled==='object'&&!Array.isArray(compiled));
+          assert.ok(statSync(join(root,'compiled/functions.js')).size>1000);
+          const files={};
+          function walk(dir){for(const e of readdirSync(dir,{withFileTypes:true})){const p=join(dir,e.name);assert.ok(!e.isSymbolicLink());if(e.isDirectory())walk(p);else if(e.isFile()){const b=readFileSync(p);files[relative(root,p)]={bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')}}}}
+          walk(root);
+          writeFileSync(join(root,'manifest.json'),JSON.stringify({schema:1,status:'PREPARED_NOT_PUBLISHED',candidate:process.env.CANDIDATE,files,productionChanged:false,productionApproved:false,workerDeployed:false,d1Migrated:false},null,2)+'\n',{flag:'wx'});
+          console.log('PAGES_PACKAGE '+JSON.stringify({candidate:process.env.CANDIDATE,files:Object.keys(files).length,productionChanged:false}));
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proview-pages-67fc7c3
+          path: ${{ runner.temp }}/pages-candidate/
+          if-no-files-found: error
+          retention-days: 7
