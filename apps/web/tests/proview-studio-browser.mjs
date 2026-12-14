@@ -14,6 +14,8 @@ try{
  const origin='http://127.0.0.1:5173',scope={dossier:'qa-dossier',project:'qa-project',generation:'qa-generation',site:'qa-site'};
  const path='/api/studio/v2/engineering/dossiers/qa-dossier/projects/qa-project?generation=qa-generation';
  const assets=new Map(),receipts=new Map(),calls=[];let writes=0,drop=true,denyClose=true;
+ const catalogPath='/api/studio/v2/engineering/globals/catalog?generation=qa-generation',catalogReceipts=new Map();
+ let catalog={generation:scope.generation,kind:'catalog',revision:'catalog-r1',value:{library:[{id:'existing',name:'Existing material'}],templates:[{id:'existing-template',name:'Existing template'}]}},catalogWrites=0,catalogDrop=true;
  let state={dossier:scope.dossier,generation:scope.generation,revision:'r1',project:{id:scope.project,companyId:scope.dossier,name:'QA',sites:[{id:scope.site,name:'Principal',materials:[{id:'manual',name:'Manual',qty:2,unit:'ud'}],budget:[{cost:15}]},{id:'other',name:'Otra',materials:[]}]}};
  // Mock only the old renderer protocol; exercise the actual Svelte parent and actual ProView child.
  await page.route('**/studio-engineering/index.html*',async route=>{
@@ -29,6 +31,15 @@ try{
   assert.equal(url.origin,origin);assert.equal(req.headers().authorization,'Bearer synthetic.qa.only');
   calls.push({key,method});
   const json=(body,status=200)=>route.fulfill({status,json:body});
+  if(key===catalogPath){
+   if(method==='GET')return json(catalog);
+   assert.equal(method,'PUT');const bytes=req.postData(),op=JSON.parse(bytes),previous=catalogReceipts.get(op.operationId);
+   if(previous){assert.equal(previous,bytes);return json({ok:true,revision:op.revision,currentRevision:catalog.revision})}
+   if(op.expected!==catalog.revision)return json({error:'catalog conflict'},409);
+   catalog={...catalog,revision:op.revision,value:op.value};catalogReceipts.set(op.operationId,bytes);catalogWrites++;
+   if(catalogDrop){catalogDrop=false;return route.abort('failed')}
+   return json({ok:true,revision:op.revision,currentRevision:op.revision});
+  }
   if(key===path){
    if(method==='GET')return json(state);
    assert.equal(method,'PUT');const bytes=req.postData(),p=JSON.parse(bytes),previous=receipts.get(p.operationId);
@@ -62,6 +73,23 @@ try{
  await child.getByText('Diseño nuevo · QA',{exact:true}).waitFor();
  assert.equal(await page.locator('iframe[title="EV Pro Ingeniería original"]').count(),0);
  await child.locator('#material').selectOption({index:3});await child.locator('#add').click();
+ // Actual authenticated parent/child shared catalog flow, including an uncertain ACK.
+ await child.locator('#sharedLibrary summary').click();
+ await child.locator('#sharedLoad').click();
+ await child.locator('#sharedStatus').filter({hasText:'0 referencias compartidas'}).waitFor();
+ await child.locator('#sharedMaterial').click();
+ await child.locator('#sharedRetry').waitFor();
+ assert.equal(catalogWrites,1);
+ await child.locator('#sharedRetry').click();
+ await child.locator('#sharedStatus').filter({hasText:'1 referencias compartidas'}).waitFor();
+ assert.equal(catalogWrites,1);assert.equal(catalogReceipts.size,1);
+ assert.equal(catalog.value.library[0].id,'existing');assert.equal(catalog.value.templates[0].id,'existing-template');
+ await child.locator('#sharedInsert').click();
+ await child.locator('#sharedAssembly').click();
+ await child.locator('#sharedStatus').filter({hasText:'2 referencias compartidas'}).waitFor();
+ assert.equal(catalogWrites,2);
+ assert.equal(catalog.value.library.filter(r=>r.kind==='proview-assembly').length,1);
+
  await child.locator('#studioReview').click();
  await page.getByRole('button',{name:'Guardar diseño y nuevas partidas QA'}).click();
  const retry=page.getByRole('button',{name:'Reintentar guardado QA'});
@@ -85,6 +113,9 @@ try{
  await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
  assert.equal(await child.locator('#drawing polygon[data-id]').count(),1);
  assert.equal(calls.filter(x=>x.method==='PUT'&&x.key.includes('/assets/')).length,1);
+ await child.locator('#sharedLibrary summary').click();await child.locator('#sharedLoad').click();
+ await child.locator('#sharedStatus').filter({hasText:'2 referencias compartidas'}).waitFor();
+ assert.equal(catalogWrites,2);
  if(process.env.EV_VISUAL_EVIDENCE){
   await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});
   await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-studio-desktop.png'});
