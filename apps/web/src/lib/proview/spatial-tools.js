@@ -1,5 +1,5 @@
 // World-space snapping, with explicit axis or screen-plane constraints.
-import {objectVertices} from './geometry.js';
+import {objectVertices,validateScene} from './geometry.js';
 const axes=['x','y','z'];
 const dot=(a,b)=>axes.reduce((n,k)=>n+a[k]*b[k],0);
 const sub=(a,b)=>Object.fromEntries(axes.map(k=>[k,a[k]-b[k]]));
@@ -48,4 +48,33 @@ export function rotateWorld(rotation,axis,degrees){
  const pitch=Math.abs(Math.cos(b))>1e-8;
  const toDeg=n=>n*180/Math.PI;
  return {x:pitch?toDeg(Math.atan2(y.z,z.z)):0,y:toDeg(b),z:pitch?toDeg(Math.atan2(x.y,x.x)):toDeg(Math.atan2(-y.x,y.y))};
+}
+
+export function selectionPivot(objects){
+ if(!Array.isArray(objects)||!objects.length||objects.some(o=>o.locked))return null;
+ return Object.fromEntries(axes.map(k=>[k,objects.reduce((sum,o)=>sum+o.position[k],0)/objects.length]));
+}
+function selected(scene,ids){
+ const s=validateScene(scene),wanted=new Set(ids),objects=s.objects.filter(o=>wanted.has(o.id));
+ if(objects.length!==wanted.size||!selectionPivot(objects))throw Error('Selección inexistente o bloqueada');
+ return {s,objects,wanted};
+}
+export function transformSelection(scene,ids,{delta,axis,degrees,pivot}){
+ const {s,objects,wanted}=selected(scene,ids);
+ const center=pivot??selectionPivot(objects);
+ if(delta){
+  if(!axes.every(k=>Number.isFinite(delta[k])))throw Error('Desplazamiento inválido');
+  return validateScene({...s,objects:s.objects.map(o=>wanted.has(o.id)?{...o,position:add(o.position,delta)}:o)});
+ }
+ if(!axes.includes(axis)||!Number.isFinite(degrees)||!axes.every(k=>Number.isFinite(center[k])))throw Error('Rotación inválida');
+ const t=degrees*Math.PI/180,c=Math.cos(t),n=Math.sin(t);
+ const turn=p=>axis==='x'?{x:p.x,y:c*p.y-n*p.z,z:n*p.y+c*p.z}:axis==='y'?{x:c*p.x+n*p.z,y:p.y,z:-n*p.x+c*p.z}:{x:c*p.x-n*p.y,y:n*p.x+c*p.y,z:p.z};
+ return validateScene({...s,objects:s.objects.map(o=>wanted.has(o.id)?{...o,position:add(center,turn(sub(o.position,center))),rotation:rotateWorld(o.rotation,axis,degrees)}:o)});
+}
+export function snapGroup(objects,targets,delta,tolerance,constraint){
+ const chosen=new Set(objects.map(o=>o.id)),others=targets.filter(o=>!chosen.has(o.id));
+ if(objects.length*others.length>25000)return {delta,point:null,targetId:null,limited:true};
+ let best=null;
+ for(const o of objects){const m=spatialSnap(o,others,delta,tolerance,constraint);if(m.targetId&&(!best||m.distance<best.distance))best=m}
+ return best??{delta,point:null,targetId:null};
 }
