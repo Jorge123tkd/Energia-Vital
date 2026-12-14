@@ -328,6 +328,47 @@ try{
  }
  console.log('PROVIEW_COMPLETE_BUILDING '+JSON.stringify({objects:model.objects.length,materialReferences:inventory.items.length,solarModules:6,gpuAvailable}));
  await whole.close();
+ // Import distinct actual images through the UI and verify switching, calibration,
+ // and persistence without any change to the material count.
+ const refs=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+ refs.on('pageerror',e=>errors.push(e.message));refs.on('dialog',d=>d.accept());
+ await refs.goto('http://127.0.0.1:5173/proview/index.html');
+ await refs.locator('#material option').nth(3).waitFor({state:'attached'});
+ const pictures=await refs.evaluate(()=>['#005599','#cc6633'].map(color=>{const c=document.createElement('canvas');c.width=96;c.height=64;const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,96,64);return c.toDataURL('image/png').split(',')[1]}));
+ await refs.locator('#terrainReference summary').click();
+ await refs.locator('button[data-view="top"]').click();
+ await refs.locator('#referenceFile').setInputFiles({name:'top.png',mimeType:'image/png',buffer:Buffer.from(pictures[0],'base64')});
+ await refs.locator('#status').filter({hasText:'Imagen privada incorporada a Superior'}).waitFor();
+ await refs.locator('button[data-view="front"]').click();assert.equal(await refs.locator('#referenceView').inputValue(),'front');
+ assert.equal(await refs.locator('#referenceRemove').isDisabled(),true);
+ await refs.locator('#referenceFile').setInputFiles({name:'front.png',mimeType:'image/png',buffer:Buffer.from(pictures[1],'base64')});
+ await refs.locator('#status').filter({hasText:'Imagen privada incorporada a Frontal'}).waitFor();
+ await refs.locator('#referenceWidth').fill('10');await refs.locator('#referenceHeight').fill('3');await refs.locator('#referenceApply').click();
+ await refs.locator('button[data-view="front"]').click();
+ const front=refs.locator('[data-view-reference="front"]');assert.equal(await front.count(),1);
+ const frontData=await front.getAttribute('href');assert.equal(await front.getAttribute('height'),'3');
+ await refs.locator('button[data-view="back"]').click();assert.equal(await refs.locator('[data-view-reference]').count(),0);
+ await refs.locator('button[data-view="top"]').click();assert.equal(await refs.locator('#referenceWidth').inputValue(),'20');
+ const dlRefs=refs.waitForEvent('download');await refs.locator('#saveProject').click();
+ const refBytes=await readFile(await (await dlRefs).path()),refScene=JSON.parse(refBytes).scene;
+ assert.equal(refScene.references.front.data,frontData);
+ assert.notEqual(refScene.references.top.data,frontData);assert.equal(refScene.objects.length,0);
+ await refs.locator('#projectFile').setInputFiles({name:'references.json',mimeType:'application/json',buffer:refBytes});
+ await refs.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
+ await refs.locator('button[data-view="front"]').click();assert.equal(await front.getAttribute('href'),frontData);
+ await refs.locator('#referenceRemove').click();assert.equal(await front.count(),0);
+ await refs.locator('button[data-view="top"]').click();assert.equal(await refs.locator('#referenceRemove').isDisabled(),false);
+ // Test direct drag in the normal 3D workspace with a top camera preset.
+ await refs.locator('#referenceRemove').click();await refs.locator('#material').selectOption(initial.materials[3].id+'@'+initial.materials[3].revision);await refs.locator('#add').click();
+ await refs.locator('#transformMove').click();
+ const beforeX=Number(await refs.locator('#edit input[name=x]').inputValue()),beforeY=Number(await refs.locator('#edit input[name=y]').inputValue());
+ await refs.locator('#clearSelection').click();
+ const gesture=await refs.locator('#drawing').evaluate((svg,p)=>{const m=svg.getScreenCTM();return [[p.x,p.y],[p.x+1,p.y+.5]].map(([x,y])=>{const a=new DOMPoint(x,-y).matrixTransform(m);return {x:a.x,y:a.y}})},{x:beforeX,y:beforeY});
+ await refs.mouse.move(gesture[0].x,gesture[0].y);await refs.mouse.down();await refs.mouse.move(gesture[1].x,gesture[1].y,{steps:8});await refs.mouse.up();
+ assert.ok(Math.abs(Number(await refs.locator('#edit input[name=x]').inputValue())-beforeX-1)<.11);
+ assert.ok(Math.abs(Number(await refs.locator('#edit input[name=y]').inputValue())-beforeY-.5)<.11);
+ console.log('PASS independent reference images and direct 3D manipulation');
+ await refs.close();
  assert.deepEqual(errors,[]);
  console.log('PASS Chromium: five-view editing, draft guard, move, history, polygon, export/import and responsive width');
 }finally{await browser.close()}
