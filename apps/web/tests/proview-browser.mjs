@@ -167,6 +167,7 @@ try{
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-mobile.png',fullPage:true});
  // Fresh rectangular scene: preview, invalidation, atomic placement and undo.
  await page.reload();
+ await page.locator('#planMode').click();
  await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
  await page.locator('summary').filter({hasText:'Distribución fotovoltaica'}).click();
  await page.getByRole('button',{name:'Previsualizar distribución'}).click();
@@ -192,9 +193,11 @@ try{
  assert.match(await page.locator('#overlapOutput').innerText(),/0 posibles interferencias/);
  // Exercise recently added tools in the actual browser, not merely the geometry unit tests.
  await page.reload();
+ await page.locator('#planMode').click();
  await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
  await page.locator('#add').click();
  await page.getByRole('button',{name:'3D',exact:true}).click();
+ await page.locator('#transformRotate').click();
  assert.ok(await page.locator('#drawing polygon[data-face]').count()>0);
  assert.equal(await page.locator('#duplicate').isDisabled(),false);
  await page.locator('#duplicate').click();
