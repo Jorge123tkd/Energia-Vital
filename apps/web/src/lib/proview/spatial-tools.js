@@ -1,5 +1,5 @@
 // World-space snapping, with explicit axis or screen-plane constraints.
-import {objectVertices,validateScene} from './geometry.js';
+import {objectVertices,validateScene,objectFromMaterial,validateObject} from './geometry.js';
 const axes=['x','y','z'];
 const dot=(a,b)=>axes.reduce((n,k)=>n+a[k]*b[k],0);
 const sub=(a,b)=>Object.fromEntries(axes.map(k=>[k,a[k]-b[k]]));
@@ -109,4 +109,18 @@ export function calibrateReference(reference,a,b,realDistance){
  const scale=realDistance/current;
  if(!Number.isFinite(scale)||scale<.00001||scale>100000)throw Error('Escala fuera de rango');
  return {...reference,x:a.u+(reference.x-a.u)*scale,y:a.v+(reference.y-a.v)*scale,widthM:reference.widthM*scale,heightM:reference.heightM*scale};
+}
+
+export function isLinearStock(m){
+ return !!m&&['wood','steel'].includes(m.category)&&['box','hollowRect'].includes(m.geometry)&&m.unit==='m'&&m.discipline!=='electrical';
+}
+// Endpoints describe the centerline, not exterior faces. No automatic splices.
+export function profileBetween(material,id,a,b){
+ if(!isLinearStock(material))throw Error('Selecciona un perfil lineal de acero o madera en metros');
+ if(!axes.every(k=>Number.isFinite(a[k])&&Number.isFinite(b[k])))throw Error('Extremos inválidos');
+ const d=sub(b,a),len=length(d),stock=material.dimensions.lengthM;
+ if(len<.001)throw Error('Longitud inferior a 1 mm');
+ if(len>stock+1e-8)throw Error('El tramo supera el largo comercial de la pieza; divide el tramo o elige otro perfil');
+ const rotation={x:0,y:-Math.atan2(d.z,Math.hypot(d.x,d.y))*180/Math.PI,z:Math.atan2(d.y,d.x)*180/Math.PI};
+ return validateObject({...objectFromMaterial(material,id,scale(add(a,b),.5)),dimensions:{...material.dimensions,lengthM:Math.min(len,stock)},rotation});
 }
