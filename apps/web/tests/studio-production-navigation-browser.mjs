@@ -42,26 +42,20 @@ try{
  const nav=page.getByRole('complementary',{name:'Navegación de EV Pro Studio'});
  await nav.getByRole('button',{name:'Expedientes',exact:true}).click();
  await page.getByRole('button',{name:'Abrir expediente',exact:true}).click();
- await page.getByRole('button',{name:'Abrir EV Pro Studio',exact:true}).click();
+ await page.getByRole('button',{name:'Abrir proyecto',exact:true}).click();
  const legacy=page.frameLocator('iframe[title="EV Pro Ingeniería original"]');
  await legacy.getByRole('heading',{name:project.name,exact:true}).waitFor({timeout:45000});
  assert.ok(await legacy.getByText('Ingeniería eléctrica',{exact:true}).first().isVisible());
  if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-original-project.png'});}
- await page.getByRole('button',{name:'Volver a expedientes',exact:true}).click();
- await page.getByRole('heading',{name:'Panel principal',exact:true}).waitFor();
- if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-dashboard.png'});
- await page.getByRole('button',{name:'Volver a Bonaire',exact:true}).click();
- await page.getByRole('button',{name:/^EV ProView/}).filter({visible:true}).first().click();
- await page.getByRole('heading',{name:'EV ProView · Seleccionar proyecto',exact:true}).waitFor();
- await page.getByRole('button',{name:'Consultar proyectos: '+company.name}).click();
- await page.getByRole('button',{name:'Abrir proyecto: '+project.name}).click();
+ await legacy.locator('[aria-controls="discipline-nav-civil"]').click();
+ await legacy.locator('#discipline-nav-civil').getByRole('button',{name:'EV ProView · Diseño 2D/3D'}).click();
  const designer=page.frameLocator('iframe[title="ProView"]');
  await designer.locator('#drawing').waitFor({timeout:45000});
  assert.equal(await page.locator('iframe[title="EV Pro Ingeniería original"]').count(),0);
- if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-direct-proview.png'});
+ if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-integrated-proview.png'});
  assert.equal(calls.filter(x=>x.p.includes('/engineering/manifest')).length,0,'Must never load V1 global manifest');
  assert.equal(calls.filter(x=>['PUT','POST','PATCH','DELETE'].includes(x.m)).length,0,'Navigation must not write');
  assert.equal(context.serviceWorkers().length,0,'Synthetic navigation must not register service workers');
  assert.deepEqual(errors,[]);
- console.log('PASS real production AdminPage: dashboard, dossier, original scoped editor, separate ProView entry, zero V1 reads and zero writes; synthetic API.');
+ console.log('PASS real production AdminPage: dashboard, dossier, original scoped editor, integrated civil ProView entry, zero V1 reads and zero writes; synthetic API.');
 }finally{await browser.close()}
