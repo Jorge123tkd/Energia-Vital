@@ -68,7 +68,7 @@ export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35,library
  if(!Number.isFinite(azimuthDeg)||azimuthDeg<0||azimuthDeg>360||!Number.isFinite(elevationDeg)||elevationDeg< -90||elevationDeg>90)throw Error('Cámara inválida');
  if(s.objects.length>1000)throw Error('Vista 3D preliminar limitada a 1000 objetos');
  const a=rad(azimuthDeg),e=rad(elevationDeg),ca=Math.cos(a),sa=Math.sin(a),ce=Math.cos(e),se=Math.sin(e);
- const project=p=>({u:p.x*ca-p.y*sa,v:-se*(p.x*sa+p.y*ca)+ce*p.z,depth:ce*(p.x*sa+p.y*ca)+se*p.z});
+ const project=p=>({u:p.x*ca+p.y*sa,v:se*(-p.x*sa+p.y*ca)+ce*p.z,depth:ce*(p.x*sa-p.y*ca)+se*p.z});
  const faces=[];
  for(const o of s.objects){
   const material=s.objects.length<=150?library?.get(o.materialRef.id,o.materialRef.revision)?.material:null;
@@ -76,8 +76,8 @@ export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35,library
   for(let i=0;i<surfaces.length;i++){
    const polygon=surfaces[i].polygon.map(project),[p,q,r]=polygon;
    const signed=(q.u-p.u)*(r.v-p.v)-(q.v-p.v)*(r.u-p.u);
-   // Screen basis U×V points away from the camera; outward near faces have negative signed area.
-   if(signed>=-1e-10)continue;
+   // Right-handed camera: outward near faces have positive signed area.
+   if(signed<=1e-10)continue;
    faces.push({objectId:o.id,face:i,color:surfaces[i].color,polygon,depth:polygon.reduce((n,p)=>n+p.depth,0)/4});
   }
  }
