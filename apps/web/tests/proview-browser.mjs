@@ -189,7 +189,11 @@ try{
  await page.locator('#add').click();
  await page.getByRole('button',{name:'3D',exact:true}).click();
  assert.ok(await page.locator('#drawing polygon[data-face]').count()>0);
- assert.equal(await page.locator('#duplicate').isDisabled(),true);
+ assert.equal(await page.locator('#duplicate').isDisabled(),false);
+ await page.locator('#duplicate').click();
+ assert.equal(await page.locator('#objects option').count(),3);
+ await page.locator('#undo').click();
+ assert.equal(await page.locator('#objects option').count(),2);
  await page.locator('#cameraAz').evaluate(el=>{el.value='45';el.dispatchEvent(new Event('input',{bubbles:true}))});
  await page.locator('#exit3d').click();
  assert.equal(await page.locator('#drawing polygon[data-id]').count(),1);
