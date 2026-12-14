@@ -142,7 +142,10 @@ function openMaterialEditor(variant,source=null,newKind=null){
  const r=source??selectedMaterial();if(!r)return;
  if(materialBase&&!confirm('¿Descartar la edición de material abierta?'))return;
  closeMaterialEditor();materialBase={material:r.material,variant,newKind,packageId:'ev.proview.local.'+crypto.randomUUID()};
- const m=r.material;
+ const m=materialBase.material=structuredClone(r.material);
+ if(m.geometry==='pvModule'&&!m.appearance.detail)m.appearance.detail={style:'pv'};
+ if(newKind&&['puerta','ventana'].includes(newKind.trim().toLowerCase()))m.appearance.detail={style:newKind.trim().toLowerCase()==='puerta'?'door':'window'};
+ if(newKind&&newKind.trim().toLowerCase()==='cubierta ondulada')m.appearance.detail={style:'corrugated'};
  $('materialEditorTitle').textContent=newKind?'Nuevo material':variant?'Crear variante':'Nueva revisión';
  $('materialBase').textContent=m.id+' · r'+m.revision;
  function field(path,label,type,value,optional=false){
@@ -159,6 +162,11 @@ function openMaterialEditor(variant,source=null,newKind=null){
   if(key!=='thicknessM'||m.geometry==='hollowRect'||m.geometry==='sheet'||m.dimensions[key]!==undefined)field('dimensions.'+key,label,'number',m.dimensions[key],key==='thicknessM'&&m.geometry!=='hollowRect');
  }
  field('appearance.color','Color','color',m.appearance.color);
+ const detail=m.appearance.detail;
+ if(detail){
+  if(detail.style==='corrugated'){field('appearance.detail.pitchM','Paso de onda (m)','number',detail.pitchM,true);field('appearance.detail.ribHeightM','Altura de onda (m)','number',detail.ribHeightM,true);}
+  else {field('appearance.detail.frameWidthM','Ancho del marco (m)','number',detail.frameWidthM,true);if(detail.style==='pv'){field('appearance.detail.cellRows','Filas de células','number',detail.cellRows,true);field('appearance.detail.cellColumns','Columnas de células','number',detail.cellColumns,true);}}
+ }
  field('massKg','Masa (kg)','number',m.massKg,true);field('densityKgM3','Densidad (kg/m³)','number',m.densityKgM3,true);
  if(m.coverage)for(const [key,label] of Object.entries({usableWidthM:'Ancho útil (m)',usableLengthM:'Largo útil (m)'}))field('coverage.'+key,label,'number',m.coverage[key]);
  if(m.pv)for(const [key,label] of Object.entries(pvLabels))field('pv.'+key,label,'number',m.pv[key],key!=='stcPowerW');
@@ -175,9 +183,10 @@ $('materialEditor').addEventListener('submit',e=>{
   for(const {path,input,type,optional} of materialInputs){
    if(path==='license')continue;
    const parts=path.split('.'),key=parts.pop(),obj=parts.reduce((o,k)=>o[k],m),raw=input.value.trim();
-   if(!raw&&optional){if(path==='dimensions.thicknessM'||type==='text')delete obj[key];else obj[key]=null}
+   if(!raw&&optional){if(path.startsWith('appearance.detail.')||path==='dimensions.thicknessM'||type==='text')delete obj[key];else obj[key]=null}
    else obj[key]=type==='number'?Number(raw):raw;
   }
+  if(m.appearance.detail&&Object.keys(m.appearance.detail).length===1)delete m.appearance.detail;
   const options={id:base.material.id,baseRevision:base.material.revision,material:m,packageId:base.packageId,title:'Edición local ProView'};
   if(base.variant)options.variantId=base.packageId;
   if(base.newKind){options.material.id=base.packageId;options.license=materialInputs.find(x=>x.path==='license').input.value.trim()}
@@ -201,8 +210,8 @@ $('closeHistory').addEventListener('click',()=>{$('materialHistory').hidden=true
 $('exportHistorical').addEventListener('click',()=>{if(historyId)downloadPackage([{id:historyId,revision:Number($('historyRevision').value)}])});
 $('restoreMaterial').addEventListener('click',()=>{const old=library.get(historyId,Number($('historyRevision').value)),latest=library.history(historyId)[0];if(!old||!latest||!confirm('¿Restaurar esta ficha como una nueva revisión preliminar?'))return;try{const m=old.material;library.saveDraft({id:historyId,baseRevision:latest.material.revision,material:m,packageId:'ev.proview.local.'+crypto.randomUUID(),title:'Restauración local ProView'});refreshLibrary();$('materialHistory').hidden=true;status('Revisión histórica recuperada como nueva ficha preliminar')}catch(err){status(err.message,true)}});
 $('newMaterial').addEventListener('click',()=>{
- const kind=prompt('Tipo de material: madera, acero, cubierta, solar, arquitectura, hormigón, puerta, ventana, eléctrico, batería, cargador o complemento','solar');if(kind===null)return;
- const k=kind.trim().toLowerCase(),i={madera:0,acero:1,cubierta:2,solar:3}[k];
+ const kind=prompt('Tipo de material: madera, acero, cubierta, cubierta ondulada, solar, arquitectura, hormigón, puerta, ventana, eléctrico, batería, cargador o complemento','solar');if(kind===null)return;
+ const k=kind.trim().toLowerCase(),i={madera:0,acero:1,cubierta:2,'cubierta ondulada':2,solar:3}[k];
  const extra={arquitectura:['architecture','civil','m3'],hormigón:['concrete','civil','m3'],puerta:['architecture','civil','ud'],ventana:['architecture','civil','ud'],eléctrico:['electrical','electrical','ud'],batería:['storage','electrical','ud'],cargador:['charging','electrical','ud'],complemento:['obstacle','shared','ud']}[k];
  if(!Number.isInteger(i)&&!extra){status('Tipo de material no admitido',true);return}
  const m=extra?{...structuredClone(starter.materials[0]),category:extra[0],discipline:extra[1],unit:extra[2],dimensions:{lengthM:1,widthM:1,heightM:1}}:structuredClone(starter.materials[i]);m.name='';m.source='';m.technicalStatus='preliminary';
@@ -451,7 +460,7 @@ function transformHandles(svg,s){
 function renderAxon(s){
  stopSun();clearShade();const svg=$('drawing');svg.replaceChildren();$('measurement').textContent='';$('measure').setAttribute('aria-pressed','false');
  try{
-  const p=projectAxonometric(visibleScene(s),{azimuthDeg:Number($('cameraAz').value),elevationDeg:Number($('cameraEl').value)});
+  const p=projectAxonometric(visibleScene(s),{library,azimuthDeg:Number($('cameraAz').value),elevationDeg:Number($('cameraEl').value)});
   const coords=p.terrain.concat(p.faces.flatMap(f=>f.polygon)),u=coords.map(v=>v.u),v=coords.map(v=>v.v),x=Math.min(...u),X=Math.max(...u),y=Math.min(...v),Y=Math.max(...v),pad=Math.max(X-x,Y-y,1)*.12;
   const w=(X-x+2*pad)/zoom,h=(Y-y+2*pad)/zoom;svg.setAttribute('viewBox',[(x+X)/2-w/2+panU,-(y+Y)/2-h/2-panV,w,h].join(' '));
   const points=vs=>vs.map(v=>v.u+','+(-v.v)).join(' ');
