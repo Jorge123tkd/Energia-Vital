@@ -1,7 +1,7 @@
 <script lang="ts">
  import {onMount} from 'svelte';
  import {createCatalogSession,type CatalogKind,type CatalogState,type CatalogRow} from '../lib/studio-v2-catalog.js';
- let {generation,request,onClose,production=false,initialKind='library'}:{generation:string;request:(path:string,method?:string,payload?:unknown)=>Promise<any>;onClose:()=>void;production?:boolean;initialKind?:CatalogKind}=$props();
+ let {generation,request,onClose,production=false,initialKind='library',navigationLocked=$bindable(false)}:{generation:string;request:(path:string,method?:string,payload?:unknown)=>Promise<any>;onClose:()=>void;production?:boolean;initialKind?:CatalogKind;navigationLocked?:boolean}=$props();
  let active=true;
  const session=createCatalogSession({generation,request:(path,options)=>{
   if(!active)throw Error('Sesión de catálogo cerrada');
@@ -12,6 +12,7 @@
  let rows=$derived((view.value?.[kind]||[]).filter(r=>String(r.name||'').toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es'))));
  let visible=$derived(rows.slice(offset,offset+25));
  let locked=$derived(busy||view.blocked||!!view.pendingOperation||denied||!view.value);
+ $effect(()=>{navigationLocked=busy||!!mode||view.dirty||!!view.pendingOperation});
  function report(e:unknown){if(!active)return;const err=e as Error&{status?:number;code?:number};if([401,403].includes(err.status||err.code||0)){denied=true;session.close();mode=null;name='';family='';query='';notice='';}error=err.message||'Operación no confirmada';view=session.inspect()}
  async function load(){if(busy||denied||view.dirty||view.pendingOperation)return;busy=true;error='';notice='';try{view=await session.load();offset=0}catch(e){report(e)}finally{if(active)busy=false}}
  function select(next:CatalogKind){if(busy||mode)return;kind=next;query='';offset=0}
