@@ -114,6 +114,18 @@ function semantic(m){
   if(p.vmpV!==null&&p.impA!==null&&Math.abs(p.vmpV*p.impA-p.stcPowerW)/p.stcPowerW>.05)w.push('Pmax difiere más de 5% de Vmp×Imp; revisar ficha');
   if([p.vmpV,p.impA,p.vocV,p.iscA].some(x=>x===null))w.push('Datos eléctricos incompletos');
  }
+ const detail=m.appearance.detail;
+ if(detail){
+  const style=detail.style,pv=style==='pv',opening=style==='door'||style==='window',roof=style==='corrugated';
+  if(pv&&m.geometry!=='pvModule'||opening&&(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud')||roof&&(m.category!=='roof'||m.geometry!=='sheet'))fail(m.id+': detalle incompatible con material');
+  if(pv||opening){
+   if(!(detail.frameWidthM>0)||detail.frameWidthM*2>=Math.min(d.lengthM,pv?d.widthM:d.heightM))fail(m.id+': ancho de marco inválido');
+   if(detail.pitchM!==undefined||detail.ribHeightM!==undefined)fail(m.id+': detalle de cubierta no aplicable');
+   if(pv&&(!Number.isInteger(detail.cellRows)||!Number.isInteger(detail.cellColumns)||detail.cellRows*detail.cellColumns>256))fail(m.id+': distribución de células inválida');
+   if(opening&&(detail.cellRows!==undefined||detail.cellColumns!==undefined))fail(m.id+': células no aplicables');
+  }
+  if(roof&&(!(detail.pitchM>0)||!(detail.ribHeightM>0)||detail.ribHeightM>d.heightM||detail.pitchM>d.widthM||d.widthM/detail.pitchM>128||['frameWidthM','cellRows','cellColumns','frameColor','infillColor'].some(k=>detail[k]!==undefined)))fail(m.id+': perfil de cubierta inválido');
+ }
  if(m.massKg!=null&&m.densityKgM3!=null)w.push('Contrastar masa y densidad con geometría real');
  if(m.technicalStatus==='illustrative'||m.technicalStatus==='preliminary')w.push('Material sin aprobación técnica');
  return w;
