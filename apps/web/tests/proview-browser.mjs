@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {readFile,mkdir} from 'node:fs/promises';
 const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).href);
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader']});
 try{
  const page=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -195,6 +195,21 @@ try{
  await page.locator('#undo').click();
  assert.equal(await page.locator('#objects option').count(),2);
  await page.locator('#cameraAz').evaluate(el=>{el.value='45';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ // Validate local WebGL2 with Chromium software graphics, no production data.
+ const gpuAvailable=await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'));
+ await page.locator('#gpuMode').click();
+ if(gpuAvailable){
+  assert.equal(await page.locator('#gpuMode').getAttribute('aria-pressed'),'true');
+  assert.match(await page.locator('#info').innerText(),/WebGL2/);
+  assert.equal(await page.locator('#gpuDrawing').isVisible(),true);
+  await page.locator('#clearSelection').click();
+  const center=await page.locator('#drawing').evaluate(svg=>{
+   const a=Number(document.getElementById('cameraAz').value)*Math.PI/180,e=Number(document.getElementById('cameraEl').value)*Math.PI/180,x=10,y=6,z=.035;
+   const p=new DOMPoint(x*Math.cos(a)-y*Math.sin(a),Math.sin(e)*(x*Math.sin(a)+y*Math.cos(a))-Math.cos(e)*z).matrixTransform(svg.getScreenCTM());return {x:p.x,y:p.y};
+  });
+  await page.mouse.click(center.x,center.y);assert.notEqual(await page.locator('#objects').inputValue(),'');
+  await page.locator('#gpuMode').click();assert.equal(await page.locator('#gpuDrawing').isVisible(),false);
+ }else{assert.equal(await page.locator('#gpuMode').getAttribute('aria-pressed'),'false');assert.equal(await page.locator('#gpuDrawing').isVisible(),false)}
  await page.locator('#exit3d').click();
  assert.equal(await page.locator('#drawing polygon[data-id]').count(),1);
  await page.locator('summary').filter({hasText:'Simulación solar y energética'}).click();
