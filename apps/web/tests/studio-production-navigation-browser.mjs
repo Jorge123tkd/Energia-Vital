@@ -16,8 +16,8 @@ const calls=[],errors=[],unexpected=[];
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff2':'font/woff2'};
 const browser=await chromium.launch({headless:true});
 try{
- const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
- await context.addInitScript(({host,token})=>{if(location.origin===host)sessionStorage.setItem('energia_vital_admin_session',token)},{host,token});
+ const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'allow'});
+ await context.addInitScript(({host,token})=>{if(window===window.top&&location.origin===host)sessionStorage.setItem('energia_vital_admin_session',token)},{host,token});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url()),p=url.pathname,m=req.method();
@@ -61,6 +61,7 @@ try{
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-direct-proview.png'});
  assert.equal(calls.filter(x=>x.p.includes('/engineering/manifest')).length,0,'Must never load V1 global manifest');
  assert.equal(calls.filter(x=>['PUT','POST','PATCH','DELETE'].includes(x.m)).length,0,'Navigation must not write');
+ assert.equal(context.serviceWorkers().length,0,'Synthetic navigation must not register service workers');
  assert.deepEqual(errors,[]);
  console.log('PASS real production AdminPage: dashboard, dossier, original scoped editor, separate ProView entry, zero V1 reads and zero writes; synthetic API.');
 }finally{await browser.close()}
