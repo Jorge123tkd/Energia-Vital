@@ -265,6 +265,57 @@ try{
  await parent.evaluate(()=>document.querySelector('#qa-child').contentWindow.postMessage({type:'proview-initialize',raw:null},location.origin));
  assert.equal(await child.locator('#drawing polygon[data-id]').count(),1);
  await parent.close();
+ // Representative mixed civil + electrical installation, all pieces derived
+ // from validated catalog records. Illustrative geometry, not a rated building.
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {planWall,buildWall}=await import('../src/lib/proview/architecture.js');
+ const {createMaterialLibrary}=await import('../src/lib/proview/material-library.js');
+ const {encodeProject}=await import('../src/lib/proview/project-package.js');
+ const {proposeInventory}=await import('../src/lib/proview/inventory-proposal.js');
+ const schema=JSON.parse(await readFile(new URL('../../../docs/proview/material-package.schema.json',import.meta.url),'utf8'));
+ const initial=JSON.parse(await readFile(new URL('../../../docs/proview/biblioteca-inicial.evp-materials.json',import.meta.url),'utf8'));
+ const wall={...initial.materials[0],id:'ev.proview.test.building.wall',name:'Pared maciza de demostración',category:'architecture',unit:'m3',dimensions:{lengthM:1,widthM:1,heightM:1},densityKgM3:1000,appearance:{color:'#b5b6ae'}};
+ const steel=initial.materials[1],roof=initial.materials[2],pv={...initial.materials[3],appearance:{...initial.materials[3].appearance,detail:{style:'pv',frameWidthM:.025,cellRows:6,cellColumns:10}}};
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify({...initial,materials:[wall,steel,roof,pv]}));
+ let model=createScene('qa-complete-building',10,9),serial=0;
+ const next=()=> 'part-'+(++serial);
+ for(const spec of [
+  {lengthM:6,originX:2,originY:3,angleDeg:0,openings:[{x:2.4,z:0,widthM:1.2,heightM:2.2}]},
+  {lengthM:4,originX:8,originY:3,angleDeg:90,openings:[{x:1,z:1,widthM:1.5,heightM:1.2}]},
+  {lengthM:6,originX:8,originY:7,angleDeg:180},
+  {lengthM:4,originX:2,originY:7,angleDeg:270}
+ ]){
+  const options={...spec,heightM:3,thicknessM:.15};
+  model=buildWall(model,wall,options,planWall(options).segments.map(next)).scene;
+ }
+ for(const [x,y] of [[2,3],[8,3],[8,7],[2,7]]){
+  const id=next();model=addObject(model,objectFromMaterial(steel,id,{x,y,z:1.5}));
+  model=editObject(model,id,{dimensions:{...steel.dimensions,lengthM:3},rotation:{x:0,y:-90,z:0}});
+ }
+ for(let x=0;x<2;x++)for(let y=0;y<4;y++)model=addObject(model,objectFromMaterial(roof,next(),{x:3.5+x*3,y:3.5+y,z:3.015}));
+ for(let x=0;x<3;x++)for(let y=0;y<2;y++)model=addObject(model,objectFromMaterial(pv,next(),{x:3+x*1.9,y:4.35+y*1.3,z:3.13}));
+ const inventory=proposeInventory(model,lib);
+ assert.equal(inventory.items.length,4);
+ assert.equal(inventory.items.find(i=>i.materialRef.id===pv.id).quantity,6);
+ const whole=await browser.newPage({viewport:{width:1440,height:900}});whole.on('pageerror',e=>errors.push(e.message));whole.on('dialog',d=>d.accept());
+ await whole.goto('http://127.0.0.1:5173/proview/index.html');
+ await whole.locator('#material option').nth(3).waitFor({state:'attached'});
+ await whole.locator('#projectFile').setInputFiles({name:'building.json',mimeType:'application/json',buffer:Buffer.from(encodeProject(model,lib))});
+ await whole.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
+ assert.equal(await whole.locator('#drawing polygon[data-id]').count(),model.objects.length);
+ await whole.getByRole('button',{name:'3D',exact:true}).click();
+ await whole.locator('#cameraAz').evaluate(el=>{el.value='135';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await whole.locator('#fit').click();
+ assert.ok(await whole.locator('#drawing polygon[data-face]').count()>0);
+ if(process.env.EV_VISUAL_EVIDENCE)await whole.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-complete-building-svg.png'});
+ if(gpuAvailable){
+  await whole.locator('#gpuMode').click();
+  assert.equal(await whole.locator('#gpuMode').getAttribute('aria-pressed'),'true');
+  assert.match(await whole.locator('#info').innerText(),/WebGL2/);
+  if(process.env.EV_VISUAL_EVIDENCE)await whole.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-complete-building-gpu.png'});
+ }
+ console.log('PROVIEW_COMPLETE_BUILDING '+JSON.stringify({objects:model.objects.length,materialReferences:inventory.items.length,solarModules:6,gpuAvailable}));
+ await whole.close();
  assert.deepEqual(errors,[]);
  console.log('PASS Chromium: five-view editing, draft guard, move, history, polygon, export/import and responsive width');
 }finally{await browser.close()}
