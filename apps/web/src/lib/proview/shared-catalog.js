@@ -2,6 +2,7 @@
 // Append-only immutable packages. No project data, customer scope or credentials.
 import {createMaterialLibrary,parsePackageJSON,MAX_DESIGN_BYTES} from './material-library.js';
 import {decodeProject} from './project-package.js';
+import {createCatalogSession} from '../studio-v2-catalog.js';
 const marker='ev-proview-shared-v1';
 const bytes=s=>new TextEncoder().encode(s).length;
 const cleanName=s=>{if(typeof s!=='string'||!s.trim()||s.length>160)throw Error('Nombre inválido');return s.trim()};
@@ -27,11 +28,29 @@ export function appendSharedRow(value,row,schema){
  const canonical=prepareSharedRow({kind:row.kind,raw:row.proviewRaw,name:row.name,schema,id:row.id});
  const existing=sharedRows(value).find(r=>r.id===canonical.id||(canonical.kind==='proview-material'&&r.kind===canonical.kind&&r.proviewMaterialId===canonical.proviewMaterialId&&r.proviewMaterialRevision===canonical.proviewMaterialRevision));
  if(existing){
-  if(existing.kind!==canonical.kind||existing.name!==canonical.name||existing.proviewRaw!==canonical.proviewRaw)throw Error('Referencia compartida en conflicto; crea otra revisión');
+  if(existing.kind!==canonical.kind||existing.name!==canonical.name||(canonical.kind==='proview-material'?JSON.stringify(parsePackageJSON(existing.proviewRaw).materials)!==JSON.stringify(parsePackageJSON(canonical.proviewRaw).materials)||parsePackageJSON(existing.proviewRaw).license!==parsePackageJSON(canonical.proviewRaw).license:existing.proviewRaw!==canonical.proviewRaw))throw Error('Referencia compartida en conflicto; crea otra revisión');
   return {value,added:false};
  }
  if(value.library.some(r=>r.id===canonical.id))throw Error('Identificador ya ocupado');
  const next={...value,library:[...value.library,canonical]};
  if(next.library.length>10000||bytes(JSON.stringify(next))>7.5*1024*1024)throw Error('Límite del catálogo compartido');
  return {value:next,added:true};
+}
+
+// Use the existing revision/CAS transport; a lost acknowledgement is retried
+// with exactly the same operation, not a second catalog append.
+export function createSharedCatalogSession({generation,schema,request,newId=()=>crypto.randomUUID()}){
+ const session=createCatalogSession({generation,request,newId});
+ const list=()=>sharedRows(session.inspect().value??{library:[]}).map(r=>({id:r.id,name:r.name,kind:r.kind,raw:r.proviewRaw}));
+ return {status:()=>session.inspect(),close:()=>session.close(),list,
+  async load(){await session.load();return list()},
+  async add({kind,raw,name}){
+   const state=session.inspect();if(!state.value||state.pendingOperation)throw Error('Consulta catálogo o reintenta guardado pendiente');
+   const row=prepareSharedRow({kind,raw,name,schema,id:newId()});
+   const next=appendSharedRow(state.value,row,schema);
+   if(next.added){session.replaceCollection('library',next.value.library);session.prepare();await session.send()}
+   return list();
+  },
+  async retry(){await session.send();return list()}
+ };
 }
