@@ -9,14 +9,14 @@
  }});
  let view=$state.raw<CatalogState>(session.inspect()),busy=$state(false),error=$state(''),notice=$state(''),denied=$state(false);
  let kind=$state<CatalogKind>(initialKind),query=$state(''),offset=$state(0),editing=$state(''),name=$state(''),family=$state(''),unit=$state('ud'),mode=$state<'create'|'update'|null>(null);
- let rows=$derived((view.value?.[kind]||[]).filter(r=>String(r.name||'').toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es'))));
+ let rows=$derived((view.value?.[kind]||[]).filter(r=>r.proviewFormat!=='ev-proview-shared-v1'&&String(r.name||'').toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es'))));
  let visible=$derived(rows.slice(offset,offset+25));
  let locked=$derived(busy||view.blocked||!!view.pendingOperation||denied||!view.value);
  $effect(()=>{navigationLocked=busy||!!mode||view.dirty||!!view.pendingOperation});
  function report(e:unknown){if(!active)return;const err=e as Error&{status?:number;code?:number};if([401,403].includes(err.status||err.code||0)){denied=true;session.close();mode=null;name='';family='';query='';notice='';}error=err.message||'Operación no confirmada';view=session.inspect()}
  async function load(){if(busy||denied||view.dirty||view.pendingOperation)return;busy=true;error='';notice='';try{view=await session.load();offset=0}catch(e){report(e)}finally{if(active)busy=false}}
  function select(next:CatalogKind){if(busy||mode)return;kind=next;query='';offset=0}
- function start(row?:CatalogRow){if(locked)return;mode=row?'update':'create';editing=row?.id||'';name=String(row?.name||'');family=String(row?.family||'');unit=String(row?.unit||'ud');error=''}
+ function start(row?:CatalogRow){if(locked||row?.proviewFormat==='ev-proview-shared-v1')return;mode=row?'update':'create';editing=row?.id||'';name=String(row?.name||'');family=String(row?.family||'');unit=String(row?.unit||'ud');error=''}
  function apply(){if(locked||!mode||!name.trim()||name.trim().length>180)return;try{
   const previous=mode==='update'?view.value?.[kind].find(r=>r.id===editing):null;
   if(mode==='update'&&!previous)throw Error('Referencia no disponible');
@@ -25,7 +25,7 @@
   if(kind==='templates'&&!previous)Object.assign(row,{type:'Personalizado',modules:['Fotovoltaica'],criteria:{}});
   view=session.edit(kind,mode,row);mode=null;notice='Cambios pendientes. Pulsa Guardar catálogo.';error='';offset=0;
  }catch(e){report(e)}}
- function remove(row:CatalogRow){if(locked||mode||!window.confirm('¿Eliminar '+String(row.name||row.id)+' del catálogo? No modifica los proyectos existentes.'))return;try{view=session.edit(kind,'delete',row.id);offset=Math.min(offset,Math.max(0,Math.floor((rows.length-2)/25)*25));notice='Eliminación pendiente de guardar.';error=''}catch(e){report(e)}}
+ function remove(row:CatalogRow){if(row.proviewFormat==='ev-proview-shared-v1'||locked||mode||!window.confirm('¿Eliminar '+String(row.name||row.id)+' del catálogo? No modifica los proyectos existentes.'))return;try{view=session.edit(kind,'delete',row.id);offset=Math.min(offset,Math.max(0,Math.floor((rows.length-2)/25)*25));notice='Eliminación pendiente de guardar.';error=''}catch(e){report(e)}}
  async function save(){if(busy||mode||denied||view.blocked||!view.dirty)return;busy=true;error='';notice='';try{if(!session.prepare())return;view=session.inspect();view=await session.send();notice='Catálogo guardado correctamente.'}catch(e){report(e)}finally{if(active)busy=false}}
  function backup(){if(busy||denied||!view.dirty)return;const url=URL.createObjectURL(new Blob([JSON.stringify({generation,revision:view.revision,value:view.value,pendingOperation:view.pendingOperation},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='catalogo-v2-borrador-privado.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
  function close(){if(busy||mode||view.dirty||view.pendingOperation)return;onClose()}
