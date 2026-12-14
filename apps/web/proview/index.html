@@ -370,7 +370,9 @@ $('applyFrame').addEventListener('click',()=>{const d=frameDraft;if(!d)return;le
 $('exportFrame').addEventListener('click',()=>{if(frameReport)planningDownload('proview-despece-estructural.json',frameReport)});
 $('saveProject').addEventListener('click',()=>{try{if(drag||draftForms.size||materialBase)throw Error('Aplica o cancela las ediciones antes de guardar');const raw=encodeScopedLocalProject(history.read(),library,localScope);planningDownload('proview-proyecto.json',raw);status('Proyecto completo preparado')}catch(err){status(err.message,true)}});
 function restoreLocalDesign(p){
- cancelPackage();closeMaterialEditor();$('materialHistory').hidden=true;historyId=null;const nextHistory=scopedHistory(p.scene,p.library);library=p.library;history=nextHistory;draftForms.clear();selection.clear();selected='';zoom=1;panU=panV=0;measureMode=false;measurePoints=[];$('materialSearch').value='';refreshLibrary();render();status('Proyecto completo recuperado');
+ cancelPackage();closeMaterialEditor();$('materialHistory').hidden=true;historyId=null;// Recover exact project revisions first; fill absent starter references without replacing any project material.
+ for(const m of starter.materials)if(!p.library.get(m.id,m.revision))p.library.import(JSON.stringify({...starter,materials:[m]}));
+ const nextHistory=scopedHistory(p.scene,p.library);library=p.library;history=nextHistory;draftForms.clear();selection.clear();selected='';zoom=1;panU=panV=0;measureMode=false;measurePoints=[];$('materialSearch').value='';refreshLibrary();render();status('Proyecto completo recuperado');
 }
 let projectRead=0;
 $('projectFile').addEventListener('change',async e=>{
