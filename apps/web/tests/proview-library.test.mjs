@@ -596,3 +596,17 @@ test('architectural wall has real door and window voids and net bulk inventory',
  assert.throws(()=>planWall({...options,openings:[...options.openings,options.openings[0]]}));
  assert.throws(()=>planWall({...options,openings:[{x:4,z:0,widthM:2,heightM:2}]}));
 });
+
+test('measured material visual detail keeps geometry and inventory identity',async()=>{
+ const {visualSurfaces,projectAxonometric}=await import('../src/lib/proview/view3d.js');
+ const {createScene,objectFromMaterial,addObject}=await import('../src/lib/proview/geometry.js');
+ const m={...starter.materials[3],appearance:{...starter.materials[3].appearance,detail:{style:'pv',frameWidthM:.025,cellRows:6,cellColumns:10}}};
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify({...starter,materials:[m]}));
+ const o=objectFromMaterial(m,'pv-detail',{x:2,y:3,z:4}),s=addObject(createScene('detail-test',12,8),o),before=JSON.stringify(s);
+ const faces=visualSurfaces(o,m);assert.equal(faces.length,69);
+ assert.ok(faces.every(f=>f.polygon.length===4&&f.polygon.every(p=>[p.x,p.y,p.z].every(Number.isFinite))));
+ assert.ok(projectAxonometric(s,{library:lib}).faces.length>3);
+ assert.equal(JSON.stringify(s),before);
+ const bad={...m,appearance:{...m.appearance,detail:{...m.appearance.detail,frameWidthM:9}}};
+ assert.throws(()=>createMaterialLibrary(schema).import(JSON.stringify({...starter,materials:[bad]})));
+});
