@@ -27,3 +27,5 @@ export function prepareScopedAlternative(original:any,dossier:string,project:str
 export function validateScopedHistory(value:any,generation:string):{currentRevision:string;deleted:boolean;items:{revision:string;expected:string;action:string}[];next:string|null};
 export function privateProjectZip(json:Uint8Array):Uint8Array;
 export function privateDisciplineReport(project:any,revision:string,filter:string):{html:string;bytes:Uint8Array;count:number};
+
+export function supplierRequestDraft(project:any,revision:string,siteIds:string[]):{count:number;html:string};
