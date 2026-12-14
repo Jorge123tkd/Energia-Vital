@@ -66,3 +66,17 @@ test('depth ordering is deterministic and independent of material color',()=>{
  assert.deepEqual(projectScene(s,'top').map(p=>p.id),['object-1','object-2']);
  assert.equal(projectObject(s.objects[0],'top').depth,1.5);
 });
+
+test('place catalog solar panel on horizontal and tilted building roof without changing support',async()=>{
+ const {placeMaterialOnSupport}=await import('../src/lib/proview/geometry.js');
+ const m=library.materials[3],base=scene(),before=encodeScene(base);
+ const flat=placeMaterialOnSupport(base,m,'solar-a','object-1',{offsetX:1,offsetY:.2,gapM:.01});
+ assert.deepEqual(flat.objects[1].materialRef,{id:m.id,revision:m.revision});
+ close(flat.objects[1].position.x,4);close(flat.objects[1].position.y,2.2);close(flat.objects[1].position.z,3+m.dimensions.heightM/2+.01);
+ assert.equal(encodeScene(base),before);
+ const tilted=editObject(base,'object-1',{rotation:{x:0,y:30,z:0}});
+ const result=placeMaterialOnSupport(tilted,m,'solar-b','object-1'),p=result.objects[1],h=(material.dimensions.heightM+m.dimensions.heightM)/2;
+ close(p.position.x,3+h*.5);close(p.position.z,1.5+h*Math.cos(Math.PI/6));assert.equal(p.rotation.y,30);
+ assert.throws(()=>placeMaterialOnSupport(base,m,'solar-c','missing'));
+ assert.throws(()=>placeMaterialOnSupport(base,m,'solar-c','object-1',{gapM:-.1}));
+});
