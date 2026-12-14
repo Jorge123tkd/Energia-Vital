@@ -645,3 +645,15 @@ test('shared ProView catalog preserves unrelated data and retries exact pending 
  assert.equal(received.length,2);
  await assert.rejects(session.add({kind:'proview-material',raw:JSON.stringify({...starter,materials:[{...m,name:'Conflicting name'}]})}),/conflicto/);
 });
+
+test('ordinary catalog editor cannot accidentally modify or remove shared ProView packages',async()=>{
+ const {createCatalogSession}=await import('../src/lib/studio-v2-catalog.js');
+ const row={id:'shared-a',name:'Material compartido',kind:'proview-material',proviewFormat:'ev-proview-shared-v1',proviewRaw:'package'};
+ const value={library:[row,{id:'normal-a',name:'Material comercial'}],templates:[]};
+ const session=createCatalogSession({generation:'gen-test',request:async()=>({generation:'gen-test',kind:'catalog',revision:'r1',value})});
+ await session.load();
+ assert.throws(()=>session.edit('library','delete','shared-a'),/protegida/);
+ assert.throws(()=>session.edit('library','update',{...row,name:'changed'}),/protegida/);
+ assert.throws(()=>session.replaceCollection('library',[value.library[1]]),/protegida/);
+ assert.equal(session.edit('library','update',{...value.library[1],name:'Updated'}).value.library[0].proviewRaw,'package');
+});
