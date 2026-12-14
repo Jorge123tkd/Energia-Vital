@@ -297,7 +297,8 @@ test('axonometric projection retains terrain and object identity without changin
  assert.equal(a.terrain.length,4);assert.equal(a.faces.length,3);
  assert.ok(a.faces.every(f=>f.objectId==='member'&&f.polygon.length===4&&f.polygon.every(p=>Number.isFinite(p.u)&&Number.isFinite(p.v))));
  assert.notDeepEqual(a,b);assert.equal(JSON.stringify(scene),before);
- assert.throws(()=>projectAxonometric(scene,{elevationDeg:0}));
+ assert.ok(projectAxonometric(scene,{elevationDeg:0}).faces.length>0);
+ assert.throws(()=>projectAxonometric(scene,{elevationDeg:91}));
 });
 test('inventory proposals preserve material revisions and compare quantities without mutation',async()=>{
  const {proposeInventory,compareInventoryProposals}=await import('../src/lib/proview/inventory-proposal.js');
@@ -683,4 +684,24 @@ test('explicit ProView reconciliation updates design quantities without changing
  assert.equal(run(retired,empty).removed.length,0);
  assert.equal(run(retired,one).change.value[1].qty,1);
  assert.equal(run(retired,one).change.value[1].id,'calculated');
+});
+
+test('independent orthographic references round trip without mixing orientations or material inventory',async()=>{
+ const {createScene,validateScene,projectPoint}=await import('../src/lib/proview/geometry.js');
+ const {cameraProjection}=await import('../src/lib/proview/gpu-viewport.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const scene=createScene('references',20,12),lib=createMaterialLibrary(schema);
+ const ref={data:'data:image/png;base64,AAAA',x:0,y:0,widthM:20,heightM:12};
+ const withRefs=validateScene({...scene,references:{top:ref,front:{...ref,data:'data:image/jpeg;base64,BBBB',widthM:10,heightM:3}}});
+ assert.equal(decodeProject(encodeProject(withRefs,lib),schema).scene.references.front.heightM,3);
+ assert.equal(withRefs.references.top.data,ref.data);
+ assert.deepEqual(validateScene({...scene,reference:ref}).references,{top:ref});
+ assert.throws(()=>validateScene({...scene,references:{axon:ref}}));
+ assert.throws(()=>validateScene({...scene,references:{front:{...ref,data:'https://example.com/private.png'}}}));
+ const h=createHistory(scene);h.commit(withRefs);h.undo();assert.equal(h.read().references,undefined);h.redo();assert.equal(h.read().references.front.widthM,10);
+ for(const [view,a,e] of [['front',0,0],['back',180,0],['right',90,0],['left',270,0],['top',0,90]]){
+  const point={x:2,y:3,z:4},p=projectPoint(point,view),q=cameraProjection(a,e).project(point);
+  for(const key of ['u','v','depth'])assert.ok(Math.abs(p[key]-q[key])<1e-9,view+' '+key);
+ }
 });
