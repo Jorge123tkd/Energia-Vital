@@ -525,3 +525,34 @@ test('design parsing accepts larger escaped envelopes while material imports ret
  assert.throws(()=>parseDesignJSON(' '.repeat(MAX_SCOPED_DESIGN_BYTES+1),{scoped:true}),/8 MiB/);
  for(const raw of ['{"a":1,"\\u0061":2}','"\\q"','"\\u00ZZ"','"unclosed','[1,]'])assert.throws(()=>parseDesignJSON(raw,{scoped:true}));
 });
+
+test('complete installation: family counts and real cut lengths preserve material identity',async()=>{
+ const {inspectSceneMaterials,sceneFamilyCounts}=await import('../src/lib/proview/scene-materials.js');
+ const {proposeInventory}=await import('../src/lib/proview/inventory-proposal.js');
+ const {createScene,objectFromMaterial,addObject,editObject}=await import('../src/lib/proview/geometry.js');
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify(starter));
+ const [wood,steel,roof,pv]=starter.materials,position={x:1,y:1,z:1};
+ let scene=createScene('complete-building',20,12);
+ for(const [m,id] of [[steel,'post-a'],[steel,'post-b'],[roof,'roof-a'],[pv,'pv-a'],[wood,'wood-a']])scene=addObject(scene,objectFromMaterial(m,id,position));
+ scene=editObject(scene,'post-a',{dimensions:{...steel.dimensions,lengthM:3}});
+ scene=editObject(scene,'post-b',{dimensions:{...steel.dimensions,lengthM:2.5}});
+ const report=inspectSceneMaterials(scene,lib),group=report.groups.find(g=>g.materialRef.id===steel.id);
+ assert.equal(report.complete,true);assert.equal(report.cuts.length,2);assert.equal(group.count,2);assert.equal(group.installedLengthM,5.5);
+ assert.equal(proposeInventory(scene,lib).items.find(i=>i.materialRef.id===steel.id).quantity,5.5);
+ assert.equal(report.nominalPvW,320);
+ assert.equal(sceneFamilyCounts(scene,lib).structure,3);assert.equal(sceneFamilyCounts(scene,lib).roof,1);assert.equal(sceneFamilyCounts(scene,lib).solar,1);
+ scene=editObject(scene,'post-a',{dimensions:{...steel.dimensions,lengthM:3,widthM:.2}});
+ assert.equal(inspectSceneMaterials(scene,lib).complete,false);
+ assert.throws(()=>proposeInventory(scene,lib));
+});
+test('hollow profile surface contains real internal walls, no filled end cap',async()=>{
+ const {materialSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const steel=starter.materials[1],o=objectFromMaterial(steel,'tube-a',{x:0,y:0,z:0}),faces=materialSurfaces(o);
+ assert.equal(faces.length,16);
+ const innerY=steel.dimensions.widthM/2-steel.dimensions.thicknessM;
+ assert.ok(faces.flat().some(p=>Math.abs(Math.abs(p.y)-innerY)<1e-9));
+ const ends=faces.filter(f=>f.every(p=>p.x===f[0].x));
+ assert.equal(ends.length,8);
+ assert.ok(ends.every(f=>!(Math.min(...f.map(p=>p.y))<0&&Math.max(...f.map(p=>p.y))>0&&Math.min(...f.map(p=>p.z))<0&&Math.max(...f.map(p=>p.z))>0)));
+});
