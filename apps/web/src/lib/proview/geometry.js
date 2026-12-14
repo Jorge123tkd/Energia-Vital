@@ -226,3 +226,16 @@ export function projectScene(scene,v){
  view(v);const s=validateScene(scene);
  return s.objects.map(o=>projectObject(o,v)).sort((a,b)=>a.depth-b.depth||a.id.localeCompare(b.id));
 }
+
+// Place a library component on the selected support's local +Z face.
+// A centre-to-centre placement, not structural, fastening or collision approval.
+export function placeMaterialOnSupport(scene,material,id,supportId,{offsetX=0,offsetY=0,gapM=0}={}){
+ const s=validateScene(scene),support=s.objects.find(o=>o.id===supportId);
+ if(!support)fail('Selecciona un soporte existente');
+ finite(offsetX);finite(offsetY);finite(gapM);if(gapM<0)fail('Separación negativa');
+ const component=objectFromMaterial(material,id,{x:0,y:0,z:0});
+ const d=component.dimensions,b=support.dimensions;
+ const local={x:offsetX,y:offsetY,z:(b.heightM+d.heightM)/2+gapM};
+ const p=rotate(local,support.rotation);
+ return addObject(s,{...component,position:{x:support.position.x+p.x,y:support.position.y+p.y,z:support.position.z+p.z},rotation:{...support.rotation}});
+}
