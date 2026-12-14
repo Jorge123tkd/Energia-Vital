@@ -32,6 +32,10 @@
   if(request.kind!=='download'||pdfBusy)return;
   pdfBusy=true;error='';try{await beforeDownload?.();if(!active)return;requestDownload(request.name,request.bytes,request.mime);onFinish({state:'requested'})}catch(e){if(active)error=(e as Error).message}finally{if(active)pdfBusy=false}
  }
+ async function saveExtra(file:{name:string;bytes:Uint8Array;mime:string}){
+  if(previewOnly||privatePdf||internalPdf||request.kind!=='preview'||!approved||!ready||pdfBusy||!request.extraDownloads?.includes(file as any))return;
+  pdfBusy=true;error='';try{await beforeDownload?.();if(!active)return;requestDownload(file.name,file.bytes,file.mime);notice='Descarga solicitada. Comprueba la carpeta de descargas.'}catch(e){if(active)error=(e as Error).message}finally{if(active)pdfBusy=false}
+ }
  function close(){if(pdfBusy)return;onFinish(request.kind==='preview'?{opened:true,approved:privatePdf||internalPdf?false:approved}:{state:'cancelled'})}
 </script>
 <div class="output-overlay" role="dialog" aria-modal="true" aria-label={request.kind==='preview'?'Vista previa de informe':'Guardar archivo'}>
@@ -47,6 +51,7 @@
     <button type="button" class="primary" disabled={!approved||!ready||pdfBusy} onclick={printReport}>{privatePdf?'Imprimir / guardar PDF privado QA':internalPdf?'Imprimir / guardar PDF interno':'Imprimir / guardar PDF'}</button>
     {#if pdfAvailable}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={savePDF}>{pdfBusy?'Generando PDF…':privatePdf?'Descargar PDF privado QA':internalPdf?'Descargar PDF interno':'Descargar PDF directo'}</button>{/if}
     {#if !privatePdf&&!internalPdf}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={saveHTML}>Descargar HTML</button>
+    {#if !privatePdf&&!internalPdf}{#each request.extraDownloads??[] as file}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={()=>saveExtra(file)}>{file.label}</button>{/each}{/if}
     <button type="button" disabled={!approved||!ready||pdfBusy} onclick={close}>Confirmar revisión y volver</button>{/if}
    </div>
    <p>Para obtener el PDF, selecciona «Guardar como PDF» en el diálogo de impresión del navegador.</p>
