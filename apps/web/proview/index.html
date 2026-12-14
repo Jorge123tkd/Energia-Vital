@@ -116,7 +116,7 @@ import {solarPosition} from '../src/lib/proview/solar-position.js';
 import {samplePanelShading,estimateDailyEnergy} from '../src/lib/proview/solar-analysis.js';
 import {groundShadows} from '../src/lib/proview/solar-shadows.js';
 import {projectAxonometric} from '../src/lib/proview/view3d.js';
-import {localAxis,spatialSnap,resizeAlongLocalAxis} from '../src/lib/proview/spatial-tools.js';
+import {localAxis,spatialSnap,resizeAlongLocalAxis,rotateWorld} from '../src/lib/proview/spatial-tools.js';
 import {cameraProjection,gpuBounds,createGpuViewport} from '../src/lib/proview/gpu-viewport.js';
 import {proposeInventory,compareInventoryProposals} from '../src/lib/proview/inventory-proposal.js';
 import {createHistory} from '../src/lib/proview/history.js';
@@ -621,24 +621,33 @@ drawing.addEventListener('pointerdown',e=>{
  const axis=handle.dataset.transformAxis,mode=handle.dataset.transformMode,m=drawing.getScreenCTM();if(!m)return;
  const direction=mode==='scale'?localAxis(o.rotation,axis):{x:axis==='x'?1:0,y:axis==='y'?1:0,z:axis==='z'?1:0};const center=axonProject(o.position),unit=Object.fromEntries(['x','y','z'].map(k=>[k,o.position[k]+direction[k]]));const end=axonProject(unit);
  const c=new DOMPoint(center.x,center.y).matrixTransform(m),q=new DOMPoint(end.x,end.y).matrixTransform(m);
+ const ringAxes={x:['y','z'],y:['z','x'],z:['x','y']}[axis],ring=ringAxes.map(k=>{const p={...o.position};p[k]+=1;const v=axonProject(p),q=new DOMPoint(v.x,v.y).matrixTransform(m);return {x:q.x-c.x,y:q.y-c.y}}),det=ring[0].x*ring[1].y-ring[0].y*ring[1].x;
+ const angleAt=(x,y)=>{x-=c.x;y-=c.y;return Math.abs(det)>.001?Math.atan2((ring[0].x*y-ring[0].y*x)/det,(x*ring[1].y-y*ring[1].x)/det):null};
+ if(mode==='rotate'&&angleAt(e.clientX,e.clientY)===null)return;
  const dx=q.x-c.x,dy=q.y-c.y;
  if(mode!=='rotate'&&Math.hypot(dx,dy)<.01)return;
  e.preventDefault();e.stopImmediatePropagation();draftForms.clear();
- transformGesture={id:e.pointerId,scene,o,axis,direction,mode,box:drawing.getAttribute('viewBox').split(/\s+/).map(Number),x:e.clientX,y:e.clientY,c,dx,dy,lastAngle:Math.atan2(e.clientY-c.y,e.clientX-c.x),angle:0,preview:null};
+ transformGesture={id:e.pointerId,scene,o,axis,direction,mode,box:drawing.getAttribute('viewBox').split(/\s+/).map(Number),x:e.clientX,y:e.clientY,c,dx,dy,angleAt,lastAngle:angleAt(e.clientX,e.clientY),angle:0,preview:null};
  drawing.setPointerCapture(e.pointerId);
 },true);
 drawing.addEventListener('pointermove',e=>{
  const g=transformGesture;if(!g||g.id!==e.pointerId)return;
  try{
   let patch;
-  if(g.mode==='move'||g.mode==='scale'){
+  if(g.mode==='free'){
+   if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<3&&!g.preview)return;
+   const u=snapDelta((e.clientX-g.x)/g.pixels,Number($('snap').value)),v=snapDelta(-(e.clientY-g.y)/g.pixels,Number($('snap').value));
+   let delta=Object.fromEntries(['x','y','z'].map((k,i)=>[k,u*g.camera.u[i]+v*g.camera.v[i]]));
+   if($('magnet').checked){const normal=Object.fromEntries(['x','y','z'].map((k,i)=>[k,g.camera.d[i]]));delta=spatialSnap(g.o,visibleScene(g.scene).objects,delta,Math.min(5,12/g.pixels),{normal}).delta}
+   patch={position:Object.fromEntries(['x','y','z'].map(k=>[k,g.o.position[k]+delta[k]]))};
+  }else if(g.mode==='move'||g.mode==='scale'){
    const d=((e.clientX-g.x)*g.dx+(e.clientY-g.y)*g.dy)/(g.dx*g.dx+g.dy*g.dy);
    if(g.mode==='scale')patch={dimensions:resizeAlongLocalAxis(g.o,g.axis,snapDelta(d,Number($('snap').value)))};else{let delta=Object.fromEntries(['x','y','z'].map(k=>[k,g.direction[k]*snapDelta(d,Number($('snap').value))]));if($('magnet').checked){const m=spatialSnap(g.o,visibleScene(g.scene).objects,delta,Math.min(5,12/Math.abs(drawing.getScreenCTM()?.a||1)),{axis:g.direction});delta=m.delta}patch={position:Object.fromEntries(['x','y','z'].map(k=>[k,g.o.position[k]+delta[k]]))}}
   }else{
-   const a=Math.atan2(e.clientY-g.c.y,e.clientX-g.c.x);
+   const a=g.angleAt(e.clientX,e.clientY);if(a===null)return;
    g.angle+=Math.atan2(Math.sin(a-g.lastAngle),Math.cos(a-g.lastAngle));g.lastAngle=a;
    const deg=g.angle*180/Math.PI,delta=e.ctrlKey?Math.round(deg/15)*15:deg;
-   patch={rotation:{...g.o.rotation,[g.axis]:((g.o.rotation[g.axis]+delta+180)%360+360)%360-180}};
+   patch={rotation:rotateWorld(g.o.rotation,g.axis,delta)};
   }
   g.preview=editObject(g.scene,g.o.id,patch);renderAxon(g.preview);
  }catch(err){status(err.message,true)}
@@ -646,7 +655,7 @@ drawing.addEventListener('pointermove',e=>{
 function finishTransform(e,commit){
  const g=transformGesture;if(!g||e&&g.id!==e.pointerId)return;
  transformGesture=null;if(drawing.hasPointerCapture(g.id))drawing.releasePointerCapture(g.id);
- if(commit&&g.preview)run(()=>history.commit(g.preview),g.mode==='move'?'Posición XYZ actualizada':g.mode==='scale'?'Dimensiones actualizadas':'Rotación XYZ actualizada');else render();
+ if(commit&&g.preview)run(()=>history.commit(g.preview),['move','free'].includes(g.mode)?'Posición XYZ actualizada':g.mode==='scale'?'Dimensiones actualizadas':'Rotación XYZ actualizada');else render();
 }
 drawing.addEventListener('pointerup',e=>finishTransform(e,true));
 for(const name of ['pointercancel','lostpointercapture'])drawing.addEventListener(name,e=>finishTransform(e,false));
@@ -671,7 +680,7 @@ drawing.addEventListener('pointerdown',e=>{
  if(drag||cameraGesture||!e.isPrimary||draftForms.size||materialBase)return;
  const pan=e.shiftKey&&(e.button===0||e.button===1);
  const orbit=e.button===1&&!e.shiftKey;
- if(orbit&&activeView!=='axon'){planMode=false;activeView='axon';cameraPreset='axon';switchGpu(true);render()}
+ if(orbit&&activeView!=='axon'){planMode=false;planButton.textContent='Plano 2D';activeView='axon';cameraPreset='axon';switchGpu(true);render()}
  if(!pan&&!orbit)return;
  e.preventDefault();e.stopImmediatePropagation();
  cameraGesture={id:e.pointerId,x:e.clientX,y:e.clientY,orbit};
@@ -698,7 +707,7 @@ for(const [id,du,dv] of [['panLeft',-1,0],['panRight',1,0],['panUp',0,1],['panDo
 $('measure').addEventListener('click',()=>camera(()=>{measureMode=!measureMode;measurePoints=[]}));
 function pointerModel(e){const matrix=drawing.getScreenCTM();if(!matrix)throw Error('Plano no disponible');const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());return {u:p.x,v:-p.y}}
 function clearDrag(commit,e){const d=drag;if(!d||e&&e.pointerId!==d.pointerId)return;drag=null;drawing.querySelector('[data-snap-marker]')?.remove();delete drawing.dataset.dragging;for(const el of d.elements)el.removeAttribute('transform');if(drawing.hasPointerCapture(d.pointerId))drawing.releasePointerCapture(d.pointerId);if(commit&&d.moved&&(d.du!==0||d.dv!==0)){run(()=>history.commit(moveObjectsInView(d.scene,d.ids,d.view,d.du,d.dv)),'Selección desplazada');}else render()}
-drawing.addEventListener('pointerdown',e=>{if(cameraGesture||transformGesture||drag||!e.isPrimary||e.button!==0)return;if(activeView==='axon'){const target=e.target.closest('[data-object]');const id=target?.dataset.object||(gpuEnabled?gpu?.pick(e.clientX,e.clientY):'');if(id)choose(id,e.ctrlKey||e.metaKey||$('multi').checked);else choose('');return;}if(measureMode){if(!canLeave())return;draftForms.clear();if(measurePoints.length===2)measurePoints=[];measurePoints.push(pointerModel(e));render();e.preventDefault();return}const target=e.target.closest('polygon[data-id]');if(!target)return;const id=target.dataset.id,toggle=e.shiftKey||e.ctrlKey||e.metaKey||$('multi').checked;if(toggle){choose(id,true);return}if(!selection.has(id)){if(!choose(id))return}else if(!canLeave())return;else if(draftForms.size){draftForms.clear();render()}const s=history.read(),ids=[...selection];if(s.objects.some(o=>selection.has(o.id)&&o.locked)){status('Selección bloqueada',true);return}const origin=pointerModel(e);drag={pointerId:e.pointerId,origin,clientX:e.clientX,clientY:e.clientY,du:0,dv:0,moved:false,ids,scene:s,view:activeView,step:Number($('snap').value),elements:[...drawing.querySelectorAll('polygon[data-id]')].filter(el=>selection.has(el.dataset.id))};drawing.dataset.dragging='true';drawing.setPointerCapture(e.pointerId);e.preventDefault()});
+drawing.addEventListener('pointerdown',e=>{if(cameraGesture||transformGesture||drag||!e.isPrimary||e.button!==0)return;if(activeView==='axon'){const target=e.target.closest('[data-object]');const id=target?.dataset.object||(gpuEnabled?gpu?.pick(e.clientX,e.clientY):'');if(id){const multi=e.ctrlKey||e.metaKey||$('multi').checked;if(!choose(id,multi)||multi||transformMode!=='move')return;const scene=history.read(),o=scene.objects.find(o=>o.id===id),m=drawing.getScreenCTM();if(!o||o.locked||!m)return;transformGesture={id:e.pointerId,scene,o,mode:'free',x:e.clientX,y:e.clientY,pixels:Math.abs(m.a),camera:cameraProjection(Number($('cameraAz').value),Number($('cameraEl').value)),box:drawing.getAttribute('viewBox').split(/\s+/).map(Number),preview:null};drawing.setPointerCapture(e.pointerId);e.preventDefault()}else choose('');return;}if(measureMode){if(!canLeave())return;draftForms.clear();if(measurePoints.length===2)measurePoints=[];measurePoints.push(pointerModel(e));render();e.preventDefault();return}const target=e.target.closest('polygon[data-id]');if(!target)return;const id=target.dataset.id,toggle=e.shiftKey||e.ctrlKey||e.metaKey||$('multi').checked;if(toggle){choose(id,true);return}if(!selection.has(id)){if(!choose(id))return}else if(!canLeave())return;else if(draftForms.size){draftForms.clear();render()}const s=history.read(),ids=[...selection];if(s.objects.some(o=>selection.has(o.id)&&o.locked)){status('Selección bloqueada',true);return}const origin=pointerModel(e);drag={pointerId:e.pointerId,origin,clientX:e.clientX,clientY:e.clientY,du:0,dv:0,moved:false,ids,scene:s,view:activeView,step:Number($('snap').value),elements:[...drawing.querySelectorAll('polygon[data-id]')].filter(el=>selection.has(el.dataset.id))};drawing.dataset.dragging='true';drawing.setPointerCapture(e.pointerId);e.preventDefault()});
 drawing.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointerId)return;const d=drag;if(!d.moved&&Math.hypot(e.clientX-d.clientX,e.clientY-d.clientY)<3)return;d.moved=true;const p=pointerModel(e);d.du=snapDelta(p.u-d.origin.u,d.step);d.dv=snapDelta(p.v-d.origin.v,d.step);drawing.querySelector('[data-snap-marker]')?.remove();if($('magnet').checked){const scale=Math.abs(drawing.getScreenCTM()?.a||1),tolerance=Math.min(5,12/scale);const m=snapSelectionInView(d.scene,d.ids,d.view,p.u-d.origin.u,p.v-d.origin.v,tolerance,visibleScene(d.scene).objects.map(o=>o.id));if(m.snapped){d.du=m.du;d.dv=m.dv;drawing.append(shape('circle',{cx:m.point.u,cy:-m.point.v,r:7/scale,fill:'none',stroke:'#67e8b2','stroke-width':2,'vector-effect':'non-scaling-stroke','pointer-events':'none','data-snap-marker':'true'}));}}for(const el of d.elements)el.setAttribute('transform','translate('+d.du+' '+(-d.dv)+')');});
 drawing.addEventListener('pointerup',e=>clearDrag(true,e));drawing.addEventListener('pointercancel',e=>clearDrag(false,e));drawing.addEventListener('lostpointercapture',e=>clearDrag(false,e));window.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){e.preventDefault();clearDrag(false)}});
 window.addEventListener('beforeunload',e=>{if(draftForms.size||history.status().undo){e.preventDefault();e.returnValue=''}});
