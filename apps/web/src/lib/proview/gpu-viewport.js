@@ -1,0 +1,93 @@
+// Local WebGL2 renderer. Uses the same measured material surfaces as SVG.
+import {visualSurfaces} from './view3d.js';
+import {terrainVertices,objectVertices} from './geometry.js';
+const rgb=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255);
+const rad=n=>n*Math.PI/180;
+export function cameraProjection(azimuthDeg,elevationDeg){
+ const a=rad(azimuthDeg),e=rad(elevationDeg),ca=Math.cos(a),sa=Math.sin(a),ce=Math.cos(e),se=Math.sin(e);
+ const u=[ca,-sa,0],v=[-se*sa,-se*ca,ce],d=[ce*sa,ce*ca,se];
+ const dot=(p,r)=>p.x*r[0]+p.y*r[1]+p.z*r[2];
+ return {u,v,d,project:p=>({u:dot(p,u),v:dot(p,v),depth:dot(p,d)})};
+}
+export function gpuBounds(scene,camera){
+ let minU=Infinity,maxU=-Infinity,minV=Infinity,maxV=-Infinity,minD=Infinity,maxD=-Infinity;
+ const add=p=>{const q=camera.project(p);minU=Math.min(minU,q.u);maxU=Math.max(maxU,q.u);minV=Math.min(minV,q.v);maxV=Math.max(maxV,q.v);minD=Math.min(minD,q.depth);maxD=Math.max(maxD,q.depth)};
+ for(const p of terrainVertices(scene.terrain))add(p);
+ for(const o of scene.objects)for(const p of objectVertices(o))add(p);
+ return {minU,maxU,minV,maxV,minD,maxD};
+}
+// Ear clipping supports the existing simple concave terrain contours.
+export function terrainTriangles(points){
+ const p=points.slice(),cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+ if(p.reduce((n,a,i)=>n+a.x*p[(i+1)%p.length].y-a.y*p[(i+1)%p.length].x,0)<0)p.reverse();
+ const out=[];let guard=p.length*p.length;
+ while(p.length>3&&guard--){let ear=false;
+  for(let i=0;i<p.length;i++){
+   const a=p[(i+p.length-1)%p.length],b=p[i],c=p[(i+1)%p.length];
+   if(cross(a,b,c)<=1e-10)continue;
+   if(p.some(q=>q!==a&&q!==b&&q!==c&&cross(a,b,q)>=-1e-10&&cross(b,c,q)>=-1e-10&&cross(c,a,q)>=-1e-10))continue;
+   out.push([a,b,c]);p.splice(i,1);ear=true;break;
+  }
+  if(!ear)break;
+ }
+ if(p.length===3)out.push(p);
+ return out;
+}
+export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true){
+ const data=[],ids=[''];let detailBudget=60000;
+ function face(p,color,id,selected=false){
+  const a=p[0],b=p[1],c=p[2],u=[b.x-a.x,b.y-a.y,b.z-a.z],v=[c.x-a.x,c.y-a.y,c.z-a.z],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...n)||1;
+  const shade=.57+.43*Math.abs((n[0]*.3+n[1]*.4+n[2]*.866)/len),base=rgb(color),col=base.map((x,i)=>selected?Math.min(1,x*.65+[1,.68,.12][i]*.35):x*shade);
+  const pick=[(id&255)/255,((id>>8)&255)/255,((id>>16)&255)/255];
+  for(let i=1;i<p.length-1;i++)for(const q of [p[0],p[i],p[i+1]])data.push(q.x,q.y,q.z,...col,...pick);
+ }
+ if(showTerrain)for(const tri of terrainTriangles(terrainVertices(scene.terrain)))face(tri,'#345349',0);
+ for(const o of scene.objects){
+  const id=ids.push(o.id)-1,m=detailBudget>0?library?.get(o.materialRef.id,o.materialRef.revision)?.material:null;
+  let faces=visualSurfaces(o,m);if(faces.length>detailBudget&&m)faces=visualSurfaces(o,null);
+  detailBudget-=faces.length;
+  for(const f of faces)face(f.polygon,f.color,id,selection.has(o.id));
+ }
+ return {vertices:new Float32Array(data),ids,count:data.length/9};
+}
+export function createGpuViewport(canvas){
+ const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:true});
+ if(!gl)throw Error('WebGL2 no disponible');
+ const shader=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const message=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(message)}return s};
+ const vs=shader(gl.VERTEX_SHADER,`#version 300 es
+ precision highp float;
+ layout(location=0) in vec3 pos;layout(location=1) in vec3 col;layout(location=2) in vec3 pick;
+ uniform vec3 axisU,axisV,axisD;uniform vec4 bounds;uniform vec2 depthRange;
+ uniform bool picking;out vec3 color;
+ void main(){float u=dot(pos,axisU),v=dot(pos,axisV),d=dot(pos,axisD);gl_Position=vec4((u-bounds.x)/bounds.z*2.0-1.0,(v-bounds.y)/bounds.w*2.0-1.0,1.0-2.0*(d-depthRange.x)/depthRange.y,1.0);color=picking?pick:col;}`);
+ const fs=shader(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;in vec3 color;out vec4 result;void main(){result=vec4(color,1.0);}`);
+ const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+ const buffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+ for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}
+ const loc=Object.fromEntries(['axisU','axisV','axisD','bounds','depthRange','picking'].map(k=>[k,gl.getUniformLocation(program,k)]));
+ let mesh=null,lastKey='',last=null;
+ function draw(picking=false){
+  if(!last||!mesh||gl.isContextLost())return;
+  const {camera,viewBox,depth}=last,ratio=Math.min(2,globalThis.devicePixelRatio||1),w=Math.max(1,Math.round(canvas.clientWidth*ratio)),h=Math.max(1,Math.round(canvas.clientHeight*ratio));
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  // Match SVG xMidYMid meet exactly, including letterboxing.
+  const [x,y,bw,bh]=viewBox,scale=Math.min(w/bw,h/bh),vw=w/scale,vh=h/scale;
+  gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.disable(gl.DITHER);gl.disable(gl.CULL_FACE);
+  gl.clearColor(...(picking?[0,0,0,1]:[.078,.145,.176,1]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(program);gl.bindVertexArray(vao);gl.uniform3fv(loc.axisU,camera.u);gl.uniform3fv(loc.axisV,camera.v);gl.uniform3fv(loc.axisD,camera.d);
+  gl.uniform4f(loc.bounds,x-(vw-bw)/2,-y-bh-(vh-bh)/2,vw,vh);gl.uniform2f(loc.depthRange,depth[0],depth[1]);gl.uniform1i(loc.picking,picking?1:0);gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+ }
+ return {render(scene,library,selection,showTerrain,camera,viewBox,depth){
+  if(gl.isContextLost())throw Error('Contexto gráfico perdido');
+  const key=JSON.stringify([scene,[...selection],showTerrain]);
+  if(key!==lastKey){mesh=buildGpuMesh(scene,library,selection,showTerrain);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);lastKey=key}
+  last={camera,viewBox,depth};draw();
+ },pick(clientX,clientY){
+  const r=canvas.getBoundingClientRect();if(!last||!r.width||!r.height)return '';
+  draw(true);const pixel=new Uint8Array(4),x=Math.floor((clientX-r.left)*canvas.width/r.width),y=canvas.height-1-Math.floor((clientY-r.top)*canvas.height/r.height);
+  if(x>=0&&x<canvas.width&&y>=0&&y<canvas.height)gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+  draw();return mesh.ids[pixel[0]+256*pixel[1]+65536*pixel[2]]||'';
+ },dispose(){gl.deleteBuffer(buffer);gl.deleteVertexArray(vao);gl.deleteProgram(program)}};
+}
