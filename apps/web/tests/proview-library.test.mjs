@@ -623,3 +623,25 @@ test('GPU mesh preserves object identity and triangulates concave terrain',async
  assert.deepEqual(mesh.ids,['','steel-1']);assert.equal(mesh.count,4*3+16*6);
  assert.ok(mesh.vertices.every(Number.isFinite));assert.ok(gpuBounds(s,cameraProjection(135,35)).maxD>0);
 });
+
+test('shared ProView catalog preserves unrelated data and retries exact pending revision',async()=>{
+ const {createSharedCatalogSession}=await import('../src/lib/proview/shared-catalog.js');
+ const m=starter.materials[0],raw=JSON.stringify({...starter,materials:[m]}),legacy={id:'existing',name:'Existing reference',unit:'ud'};
+ let value={library:[legacy],templates:[{id:'template-a',name:'Existing template'}]},revision='r1',n=0,received=[],lost=true;
+ const session=createSharedCatalogSession({generation:'gen-test',schema,newId:()=>('id-'+(++n)),request:async(path,options)=>{
+  assert.match(path,/globals\/catalog/);
+  if(options.method==='GET')return {generation:'gen-test',kind:'catalog',revision,value};
+  const op=JSON.parse(options.body);received.push(op);
+  if(op.revision!==revision){assert.equal(op.expected,revision);value=op.value;revision=op.revision;}
+  if(lost){lost=false;throw Error('ACK perdido')}
+  return {ok:true,revision,currentRevision:revision};
+ }});
+ assert.deepEqual(await session.load(),[]);
+ await assert.rejects(session.add({kind:'proview-material',raw}),/ACK perdido/);
+ assert.equal(session.status().pendingOperation.revision,revision);
+ assert.equal((await session.retry()).length,1);assert.deepEqual(received[0],received[1]);
+ assert.deepEqual(value.library[0],legacy);assert.equal(value.templates.length,1);
+ assert.equal((await session.add({kind:'proview-material',raw:JSON.stringify({...starter,packageId:'ev.proview.test.same',materials:[m]})})).length,1);
+ assert.equal(received.length,2);
+ await assert.rejects(session.add({kind:'proview-material',raw:JSON.stringify({...starter,materials:[{...m,name:'Conflicting name'}]})}),/conflicto/);
+});
