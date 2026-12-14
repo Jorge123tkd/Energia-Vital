@@ -349,6 +349,12 @@ try{
  const frontData=await front.getAttribute('href');assert.equal(await front.getAttribute('height'),'3');
  await refs.locator('button[data-view="back"]').click();assert.equal(await refs.locator('[data-view-reference]').count(),0);
  await refs.locator('button[data-view="top"]').click();assert.equal(await refs.locator('#referenceWidth').inputValue(),'20');
+ await refs.locator('#referenceDistance').fill('8');
+ await refs.locator('#referenceCalibrate').click();
+ const anchors=await refs.locator('#drawing').evaluate(svg=>[[2,2],[6,2]].map(([x,y])=>{const p=new DOMPoint(x,-y).matrixTransform(svg.getScreenCTM());return {x:p.x,y:p.y}}));
+ await refs.mouse.click(anchors[0].x,anchors[0].y);await refs.mouse.click(anchors[1].x,anchors[1].y);
+ await refs.locator('#status').filter({hasText:'Imagen calibrada con dos puntos'}).waitFor();
+ assert.ok(Math.abs(Number(await refs.locator('#referenceWidth').inputValue())-40)<.1);
  const dlRefs=refs.waitForEvent('download');await refs.locator('#saveProject').click();
  const refBytes=await readFile(await (await dlRefs).path()),refScene=JSON.parse(refBytes).scene;
  assert.equal(refScene.references.front.data,frontData);
@@ -385,7 +391,12 @@ try{
  await refs.mouse.move(handle.p.x,handle.p.y);await refs.mouse.down();await refs.mouse.move(handle.q.x,handle.q.y,{steps:8});await refs.mouse.up();
  const afterGroup=refs.waitForEvent('download');await refs.locator('#saveProject').click();const groupB=JSON.parse(await readFile(await (await afterGroup).path(),'utf8')).scene.objects;
  for(let i=0;i<2;i++){assert.ok(Math.abs(groupB[i].position.x-groupA[i].position.x-1)<.11);assert.deepEqual(groupA[i].dimensions,groupB[i].dimensions)}
- console.log('PASS independent reference images, direct 3D manipulation, calibrated pointer placement and group translation');
+ await refs.locator('#clearSelection').click();
+ await refs.locator('#boxSelect').click();
+ const box=await refs.locator('#drawing').evaluate(svg=>{const m=svg.getScreenCTM();return [[1,1],[15,9]].map(([x,y])=>{const p=new DOMPoint(x,-y).matrixTransform(m);return {x:p.x,y:p.y}})});
+ await refs.mouse.move(box[0].x,box[0].y);await refs.mouse.down();await refs.mouse.move(box[1].x,box[1].y,{steps:6});await refs.mouse.up();
+ assert.match(await refs.locator('#selectionInfo').innerText(),/2 elementos seleccionados/);
+ console.log('PASS independent reference images, calibrated two-point scaling, direct 3D manipulation, calibrated pointer placement and group box selection');
  await refs.close();
  assert.deepEqual(errors,[]);
  console.log('PASS Chromium: five-view editing, draft guard, move, history, polygon, export/import and responsive width');
