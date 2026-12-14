@@ -10,10 +10,10 @@ const host='https://bnergiv.com',token='synthetic.navigation.only';
 const generation='synthetic-generation',dossier='synthetic-dossier',projectId='synthetic-project',site='synthetic-site';
 const user={id:'synthetic-admin',email:'synthetic@example.invalid',role:'admin'};
 const company={id:dossier,name:'Expediente sintético',type:'Empresa privada',archived:false};
-const project={id:projectId,companyId:dossier,name:'Proyecto sintético',type:'Personalizado',status:'Borrador',version:'Revisión 1',sites:[{id:site,name:'Instalación principal',modules:['Fotovoltaica'],materials:[],images:[],files:[],disciplineScope:{electrical:true,civil:true,development:true}}]};
+const project={id:projectId,companyId:dossier,name:'Proyecto sintético',type:'Personalizado',status:'Borrador',version:'Revisión 1',sites:[{id:site,name:'Instalación principal',modules:['Fotovoltaica'],materials:[{id:'rfq-material',name:'Perfil QA',unit:'ud',qty:3,brand:'Marca QA',model:'M1',cost:999,note:'PRIVATE_RFQ_TEST'}],images:[],files:[],disciplineScope:{electrical:true,civil:true,development:true}}]};
 const index={generation,indexRevision:0,items:[{id:dossier,name:company.name,type:company.type,archived:0,projectCount:1}],next:null};
 const calls=[],errors=[],unexpected=[],mutations=[];
-let dossierRevision='r1',dossierSnapshot={company,projects:[project]};
+let projectRevision='r1';let dossierRevision='r1',dossierSnapshot={company,projects:[project]};
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff2':'font/woff2'};
 const browser=await chromium.launch({headless:true});
 try{
@@ -28,7 +28,7 @@ try{
    if(p==='/api/auth/admin/me'||p==='/api/studio/v1/me')return reply({user});
    if(p==='/api/studio/v2/engineering/dossiers')return reply(index);
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects')return reply({...index,items:[{id:projectId,name:project.name,status:project.status}]});
-   if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects/'+projectId)return reply({generation,dossier,revision:'r1',project});
+   if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects/'+projectId)return reply({generation,dossier,revision:projectRevision,project});
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/mutations'&&m==='POST'){const op=req.postDataJSON();assert.equal(op.expected,dossierRevision);assert.equal(op.action,'update');assert.equal(op.snapshot.company.id,dossier);mutations.push(op);dossierRevision=op.revision;dossierSnapshot=op.snapshot;return reply({ok:true,revision:op.revision,currentRevision:op.revision,deleted:false})}
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier)return reply({generation,revision:dossierRevision,snapshot:dossierSnapshot});
    if(p.startsWith('/api/admin/requests'))return reply({requests:[],total:0,pending_count:0});
@@ -49,6 +49,25 @@ try{
  await legacy.getByRole('heading',{name:project.name,exact:true}).waitFor({timeout:45000});
  assert.ok(await legacy.getByText('Ingeniería eléctrica',{exact:true}).first().isVisible());
  if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-original-project.png'});}
+ await legacy.locator('[aria-controls="discipline-nav-commercial"]').click();
+ await legacy.locator('#discipline-nav-commercial').getByRole('button',{name:'Presentación y ZIP',exact:false}).click();
+ await legacy.getByLabel('Tipo de informe privado',{exact:true}).selectOption('technical');
+ await legacy.getByRole('button',{name:'Solicitud a proveedor (RFQ)',exact:true}).click();
+ await legacy.getByRole('button',{name:'Preparar vista previa',exact:true}).click();
+ const output=page.getByRole('dialog',{name:'Vista previa de informe'});
+ await output.waitFor();
+ const doc=page.frameLocator('iframe[title="Documento de informe sin scripts"]');
+ await doc.getByRole('heading',{name:'Energía Vital · Solicitud preliminar de cotización EXW'}).waitFor();
+ assert.match(await doc.locator('body').innerText(),/Perfil QA/);
+ assert.doesNotMatch(await doc.locator('body').innerText(),/PRIVATE_RFQ_TEST|999/);
+ assert.equal(await output.getByRole('button',{name:'Descargar HTML'}).isDisabled(),true);
+ await output.getByRole('checkbox').check();
+ // Stale revision cannot be downloaded, even after the explicit review.
+ projectRevision='r2';
+ await output.getByRole('button',{name:'Descargar HTML'}).click();
+ await output.getByRole('alert').filter({hasText:'La revisión cambió'}).waitFor();
+ projectRevision='r1';
+ await output.getByRole('button',{name:'Cerrar / volver',exact:true}).click();
  await legacy.locator('[aria-controls="discipline-nav-civil"]').click();
  await legacy.locator('#discipline-nav-civil').getByRole('button',{name:'EV ProView · Diseño 2D/3D'}).click();
  const designer=page.frameLocator('iframe[title="ProView"]');
