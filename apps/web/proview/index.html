@@ -52,7 +52,7 @@ main>.properties-panel{grid-area:properties}
 <div id="status" class="status" role="status" aria-live="polite">Escena de prueba</div>
 <nav class="mobile-nav" aria-label="Accesos del editor"><a href="#drawingPanel" data-panel="drawingPanel">Plano</a><a href="#libraryPanel" data-panel="libraryPanel">Materiales</a><a href="#propertiesPanel" data-panel="propertiesPanel">Propiedades</a></nav>
 <main>
-<section class="canvas" id="drawingPanel" aria-label="Plano de ingeniería"><div class="toolbar" id="views" aria-label="Vistas del modelo"></div><div class="tool-options"><label><input id="multi" type="checkbox"> Selección múltiple</label><label>Ajuste de desplazamiento<select id="snap"><option value="0">Libre</option><option value="0.01">1 cm</option><option value="0.1" selected>10 cm</option><option value="0.5">50 cm</option><option value="1">1 m</option></select></label><label><input id="dimensions" type="checkbox" checked> Cotas</label><button id="clearSelection" type="button">Limpiar selección</button><button id="zoomIn" type="button" aria-label="Acercar">+</button><button id="zoomOut" type="button" aria-label="Alejar">−</button><button id="fit" type="button">Encuadrar</button><button id="panLeft" type="button" aria-label="Desplazar vista izquierda">←</button><button id="panRight" type="button" aria-label="Desplazar vista derecha">→</button><button id="panUp" type="button" aria-label="Desplazar vista arriba">↑</button><button id="panDown" type="button" aria-label="Desplazar vista abajo">↓</button><button id="measure" type="button" aria-pressed="false">Medir</button></div><div id="camera3d" class="tool-options" hidden><label>Giro 3D<input id="cameraAz" type="range" min="0" max="360" value="135"></label><label>Elevación 3D<input id="cameraEl" type="range" min="10" max="85" value="35"></label><span>Rueda pulsada: órbita · Shift + arrastrar: desplazar · Rueda: zoom</span><button id="exit3d" type="button">Volver a edición 2D</button></div><svg id="drawing" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Proyección del modelo"></svg><p id="info" class="caption"></p><p id="measurement" class="caption" aria-live="polite"></p></section>
+<section class="canvas" id="drawingPanel" aria-label="Plano de ingeniería"><div class="toolbar" id="views" aria-label="Vistas del modelo"></div><div class="tool-options"><label><input id="multi" type="checkbox"> Selección múltiple</label><label>Ajuste de desplazamiento<select id="snap"><option value="0">Libre</option><option value="0.01">1 cm</option><option value="0.1" selected>10 cm</option><option value="0.5">50 cm</option><option value="1">1 m</option></select></label><label><input id="dimensions" type="checkbox" checked> Cotas</label><button id="clearSelection" type="button">Limpiar selección</button><button id="zoomIn" type="button" aria-label="Acercar">+</button><button id="zoomOut" type="button" aria-label="Alejar">−</button><button id="fit" type="button">Encuadrar</button><button id="panLeft" type="button" aria-label="Desplazar vista izquierda">←</button><button id="panRight" type="button" aria-label="Desplazar vista derecha">→</button><button id="panUp" type="button" aria-label="Desplazar vista arriba">↑</button><button id="panDown" type="button" aria-label="Desplazar vista abajo">↓</button><button id="measure" type="button" aria-pressed="false">Medir</button></div><div id="camera3d" class="tool-options" hidden><label>Giro 3D<input id="cameraAz" type="range" min="0" max="360" value="135"></label><label>Elevación 3D<input id="cameraEl" type="range" min="10" max="85" value="35"></label><button id="transformMove" type="button" aria-pressed="false">Mover XYZ</button><button id="transformRotate" type="button" aria-pressed="true">Rotar XYZ</button><span>Rueda pulsada: órbita · Shift + arrastrar: desplazar · Rueda: zoom</span><button id="exit3d" type="button">Volver a edición 2D</button></div><svg id="drawing" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Proyección del modelo"></svg><p id="info" class="caption"></p><p id="measurement" class="caption" aria-live="polite"></p></section>
 <aside class="stack library-panel" id="libraryPanel" aria-label="Biblioteca de materiales">
 <h2>Biblioteca local ProView</h2><label>Buscar materiales<input id="materialSearch" type="search" placeholder="Nombre, marca o categoría"></label><label>Material<select id="material"></select></label><p id="libraryCount" class="caption"></p><p id="libraryDetail" class="caption"></p><button id="add" class="primary">Añadir elemento</button><button id="newMaterial" type="button">Nuevo material</button><button id="historyMaterial" type="button">Historial de fichas</button><section id="materialHistory" class="stack" hidden><h2>Revisiones guardadas</h2><label>Revisión<select id="historyRevision"></select></label><p id="historyDetail" class="caption"></p><button id="restoreMaterial" type="button">Restaurar como nueva revisión</button><button id="exportHistorical" type="button">Exportar revisión seleccionada</button><button id="closeHistory" type="button">Cerrar historial</button></section><button id="editMaterial" type="button">Editar ficha</button><button id="variantMaterial" type="button">Crear variante</button><form id="materialEditor" class="stack" hidden><h2 id="materialEditorTitle">Ficha de material</h2><p class="caption" id="materialBase"></p><div id="materialFields" class="stack"></div><p class="notice">Los cambios crean una ficha preliminar. Los objetos existentes conservan su referencia.</p><button type="submit">Revisar cambios</button><p id="materialDraftPreview" aria-live="polite"></p><button id="saveMaterialDraft" type="button" class="primary" disabled>Confirmar ficha</button><button id="cancelMaterialDraft" type="button">Cancelar edición</button></form><button id="exportMaterial">Exportar material</button><button id="exportLibrary">Exportar catálogo actual</button><label>Importar paquete de materiales<input id="materialFile" type="file" accept=".json,application/json"></label><section id="libraryPreview" hidden aria-label="Vista previa de importación"><h2>Vista previa</h2><p id="packageTitle" class="caption"></p><div id="packageRows" class="stack"></div><button id="confirmMaterialImport" class="primary">Confirmar importación</button><button id="cancelMaterialImport">Cancelar</button></section><p class="notice">Biblioteca local en memoria. Exporta tus materiales antes de salir. No modifica el catálogo comercial ni Cloudflare.</p>
 <hr><h2>Terreno</h2><form id="terrain" class="stack"><label>Tipo de contorno<select name="mode"><option value="rectangle">Rectangular</option><option value="polygon">Poligonal</option></select></label><div id="rectangleFields" class="stack"><label>Longitud (m)<input name="lengthM" type="number" min=".001" step="any" required></label><label>Anchura (m)<input name="widthM" type="number" min=".001" step="any" required></label></div><label id="polygonFields" hidden>Vértices X, Y en metros (uno por línea; hasta 3 decimales)<textarea name="vertices" rows="7" placeholder="0, 0&#10;10, 0&#10;10, 4&#10;4, 4&#10;4, 10&#10;0, 10"></textarea></label><button>Aplicar terreno</button></form><p class="caption" id="terrainMetrics"></p>
@@ -99,10 +99,10 @@ import starter from '../../../docs/proview/biblioteca-inicial.evp-materials.json
 import materialSchema from '../../../docs/proview/material-package.schema.json';
 import {createMaterialLibrary,MAX_PACKAGE_BYTES,MAX_DESIGN_BYTES,MAX_SCOPED_DESIGN_BYTES,parsePackageJSON} from '../src/lib/proview/material-library.js';
 const $=id=>document.getElementById(id), ns='http://www.w3.org/2000/svg', labels={top:'Superior',front:'Frontal',back:'Posterior',left:'Izquierda',right:'Derecha',axon:'3D'};
-let history=createHistory(createScene(localScope?crypto.randomUUID():'laboratorio-p1',20,12)),activeView='top',selected='',selection=new Set(),draftForms=new Set(),drag=null,zoom=1,panU=0,panV=0,measureMode=false,measurePoints=[];
+let history=createHistory(createScene(localScope?crypto.randomUUID():'laboratorio-p1',20,12)),activeView='top',selected='',selection=new Set(),draftForms=new Set(),drag=null,zoom=1,panU=0,panV=0,measureMode=false,measurePoints=[],transformGesture=null,transformMode='rotate';
 for(const link of document.querySelectorAll('.mobile-nav [data-panel]'))link.addEventListener('click',e=>{e.preventDefault();$(link.dataset.panel).scrollIntoView({block:'start'})});
 const status=(message,error=false)=>{$('status').textContent=message;$('status').dataset.error=String(error)};
-const canLeave=(except=null)=>!drag&&([...draftForms].every(id=>id===except)||confirm('Hay cambios sin aplicar. ¿Descartarlos?'));
+const canLeave=(except=null)=>!drag&&!transformGesture&&([...draftForms].every(id=>id===except)||confirm('Hay cambios sin aplicar. ¿Descartarlos?'));
 const run=(fn,message,except=null)=>{if(!canLeave(except))return false;try{fn();draftForms.clear();render();status(message);return true}catch(e){status(e.message,true);return false}};
 for(const id of ['terrain','edit','move'])$(id).addEventListener('input',()=>{draftForms.add(id);status('Cambios pendientes · pulsa Aplicar o Mover')});
 function terrainMode(){const polygon=$('terrain').elements.mode.value==='polygon';$('rectangleFields').hidden=polygon;$('polygonFields').hidden=!polygon;for(const k of ['lengthM','widthM'])$('terrain').elements[k].disabled=polygon;$('terrain').elements.vertices.disabled=!polygon;}
@@ -404,6 +404,32 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSun()})
 window.addEventListener('pagehide',stopSun);
 
 
+const axisColors={x:'#ef6666',y:'#4ed18a',z:'#5c9fff'};
+function axonProject(p){
+ const a=Number($('cameraAz').value)*Math.PI/180,e=Number($('cameraEl').value)*Math.PI/180;
+ return {x:p.x*Math.cos(a)-p.y*Math.sin(a),y:Math.sin(e)*(p.x*Math.sin(a)+p.y*Math.cos(a))-Math.cos(e)*p.z};
+}
+function transformHandles(svg,s){
+ const o=s.objects.find(o=>o.id===selected);
+ if(!o||o.locked||selection.size!==1)return;
+ const center=axonProject(o.position),matrix=svg.getScreenCTM();if(!matrix)return;
+ const radius=48/Math.max(Math.abs(matrix.a),.000001);
+ const group=shape('g',{'data-transform-gizmo':'true'});
+ for(const axis of ['x','y','z']){
+  const color=axisColors[axis],others=['x','y','z'].filter(k=>k!==axis);
+  if(transformMode==='rotate'){
+   const points=Array.from({length:73},(_,i)=>{const t=i*Math.PI/36,p={...o.position};p[others[0]]+=radius*Math.cos(t);p[others[1]]+=radius*Math.sin(t);const q=axonProject(p);return q.x+','+q.y}).join(' ');
+   group.append(shape('polyline',{points,fill:'none',stroke:'transparent','stroke-width':12,'vector-effect':'non-scaling-stroke','data-transform-axis':axis,'data-transform-mode':'rotate','pointer-events':'stroke'}));
+   group.append(shape('polyline',{points,fill:'none',stroke:color,'stroke-width':2.5,'vector-effect':'non-scaling-stroke','pointer-events':'none'}));
+  }else{
+   const p={...o.position};p[axis]+=radius*1.4;const q=axonProject(p);
+   group.append(shape('line',{x1:center.x,y1:center.y,x2:q.x,y2:q.y,stroke:color,'stroke-width':3,'vector-effect':'non-scaling-stroke','pointer-events':'none'}));
+   group.append(shape('line',{x1:center.x,y1:center.y,x2:q.x,y2:q.y,stroke:'transparent','stroke-width':14,'vector-effect':'non-scaling-stroke','data-transform-axis':axis,'data-transform-mode':'move','pointer-events':'stroke'}));
+   group.append(shape('circle',{cx:q.x,cy:q.y,r:radius*.1,fill:color,'data-transform-axis':axis,'data-transform-mode':'move'}));
+  }
+ }
+ group.append(shape('circle',{cx:center.x,cy:center.y,r:radius*.06,fill:'#fff','pointer-events':'none'}));svg.append(group);
+}
 function renderAxon(s){
  stopSun();clearShade();const svg=$('drawing');svg.replaceChildren();$('measurement').textContent='';$('measure').setAttribute('aria-pressed','false');
  try{
@@ -413,6 +439,7 @@ function renderAxon(s){
   const points=vs=>vs.map(v=>v.u+','+(-v.v)).join(' ');
   svg.append(shape('polygon',{points:points(p.terrain),fill:'#345349',stroke:'#95b7a8','vector-effect':'non-scaling-stroke'}));
   for(const f of p.faces){const el=shape('polygon',{points:points(f.polygon),fill:f.color,stroke:selection.has(f.objectId)?'#ffd480':'#42545d','stroke-width':1,'vector-effect':'non-scaling-stroke','data-face':f.face,'data-object':f.objectId});svg.append(el)}
+  transformHandles(svg,s);
   $('info').textContent='Vista 3D axonométrica · '+s.objects.length+' elementos · consulta geométrica preliminar';
  }catch(err){$('info').textContent=err.message}
 }
@@ -480,6 +507,49 @@ $('save').addEventListener('click',()=>run(()=>{const url=URL.createObjectURL(ne
 $('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('Archivo demasiado grande');const s=decodeScene(await f.text());if(!canLeave()||!confirm('¿Sustituir escena local?'))return;history=scopedHistory(s);draftForms.clear();selected='';selection.clear();zoom=1;panU=panV=0;measurePoints=[];measureMode=false;render();status('Escena local abierta')}catch(err){status(err.message,true)}finally{e.target.value=''}});
 const drawing=$('drawing');
 let cameraGesture=null;
+for(const [id,mode] of [['transformMove','move'],['transformRotate','rotate']])$(id).addEventListener('click',()=>{
+ if(!canLeave())return;draftForms.clear();transformMode=mode;
+ $('transformMove').setAttribute('aria-pressed',String(mode==='move'));$('transformRotate').setAttribute('aria-pressed',String(mode==='rotate'));renderAxon(history.read());
+});
+drawing.addEventListener('pointerdown',e=>{
+ const handle=e.target.closest('[data-transform-axis]');
+ if(!handle||e.button!==0||e.shiftKey||cameraGesture||!canLeave())return;
+ const scene=history.read(),o=scene.objects.find(o=>o.id===selected);
+ if(!o||o.locked||selection.size!==1)return;
+ const axis=handle.dataset.transformAxis,mode=handle.dataset.transformMode,m=drawing.getScreenCTM();if(!m)return;
+ const center=axonProject(o.position),unit={...o.position};unit[axis]+=1;const end=axonProject(unit);
+ const c=new DOMPoint(center.x,center.y).matrixTransform(m),q=new DOMPoint(end.x,end.y).matrixTransform(m);
+ const dx=q.x-c.x,dy=q.y-c.y;
+ if(mode==='move'&&Math.hypot(dx,dy)<.01)return;
+ e.preventDefault();e.stopImmediatePropagation();draftForms.clear();
+ transformGesture={id:e.pointerId,scene,o,axis,mode,x:e.clientX,y:e.clientY,c,dx,dy,lastAngle:Math.atan2(e.clientY-c.y,e.clientX-c.x),angle:0,preview:null};
+ drawing.setPointerCapture(e.pointerId);
+},true);
+drawing.addEventListener('pointermove',e=>{
+ const g=transformGesture;if(!g||g.id!==e.pointerId)return;
+ try{
+  let patch;
+  if(g.mode==='move'){
+   const d=((e.clientX-g.x)*g.dx+(e.clientY-g.y)*g.dy)/(g.dx*g.dx+g.dy*g.dy);
+   patch={position:{...g.o.position,[g.axis]:g.o.position[g.axis]+snapDelta(d,Number($('snap').value))}};
+  }else{
+   const a=Math.atan2(e.clientY-g.c.y,e.clientX-g.c.x);
+   g.angle+=Math.atan2(Math.sin(a-g.lastAngle),Math.cos(a-g.lastAngle));g.lastAngle=a;
+   const deg=g.angle*180/Math.PI,delta=e.ctrlKey?Math.round(deg/15)*15:deg;
+   patch={rotation:{...g.o.rotation,[g.axis]:((g.o.rotation[g.axis]+delta+180)%360+360)%360-180}};
+  }
+  g.preview=editObject(g.scene,g.o.id,patch);renderAxon(g.preview);
+ }catch(err){status(err.message,true)}
+});
+function finishTransform(e,commit){
+ const g=transformGesture;if(!g||e&&g.id!==e.pointerId)return;
+ transformGesture=null;if(drawing.hasPointerCapture(g.id))drawing.releasePointerCapture(g.id);
+ if(commit&&g.preview)run(()=>history.commit(g.preview),g.mode==='move'?'Posición XYZ actualizada':'Rotación XYZ actualizada');else render();
+}
+drawing.addEventListener('pointerup',e=>finishTransform(e,true));
+for(const name of ['pointercancel','lostpointercapture'])drawing.addEventListener(name,e=>finishTransform(e,false));
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&transformGesture){e.preventDefault();finishTransform(null,false)}});
+
 function redrawCamera(){
  if(activeView==='axon')renderAxon(history.read());
  else {
@@ -490,7 +560,7 @@ function redrawCamera(){
 }
 function camera(fn){if(!canLeave())return;draftForms.clear();fn();redrawCamera()}
 drawing.addEventListener('wheel',e=>{
- e.preventDefault();if(drag||cameraGesture||draftForms.size||materialBase)return;
+ e.preventDefault();if(drag||cameraGesture||transformGesture||draftForms.size||materialBase)return;
  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?200:1);
  zoom=Math.max(.25,Math.min(16,zoom*Math.exp(-Math.max(-500,Math.min(500,delta))*.0015)));
  redrawCamera();
@@ -524,7 +594,7 @@ for(const [id,du,dv] of [['panLeft',-1,0],['panRight',1,0],['panUp',0,1],['panDo
 $('measure').addEventListener('click',()=>camera(()=>{measureMode=!measureMode;measurePoints=[]}));
 function pointerModel(e){const matrix=drawing.getScreenCTM();if(!matrix)throw Error('Plano no disponible');const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());return {u:p.x,v:-p.y}}
 function clearDrag(commit,e){const d=drag;if(!d||e&&e.pointerId!==d.pointerId)return;drag=null;delete drawing.dataset.dragging;for(const el of d.elements)el.removeAttribute('transform');if(drawing.hasPointerCapture(d.pointerId))drawing.releasePointerCapture(d.pointerId);if(commit&&d.moved&&(d.du!==0||d.dv!==0)){run(()=>history.commit(moveObjectsInView(d.scene,d.ids,d.view,d.du,d.dv)),'Selección desplazada');}else render()}
-drawing.addEventListener('pointerdown',e=>{if(cameraGesture||drag||!e.isPrimary||e.button!==0)return;if(activeView==='axon'){const target=e.target.closest('[data-object]');if(target)choose(target.dataset.object,e.ctrlKey||e.metaKey);return;}if(measureMode){if(!canLeave())return;draftForms.clear();if(measurePoints.length===2)measurePoints=[];measurePoints.push(pointerModel(e));render();e.preventDefault();return}const target=e.target.closest('polygon[data-id]');if(!target)return;const id=target.dataset.id,toggle=e.shiftKey||e.ctrlKey||e.metaKey||$('multi').checked;if(toggle){choose(id,true);return}if(!selection.has(id)){if(!choose(id))return}else if(!canLeave())return;else if(draftForms.size){draftForms.clear();render()}const s=history.read(),ids=[...selection];if(s.objects.some(o=>selection.has(o.id)&&o.locked)){status('Selección bloqueada',true);return}const origin=pointerModel(e);drag={pointerId:e.pointerId,origin,clientX:e.clientX,clientY:e.clientY,du:0,dv:0,moved:false,ids,scene:s,view:activeView,step:Number($('snap').value),elements:[...drawing.querySelectorAll('polygon[data-id]')].filter(el=>selection.has(el.dataset.id))};drawing.dataset.dragging='true';drawing.setPointerCapture(e.pointerId);e.preventDefault()});
+drawing.addEventListener('pointerdown',e=>{if(cameraGesture||transformGesture||drag||!e.isPrimary||e.button!==0)return;if(activeView==='axon'){const target=e.target.closest('[data-object]');if(target)choose(target.dataset.object,e.ctrlKey||e.metaKey);return;}if(measureMode){if(!canLeave())return;draftForms.clear();if(measurePoints.length===2)measurePoints=[];measurePoints.push(pointerModel(e));render();e.preventDefault();return}const target=e.target.closest('polygon[data-id]');if(!target)return;const id=target.dataset.id,toggle=e.shiftKey||e.ctrlKey||e.metaKey||$('multi').checked;if(toggle){choose(id,true);return}if(!selection.has(id)){if(!choose(id))return}else if(!canLeave())return;else if(draftForms.size){draftForms.clear();render()}const s=history.read(),ids=[...selection];if(s.objects.some(o=>selection.has(o.id)&&o.locked)){status('Selección bloqueada',true);return}const origin=pointerModel(e);drag={pointerId:e.pointerId,origin,clientX:e.clientX,clientY:e.clientY,du:0,dv:0,moved:false,ids,scene:s,view:activeView,step:Number($('snap').value),elements:[...drawing.querySelectorAll('polygon[data-id]')].filter(el=>selection.has(el.dataset.id))};drawing.dataset.dragging='true';drawing.setPointerCapture(e.pointerId);e.preventDefault()});
 drawing.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointerId)return;const d=drag;if(!d.moved&&Math.hypot(e.clientX-d.clientX,e.clientY-d.clientY)<3)return;d.moved=true;const p=pointerModel(e);d.du=snapDelta(p.u-d.origin.u,d.step);d.dv=snapDelta(p.v-d.origin.v,d.step);for(const el of d.elements)el.setAttribute('transform','translate('+d.du+' '+(-d.dv)+')');});
 drawing.addEventListener('pointerup',e=>clearDrag(true,e));drawing.addEventListener('pointercancel',e=>clearDrag(false,e));drawing.addEventListener('lostpointercapture',e=>clearDrag(false,e));window.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){e.preventDefault();clearDrag(false)}});
 window.addEventListener('beforeunload',e=>{if(draftForms.size||history.status().undo){e.preventDefault();e.returnValue=''}});
