@@ -814,3 +814,26 @@ test('electrical routing counts installed centerline length without structural c
  assert.throws(()=>buildElectricalRoute(scene,{...m,dimensions:{...m.dimensions,lengthM:8}},points,['a','b','c']),/recorrido supera/);
  assert.throws(()=>buildElectricalRoute(scene,starter.materials[3],points,['a','b','c']),/eléctrico lineal/);
 });
+
+test('route links survive project export and flag moved or deleted equipment instead of claiming connectivity',async()=>{
+ const {buildElectricalRoute}=await import('../src/lib/proview/spatial-tools.js');
+ const {createScene,addObject,objectFromMaterial,editObject,removeObject}=await import('../src/lib/proview/geometry.js');
+ const {associateElectricalRoute,inspectElectricalLinks,removeElectricalLink}=await import('../src/lib/proview/electrical-links.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const cable={...material(),id:'ev.proview.test.route.cable',name:'Cable QA',category:'electrical',discipline:'electrical',unit:'m',dimensions:{lengthM:20,widthM:.01,heightM:.01}};
+ const equipment={...material(),id:'ev.proview.test.route.equipment',name:'Equipo QA',category:'electrical',discipline:'electrical',unit:'ud',dimensions:{lengthM:1,widthM:1,heightM:1}};
+ const lib=createMaterialLibrary(schema);lib.import(pack([cable,equipment]));
+ let scene=createScene('linked',20,12);
+ scene=addObject(scene,objectFromMaterial(equipment,'origin',{x:1,y:2,z:1}));
+ scene=addObject(scene,objectFromMaterial(equipment,'destination',{x:6,y:2,z:1}));
+ scene=buildElectricalRoute(scene,cable,[{x:1.5,y:2,z:1},{x:3,y:2,z:1},{x:5.5,y:2,z:1}],['seg-a','seg-b']).scene;
+ const link={id:'link',name:'Recorrido QA',segments:['seg-a','seg-b'],from:{objectId:'origin',face:'+x'},to:{objectId:'destination',face:'-x'}};
+ scene=associateElectricalRoute(scene,lib,link);
+ const a=inspectElectricalLinks(scene,lib)[0];assert.equal(a.status,'aligned');assert.equal(a.lengthM,4);assert.equal(a.technicalApproval,false);
+ const p=decodeProject(encodeProject(scene,lib),schema);assert.deepEqual(p.scene.electricalRoutes,[link]);
+ const moved=editObject(scene,'destination',{position:{x:7,y:2,z:1}});
+ assert.equal(inspectElectricalLinks(moved,lib)[0].status,'gap');assert.equal(inspectElectricalLinks(moved,lib)[0].maxGapM,1);
+ const deleted=removeObject(scene,'destination');assert.equal(inspectElectricalLinks(deleted,lib)[0].status,'incomplete');
+ assert.throws(()=>associateElectricalRoute(scene,lib,{...link,id:'duplicate'}),/Tramo repetido/);
+ assert.equal(removeElectricalLink(scene,'link').objects.length,4);assert.equal(removeElectricalLink(scene,'link').electricalRoutes,undefined);
+});
