@@ -78,3 +78,15 @@ export function snapGroup(objects,targets,delta,tolerance,constraint){
  for(const o of objects){const m=spatialSnap(o,others,delta,tolerance,constraint);if(m.targetId&&(!best||m.distance<best.distance))best=m}
  return best??{delta,point:null,targetId:null};
 }
+
+export function placementFromView(view,u,v,depth,heightM){
+ if(![u,v,depth,heightM].every(Number.isFinite)||heightM<=0)throw Error('Coordenadas de colocación inválidas');
+ switch(view){
+ case 'top':return {x:u,y:v,z:depth+heightM/2};
+ case 'front':return {x:u,y:depth,z:v};
+ case 'back':return {x:-u,y:depth,z:v};
+ case 'right':return {x:depth,y:u,z:v};
+ case 'left':return {x:depth,y:-u,z:v};
+ default:throw Error('Elige una orientación ortográfica para colocar una pieza');
+ }
+}
