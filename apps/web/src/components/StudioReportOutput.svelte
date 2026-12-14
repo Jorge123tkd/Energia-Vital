@@ -24,9 +24,9 @@
   pdfBusy=true;try{await beforeDownload?.();if(!active)return;const w=reportFrame?.contentWindow;if(!w)throw Error('La vista previa todavía no está lista.');w.focus();w.print();notice='Diálogo de impresión solicitado. Elige impresora o Guardar como PDF.';error=''}
   catch(e){error=(e as Error).message||'El navegador no pudo abrir la impresión. Descarga el HTML y ábrelo para imprimir.'}finally{if(active)pdfBusy=false}
  }
- function saveHTML(){
+ async function saveHTML(){
   if(previewOnly||privatePdf||internalPdf||request.kind!=='preview'||!approved||!ready||pdfBusy)return;
-  try{requestDownload(request.name+'.html',new TextEncoder().encode(request.document),'text/html;charset=utf-8');notice='Descarga HTML solicitada. Comprueba la carpeta de descargas.';error=''}catch(e){error=(e as Error).message}
+  pdfBusy=true;error='';try{await beforeDownload?.();if(!active)return;requestDownload(request.name+'.html',new TextEncoder().encode(request.document),'text/html;charset=utf-8');notice='Descarga HTML solicitada. Comprueba la carpeta de descargas.'}catch(e){if(active)error=(e as Error).message}finally{if(active)pdfBusy=false}
  }
  async function saveFile(){
   if(request.kind!=='download'||pdfBusy)return;
