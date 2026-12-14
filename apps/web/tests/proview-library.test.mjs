@@ -657,3 +657,30 @@ test('ordinary catalog editor cannot accidentally modify or remove shared ProVie
  assert.throws(()=>session.replaceCollection('library',[value.library[1]]),/protegida/);
  assert.equal(session.edit('library','update',{...value.library[1],name:'Updated'}).value.library[0].proviewRaw,'package');
 });
+
+test('explicit ProView reconciliation updates design quantities without changing prices or manual budget',async()=>{
+ const {prepareInventoryTransfer}=await import('../src/lib/proview/studio-inventory.js');
+ const {projectMaterialChoices}=await import('../src/lib/quote-materials.js');
+ const {createScene,addObject,objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const library=createMaterialLibrary(schema);library.import(JSON.stringify(starter));
+ const m=starter.materials[3],scope={dossier:'d1',project:'p1',generation:'g1',site:'s1'};
+ const empty=createScene('reconcile',20,12),one=addObject(empty,objectFromMaterial(m,'a',{x:2,y:3,z:2}));
+ const two=addObject(one,objectFromMaterial(m,'b',{x:4,y:3,z:2}));
+ const manual={id:'manual',name:'Tornillos',qty:20,unit:'ud',cost:1.5};
+ const project={id:'p1',companyId:'d1',sites:[{id:'s1',materials:[manual],budget:[{name:'Oferta anterior',qty:1,cost:400}]},{id:'s2',materials:[{...manual,id:'other'}]}]};
+ const run=(p,scene,syncExisting=true)=>prepareInventoryTransfer({project:p,scope,scene,library,syncExisting,uuid:()=> 'calculated'});
+ const initial=run(project,one),saved=structuredClone(project);
+ saved.sites[0].materials=[manual,{...initial.added[0],cost:125,supplier:'Proveedor',note:'Conservar'}];
+ const delta=run(saved,two),updated=structuredClone(saved);updated.sites[0].materials=delta.change.value;
+ assert.deepEqual(updated.sites[0].materials[0],manual);
+ assert.equal(updated.sites[0].materials[1].qty,2);assert.equal(updated.sites[0].materials[1].cost,125);
+ assert.equal(updated.sites[0].materials[1].supplier,'Proveedor');assert.deepEqual(updated.sites[0].budget,project.sites[0].budget);
+ assert.equal(run(updated,two).unchanged.length,1);assert.equal(run(saved,two,false).change.value[1].qty,1);
+ const retired=structuredClone(updated);retired.sites[0].materials=run(updated,empty).change.value;
+ assert.equal(retired.sites[0].materials[1].qty,0);assert.equal(retired.sites[0].materials[1].cost,125);
+ assert.equal(retired.sites[0].materials[1].dataStatus,'Retirado del diseño');
+ assert.equal(projectMaterialChoices(retired).filter(r=>r.source.includes('Diseño ProView')).length,0);
+ assert.equal(run(retired,empty).removed.length,0);
+ assert.equal(run(retired,one).change.value[1].qty,1);
+ assert.equal(run(retired,one).change.value[1].id,'calculated');
+});
