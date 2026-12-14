@@ -753,3 +753,19 @@ test('box selection uses projected bounds and calibrated references preserve the
  assert.throws(()=>calibrateReference(ref,{u:3,v:4},{u:3,v:4},5),/distintos/);
  assert.equal(ref.widthM,10);
 });
+
+test('traced profiles preserve section and catalog revision, including vertical and sloped stock cuts',async()=>{
+ const {profileBetween,localAxis}=await import('../src/lib/proview/spatial-tools.js');
+ const {createScene,addObject}=await import('../src/lib/proview/geometry.js');
+ const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');
+ const m=starter.materials[1],lib=createMaterialLibrary(schema);lib.import(JSON.stringify(starter));
+ let scene=createScene('trace-stock',20,12);
+ for(const [i,a,b] of [[1,{x:0,y:0,z:0},{x:3,y:0,z:0}],[2,{x:4,y:0,z:0},{x:4,y:0,z:3}],[3,{x:5,y:0,z:0},{x:8,y:0,z:4}]]){
+  const o=profileBetween(m,'trace-'+i,a,b),axis=localAxis(o.rotation,'x'),l=o.dimensions.lengthM;
+  for(const k of ['x','y','z']){assert.ok(Math.abs(o.position[k]-axis[k]*l/2-a[k])<1e-8);assert.ok(Math.abs(o.position[k]+axis[k]*l/2-b[k])<1e-8)}
+  assert.equal(o.dimensions.widthM,m.dimensions.widthM);assert.equal(o.dimensions.thicknessM,m.dimensions.thicknessM);scene=addObject(scene,o);
+ }
+ const takeoff=inspectSceneMaterials(scene,lib);assert.equal(takeoff.complete,true);assert.equal(takeoff.cuts.length,3);assert.equal(takeoff.groups[0].installedLengthM,11);
+ assert.throws(()=>profileBetween(m,'too-long',{x:0,y:0,z:0},{x:7,y:0,z:0}),/largo comercial/);
+ assert.throws(()=>profileBetween(starter.materials[3],'pv',{x:0,y:0,z:0},{x:1,y:0,z:0}),/perfil lineal/);
+});
