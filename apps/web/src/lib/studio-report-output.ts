@@ -1,7 +1,7 @@
 // Local report/output capability. No credentials, remote upload, or executable preview.
 export const MAX_REPORT_HTML=30*1024*1024;
 export const MAX_OUTPUT_BYTES=280*1024*1024;
-export type PreviewRequest={kind:'preview';name:string;html:string;document:string;approved:boolean;internalPdf?:boolean;intent:'preview'|'print'|'pdf'};
+export type PreviewRequest={kind:'preview';name:string;html:string;document:string;approved:boolean;internalPdf?:boolean;extraDownloads?:{name:string;bytes:Uint8Array;mime:string;label:string}[];intent:'preview'|'print'|'pdf'};
 export type DownloadRequest={kind:'download';name:string;bytes:Uint8Array;mime:string};
 export type OutputRequest=PreviewRequest|DownloadRequest;
 export type OutputResult={opened?:boolean;approved?:boolean;state?:'requested'|'cancelled'};
