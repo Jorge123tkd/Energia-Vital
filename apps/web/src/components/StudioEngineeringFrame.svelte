@@ -87,6 +87,9 @@
  let directProviewConsumed=false;
  let proviewSaving=$state(false),proviewSavePending=$state(false),proviewSaveBlocked=$state(false);
  let proviewSaveChoice=false;
+ let sharedCatalog:ReturnType<typeof import('../lib/proview/shared-catalog.js').createSharedCatalogSession>|null=null;
+ let sharedCatalogBusy=$state(false),sharedCatalogPending=$state(false);
+ function resetSharedCatalog(){sharedCatalog?.close();sharedCatalog=null;sharedCatalogBusy=false;sharedCatalogPending=false}
  let proviewSaveSession:ReturnType<typeof import('../lib/proview/studio-design-assets.js').createStudioDesignAssetSession>|null=null;
  // Production remains disabled by the release script until exact acceptance evidence.
  const proviewAccess=()=>proviewCapability({env:{
@@ -107,11 +110,11 @@
   proviewSwitchTimer=setTimeout(()=>{cancelProviewSwitch();proviewError='No se pudo verificar el estado del editor original.'},8000);
  }
  async function returnFromProview(){
-  if(proviewSaving||proviewSavePending){proviewError='Confirma o reintenta el guardado antes de cerrar.';return}
+  if(proviewSaving||proviewSavePending||sharedCatalogBusy||sharedCatalogPending){proviewError='Confirma o reintenta el guardado antes de cerrar.';return}
   cancelProviewSwitch();proviewExclusive=false;close();await open();
  }
  let proviewNotice=$state('');
- function clearProviewPreview(){resetProviewSave();resetProviewInit();proviewEmbedded=null;proviewNotice='';proviewReadSerial++;proviewPreview=null;proviewError='';proviewImportBusy=false;}
+ function clearProviewPreview(){resetSharedCatalog();resetProviewSave();resetProviewInit();proviewEmbedded=null;proviewNotice='';proviewReadSerial++;proviewPreview=null;proviewError='';proviewImportBusy=false;}
  function proviewPreviewAllowed(){return proviewAccess().read&&!!inspection?.project&&account.role==='admin'&&opened&&section==='engineering'&&!reportOutput&&!closePending&&operations===0&&!!scopedProjectSource&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token;}
  async function previewProviewFile(event:Event){
   const input=event.currentTarget as HTMLInputElement,file=input.files?.[0];input.value='';clearProviewPreview();
@@ -167,14 +170,47 @@
   if(proviewInitSent){clearTimeout(proviewInitTimer);proviewInitialized=false;proviewError='El editor cambió de documento. Conserva el respaldo y vuelve a abrir la inspección.';return}
   proviewInitSent=true;proviewInitNonce=crypto.randomUUID();
   proviewInitTimer=setTimeout(()=>{proviewError='No se confirmó la recuperación del diseño. Cierra el editor y vuelve a abrirlo.';proviewInitNonce=''},15000);
-  proviewFrame.contentWindow.postMessage({type:'proview-initialize',nonce:proviewInitNonce,raw:proviewEmbedded!.raw,production:proviewAccess().production},location.origin);
+  proviewFrame.contentWindow.postMessage({type:'proview-initialize',nonce:proviewInitNonce,raw:proviewEmbedded!.raw,production:proviewAccess().production,sharedCatalog:inspection?.catalogWrites===true&&proviewWriteAllowed()},location.origin);
  }
  function closeEmbeddedProview(){
-  if(proviewSaving||proviewSavePending){proviewError='Hay un guardado pendiente. Reintenta la misma operación.';return}
+  if(proviewSaving||proviewSavePending||sharedCatalogBusy||sharedCatalogPending){proviewError='Hay un guardado pendiente. Reintenta la misma operación.';return}
   if(window.confirm('¿Cerrar ProView? Exporta el proyecto completo antes de cerrar si deseas conservar los cambios locales.'))void returnFromProview();
+ }
+ async function receiveSharedCatalog(event:MessageEvent){
+  const data=event.data,source=event.source as Window|null,run=epoch,serial=proviewReadSerial;
+  if(!embeddedCurrent()||!proviewInitialized||!inspection?.catalogWrites||!proviewWriteAllowed()||!source||sharedCatalogBusy||proviewSaving||proviewSavePending||proviewImportBusy||proviewPreview||!['load','add','retry','reconcile'].includes(data.action)||typeof data.id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(data.id))return;
+  const generation=inspection.generation;
+  const current=()=>run===epoch&&serial===proviewReadSerial&&embeddedCurrent()&&proviewInitialized&&inspection?.generation===generation&&inspection.catalogWrites===true&&proviewWriteAllowed()&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token;
+  const reply=(value:Record<string,unknown>)=>{if(current())source.postMessage({type:'proview-shared-result',id:data.id,...value},location.origin)};
+  sharedCatalogBusy=true;
+  try{
+   if(!sharedCatalog){
+    const [{createSharedCatalogSession},{default:schema}]=await Promise.all([import('../lib/proview/shared-catalog.js'),import('../../../../docs/proview/material-package.schema.json')]);
+    if(!current())return;
+    sharedCatalog=createSharedCatalogSession({generation,schema,request:async(path:string,options:{method:string;body?:string})=>{
+     if(!current()||path!=='/v2/engineering/globals/catalog?generation='+encodeURIComponent(generation)||!['GET','PUT'].includes(options.method))throw Error('Catálogo no autorizado');
+     const response=await fetch('/api/studio'+path,{method:options.method,body:options.body,headers:{...auth(),'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)});
+     const result=await response.json();if(!response.ok)throw Object.assign(Error(result.error||'Catálogo no confirmado'),{status:response.status});
+     return result;
+    }});
+    await sharedCatalog.load();
+   }
+   let rows;
+   if(data.action==='add'){
+    if(!['proview-material','proview-assembly'].includes(data.kind)||typeof data.raw!=='string'||new TextEncoder().encode(data.raw).length>1024*1024)throw Error('Paquete inválido');
+    rows=await sharedCatalog.add({kind:data.kind,raw:data.raw,name:data.name});
+   }else if(data.action==='retry'){rows=await sharedCatalog.retry()}
+   else if(data.action==='reconcile'){
+    if(!window.confirm('¿Consultar la revisión actual? Una operación sin respuesta podría haberse guardado. Comprueba el catálogo antes de repetirla.'))throw Error('Consulta cancelada');
+    sharedCatalog.close();sharedCatalog=null;sharedCatalogPending=false;reply({ok:true,reload:true,rows:[]});return;
+   }else rows=await sharedCatalog.load();
+   if(current()){sharedCatalogPending=!!sharedCatalog.status().pendingOperation;reply({ok:true,rows,pending:sharedCatalogPending})}
+  }catch(e){if(current()){sharedCatalogPending=!!sharedCatalog?.status().pendingOperation;reply({ok:false,error:(e as Error).message,pending:sharedCatalogPending,blocked:!!sharedCatalog?.status().blocked})}}
+  finally{if(run===epoch)sharedCatalogBusy=false}
  }
  async function receiveProviewReview(event:MessageEvent){
   if(event.origin!==location.origin||event.source!==proviewFrame?.contentWindow)return;
+  if(event.data?.type==='proview-shared-request'){await receiveSharedCatalog(event);return}
   if(event.data?.type==='proview-initialized'||event.data?.type==='proview-init-error'){
    if(!embeddedCurrent()||!proviewInitNonce||event.data.nonce!==proviewInitNonce)return;
    clearTimeout(proviewInitTimer);proviewInitNonce='';
@@ -182,7 +218,7 @@
    if(!proviewInitialized)proviewError='No se pudo recuperar el diseño. No se permite guardar hasta reabrir la inspección.';
    return;
   }
-  if(!embeddedCurrent()||!proviewInitialized||event.origin!==location.origin||event.source!==proviewFrame?.contentWindow||event.data?.type!=='proview-review'||typeof event.data.raw!=='string'||!inspection?.project||proviewImportBusy||proviewSaving||proviewSavePending||proviewSaveBlocked)return;
+  if(!embeddedCurrent()||!proviewInitialized||event.origin!==location.origin||event.source!==proviewFrame?.contentWindow||event.data?.type!=='proview-review'||typeof event.data.raw!=='string'||!inspection?.project||proviewImportBusy||proviewSaving||proviewSavePending||proviewSaveBlocked||sharedCatalogBusy||sharedCatalogPending)return;
   const raw=event.data.raw,serial=proviewReadSerial,rev=scopedProjectRevision,site=proviewSite;
   proviewImportBusy=true;proviewError='';proviewPreview=null;
   try{
