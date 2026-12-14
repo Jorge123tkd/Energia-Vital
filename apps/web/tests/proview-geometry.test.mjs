@@ -80,3 +80,17 @@ test('place catalog solar panel on horizontal and tilted building roof without c
  assert.throws(()=>placeMaterialOnSupport(base,m,'solar-c','missing'));
  assert.throws(()=>placeMaterialOnSupport(base,m,'solar-c','object-1',{gapM:-.1}));
 });
+
+test('magnetic alignment snaps projected edges without changing hidden depth or material references',async()=>{
+ const {snapSelectionInView}=await import('../src/lib/proview/geometry.js');
+ let s=scene();s=addObject(s,objectFromMaterial(material,'target',{x:10,y:2,z:9}));
+ const before=encodeScene(s),m=snapSelectionInView(s,['object-1'],'top',.96,.03,.1);
+ assert.equal(m.snapped,true);close(m.du,1);close(m.dv,0);assert.equal(m.targetId,'target');
+ const moved=moveInView(s,'object-1','top',m.du,m.dv);
+ close(moved.objects[0].position.z,1.5);
+ assert.deepEqual(moved.objects[0].materialRef,s.objects[0].materialRef);
+ assert.equal(encodeScene(s),before);
+ assert.equal(snapSelectionInView(s,['object-1'],'top',.96,.03,.1,[]).snapped,false);
+ assert.equal(snapSelectionInView(s,['object-1'],'top',.6,.3,.1).snapped,false);
+ assert.throws(()=>snapSelectionInView(s,['object-1'],'top',1,0,0));
+});
