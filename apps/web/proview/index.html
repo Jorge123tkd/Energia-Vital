@@ -241,8 +241,8 @@ $('newMaterial').addEventListener('click',()=>{
  openMaterialEditor(false,{material:m},kind);
 });
 
-refreshLibrary();
 let roofPlan=null;
+refreshLibrary();
 let planMode=false,cameraPreset='axon',placing=false,boxMode=false,calibration=null,trace=null;
 const presetAngles={front:[0,0],back:[180,0],right:[90,0],left:[270,0],top:[0,90],axon:[135,35]};
 function setView(v){if(!canLeave()||materialBase)return;if(v==='axon'&&placing)stopPlacement();if(calibration)stopCalibration();if(trace)stopTrace();draftForms.clear();cameraPreset=v;if(v!=='axon')$('referenceView').value=v;activeView=planMode&&v!=='axon'?v:'axon';if(activeView==='axon'){const [a,e]=presetAngles[v];$('cameraAz').value=a;$('cameraEl').value=e;measureMode=false}zoom=1;panU=panV=0;measurePoints=[];render()}
