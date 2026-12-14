@@ -90,3 +90,23 @@ export function placementFromView(view,u,v,depth,heightM){
  default:throw Error('Elige una orientación ortográfica para colocar una pieza');
  }
 }
+
+ // Selection uses projected world bounding vertices, never pixel colors or hidden objects.
+ // Left-to-right requires containment; right-to-left selects crossing envelopes.
+export function boxSelection(objects,project,start,end,{crossing=end.u<start.u}={}){
+ if(![start.u,start.v,end.u,end.v].every(Number.isFinite))throw Error('Recuadro inválido');
+ const left=Math.min(start.u,end.u),right=Math.max(start.u,end.u),bottom=Math.min(start.v,end.v),top=Math.max(start.v,end.v);
+ return objects.filter(o=>{
+  const p=objectVertices(o).map(project),u=p.map(p=>p.u),v=p.map(p=>p.v);
+  const x0=Math.min(...u),x1=Math.max(...u),y0=Math.min(...v),y1=Math.max(...v);
+  return crossing?x1>=left&&x0<=right&&y1>=bottom&&y0<=top:x0>=left&&x1<=right&&y0>=bottom&&y1<=top;
+ }).map(o=>o.id);
+}
+// Uniform scale about first measured point keeps the reference registered there.
+export function calibrateReference(reference,a,b,realDistance){
+ const current=Math.hypot(b.u-a.u,b.v-a.v);
+ if(!Number.isFinite(realDistance)||realDistance<=0||!Number.isFinite(current)||current<1e-6)throw Error('Marca dos puntos distintos y una distancia positiva');
+ const scale=realDistance/current;
+ if(!Number.isFinite(scale)||scale<.00001||scale>100000)throw Error('Escala fuera de rango');
+ return {...reference,x:a.u+(reference.x-a.u)*scale,y:a.v+(reference.y-a.v)*scale,widthM:reference.widthM*scale,heightM:reference.heightM*scale};
+}
