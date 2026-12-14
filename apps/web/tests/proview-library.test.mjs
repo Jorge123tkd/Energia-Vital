@@ -574,3 +574,25 @@ test('reusable structural assembly preserves exact revisions and offsets when in
  assert.ok(r.library.get(steel.id,steel.revision));assert.equal(lib.list().length,0);assert.equal(target.objects.length,0);
  assert.throws(()=>importAssembly(target,lib,raw,schema,{x:0,y:0,z:0},['same','same']));
 });
+
+test('architectural wall has real door and window voids and net bulk inventory',async()=>{
+ const {planWall,buildWall}=await import('../src/lib/proview/architecture.js');
+ const {createScene}=await import('../src/lib/proview/geometry.js');
+ const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');
+ const {proposeInventory}=await import('../src/lib/proview/inventory-proposal.js');
+ const m={...starter.materials[0],id:'ev.proview.test.wall',name:'Material de pared de prueba',category:'architecture',unit:'m3',dimensions:{lengthM:1,widthM:1,heightM:1},densityKgM3:1000};
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify({...starter,materials:[m]}));
+ const options={lengthM:5,heightM:3,thicknessM:.15,openings:[{x:1,z:0,widthM:1,heightM:2},{x:3,z:1,widthM:1,heightM:1}]};
+ const plan=planWall(options),ids=plan.segments.map((_,i)=>'segment-'+i),s=createScene('building-wall',20,12);
+ const {scene}=buildWall(s,m,options,ids),report=inspectSceneMaterials(scene,lib);
+ assert.equal(plan.netAreaM2,12);assert.ok(Math.abs(plan.netVolumeM3-1.8)<1e-9);
+ assert.equal(report.complete,true);assert.ok(Math.abs(proposeInventory(scene,lib).items[0].quantity-1.8)<1e-9);
+ assert.ok(Math.abs(report.groups[0].knownMassKg-1800)<1e-8);assert.equal(s.objects.length,0);
+ assert.ok(scene.objects.every(o=>o.materialRef.id===m.id));
+ for(const opening of options.openings)for(const o of scene.objects){
+  const x=o.position.x,z=o.position.z,d=o.dimensions;
+  assert.ok(x+d.lengthM/2<=opening.x+1e-9||x-d.lengthM/2>=opening.x+opening.widthM-1e-9||z+d.heightM/2<=opening.z+1e-9||z-d.heightM/2>=opening.z+opening.heightM-1e-9);
+ }
+ assert.throws(()=>planWall({...options,openings:[...options.openings,options.openings[0]]}));
+ assert.throws(()=>planWall({...options,openings:[{x:4,z:0,widthM:2,heightM:2}]}));
+});
