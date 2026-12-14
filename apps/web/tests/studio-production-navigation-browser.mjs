@@ -61,12 +61,18 @@ try{
  assert.match(await doc.locator('body').innerText(),/Perfil QA/);
  assert.doesNotMatch(await doc.locator('body').innerText(),/PRIVATE_RFQ_TEST|999/);
  assert.equal(await output.getByRole('button',{name:'Descargar HTML'}).isDisabled(),true);
+ assert.equal(await output.getByRole('button',{name:'Descargar Excel RFQ',exact:true}).isDisabled(),true);
+ assert.equal(await output.getByRole('button',{name:'Descargar ZIP RFQ',exact:true}).isDisabled(),true);
  await output.getByRole('checkbox').check();
  // Stale revision cannot be downloaded, even after the explicit review.
  projectRevision='r2';
  await output.getByRole('button',{name:'Descargar HTML'}).click();
  await output.getByRole('alert').filter({hasText:'La revisión cambió'}).waitFor();
  projectRevision='r1';
+ for(const [label,extension] of [['Descargar Excel RFQ','.xlsx'],['Descargar ZIP RFQ','.zip']]){
+  const pending=page.waitForEvent('download');await output.getByRole('button',{name:label,exact:true}).click();const file=await pending;assert.ok(file.suggestedFilename().endsWith(extension));const bytes=await readFile(await file.path());assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(!bytes.includes(Buffer.from('PRIVATE_RFQ_TEST')));
+ }
+ projectRevision='r2';await output.getByRole('button',{name:'Descargar ZIP RFQ',exact:true}).click();await output.getByRole('alert').filter({hasText:'La revisión cambió'}).waitFor();projectRevision='r1';
  await output.getByRole('button',{name:'Cerrar / volver',exact:true}).click();
  await legacy.locator('[aria-controls="discipline-nav-civil"]').click();
  await legacy.locator('#discipline-nav-civil').getByRole('button',{name:'EV ProView · Diseño 2D/3D'}).click();
