@@ -705,3 +705,18 @@ test('independent orthographic references round trip without mixing orientations
   for(const key of ['u','v','depth'])assert.ok(Math.abs(p[key]-q[key])<1e-9,view+' '+key);
  }
 });
+
+test('world-axis manipulation snaps precisely in 3D and preserves material identity',async()=>{
+ const {localAxis,spatialSnap,resizeAlongLocalAxis,rotateWorld}=await import('../src/lib/proview/spatial-tools.js');
+ const {objectFromMaterial,validateObject}=await import('../src/lib/proview/geometry.js');
+ const m=starter.materials[1],a=objectFromMaterial(m,'a',{x:0,y:0,z:1}),b=objectFromMaterial(m,'b',{x:6,y:0,z:1});
+ const axis={x:1,y:0,z:0},delta={x:5.97,y:0,z:0};
+ const snap=spatialSnap(a,[b],delta,.1,{axis});
+ assert.equal(snap.targetId,'b');assert.ok(Math.abs(snap.delta.x-6)<1e-9);
+ assert.equal(spatialSnap(a,[{...b,position:{...b.position,y:1}}],delta,.1,{axis}).targetId,null);
+ assert.equal(spatialSnap(a,[],delta,.1,{axis}).targetId,null);
+ const resize=validateObject({...a,dimensions:resizeAlongLocalAxis(a,'x',-1)});
+ assert.equal(resize.dimensions.lengthM,4);assert.deepEqual(resize.materialRef,a.materialRef);
+ const initial={x:30,y:25,z:10},rotated=rotateWorld(initial,'z',90);
+ for(const k of ['x','y','z']){const p=localAxis(initial,k),q=localAxis(rotated,k);assert.ok(Math.hypot(q.x+p.y,q.y-p.x,q.z-p.z)<1e-9)}
+});
