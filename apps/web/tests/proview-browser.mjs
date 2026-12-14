@@ -9,6 +9,13 @@ try{
  let accept=true;page.on('dialog',d=>accept?d.accept():d.dismiss());
  await page.goto('http://127.0.0.1:5173/proview/index.html');
  await page.locator('#material option').nth(3).waitFor({state:'attached'});
+ assert.equal(await page.locator('[data-view="axon"]').getAttribute('aria-pressed'),'true');
+ await page.keyboard.press('Numpad1');assert.equal(await page.locator('[data-view="front"]').getAttribute('aria-pressed'),'true');
+ await page.keyboard.press('Numpad7');assert.equal(await page.locator('[data-view="top"]').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('#magnet').isEnabled(),true);await page.keyboard.press('Numpad0');
+ await page.keyboard.press('s');assert.equal(await page.locator('#transformScale').getAttribute('aria-pressed'),'true');
+ await page.keyboard.press('g');assert.equal(await page.locator('#transformMove').getAttribute('aria-pressed'),'true');
+ await page.locator('#planMode').click();
  await page.getByRole('button',{name:'Añadir elemento'}).click();
  await page.getByLabel('Alto (m)',{exact:true}).fill('2');
  accept=false;await page.getByRole('button',{name:'Frontal',exact:true}).click();
@@ -256,6 +263,7 @@ try{
  await parent.evaluate(raw=>document.querySelector('#qa-child').contentWindow.postMessage({type:'proview-initialize',nonce:'valid-init',raw},location.origin),envelope);
  await parent.waitForFunction(()=>window.received.some(m=>m.type==='proview-initialized'&&m.nonce==='valid-init'));
  await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
+ await child.locator('#planMode').click();
  assert.equal(await child.locator('#drawing polygon[data-id]').count(),1);
  await child.locator('#studioReview').click();
  await parent.waitForFunction(()=>window.received.some(m=>m.type==='proview-review'));
@@ -302,6 +310,7 @@ try{
  await whole.locator('#material option').nth(3).waitFor({state:'attached'});
  await whole.locator('#projectFile').setInputFiles({name:'building.json',mimeType:'application/json',buffer:Buffer.from(encodeProject(model,lib))});
  await whole.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
+ await whole.locator('#planMode').click();
  assert.equal(await whole.locator('#drawing polygon[data-id]').count(),model.objects.length);
  await whole.getByRole('button',{name:'3D',exact:true}).click();
  await whole.locator('#cameraAz').evaluate(el=>{el.value='135';el.dispatchEvent(new Event('input',{bubbles:true}))});
