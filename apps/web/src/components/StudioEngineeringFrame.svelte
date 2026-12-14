@@ -596,6 +596,7 @@
        await verifyPrivateRevision(current,revision);
        const report=supplierRequestDraft(scopedProjectSource,revision,supplierSites);
        const job=outputRequest('preview',{html:report.html,options:{name:'RFQ-preliminar-'+inspection!.project,intent:'pdf',approved:false}});
+       if(job.kind==='preview')job.extraDownloads=[{name:job.name+'.xlsx',bytes:report.xlsx,mime:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',label:'Descargar Excel RFQ'},{name:job.name+'.zip',bytes:report.bytes,mime:'application/zip',label:'Descargar ZIP RFQ'}];
        verifyOutput=()=>verifyPrivateRevision(current,revision);
        qaPreviewOnly=false;qaPrivatePdf=false;
        const result=await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});reply({ok:true,result});return;
