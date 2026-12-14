@@ -739,3 +739,17 @@ test('group editing preserves distances, dimensions, exact material revisions an
  const locked={...scene,objects:[{...a,locked:true},b,c]};
  assert.throws(()=>transformSelection(locked,['a','b'],{delta:{x:1,y:0,z:0}}),/bloqueada/);
 });
+
+test('box selection uses projected bounds and calibrated references preserve their first anchor',async()=>{
+ const {boxSelection,calibrateReference}=await import('../src/lib/proview/spatial-tools.js');
+ const {objectFromMaterial,projectPoint}=await import('../src/lib/proview/geometry.js');
+ const m=starter.materials[3],a=objectFromMaterial(m,'a',{x:3,y:3,z:2}),b=objectFromMaterial(m,'b',{x:8,y:3,z:2});
+ const project=p=>projectPoint(p,'top');
+ assert.deepEqual(boxSelection([a,b],project,{u:1,v:1},{u:7.5,v:5}),['a']);
+ assert.deepEqual(boxSelection([a,b],project,{u:7.5,v:5},{u:1,v:1}),['a','b']);
+ const ref={data:'data:image/png;base64,AAAA',x:1,y:2,widthM:10,heightM:5};
+ const next=calibrateReference(ref,{u:3,v:4},{u:7,v:4},8);
+ assert.deepEqual(next,{...ref,x:-1,y:0,widthM:20,heightM:10});
+ assert.throws(()=>calibrateReference(ref,{u:3,v:4},{u:3,v:4},5),/distintos/);
+ assert.equal(ref.widthM,10);
+});
