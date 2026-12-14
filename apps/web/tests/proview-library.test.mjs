@@ -801,7 +801,7 @@ test('electrical routing counts installed centerline length without structural c
  const {createScene}=await import('../src/lib/proview/geometry.js');
  const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');
  const {proposeInventory}=await import('../src/lib/proview/inventory-proposal.js');
- const m={...material(),id:'ev.test.electrical.cable',name:'Cable de prueba',category:'electrical',discipline:'electrical',unit:'m',dimensions:{lengthM:20,widthM:.01,heightM:.01},massKg:2};
+ const m={...material(),id:'ev.proview.test.electrical.cable',name:'Cable de prueba',category:'electrical',discipline:'electrical',unit:'m',dimensions:{lengthM:20,widthM:.01,heightM:.01},massKg:2};
  const lib=createMaterialLibrary(schema);lib.import(pack([m]));
  const scene=createScene('route',20,12),points=[{x:1,y:1,z:0},{x:4,y:1,z:0},{x:4,y:5,z:0},{x:4,y:5,z:2}];
  const r=buildElectricalRoute(scene,m,points,['a','b','c']);
