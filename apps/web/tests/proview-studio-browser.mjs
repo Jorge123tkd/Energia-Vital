@@ -10,7 +10,7 @@ const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).hr
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:900}});
- const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.type()==='prompt'?d.accept('Conjunto de prueba'):d.accept());
  const origin='http://127.0.0.1:5173',scope={dossier:'qa-dossier',project:'qa-project',generation:'qa-generation',site:'qa-site'};
  const path='/api/studio/v2/engineering/dossiers/qa-dossier/projects/qa-project?generation=qa-generation';
  const assets=new Map(),receipts=new Map(),calls=[];let writes=0,drop=true,denyClose=true;
