@@ -8,7 +8,7 @@
  import {transport} from '../lib/engineering-assets.js';
  import {createCache,unpack,pack} from '../lib/engineering-assets.js';
  import {STUDIO_RELEASE} from '../lib/studio-release';
- import {dossierPath,validateDossier,projectPath,validateProject,attachmentRefs,loadAttachment,prepareScopedAssetEdits,scopedSiteKeys,prepareProjectWrite,confirmedWrite,prepareScopedAlternative,mutationPath,historyPath,validateScopedHistory,privateProjectZip,privateDisciplineReport} from '../lib/studio-v2-editor.js';
+ import {dossierPath,validateDossier,projectPath,validateProject,attachmentRefs,loadAttachment,prepareScopedAssetEdits,scopedSiteKeys,prepareProjectWrite,confirmedWrite,prepareScopedAlternative,mutationPath,historyPath,validateScopedHistory,privateProjectZip,privateDisciplineReport,supplierRequestDraft} from '../lib/studio-v2-editor.js';
  import StudioReportOutput from './StudioReportOutput.svelte';
  import StudioQuickDirectory from './StudioQuickDirectory.svelte';
  import {engineeringHash,parseStudioRoute,studioHash,type StudioRoute} from '../lib/studio-route.js';
@@ -587,6 +587,20 @@
     if(data.action==='project-edits'){reply({ok:true,result:await scopedEdits(current,data.payload,()=>reply({progress:true}))});return}
     if(data.action==='project-backup'){reply({ok:true,result:await scopedBackup(current,()=>reply({progress:true}),data.payload?.format==='zip'?'zip':'json')});return}
     if(data.action==='project-preview'){
+     if(data.payload?.supplierSites!==undefined){
+      projectCapability(current,'outputs');
+      const {revision,supplierSites}=data.payload;
+      if(Object.keys(data.payload).sort().join(',')!=='revision,supplierSites'||revision!==scopedProjectRevision||projectCatalogBusy||projectCatalogPending||scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy||reportOutput)throw Error('Solicitud no disponible con operaciones pendientes.');
+      scopedOutputBusy=true;
+      try{
+       await verifyPrivateRevision(current,revision);
+       const report=supplierRequestDraft(scopedProjectSource,revision,supplierSites);
+       const job=outputRequest('preview',{html:report.html,options:{name:'RFQ-preliminar-'+inspection!.project,intent:'pdf',approved:false}});
+       verifyOutput=()=>verifyPrivateRevision(current,revision);
+       qaPreviewOnly=false;qaPrivatePdf=false;
+       const result=await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});reply({ok:true,result});return;
+      }finally{if(current===epoch)scopedOutputBusy=false}
+     }
      if(data.payload?.discipline!==undefined){
       projectCapability(current,'outputs');
       const {discipline,revision,format}=data.payload;
