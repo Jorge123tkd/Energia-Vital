@@ -299,7 +299,8 @@ export function supplierRequestDraft(project,revision,siteIds){
  const sites=project.sites.filter(s=>siteIds.includes(s.id));if(sites.length!==siteIds.length)throw Error('Instalación fuera del proyecto');
  const text=v=>typeof v==='string'?v.slice(0,500):typeof v==='number'&&Number.isFinite(v)?String(v):'';
  const esc=v=>text(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let count=0;
+ const columns=['Instalación','Material','Datos técnicos','Unidad','Cantidad solicitada','Precio EXW','Peso bruto','Volumen embalado'];
+ const table=[columns];let count=0;
  const sections=sites.map((s,i)=>{
   const rows=[];
   for(const m of s.materials??[]){
@@ -308,10 +309,26 @@ export function supplierRequestDraft(project,revision,siteIds){
    if(++count>5000)throw Error('Solicitud superior a 5000 partidas');
    const quantity=(typeof m.qty==='number'||typeof m.qty==='string'&&m.qty.trim()!=='')&&Number.isFinite(Number(m.qty))&&Number(m.qty)>0&&!civilTakeoffStale(s,m)?text(m.qty):'Por confirmar';
    const specs=[['Marca',m.brand],['Modelo',m.model],['Potencia',m.power],['Tensión',m.voltage],['Corriente (A)',m.amps],['Polos',m.poles],['Sección (mm²)',m.section]].filter(([,v])=>text(v)).map(([k,v])=>k+': '+text(v)).join(' · ');
-   rows.push('<tr>'+[text(m.name),specs,text(m.unit),quantity,'','',''].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>');
+   const row=[text(m.name),specs,text(m.unit),quantity,'','',''];table.push(['Instalación '+(i+1),...row]);rows.push('<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>');
   }
   return '<section><h2>Instalación '+(i+1)+'</h2><table><thead><tr>'+['Material','Datos técnicos','Unidad','Cantidad solicitada','Precio EXW','Peso bruto','Volumen embalado'].map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></section>';
  });
  if(!count)throw Error('No hay partidas guardadas para solicitar cotización');
- return {count,html:'<!doctype html><html lang="es"><head><meta charset="utf-8"><style>body{font:13px Arial;color:#173840;margin:24px}h1,h2{color:#10343b}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{padding:7px;border:1px solid #b9cbc7;text-align:left;overflow-wrap:anywhere}th{background:#e9f3ef}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}</style></head><body><h1>Energía Vital · Solicitud preliminar de cotización EXW</h1><p>Indicar precio unitario, marca/modelo ofertado, peso y volumen embalado, disponibilidad, plazo y garantía. Confirmar compatibilidad técnica. No constituye orden de compra.</p><p>'+sites.length+' instalaciones · '+count+' partidas guardadas. Las cantidades pendientes deben verificarse antes de contratar.</p>'+sections.join('')+'</body></html>'};
+ const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><style>body{font:13px Arial;color:#173840;margin:24px}h1,h2{color:#10343b}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{padding:7px;border:1px solid #b9cbc7;text-align:left;overflow-wrap:anywhere}th{background:#e9f3ef}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}</style></head><body><h1>Energía Vital · Solicitud preliminar de cotización EXW</h1><p>Indicar precio unitario, marca/modelo ofertado, peso y volumen embalado, disponibilidad, plazo y garantía. Confirmar compatibilidad técnica. No constituye orden de compra.</p><p>'+sites.length+' instalaciones · '+count+' partidas guardadas. Las cantidades pendientes deben verificarse antes de contratar.</p>'+sections.join('')+'</body></html>';
+ const enc=new TextEncoder();const xlsx=supplierWorkbook(table),bytes=privateOutputZip([['solicitud.html',enc.encode(html)],['materiales.xlsx',xlsx],['LEEME.txt',enc.encode('Solicitud preliminar de cotización EXW. No constituye una orden de compra. Revisar todos los datos antes de compartir.\n')]]);
+ return {count,html,xlsx,bytes};
+}
+
+function supplierWorkbook(table){
+ const enc=new TextEncoder(),xml=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ // Inline strings, not formulas: even material names starting with =, + or @ are inert.
+ const rows=table.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{const ref=String.fromCharCode(65+j)+(i+1);const num=i>0&&j===4&&typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v));return num?'<c r="'+ref+'"><v>'+Number(v)+'</v></c>':'<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>'}).join('')+'</row>').join('');
+ const sheet='<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+[22,35,52,12,22,18,18,22].map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows+'</sheetData><autoFilter ref="A1:H'+table.length+'"/></worksheet>';
+ const entries={
+ '[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+ '_rels/.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+ 'xl/workbook.xml':'<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Solicitud EXW" sheetId="1" r:id="rId1"/></sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+ 'xl/worksheets/sheet1.xml':sheet};
+ return privateOutputZip(Object.entries(entries).map(([name,value])=>[name,enc.encode(value)]));
 }
