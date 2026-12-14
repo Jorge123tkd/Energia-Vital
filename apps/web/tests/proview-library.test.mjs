@@ -610,3 +610,16 @@ test('measured material visual detail keeps geometry and inventory identity',asy
  const bad={...m,appearance:{...m.appearance,detail:{...m.appearance.detail,frameWidthM:9}}};
  assert.throws(()=>createMaterialLibrary(schema).import(JSON.stringify({...starter,materials:[bad]})));
 });
+
+test('GPU mesh preserves object identity and triangulates concave terrain',async()=>{
+ const {cameraProjection,gpuBounds,terrainTriangles,buildGpuMesh}=await import('../src/lib/proview/gpu-viewport.js');
+ const {createScene,addObject,objectFromMaterial,terrainVertices}=await import('../src/lib/proview/geometry.js');
+ const terrain={vertices:[{x:0,y:0},{x:10,y:0},{x:10,y:4},{x:4,y:4},{x:4,y:10},{x:0,y:10}]};
+ const triangles=terrainTriangles(terrainVertices(terrain));
+ assert.equal(triangles.length,4);
+ const area=triangles.reduce((n,[a,b,c])=>n+Math.abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))/2,0);assert.equal(area,64);
+ const m=starter.materials[1],s=addObject({...createScene('gpu-test',10,10),terrain},objectFromMaterial(m,'steel-1',{x:3,y:2,z:1}));
+ const mesh=buildGpuMesh(s,null,new Set(['steel-1']));
+ assert.deepEqual(mesh.ids,['','steel-1']);assert.equal(mesh.count,4*3+16*6);
+ assert.ok(mesh.vertices.every(Number.isFinite));assert.ok(gpuBounds(s,cameraProjection(135,35)).maxD>0);
+});
