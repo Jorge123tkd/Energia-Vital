@@ -27,12 +27,32 @@ main>.properties-panel{grid-area:properties}
  .canvas{min-height:0}
  .library-panel,.properties-panel{padding:12px}
 }
+/* Keep the drawing surface visible while tools scroll independently. */
+@media(min-width:901px){
+ html,body{height:100%;overflow:hidden}
+ body{display:flex;flex-direction:column}
+ body>header{flex:0 0 auto;padding:8px 14px;gap:10px}
+ body>header h1{font-size:17px}
+ body>header button{padding:5px 9px;font-size:12px}
+ .status{flex:none;min-height:26px;padding:4px 14px;font-size:12px}
+ main{flex:1;min-height:0;grid-template-columns:clamp(180px,19vw,280px) minmax(0,1fr) clamp(190px,22vw,320px);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:8px;padding:8px;overflow:hidden}
+ main>aside{overflow:auto;min-height:0;align-content:start;overscroll-behavior:contain}
+ .canvas{align-self:stretch;min-height:0}
+ .canvas svg{height:0;min-height:0;flex:1 1 0}
+ .canvas .toolbar,.tool-options{flex:none;padding:5px;gap:4px}
+ .canvas button{padding:4px 7px;font-size:12px}
+ .canvas .caption{flex:none;padding:3px 9px}
+}
+#drawing[data-camera-drag=true]{cursor:grabbing}
+#camera3d input[type=range]{display:none}
+#camera3d label{display:none}
+#drawing [data-object]{cursor:pointer}
 </style></head><body>
 <header><h1>EV ProView</h1><small id="scopeLabel">Laboratorio · modelo local · sin conexión a producción</small><div class="row"><button id="undo">Deshacer</button><button id="redo">Rehacer</button><button id="save">Descargar JSON</button><button id="saveProject" type="button">Guardar proyecto completo</button><button id="studioReview" type="button" hidden>Revisar materiales en Studio</button></div></header>
 <div id="status" class="status" role="status" aria-live="polite">Escena de prueba</div>
 <nav class="mobile-nav" aria-label="Accesos del editor"><a href="#drawingPanel" data-panel="drawingPanel">Plano</a><a href="#libraryPanel" data-panel="libraryPanel">Materiales</a><a href="#propertiesPanel" data-panel="propertiesPanel">Propiedades</a></nav>
 <main>
-<section class="canvas" id="drawingPanel" aria-label="Plano de ingeniería"><div class="toolbar" id="views" aria-label="Vistas del modelo"></div><div class="tool-options"><label><input id="multi" type="checkbox"> Selección múltiple</label><label>Ajuste de desplazamiento<select id="snap"><option value="0">Libre</option><option value="0.01">1 cm</option><option value="0.1" selected>10 cm</option><option value="0.5">50 cm</option><option value="1">1 m</option></select></label><label><input id="dimensions" type="checkbox" checked> Cotas</label><button id="clearSelection" type="button">Limpiar selección</button><button id="zoomIn" type="button" aria-label="Acercar">+</button><button id="zoomOut" type="button" aria-label="Alejar">−</button><button id="fit" type="button">Encuadrar</button><button id="panLeft" type="button" aria-label="Desplazar vista izquierda">←</button><button id="panRight" type="button" aria-label="Desplazar vista derecha">→</button><button id="panUp" type="button" aria-label="Desplazar vista arriba">↑</button><button id="panDown" type="button" aria-label="Desplazar vista abajo">↓</button><button id="measure" type="button" aria-pressed="false">Medir</button></div><div id="camera3d" class="tool-options" hidden><label>Giro 3D<input id="cameraAz" type="range" min="0" max="360" value="135"></label><label>Elevación 3D<input id="cameraEl" type="range" min="10" max="85" value="35"></label><button id="exit3d" type="button">Volver a edición 2D</button></div><svg id="drawing" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Proyección del modelo"></svg><p id="info" class="caption"></p><p id="measurement" class="caption" aria-live="polite"></p></section>
+<section class="canvas" id="drawingPanel" aria-label="Plano de ingeniería"><div class="toolbar" id="views" aria-label="Vistas del modelo"></div><div class="tool-options"><label><input id="multi" type="checkbox"> Selección múltiple</label><label>Ajuste de desplazamiento<select id="snap"><option value="0">Libre</option><option value="0.01">1 cm</option><option value="0.1" selected>10 cm</option><option value="0.5">50 cm</option><option value="1">1 m</option></select></label><label><input id="dimensions" type="checkbox" checked> Cotas</label><button id="clearSelection" type="button">Limpiar selección</button><button id="zoomIn" type="button" aria-label="Acercar">+</button><button id="zoomOut" type="button" aria-label="Alejar">−</button><button id="fit" type="button">Encuadrar</button><button id="panLeft" type="button" aria-label="Desplazar vista izquierda">←</button><button id="panRight" type="button" aria-label="Desplazar vista derecha">→</button><button id="panUp" type="button" aria-label="Desplazar vista arriba">↑</button><button id="panDown" type="button" aria-label="Desplazar vista abajo">↓</button><button id="measure" type="button" aria-pressed="false">Medir</button></div><div id="camera3d" class="tool-options" hidden><label>Giro 3D<input id="cameraAz" type="range" min="0" max="360" value="135"></label><label>Elevación 3D<input id="cameraEl" type="range" min="10" max="85" value="35"></label><span>Rueda pulsada: órbita · Shift + arrastrar: desplazar · Rueda: zoom</span><button id="exit3d" type="button">Volver a edición 2D</button></div><svg id="drawing" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Proyección del modelo"></svg><p id="info" class="caption"></p><p id="measurement" class="caption" aria-live="polite"></p></section>
 <aside class="stack library-panel" id="libraryPanel" aria-label="Biblioteca de materiales">
 <h2>Biblioteca local ProView</h2><label>Buscar materiales<input id="materialSearch" type="search" placeholder="Nombre, marca o categoría"></label><label>Material<select id="material"></select></label><p id="libraryCount" class="caption"></p><p id="libraryDetail" class="caption"></p><button id="add" class="primary">Añadir elemento</button><button id="newMaterial" type="button">Nuevo material</button><button id="historyMaterial" type="button">Historial de fichas</button><section id="materialHistory" class="stack" hidden><h2>Revisiones guardadas</h2><label>Revisión<select id="historyRevision"></select></label><p id="historyDetail" class="caption"></p><button id="restoreMaterial" type="button">Restaurar como nueva revisión</button><button id="exportHistorical" type="button">Exportar revisión seleccionada</button><button id="closeHistory" type="button">Cerrar historial</button></section><button id="editMaterial" type="button">Editar ficha</button><button id="variantMaterial" type="button">Crear variante</button><form id="materialEditor" class="stack" hidden><h2 id="materialEditorTitle">Ficha de material</h2><p class="caption" id="materialBase"></p><div id="materialFields" class="stack"></div><p class="notice">Los cambios crean una ficha preliminar. Los objetos existentes conservan su referencia.</p><button type="submit">Revisar cambios</button><p id="materialDraftPreview" aria-live="polite"></p><button id="saveMaterialDraft" type="button" class="primary" disabled>Confirmar ficha</button><button id="cancelMaterialDraft" type="button">Cancelar edición</button></form><button id="exportMaterial">Exportar material</button><button id="exportLibrary">Exportar catálogo actual</button><label>Importar paquete de materiales<input id="materialFile" type="file" accept=".json,application/json"></label><section id="libraryPreview" hidden aria-label="Vista previa de importación"><h2>Vista previa</h2><p id="packageTitle" class="caption"></p><div id="packageRows" class="stack"></div><button id="confirmMaterialImport" class="primary">Confirmar importación</button><button id="cancelMaterialImport">Cancelar</button></section><p class="notice">Biblioteca local en memoria. Exporta tus materiales antes de salir. No modifica el catálogo comercial ni Cloudflare.</p>
 <hr><h2>Terreno</h2><form id="terrain" class="stack"><label>Tipo de contorno<select name="mode"><option value="rectangle">Rectangular</option><option value="polygon">Poligonal</option></select></label><div id="rectangleFields" class="stack"><label>Longitud (m)<input name="lengthM" type="number" min=".001" step="any" required></label><label>Anchura (m)<input name="widthM" type="number" min=".001" step="any" required></label></div><label id="polygonFields" hidden>Vértices X, Y en metros (uno por línea; hasta 3 decimales)<textarea name="vertices" rows="7" placeholder="0, 0&#10;10, 0&#10;10, 4&#10;4, 4&#10;4, 10&#10;0, 10"></textarea></label><button>Aplicar terreno</button></form><p class="caption" id="terrainMetrics"></p>
@@ -389,7 +409,7 @@ function renderAxon(s){
  try{
   const p=projectAxonometric(s,{azimuthDeg:Number($('cameraAz').value),elevationDeg:Number($('cameraEl').value)});
   const coords=p.terrain.concat(p.faces.flatMap(f=>f.polygon)),u=coords.map(v=>v.u),v=coords.map(v=>v.v),x=Math.min(...u),X=Math.max(...u),y=Math.min(...v),Y=Math.max(...v),pad=Math.max(X-x,Y-y,1)*.12;
-  svg.setAttribute('viewBox',[x-pad,-Y-pad,X-x+2*pad,Y-y+2*pad].join(' '));
+  const w=(X-x+2*pad)/zoom,h=(Y-y+2*pad)/zoom;svg.setAttribute('viewBox',[(x+X)/2-w/2+panU,-(y+Y)/2-h/2-panV,w,h].join(' '));
   const points=vs=>vs.map(v=>v.u+','+(-v.v)).join(' ');
   svg.append(shape('polygon',{points:points(p.terrain),fill:'#345349',stroke:'#95b7a8','vector-effect':'non-scaling-stroke'}));
   for(const f of p.faces){const el=shape('polygon',{points:points(f.polygon),fill:f.color,stroke:selection.has(f.objectId)?'#ffd480':'#42545d','stroke-width':1,'vector-effect':'non-scaling-stroke','data-face':f.face,'data-object':f.objectId});svg.append(el)}
@@ -419,7 +439,7 @@ function render(){
  }
  for(const b of $('views').children)b.setAttribute('aria-pressed',String(b.dataset.view===activeView));
  $('camera3d').hidden=activeView!=='axon';
- for(const id of ['measure','multi','snap','dimensions','zoomIn','zoomOut','panLeft','panRight','panUp','panDown','fit'])$(id).disabled=activeView==='axon';
+ for(const id of ['measure','multi','snap','dimensions'])$(id).disabled=activeView==='axon';
  if(activeView==='axon'){$('move').hidden=$('array').hidden=true;$('duplicate').disabled=true;}
  if(activeView==='axon'){renderAxon(s);return}
  const polys=projectScene(s,activeView),svg=$('drawing'),byId=new Map(s.objects.map(o=>[o.id,o]));
@@ -459,13 +479,52 @@ $('undo').addEventListener('click',()=>run(()=>history.undo(),'Cambio deshecho')
 $('save').addEventListener('click',()=>run(()=>{const url=URL.createObjectURL(new Blob([encodeScene(history.read())],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='proview-escena-local.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'Descarga solicitada'));
 $('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('Archivo demasiado grande');const s=decodeScene(await f.text());if(!canLeave()||!confirm('¿Sustituir escena local?'))return;history=scopedHistory(s);draftForms.clear();selected='';selection.clear();zoom=1;panU=panV=0;measurePoints=[];measureMode=false;render();status('Escena local abierta')}catch(err){status(err.message,true)}finally{e.target.value=''}});
 const drawing=$('drawing');
-function camera(fn){if(!canLeave())return;draftForms.clear();fn();render()}
+let cameraGesture=null;
+function redrawCamera(){
+ if(activeView==='axon')renderAxon(history.read());
+ else {
+  const b=drawing.viewBox.baseVal;
+  // Orthographic redraw uses the same model and does not commit history.
+  render();
+ }
+}
+function camera(fn){if(!canLeave())return;draftForms.clear();fn();redrawCamera()}
+drawing.addEventListener('wheel',e=>{
+ e.preventDefault();if(drag||cameraGesture||draftForms.size||materialBase)return;
+ const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?200:1);
+ zoom=Math.max(.25,Math.min(16,zoom*Math.exp(-Math.max(-500,Math.min(500,delta))*.0015)));
+ redrawCamera();
+},{passive:false});
+drawing.addEventListener('pointerdown',e=>{
+ if(drag||cameraGesture||!e.isPrimary||draftForms.size||materialBase)return;
+ const pan=(e.shiftKey&&(e.button===0||e.button===1))||(activeView!=='axon'&&e.button===1);
+ const orbit=activeView==='axon'&&e.button===1&&!e.shiftKey;
+ if(!pan&&!orbit)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ cameraGesture={id:e.pointerId,x:e.clientX,y:e.clientY,orbit};
+ drawing.dataset.cameraDrag='true';drawing.setPointerCapture(e.pointerId);
+},true);
+drawing.addEventListener('pointermove',e=>{
+ const g=cameraGesture;if(!g||g.id!==e.pointerId)return;
+ const dx=e.clientX-g.x,dy=e.clientY-g.y;g.x=e.clientX;g.y=e.clientY;
+ if(g.orbit){
+  $('cameraAz').value=(Number($('cameraAz').value)-dx*.45+3600)%360;
+  $('cameraEl').value=Math.max(10,Math.min(85,Number($('cameraEl').value)+dy*.35));
+ }else{
+  const m=drawing.getScreenCTM();if(!m)return;
+  panU-=dx/Math.abs(m.a);panV+=dy/Math.abs(m.d);
+ }
+ redrawCamera();
+});
+function finishCamera(e){if(!cameraGesture||cameraGesture.id!==e.pointerId)return;cameraGesture=null;delete drawing.dataset.cameraDrag;if(drawing.hasPointerCapture(e.pointerId))drawing.releasePointerCapture(e.pointerId)}
+for(const name of ['pointerup','pointercancel','lostpointercapture'])drawing.addEventListener(name,finishCamera);
+drawing.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
 $('zoomIn').addEventListener('click',()=>camera(()=>{zoom=Math.min(16,zoom*1.25)}));$('zoomOut').addEventListener('click',()=>camera(()=>{zoom=Math.max(.25,zoom/1.25)}));$('fit').addEventListener('click',()=>camera(()=>{zoom=1;panU=panV=0}));
 for(const [id,du,dv] of [['panLeft',-1,0],['panRight',1,0],['panUp',0,1],['panDown',0,-1]])$(id).addEventListener('click',()=>camera(()=>{const b=drawing.viewBox.baseVal;panU+=du*b.width*.15;panV+=dv*b.height*.15}));
 $('measure').addEventListener('click',()=>camera(()=>{measureMode=!measureMode;measurePoints=[]}));
 function pointerModel(e){const matrix=drawing.getScreenCTM();if(!matrix)throw Error('Plano no disponible');const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());return {u:p.x,v:-p.y}}
 function clearDrag(commit,e){const d=drag;if(!d||e&&e.pointerId!==d.pointerId)return;drag=null;delete drawing.dataset.dragging;for(const el of d.elements)el.removeAttribute('transform');if(drawing.hasPointerCapture(d.pointerId))drawing.releasePointerCapture(d.pointerId);if(commit&&d.moved&&(d.du!==0||d.dv!==0)){run(()=>history.commit(moveObjectsInView(d.scene,d.ids,d.view,d.du,d.dv)),'Selección desplazada');}else render()}
-drawing.addEventListener('pointerdown',e=>{if(activeView==='axon'||drag||!e.isPrimary||e.button!==0)return;if(measureMode){if(!canLeave())return;draftForms.clear();if(measurePoints.length===2)measurePoints=[];measurePoints.push(pointerModel(e));render();e.preventDefault();return}const target=e.target.closest('polygon[data-id]');if(!target)return;const id=target.dataset.id,toggle=e.shiftKey||e.ctrlKey||e.metaKey||$('multi').checked;if(toggle){choose(id,true);return}if(!selection.has(id)){if(!choose(id))return}else if(!canLeave())return;else if(draftForms.size){draftForms.clear();render()}const s=history.read(),ids=[...selection];if(s.objects.some(o=>selection.has(o.id)&&o.locked)){status('Selección bloqueada',true);return}const origin=pointerModel(e);drag={pointerId:e.pointerId,origin,clientX:e.clientX,clientY:e.clientY,du:0,dv:0,moved:false,ids,scene:s,view:activeView,step:Number($('snap').value),elements:[...drawing.querySelectorAll('polygon[data-id]')].filter(el=>selection.has(el.dataset.id))};drawing.dataset.dragging='true';drawing.setPointerCapture(e.pointerId);e.preventDefault()});
+drawing.addEventListener('pointerdown',e=>{if(cameraGesture||drag||!e.isPrimary||e.button!==0)return;if(activeView==='axon'){const target=e.target.closest('[data-object]');if(target)choose(target.dataset.object,e.ctrlKey||e.metaKey);return;}if(measureMode){if(!canLeave())return;draftForms.clear();if(measurePoints.length===2)measurePoints=[];measurePoints.push(pointerModel(e));render();e.preventDefault();return}const target=e.target.closest('polygon[data-id]');if(!target)return;const id=target.dataset.id,toggle=e.shiftKey||e.ctrlKey||e.metaKey||$('multi').checked;if(toggle){choose(id,true);return}if(!selection.has(id)){if(!choose(id))return}else if(!canLeave())return;else if(draftForms.size){draftForms.clear();render()}const s=history.read(),ids=[...selection];if(s.objects.some(o=>selection.has(o.id)&&o.locked)){status('Selección bloqueada',true);return}const origin=pointerModel(e);drag={pointerId:e.pointerId,origin,clientX:e.clientX,clientY:e.clientY,du:0,dv:0,moved:false,ids,scene:s,view:activeView,step:Number($('snap').value),elements:[...drawing.querySelectorAll('polygon[data-id]')].filter(el=>selection.has(el.dataset.id))};drawing.dataset.dragging='true';drawing.setPointerCapture(e.pointerId);e.preventDefault()});
 drawing.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointerId)return;const d=drag;if(!d.moved&&Math.hypot(e.clientX-d.clientX,e.clientY-d.clientY)<3)return;d.moved=true;const p=pointerModel(e);d.du=snapDelta(p.u-d.origin.u,d.step);d.dv=snapDelta(p.v-d.origin.v,d.step);for(const el of d.elements)el.setAttribute('transform','translate('+d.du+' '+(-d.dv)+')');});
 drawing.addEventListener('pointerup',e=>clearDrag(true,e));drawing.addEventListener('pointercancel',e=>clearDrag(false,e));drawing.addEventListener('lostpointercapture',e=>clearDrag(false,e));window.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag){e.preventDefault();clearDrag(false)}});
 window.addEventListener('beforeunload',e=>{if(draftForms.size||history.status().undo){e.preventDefault();e.returnValue=''}});
