@@ -6,7 +6,7 @@ const token='synthetic.qa.only';
 sessionStorage.setItem(ADMIN_TOKEN_KEY,token);
 mount(StudioEngineeringFrame,{target:document.getElementById('app'),props:{
  token,account:{email:'qa@example.invalid',role:'admin'},
- inspection:{dossier:'qa-dossier',project:'qa-project',generation:'qa-generation',projectEdits:true,companyName:'QA sintética'},
+ inspection:{dossier:'qa-dossier',project:'qa-project',generation:'qa-generation',projectEdits:true,catalogWrites:true,companyName:'QA sintética'},
  business:createRawSnippet(()=>({render:()=>'<span>QA</span>'})),onExit:()=>{},onLogout:async()=>{}
 }});
 </script></body></html>
