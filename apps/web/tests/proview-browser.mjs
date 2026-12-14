@@ -215,7 +215,7 @@ try{
   await page.locator('#clearSelection').click();
   const center=await page.locator('#drawing').evaluate(svg=>{
    const a=Number(document.getElementById('cameraAz').value)*Math.PI/180,e=Number(document.getElementById('cameraEl').value)*Math.PI/180,x=10,y=6,z=.035;
-   const p=new DOMPoint(x*Math.cos(a)-y*Math.sin(a),Math.sin(e)*(x*Math.sin(a)+y*Math.cos(a))-Math.cos(e)*z).matrixTransform(svg.getScreenCTM());return {x:p.x,y:p.y};
+   const p=new DOMPoint(x*Math.cos(a)+y*Math.sin(a),Math.sin(e)*(x*Math.sin(a)-y*Math.cos(a))-Math.cos(e)*z).matrixTransform(svg.getScreenCTM());return {x:p.x,y:p.y};
   });
   await page.mouse.click(center.x,center.y);assert.notEqual(await page.locator('#objects').inputValue(),'');
   await page.locator('#gpuMode').click();assert.equal(await page.locator('#gpuDrawing').isVisible(),false);
