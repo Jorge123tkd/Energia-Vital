@@ -39,3 +39,13 @@ export function resizeAlongLocalAxis(object,axis,delta){
  const minimum=object.geometry==='hollowRect'&&axis!=='x'?2*object.dimensions.thicknessM+.001:.001;
  return {...object.dimensions,[key]:Math.max(minimum,object.dimensions[key]+2*delta)};
 }
+
+export function rotateWorld(rotation,axis,degrees){
+ const a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+ const turn=p=>axis==='x'?{x:p.x,y:c*p.y-s*p.z,z:s*p.y+c*p.z}:axis==='y'?{x:c*p.x+s*p.z,y:p.y,z:-s*p.x+c*p.z}:{x:c*p.x-s*p.y,y:s*p.x+c*p.y,z:p.z};
+ const [x,y,z]=axes.map(k=>turn(localAxis(rotation,k)));
+ const b=Math.asin(Math.max(-1,Math.min(1,-x.z)));
+ const pitch=Math.abs(Math.cos(b))>1e-8;
+ const toDeg=n=>n*180/Math.PI;
+ return {x:pitch?toDeg(Math.atan2(y.z,z.z)):0,y:toDeg(b),z:pitch?toDeg(Math.atan2(x.y,x.x)):toDeg(Math.atan2(-y.x,y.y))};
+}
