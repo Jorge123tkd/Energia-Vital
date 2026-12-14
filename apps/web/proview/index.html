@@ -502,7 +502,7 @@ function switchGpu(on){
 }
 $('gpuMode').addEventListener('click',()=>{if(!canLeave()||materialBase)return;draftForms.clear();switchGpu(!gpuEnabled);renderAxon(history.read())});
 $('gpuDrawing').addEventListener('webglcontextlost',e=>{e.preventDefault();gpu=null;switchGpu(false);if(activeView==='axon')renderAxon(history.read());status('Contexto gráfico perdido; visor SVG restaurado',true)});
-new ResizeObserver(()=>{if(gpuEnabled&&activeView==='axon'&&!transformGesture&&!cameraGesture)renderAxon(history.read())}).observe($('viewportSurface'));
+const observedSurface=$('viewportSurface');const viewportObserver=new ResizeObserver(()=>{if(!observedSurface.isConnected){viewportObserver.disconnect();gpu?.dispose();return}if(gpuEnabled&&activeView==='axon'&&!transformGesture&&!cameraGesture)renderAxon(history.read())});viewportObserver.observe(observedSurface);window.addEventListener('pagehide',()=>viewportObserver.disconnect());
 function drawTerrainReference(svg,s,project,outline){
  const r=s.references?.top;if(!r||hiddenFamilies.has('terrain'))return;
  const p=project({x:r.x,y:r.y+r.heightM,z:0}),a=project({x:r.x+1,y:r.y+r.heightM,z:0}),b=project({x:r.x,y:r.y+r.heightM-1,z:0});
@@ -512,6 +512,7 @@ function drawTerrainReference(svg,s,project,outline){
 }
 function drawElevationReference(svg,s,v){const r=s.references?.[v];if(!r)return;svg.append(shape('image',{href:r.data,x:r.x,y:-r.y-r.heightM,width:r.widthM,height:r.heightM,preserveAspectRatio:'none',opacity:.8,'pointer-events':'none','data-view-reference':v}))}
 function renderAxon(s){
+ if(!$('drawing')||!$('referenceBackground'))return;
  $('referenceBackground').replaceChildren();
  stopSun();clearShade();const svg=$('drawing');svg.replaceChildren();$('measurement').textContent='';$('measure').setAttribute('aria-pressed','false');
  try{
@@ -626,12 +627,12 @@ function referencePlacement(){return {x:$('referenceX').valueAsNumber,y:$('refer
 $('referenceFile').addEventListener('change',async e=>{
  const file=e.target.files?.[0];if(!file)return;
  try{if(!['image/png','image/jpeg'].includes(file.type)||file.size>20*1024*1024)throw Error('Selecciona JPEG o PNG de hasta 20 MiB');
- const original=history,sceneId=history.read().id,orientation=$('referenceView').value,image=await createImageBitmap(file);let data;
+ const original=history,sceneId=history.read().id,orientation=$('referenceView').value,placement=referencePlacement(),image=await createImageBitmap(file);let data;
  try{const scale=Math.min(1,1600/Math.max(image.width,image.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);data=canvas.toDataURL('image/jpeg',.8);if(data.length>1000000)data=canvas.toDataURL('image/jpeg',.55)}finally{image.close()}
  if(data.length>1000000)throw Error('Imagen comprimida demasiado grande');
  if(history!==original||history.read().id!==sceneId||!canLeave()||materialBase)return;
  const bounds=terrainMetrics(history.read().terrain).bounds;
- const reference=orientation==='top'?{data,x:bounds.minX,y:bounds.minY,widthM:bounds.maxX-bounds.minX,heightM:bounds.maxY-bounds.minY}:{data,...referencePlacement()};
+ const reference=orientation==='top'?{data,x:bounds.minX,y:bounds.minY,widthM:bounds.maxX-bounds.minX,heightM:bounds.maxY-bounds.minY}:{data,...placement};
  run(()=>{const s=history.read();history.commit({...s,references:{...s.references,[orientation]:reference}})},'Imagen privada incorporada a '+labels[orientation]+'; comprueba su escala');
  }catch(err){status(err.message,true)}finally{e.target.value=''}
 });
@@ -707,7 +708,7 @@ drawing.addEventListener('wheel',e=>{
  redrawCamera();
 },{passive:false});
 drawing.addEventListener('pointerdown',e=>{
- if(drag||cameraGesture||!e.isPrimary||draftForms.size||materialBase)return;
+ if(drag||cameraGesture||transformGesture||!e.isPrimary||draftForms.size||materialBase)return;
  const pan=e.shiftKey&&(e.button===0||e.button===1);
  const orbit=e.button===1&&!e.shiftKey;
  if(orbit&&activeView!=='axon'){planMode=false;planButton.textContent='Plano 2D';activeView='axon';cameraPreset='axon';switchGpu(true);render()}
