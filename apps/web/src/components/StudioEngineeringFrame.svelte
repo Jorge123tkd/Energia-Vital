@@ -86,7 +86,7 @@
  let proviewOpening=$state(false),proviewExclusive=$state(false);
  let directProviewConsumed=false;
  let proviewSaving=$state(false),proviewSavePending=$state(false),proviewSaveBlocked=$state(false);
- let proviewSaveChoice=false;
+ let proviewSaveChoice=false,proviewSyncChoice=false;
  let sharedCatalog:ReturnType<typeof import('../lib/proview/shared-catalog.js').createSharedCatalogSession>|null=null;
  let sharedCatalogBusy=$state(false),sharedCatalogPending=$state(false);
  function resetSharedCatalog(){sharedCatalog?.close();sharedCatalog=null;sharedCatalogBusy=false;sharedCatalogPending=false}
@@ -252,10 +252,10 @@
   await returnFromProview();
   proviewNotice=opened?'Revisión consultada nuevamente. Comprueba el diseño antes de repetir la operación.':'No se pudo consultar la revisión; conserva el respaldo.';
  }
- async function saveEmbeddedProview(include:boolean){
+ async function saveEmbeddedProview(include:boolean,syncExisting=false){
   if(!proviewWriteAllowed()||!proviewExclusive||!embeddedCurrent()||!proviewPreview?.designRaw||proviewImportBusy||proviewSaving||proviewSaveBlocked||!inspection?.project)return;
-  if(proviewSavePending&&include!==proviewSaveChoice)return;
-  if(!proviewSavePending&&!window.confirm(include?'¿Guardar diseño e incorporar únicamente las partidas nuevas? Los precios y cantidades existentes no se modificarán.':'¿Guardar únicamente este diseño en la instalación seleccionada?'))return;
+  if(proviewSavePending&&(include!==proviewSaveChoice||syncExisting!==proviewSyncChoice))return;
+  if(!proviewSavePending&&!window.confirm(syncExisting?'¿Sincronizar las cantidades vinculadas al diseño? Las partidas retiradas quedarán en cero, sin borrar sus precios. Las partidas manuales y presupuestos emitidos se conservan.':include?'¿Guardar diseño e incorporar únicamente las partidas nuevas? Los precios y cantidades existentes no se modificarán.':'¿Guardar únicamente este diseño en la instalación seleccionada?'))return;
   const serial=proviewReadSerial,rev=scopedProjectRevision,run=epoch,site=proviewSite,raw=proviewPreview.designRaw;
   const scope={dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site};
   const current=()=>serial===proviewReadSerial&&run===epoch&&site===proviewSite&&rev===scopedProjectRevision&&proviewExclusive&&embeddedCurrent()&&proviewWriteAllowed()&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token;
@@ -275,8 +275,8 @@
     if(!current())return;
     if(loaded.revision!==rev)throw Object.assign(Error('Revisión desactualizada; exporta el diseño y vuelve a abrir Studio.'),{status:409});
    }
-   proviewSaveChoice=include;
-   const receipt=await proviewSaveSession.save(raw,{includeNewMaterials:include});
+   proviewSaveChoice=include;proviewSyncChoice=syncExisting;
+   const receipt=await proviewSaveSession.save(raw,{includeNewMaterials:include,syncExisting});
    if(!current())return;
    proviewSaving=false;proviewSavePending=false;
    await returnFromProview();
@@ -662,9 +662,9 @@
  <details class="ev-proview-preview" open><summary>Propuesta preliminar: {proviewPreview.added.length} nuevas · {proviewPreview.changed.length} cambios · {proviewPreview.removed.length} retiradas · {proviewPreview.unchanged.length} iguales</summary>
  <p>Revisión preliminar. Los precios, cantidades existentes y presupuestos no se modifican automáticamente.</p>{#if proviewPreview.inventoryError}<p role="alert">Inventario no disponible: {proviewPreview.inventoryError}. Puedes guardar solo el diseño si tienes permiso.</p>{/if}
  {#each proviewPreview.added as row}<p>Nueva: {row.name} — {row.qty} {row.unit}</p>{/each}
- {#each proviewPreview.changed as row}<p>Cambio propuesto: {row.previousQty} {row.previousUnit} → {row.proposedQty} {row.proposedUnit}</p>{/each}
+ {#each proviewPreview.changed as row}<p>Cambio propuesto: {row.name||'Material'} — {row.previousQty} {row.previousUnit} → {row.proposedQty} {row.proposedUnit}</p>{/each}
  {#each proviewPreview.removed as row}<p>Retirada propuesta: {row.name}</p>{/each}
- {#if proviewWriteAllowed()&&proviewExclusive&&proviewPreview.designRaw}{#if proviewSavePending}<button type="button" disabled={proviewSaving} onclick={()=>saveEmbeddedProview(proviewSaveChoice)}>{proviewLabel('Reintentar guardado')}</button><button type="button" disabled={proviewSaving} onclick={abandonProviewPending}>Consultar revisión y cerrar intento</button>{:else}<button type="button" disabled={proviewSaving||proviewSaveBlocked} onclick={()=>saveEmbeddedProview(false)}>{proviewLabel('Guardar diseño')}</button><button type="button" disabled={proviewSaving||proviewSaveBlocked||!proviewPreview.added.length} onclick={()=>saveEmbeddedProview(true)}>{proviewLabel('Guardar diseño y nuevas partidas')}</button>{/if}<button type="button" onclick={exportProviewRecovery}>Descargar respaldo del diseño</button>{#if proviewSaving}<p role="status">Confirmando guardado…</p>{/if}{:else if proviewPreview.rehearsed}<p role="status">Ensayo confirmado. Ninguna escritura realizada; guardado remoto pendiente de autorización y certificación.</p>{:else}<button type="button" disabled={!proviewPreview.added.length||proviewImportBusy} onclick={confirmProviewPreview}>Confirmar ensayo local</button>{/if} <button type="button" disabled={proviewSaving||proviewSavePending} onclick={()=>{proviewPreview=null;proviewError=''}}>Cerrar revisión</button></details>{/if}
+ {#if proviewWriteAllowed()&&proviewExclusive&&proviewPreview.designRaw}{#if proviewSavePending}<button type="button" disabled={proviewSaving} onclick={()=>saveEmbeddedProview(proviewSaveChoice,proviewSyncChoice)}>{proviewLabel('Reintentar guardado')}</button><button type="button" disabled={proviewSaving} onclick={abandonProviewPending}>Consultar revisión y cerrar intento</button>{:else}<button type="button" disabled={proviewSaving||proviewSaveBlocked} onclick={()=>saveEmbeddedProview(false)}>{proviewLabel('Guardar diseño')}</button><button type="button" disabled={proviewSaving||proviewSaveBlocked||!proviewPreview.added.length} onclick={()=>saveEmbeddedProview(true)}>{proviewLabel('Guardar diseño y nuevas partidas')}</button><button type="button" disabled={proviewSaving||proviewSaveBlocked||!!proviewPreview.inventoryError||!(proviewPreview.added.length+proviewPreview.changed.length+proviewPreview.removed.length)} onclick={()=>saveEmbeddedProview(true,true)}>{proviewLabel('Guardar y sincronizar inventario')}</button>{/if}<button type="button" onclick={exportProviewRecovery}>Descargar respaldo del diseño</button>{#if proviewSaving}<p role="status">Confirmando guardado…</p>{/if}{:else if proviewPreview.rehearsed}<p role="status">Ensayo confirmado. Ninguna escritura realizada; guardado remoto pendiente de autorización y certificación.</p>{:else}<button type="button" disabled={!proviewPreview.added.length||proviewImportBusy} onclick={confirmProviewPreview}>Confirmar ensayo local</button>{/if} <button type="button" disabled={proviewSaving||proviewSavePending} onclick={()=>{proviewPreview=null;proviewError=''}}>Cerrar revisión</button></details>{/if}
  {/if}<button type="button" onclick={()=>requestClose('exit')}>{inspection.production?'Volver a expedientes':'Salir de inspección'}</button></div>{/if}
  {#if proviewEmbedded&&proviewExclusive}
  <section class="ev-proview-embedded" aria-label={proviewLabel("ProView integrado")}><header><strong>ProView · instalación {proviewSite}</strong><button type="button" onclick={closeEmbeddedProview}>Cerrar editor</button></header>
