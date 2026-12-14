@@ -8,8 +8,8 @@ const SUB=[['overview','▤','Expediente técnico','Resumen e indicadores'],['su
 // Web-only multidisciplinary navigation. Existing route IDs remain canonical.
 const DISCIPLINES={electrical:'Ingeniería eléctrica',civil:'Ingeniería civil',development:'Desarrollo de ingeniería',shared:'Compartido',unclassified:'Sin clasificar'};
 const DISCIPLINE_GROUPS=[
- {id:'electrical',label:DISCIPLINES.electrical,icon:'⚡',items:[['survey','Levantamiento eléctrico'],['loads'],['simulation'],['engineering','Diseño eléctrico'],['materials','Inventario eléctrico']]},
  {id:'civil',label:DISCIPLINES.civil,icon:'▧',items:[['survey','Levantamiento y diseño civil','Ingeniería civil · datos y revisión'],['originals','Galería de levantamiento'],['visuals','Planos y propuesta visual'],['materials','Inventario civil']]},
+ {id:'electrical',label:DISCIPLINES.electrical,icon:'⚡',items:[['survey','Levantamiento eléctrico'],['loads'],['simulation'],['engineering','Diseño eléctrico'],['materials','Inventario eléctrico']]},
  {id:'development',label:DISCIPLINES.development,icon:'◇',items:[['schedule','Coordinación y cronograma'],['versions'],['docs','Documentación técnica']]},
  {id:'commercial',label:'Gestión económica y comercial',icon:'＄',items:[['materials','Inventario consolidado'],['budget'],['export']]},
  {id:'recovery',label:'Historial y recuperación',icon:'↧',items:[['projectBackup']]}
@@ -31,6 +31,7 @@ function openDisciplinePage(group,key,anchor=''){
  if(!g?.items.some(v=>v[0]===key&&(!anchor||v[2]===anchor))||key==='budget'&&!canSeeFinance())return;
  disciplineSelectedGroup=group;disciplineNavigation=new Set([group]);if(key==='materials'){materialDisciplineFilter=['electrical','civil','development'].includes(group)?group:'all';listPages['rows:'+site().id+':materials']=0}sub(key);if(anchor)studioJump(anchor)
 }
+function openIntegratedProview(){try{globalThis.EVProviewProject?.open()}catch(e){toast(e.message)}}
 function disciplineButton(group,entry){const [key,label,anchor='']=entry,view=SUB.find(v=>v[0]===key);if(!view||key==='budget'&&!canSeeFinance())return '';
  const active=page===key&&(!group||group===disciplineSelectedGroup);
  return `<button type="button" class="navitem ev-discipline-link ${active?'active':''}" aria-current="${active?'page':'false'}" onclick="openDisciplinePage('${group}','${key}',${arg(anchor)})"><span>${view[1]}</span>${E(label||view[2])}</button>`
@@ -40,7 +41,7 @@ function projectDisciplineNav(p){
  const choices=DISCIPLINE_GROUPS.filter(g=>g.items.some(v=>v[0]===page));
  if(!choices.some(g=>g.id===disciplineSelectedGroup)){disciplineSelectedGroup=choices[0]?.id||'';if(disciplineSelectedGroup)disciplineNavigation=new Set([disciplineSelectedGroup])}
  return `<button type="button" class="navitem ${page==='overview'?'active':''}" aria-current="${page==='overview'?'page':'false'}" onclick="sub('overview')"><span>▤</span>Resumen del proyecto</button>`+DISCIPLINE_GROUPS.map(g=>{
- const open=disciplineNavigation.has(g.id);return `<section class="ev-discipline-group"><button type="button" class="navitem ev-discipline-toggle" aria-expanded="${open}" aria-controls="discipline-nav-${g.id}" onclick="selectDisciplineGroup('${g.id}')"><span>${g.icon}</span><b>${E(g.label+disciplineScopeLabel(g.id))}</b><span class="ev-discipline-chevron" aria-hidden="true">${open?'▾':'▸'}</span></button><div id="discipline-nav-${g.id}" class="ev-discipline-children" ${open?'':'hidden'}>${g.items.map(v=>disciplineButton(g.id,v)).join('')}</div></section>`
+ const open=disciplineNavigation.has(g.id);return `<section class="ev-discipline-group"><button type="button" class="navitem ev-discipline-toggle" aria-expanded="${open}" aria-controls="discipline-nav-${g.id}" onclick="selectDisciplineGroup('${g.id}')"><span>${g.icon}</span><b>${E(g.label+disciplineScopeLabel(g.id))}</b><span class="ev-discipline-chevron" aria-hidden="true">${open?'▾':'▸'}</span></button><div id="discipline-nav-${g.id}" class="ev-discipline-children" ${open?'':'hidden'}>${selectiveProduction&&globalThis.EVProviewProject&&['civil','electrical'].includes(g.id)?'<button type="button" class="navitem ev-discipline-link" onclick="openIntegratedProview()"><span>◇</span>EV ProView · Diseño 2D/3D</button>':''}${g.items.map(v=>disciplineButton(g.id,v)).join('')}</div></section>`
  }).join('')
 }
 const TECH_DISCIPLINES=['electrical','civil','development'];
