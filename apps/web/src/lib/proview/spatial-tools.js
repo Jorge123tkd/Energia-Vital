@@ -117,10 +117,27 @@ export function isLinearStock(m){
 // Endpoints describe the centerline, not exterior faces. No automatic splices.
 export function profileBetween(material,id,a,b){
  if(!isLinearStock(material))throw Error('Selecciona un perfil lineal de acero o madera en metros');
+ return linearBetween(material,id,a,b);
+}
+function linearBetween(material,id,a,b){
  if(!axes.every(k=>Number.isFinite(a[k])&&Number.isFinite(b[k])))throw Error('Extremos inválidos');
  const d=sub(b,a),len=length(d),stock=material.dimensions.lengthM;
  if(len<.001)throw Error('Longitud inferior a 1 mm');
  if(len>stock+1e-8)throw Error('El tramo supera el largo comercial de la pieza; divide el tramo o elige otro perfil');
  const rotation={x:0,y:-Math.atan2(d.z,Math.hypot(d.x,d.y))*180/Math.PI,z:Math.atan2(d.y,d.x)*180/Math.PI};
  return validateObject({...objectFromMaterial(material,id,scale(add(a,b),.5)),dimensions:{...material.dimensions,lengthM:Math.min(len,stock)},rotation});
+}
+
+export function isElectricalLinear(m){return !!m&&m.category==='electrical'&&m.discipline==='electrical'&&m.unit==='m'&&['box','hollowRect'].includes(m.geometry)&&!m.pv&&!m.coverage}
+// Route is a preliminary centerline takeoff, not a circuit or a splice schedule.
+// Each displayed segment retains the same material revision. A route may not
+// exceed the supplied stock length; installation allowances are separate.
+export function buildElectricalRoute(scene,material,points,ids){
+ const s=validateScene(scene);
+ if(!isElectricalLinear(material))throw Error('Selecciona un material eléctrico lineal en metros');
+ if(!Array.isArray(points)||points.length<2||points.length>129||!Array.isArray(ids)||ids.length!==points.length-1)throw Error('Recorrido inválido: 2 a 129 puntos');
+ const objects=ids.map((id,i)=>linearBetween(material,id,points[i],points[i+1]));
+ const lengthM=objects.reduce((sum,o)=>sum+o.dimensions.lengthM,0);
+ if(lengthM>material.dimensions.lengthM+1e-8)throw Error('El recorrido supera la longitud comercial disponible');
+ return {scene:validateScene({...s,objects:[...s.objects,...objects]}),lengthM,segmentCount:objects.length,technicalApproval:false};
 }
