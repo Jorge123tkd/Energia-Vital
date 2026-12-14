@@ -367,7 +367,25 @@ try{
  await refs.mouse.move(gesture[0].x,gesture[0].y);await refs.mouse.down();await refs.mouse.move(gesture[1].x,gesture[1].y,{steps:8});await refs.mouse.up();
  assert.ok(Math.abs(Number(await refs.locator('#edit input[name=x]').inputValue())-beforeX-1)<.11);
  assert.ok(Math.abs(Number(await refs.locator('#edit input[name=y]').inputValue())-beforeY-.5)<.11);
- console.log('PASS independent reference images and direct 3D manipulation');
+ // Place a second panel by clicking the calibrated top plane, then transform both together.
+ await refs.locator('#placementDepth').fill('2');
+ await refs.locator('#placePointer').click();
+ const placement=await refs.locator('#drawing').evaluate(svg=>{const p=new DOMPoint(4,-4).matrixTransform(svg.getScreenCTM());return {x:p.x,y:p.y}});
+ await refs.mouse.click(placement.x,placement.y);
+ await refs.locator('#status').filter({hasText:'Pieza colocada con el ratón'}).waitFor();
+ assert.equal(Number(await refs.locator('#edit input[name=x]').inputValue()),4);
+ assert.equal(Number(await refs.locator('#edit input[name=y]').inputValue()),4);
+ assert.ok(Math.abs(Number(await refs.locator('#edit input[name=z]').inputValue())-(2+initial.materials[3].dimensions.heightM/2))<1e-8);
+ await refs.locator('#selectAllVisible').click();
+ assert.match(await refs.locator('#selectionInfo').innerText(),/2 elementos seleccionados/);
+ assert.equal(await refs.locator('[data-transform-gizmo]').count(),1);
+ assert.equal(await refs.locator('#transformScale').isDisabled(),true);
+ const beforeGroup=refs.waitForEvent('download');await refs.locator('#saveProject').click();const groupA=JSON.parse(await readFile(await (await beforeGroup).path(),'utf8')).scene.objects;
+ const handle=await refs.locator('line[data-transform-axis="x"][data-transform-mode="move"]').evaluate(el=>{const m=el.getScreenCTM(),p=new DOMPoint(Number(el.getAttribute('x2')),Number(el.getAttribute('y2'))).matrixTransform(m),q=new DOMPoint(Number(el.getAttribute('x2'))+1,Number(el.getAttribute('y2'))).matrixTransform(m);return {p:{x:p.x,y:p.y},q:{x:q.x,y:q.y}}});
+ await refs.mouse.move(handle.p.x,handle.p.y);await refs.mouse.down();await refs.mouse.move(handle.q.x,handle.q.y,{steps:8});await refs.mouse.up();
+ const afterGroup=refs.waitForEvent('download');await refs.locator('#saveProject').click();const groupB=JSON.parse(await readFile(await (await afterGroup).path(),'utf8')).scene.objects;
+ for(let i=0;i<2;i++){assert.ok(Math.abs(groupB[i].position.x-groupA[i].position.x-1)<.11);assert.deepEqual(groupA[i].dimensions,groupB[i].dimensions)}
+ console.log('PASS independent reference images, direct 3D manipulation, calibrated pointer placement and group translation');
  await refs.close();
  assert.deepEqual(errors,[]);
  console.log('PASS Chromium: five-view editing, draft guard, move, history, polygon, export/import and responsive width');
