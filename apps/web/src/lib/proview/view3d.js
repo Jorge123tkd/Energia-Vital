@@ -21,7 +21,49 @@ export function materialSurfaces(o){
  return faces.map(f=>f.map(transform));
 }
 
-export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35}={}){
+// Display-only detailed surfaces. The original material identity, dimensions
+// and inventory remain unchanged. No inferred manufacturer data.
+export function visualSurfaces(o,material){
+ const base=materialSurfaces(o).map(polygon=>({polygon,color:o.color}));
+ const d=material?.appearance?.detail;
+ if(!d||o.geometry!==material.geometry||Object.keys(o.dimensions).some(k=>o.dimensions[k]!==material.dimensions[k]))return base;
+ const {lengthM:L,widthM:W,heightM:H}=o.dimensions;
+ const a=rad(o.rotation.x),b=rad(o.rotation.y),c=rad(o.rotation.z);
+ const world=([x,y,z])=>{const y1=y*Math.cos(a)-z*Math.sin(a),z1=y*Math.sin(a)+z*Math.cos(a),x2=x*Math.cos(b)+z1*Math.sin(b),z2=-x*Math.sin(b)+z1*Math.cos(b);return {x:x2*Math.cos(c)-y1*Math.sin(c)+o.position.x,y:x2*Math.sin(c)+y1*Math.cos(c)+o.position.y,z:z2+o.position.z}};
+ const out=[],add=(p,color=o.color)=>out.push({polygon:p.map(world),color});
+ if(d.style==='corrugated'){
+  const pitch=d.pitchM,h=d.ribHeightM;if(!(pitch>0&&h>0&&h<=H&&pitch<=W&&W/pitch<=128))return base;
+  const ys=[-W/2,W/2];for(let y=-W/2;y<W/2;y+=pitch){if(y>-W/2)ys.push(y);if(y+pitch/2<W/2)ys.push(y+pitch/2)}
+  ys.sort((a,b)=>a-b);
+  const z=y=>H/2-h+h*(1-Math.abs(2*((y+W/2)/pitch%1)-1)),bottom=-H/2;
+  for(let i=0;i<ys.length-1;i++){const y=ys[i],q=ys[i+1],p=z(y),r=z(q);
+   add([[-L/2,y,p],[L/2,y,p],[L/2,q,r],[-L/2,q,r]]);
+   add([[-L/2,y,bottom],[-L/2,y,p],[-L/2,q,r],[-L/2,q,bottom]]);
+   add([[L/2,y,bottom],[L/2,q,bottom],[L/2,q,r],[L/2,y,p]]);
+  }
+  add([[-L/2,-W/2,bottom],[L/2,-W/2,bottom],[L/2,-W/2,z(-W/2)],[-L/2,-W/2,z(-W/2)]]);
+  add([[-L/2,W/2,bottom],[-L/2,W/2,z(W/2)],[L/2,W/2,z(W/2)],[L/2,W/2,bottom]]);
+  add([[-L/2,-W/2,bottom],[-L/2,W/2,bottom],[L/2,W/2,bottom],[L/2,-W/2,bottom]]);
+  return out;
+ }
+ const pv=d.style==='pv',opening=['door','window'].includes(d.style),f=d.frameWidthM,B=pv?W:H;
+ if(!(pv||opening)||!(f>0&&2*f<Math.min(L,B)))return base;
+ const frame=d.frameColor??'#9daab0',infill=d.infillColor??o.color;
+ // Replace the original visible face rather than layering coplanar polygons.
+ out.push(...base.filter((_,i)=>pv?i!==5:i!==2&&i!==3));
+ const rect=(x,y,w,h,color)=>{
+  if(pv)add([[x,y,H/2],[x+w,y,H/2],[x+w,y+h,H/2],[x,y+h,H/2]],color);
+  else{add([[x,-W/2,y],[x+w,-W/2,y],[x+w,-W/2,y+h],[x,-W/2,y+h]],color);add([[x,W/2,y],[x,W/2,y+h],[x+w,W/2,y+h],[x+w,W/2,y]],color)}
+ };
+ rect(-L/2,-B/2,L,f,frame);rect(-L/2,B/2-f,L,f,frame);
+ rect(-L/2,-B/2+f,f,B-2*f,frame);rect(L/2-f,-B/2+f,f,B-2*f,frame);
+ const rows=pv?d.cellRows:1,cols=pv?d.cellColumns:1;
+ if(!Number.isInteger(rows)||!Number.isInteger(cols)||rows<1||cols<1||rows*cols>256)return base;
+ const w=(L-2*f)/cols,h=(B-2*f)/rows;
+ for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)rect(-L/2+f+i*w,-B/2+f+j*h,w,h,infill);
+ return out;
+}
+export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35,library}={}){
  const s=validateScene(scene);
  if(!Number.isFinite(azimuthDeg)||azimuthDeg<0||azimuthDeg>360||!Number.isFinite(elevationDeg)||elevationDeg<10||elevationDeg>85)throw Error('Cámara inválida');
  if(s.objects.length>1000)throw Error('Vista 3D preliminar limitada a 1000 objetos');
@@ -29,12 +71,13 @@ export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35}={}){
  const project=p=>({u:p.x*ca-p.y*sa,v:-se*(p.x*sa+p.y*ca)+ce*p.z,depth:ce*(p.x*sa+p.y*ca)+se*p.z});
  const faces=[];
  for(const o of s.objects){
-  const surfaces=materialSurfaces(o);
+  const material=s.objects.length<=150?library?.get(o.materialRef.id,o.materialRef.revision)?.material:null;
+  const surfaces=visualSurfaces(o,material);
   for(let i=0;i<surfaces.length;i++){
-   const polygon=surfaces[i].map(project),[p,q,r]=polygon;
+   const polygon=surfaces[i].polygon.map(project),[p,q,r]=polygon;
    const signed=(q.u-p.u)*(r.v-p.v)-(q.v-p.v)*(r.u-p.u);
    if(signed<=1e-10)continue;
-   faces.push({objectId:o.id,face:i,color:o.color,polygon,depth:polygon.reduce((n,p)=>n+p.depth,0)/4});
+   faces.push({objectId:o.id,face:i,color:surfaces[i].color,polygon,depth:polygon.reduce((n,p)=>n+p.depth,0)/4});
   }
  }
  faces.sort((a,b)=>a.depth-b.depth||a.objectId.localeCompare(b.objectId)||a.face-b.face);
