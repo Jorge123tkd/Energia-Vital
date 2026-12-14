@@ -556,3 +556,21 @@ test('hollow profile surface contains real internal walls, no filled end cap',as
  assert.equal(ends.length,8);
  assert.ok(ends.every(f=>!(Math.min(...f.map(p=>p.y))<0&&Math.max(...f.map(p=>p.y))>0&&Math.min(...f.map(p=>p.z))<0&&Math.max(...f.map(p=>p.z))>0)));
 });
+
+test('reusable structural assembly preserves exact revisions and offsets when inserted',async()=>{
+ const {exportAssembly,importAssembly}=await import('../src/lib/proview/assemblies.js');
+ const {createScene,objectFromMaterial,addObject}=await import('../src/lib/proview/geometry.js');
+ const source=createMaterialLibrary(schema);source.import(JSON.stringify(starter));
+ const steel=starter.materials[1],pv=starter.materials[3];
+ let scene=createScene('source-building',20,12);
+ scene=addObject(scene,objectFromMaterial(steel,'beam',{x:3,y:2,z:2}));
+ scene=addObject(scene,objectFromMaterial(pv,'panel',{x:4,y:3,z:3}));
+ const raw=exportAssembly(scene,source,['beam','panel']),target=createScene('target-building',30,20),lib=createMaterialLibrary(schema);
+ const r=importAssembly(target,lib,raw,schema,{x:10,y:12,z:5},['beam-copy','panel-copy']);
+ assert.equal(r.scene.objects.length,2);
+ assert.deepEqual(r.scene.objects[0].position,{x:10,y:12,z:5});
+ assert.deepEqual(r.scene.objects[1].position,{x:11,y:13,z:6});
+ assert.deepEqual(r.scene.objects[1].materialRef,{id:pv.id,revision:pv.revision});
+ assert.ok(r.library.get(steel.id,steel.revision));assert.equal(lib.list().length,0);assert.equal(target.objects.length,0);
+ assert.throws(()=>importAssembly(target,lib,raw,schema,{x:0,y:0,z:0},['same','same']));
+});
