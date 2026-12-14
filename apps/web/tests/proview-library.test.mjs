@@ -720,3 +720,22 @@ test('world-axis manipulation snaps precisely in 3D and preserves material ident
  const initial={x:30,y:25,z:10},rotated=rotateWorld(initial,'z',90);
  for(const k of ['x','y','z']){const p=localAxis(initial,k),q=localAxis(rotated,k);assert.ok(Math.hypot(q.x+p.y,q.y-p.x,q.z-p.z)<1e-9)}
 });
+
+test('group editing preserves distances, dimensions, exact material revisions and reference images',async()=>{
+ const {selectionPivot,transformSelection,snapGroup}=await import('../src/lib/proview/spatial-tools.js');
+ const {createScene,addObject,objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const m=starter.materials[1],a=objectFromMaterial(m,'a',{x:0,y:0,z:2}),b=objectFromMaterial(m,'b',{x:6,y:0,z:2}),c=objectFromMaterial(m,'c',{x:12,y:0,z:2});
+ const scene=[a,b,c].reduce((s,o)=>addObject(s,o),createScene('group',30,20)),before=JSON.stringify(scene);
+ assert.deepEqual(selectionPivot([a,b]),{x:3,y:0,z:2});
+ const moved=transformSelection(scene,['a','b'],{delta:{x:2,y:3,z:1}});
+ assert.deepEqual(moved.objects[0].position,{x:2,y:3,z:3});
+ assert.deepEqual(moved.objects[1].position,{x:8,y:3,z:3});assert.deepEqual(moved.objects[2],c);
+ const turned=transformSelection(scene,['a','b'],{axis:'z',degrees:90});
+ assert.ok(Math.abs(turned.objects[0].position.x-3)<1e-9);assert.ok(Math.abs(turned.objects[0].position.y+3)<1e-9);
+ assert.ok(Math.abs(turned.objects[1].position.y-3)<1e-9);
+ for(let i=0;i<2;i++){assert.deepEqual(turned.objects[i].dimensions,scene.objects[i].dimensions);assert.deepEqual(turned.objects[i].materialRef,scene.objects[i].materialRef)}
+ assert.equal(JSON.stringify(scene),before);
+ assert.equal(snapGroup([a,b],[a,b],{x:0,y:0,z:0},.1).targetId,null);
+ const locked={...scene,objects:[{...a,locked:true},b,c]};
+ assert.throws(()=>transformSelection(locked,['a','b'],{delta:{x:1,y:0,z:0}}),/bloqueada/);
+});
