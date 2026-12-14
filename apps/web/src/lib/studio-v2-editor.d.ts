@@ -28,4 +28,4 @@ export function validateScopedHistory(value:any,generation:string):{currentRevis
 export function privateProjectZip(json:Uint8Array):Uint8Array;
 export function privateDisciplineReport(project:any,revision:string,filter:string):{html:string;bytes:Uint8Array;count:number};
 
-export function supplierRequestDraft(project:any,revision:string,siteIds:string[]):{count:number;html:string};
+export function supplierRequestDraft(project:any,revision:string,siteIds:string[]):{count:number;html:string;xlsx:Uint8Array;bytes:Uint8Array};
