@@ -327,3 +327,13 @@ test('original web renderer opens only one discipline and overview starts collap
  assert.doesNotMatch(html,/<details[^>]*\sopen(?:\s|>)/);
  assert.doesNotMatch(html,/Presupuesto privado/);
 });
+
+test('supplier RFQ is a scoped preliminary projection, never a private project export',async()=>{
+ const {supplierRequestDraft}=await import('../src/lib/studio-v2-editor.js');
+ const p={id:'project-qa',name:'PRIVATE_PROJECT_TITLE',objective:'PRIVATE_OBJECTIVE',sites:[{id:'a',name:'PRIVATE_SITE',materials:[{id:'one',name:'Perfil & soporte',unit:'ud',qty:3,brand:'Marca QA',model:'M1',cost:999,price:888,note:'PRIVATE_NOTE',datasheet:'PRIVATE_ATTACHMENT',dataStatus:'Confirmado'},{id:'old',name:'REMOVED_PIECE',qty:0,dataStatus:'Retirado del diseño'},{id:'pending',name:'Pendiente',qty:null,unit:'m'}]},{id:'b',materials:[{id:'other',name:'OTHER_SITE',qty:1}]}]};
+ const result=supplierRequestDraft(p,'r1',['a']);assert.equal(result.count,2);
+ assert.match(result.html,/Perfil &amp; soporte/);assert.match(result.html,/Marca QA/);assert.match(result.html,/Por confirmar/);
+ for(const hidden of ['PRIVATE_','REMOVED_PIECE','OTHER_SITE','999','888'])assert.ok(!result.html.includes(hidden),hidden);
+ assert.throws(()=>supplierRequestDraft(p,'r1',['outside']),/fuera del proyecto/);
+ assert.throws(()=>supplierRequestDraft(p,'r1',['a','a']),/válidas/);
+});
