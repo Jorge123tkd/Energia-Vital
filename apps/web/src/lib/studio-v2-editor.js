@@ -291,3 +291,27 @@ export function privateDisciplineReport(project,revision,filter){
  const bytes=privateOutputZip([['index.html',htmlBytes],['materiales.csv',csv],['LEEME.txt',enc.encode(warning+'\nRevisión: '+revision+'\nSolo partidas guardadas; no es una entrega comercial ni respaldo del proyecto.\n')]]);
  return {html,bytes,count};
 }
+
+ // Supplier draft generated exclusively from the authenticated, confirmed project.
+ // No project notes, costs, contact data, file attachments or automatic suggestions.
+export function supplierRequestDraft(project,revision,siteIds){
+ if(!rev(revision)||!id(project?.id)||!Array.isArray(project.sites)||!Array.isArray(siteIds)||!siteIds.length||siteIds.length>100||new Set(siteIds).size!==siteIds.length||siteIds.some(x=>!id(x)))throw Error('Selecciona instalaciones válidas');
+ const sites=project.sites.filter(s=>siteIds.includes(s.id));if(sites.length!==siteIds.length)throw Error('Instalación fuera del proyecto');
+ const text=v=>typeof v==='string'?v.slice(0,500):typeof v==='number'&&Number.isFinite(v)?String(v):'';
+ const esc=v=>text(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ let count=0;
+ const sections=sites.map((s,i)=>{
+  const rows=[];
+  for(const m of s.materials??[]){
+   if(!m||typeof m!=='object'||Array.isArray(m))throw Error('Partida inválida');
+   if(m.dataStatus==='Retirado del diseño')continue;
+   if(++count>5000)throw Error('Solicitud superior a 5000 partidas');
+   const quantity=(typeof m.qty==='number'||typeof m.qty==='string'&&m.qty.trim()!=='')&&Number.isFinite(Number(m.qty))&&Number(m.qty)>0&&!civilTakeoffStale(s,m)?text(m.qty):'Por confirmar';
+   const specs=[['Marca',m.brand],['Modelo',m.model],['Potencia',m.power],['Tensión',m.voltage],['Corriente (A)',m.amps],['Polos',m.poles],['Sección (mm²)',m.section]].filter(([,v])=>text(v)).map(([k,v])=>k+': '+text(v)).join(' · ');
+   rows.push('<tr>'+[text(m.name),specs,text(m.unit),quantity,'','',''].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>');
+  }
+  return '<section><h2>Instalación '+(i+1)+'</h2><table><thead><tr>'+['Material','Datos técnicos','Unidad','Cantidad solicitada','Precio EXW','Peso bruto','Volumen embalado'].map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></section>';
+ });
+ if(!count)throw Error('No hay partidas guardadas para solicitar cotización');
+ return {count,html:'<!doctype html><html lang="es"><head><meta charset="utf-8"><style>body{font:13px Arial;color:#173840;margin:24px}h1,h2{color:#10343b}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{padding:7px;border:1px solid #b9cbc7;text-align:left;overflow-wrap:anywhere}th{background:#e9f3ef}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}</style></head><body><h1>Energía Vital · Solicitud preliminar de cotización EXW</h1><p>Indicar precio unitario, marca/modelo ofertado, peso y volumen embalado, disponibilidad, plazo y garantía. Confirmar compatibilidad técnica. No constituye orden de compra.</p><p>'+sites.length+' instalaciones · '+count+' partidas guardadas. Las cantidades pendientes deben verificarse antes de contratar.</p>'+sections.join('')+'</body></html>'};
+}
