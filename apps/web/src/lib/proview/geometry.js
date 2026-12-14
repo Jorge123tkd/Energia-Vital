@@ -239,3 +239,21 @@ export function placeMaterialOnSupport(scene,material,id,supportId,{offsetX=0,of
  const p=rotate(local,support.rotation);
  return addObject(s,{...component,position:{x:support.position.x+p.x,y:support.position.y+p.y,z:support.position.z+p.z},rotation:{...support.rotation}});
 }
+
+// Snap projected corners and edge centres in the active orthographic plane.
+// Hidden depth is unchanged; only visible candidate objects are considered.
+export function snapSelectionInView(scene,ids,v,du,dv,tolerance,visibleIds){
+ const s=validateScene(scene);view(v);finite(du,MAX_COORD*2);finite(dv,MAX_COORD*2);
+ if(!Number.isFinite(tolerance)||tolerance<=0||tolerance>5)fail('Tolerancia magnética inválida');
+ const moving=selectedObjects(s,ids),wanted=new Set(ids),visible=new Set(visibleIds??s.objects.map(o=>o.id));
+ const targets=s.objects.filter(o=>!wanted.has(o.id)&&visible.has(o.id));
+ if(moving.length*targets.length>25000)return {du,dv,snapped:false,limited:true};
+ const anchors=o=>{const p=projectObject(o,v),a=p.polygon,b=p.bounds;return [...a,...a.map((q,i)=>({u:(q.u+a[(i+1)%a.length].u)/2,v:(q.v+a[(i+1)%a.length].v)/2})),{u:(b.minU+b.maxU)/2,v:(b.minV+b.maxV)/2}]};
+ const source=moving.flatMap(anchors),dest=targets.flatMap(o=>anchors(o).map(p=>({...p,id:o.id})));
+ let best=null;
+ for(const a of source)for(const b of dest){
+  const x=b.u-a.u-du,y=b.v-a.v-dv,d=Math.hypot(x,y);
+  if(d<=tolerance&&(!best||d<best.d))best={d,x,y,b};
+ }
+ return best?{du:du+best.x,dv:dv+best.y,snapped:true,targetId:best.b.id,point:{u:best.b.u,v:best.b.v}}:{du,dv,snapped:false};
+}
