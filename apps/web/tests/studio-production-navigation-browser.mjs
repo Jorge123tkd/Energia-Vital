@@ -12,7 +12,8 @@ const user={id:'synthetic-admin',email:'synthetic@example.invalid',role:'admin'}
 const company={id:dossier,name:'Expediente sintético',type:'Empresa privada',archived:false};
 const project={id:projectId,companyId:dossier,name:'Proyecto sintético',type:'Personalizado',status:'Borrador',version:'Revisión 1',sites:[{id:site,name:'Instalación principal',modules:['Fotovoltaica'],materials:[],images:[],files:[],disciplineScope:{electrical:true,civil:true,development:true}}]};
 const index={generation,indexRevision:0,items:[{id:dossier,name:company.name,type:company.type,archived:0,projectCount:1}],next:null};
-const calls=[],errors=[],unexpected=[];
+const calls=[],errors=[],unexpected=[],mutations=[];
+let dossierRevision='r1',dossierSnapshot={company,projects:[project]};
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff2':'font/woff2'};
 const browser=await chromium.launch({headless:true});
 try{
@@ -28,7 +29,8 @@ try{
    if(p==='/api/studio/v2/engineering/dossiers')return reply(index);
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects')return reply({...index,items:[{id:projectId,name:project.name,status:project.status}]});
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects/'+projectId)return reply({generation,dossier,revision:'r1',project});
-   if(p==='/api/studio/v2/engineering/dossiers/'+dossier)return reply({generation,revision:'r1',snapshot:{company,projects:[project]}});
+   if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/mutations'&&m==='POST'){const op=req.postDataJSON();assert.equal(op.expected,dossierRevision);assert.equal(op.action,'update');assert.equal(op.snapshot.company.id,dossier);mutations.push(op);dossierRevision=op.revision;dossierSnapshot=op.snapshot;return reply({ok:true,revision:op.revision,currentRevision:op.revision,deleted:false})}
+   if(p==='/api/studio/v2/engineering/dossiers/'+dossier)return reply({generation,revision:dossierRevision,snapshot:dossierSnapshot});
    if(p.startsWith('/api/admin/requests'))return reply({requests:[],total:0,pending_count:0});
    unexpected.push(p);return reply({error:'Synthetic route unavailable'},404);
   }
@@ -58,4 +60,33 @@ try{
  assert.equal(context.serviceWorkers().length,0,'Synthetic navigation must not register service workers');
  assert.deepEqual(errors,[]);
  console.log('PASS real production AdminPage: dashboard, dossier, original scoped editor, integrated civil ProView entry, zero V1 reads and zero writes; synthetic API.');
+ // Confirm returning to the original dossier obtains its current revision, then edit
+ // only synthetic contact and project records through the actual production UI.
+ await page.getByRole('button',{name:'Cerrar editor',exact:true}).click();
+ await legacy.getByRole('heading',{name:project.name,exact:true}).waitFor({timeout:45000});
+ await page.getByRole('button',{name:'Volver a expedientes',exact:true}).click();
+ await page.getByRole('button',{name:'Editar expediente',exact:true}).waitFor({timeout:45000});
+ assert.ok(calls.filter(x=>x.p==='/api/studio/v2/engineering/dossiers/'+dossier&&x.m==='GET').length>=2);
+ await page.getByRole('button',{name:'Editar expediente',exact:true}).click();
+ const modal=page.locator('dialog[open]');
+ await modal.getByLabel('Teléfono / WhatsApp',{exact:true}).fill('5550123');
+ await modal.getByRole('button',{name:'+ Contacto',exact:true}).click();
+ await modal.getByLabel('Nombre',{exact:true}).last().fill('Contacto QA');
+ await modal.getByLabel('Cargo',{exact:true}).last().fill('Técnico QA');
+ await modal.getByLabel('Teléfono / correo',{exact:true}).fill('test@example.invalid');
+ await modal.getByRole('button',{name:'Confirmar',exact:true}).click();
+ await modal.waitFor({state:'hidden'});
+ assert.equal(mutations.length,1);assert.equal(dossierSnapshot.company.phone,'5550123');assert.equal(dossierSnapshot.company.contacts[0].name,'Contacto QA');
+ await page.getByRole('button',{name:'Nuevo proyecto',exact:true}).click();
+ await modal.getByLabel('Nombre del registro',{exact:true}).fill('Proyecto multiinstalación QA');
+ await modal.getByLabel('Tipo de proyecto',{exact:true}).selectOption('Aislado');
+ await modal.getByLabel('Objetivo',{exact:true}).fill('Suministro independiente');
+ await modal.getByLabel('Instalación principal',{exact:true}).fill('Sede principal');
+ await modal.getByRole('button',{name:'+ Agregar instalación',exact:true}).click();
+ await modal.getByLabel('Instalación adicional 1',{exact:true}).fill('Sucursal');
+ await modal.getByLabel('Obra civil',{exact:true}).check();
+ await modal.getByRole('button',{name:'Confirmar',exact:true}).click();await modal.waitFor({state:'hidden'});
+ assert.equal(mutations.length,2);const added=dossierSnapshot.projects.find(p=>p.name==='Proyecto multiinstalación QA');
+ assert.equal(added.type,'Aislado');assert.equal(added.objective,'Suministro independiente');assert.deepEqual(added.sites.map(s=>s.name),['Sede principal','Sucursal']);assert.notEqual(added.sites[0].id,added.sites[1].id);assert.ok(added.sites.every(s=>s.modules.includes('Obra civil')));assert.deepEqual(mutations[1].added,[added.id]);
+ assert.deepEqual(errors,[]);console.log('PASS restored dossier contact management and multi-installation project creation with synthetic revision receipts.');
 }finally{await browser.close()}
