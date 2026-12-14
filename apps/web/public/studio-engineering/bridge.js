@@ -59,6 +59,7 @@
   });
  }
  Object.defineProperty(window,'EVStudioRoute',{value:Object.freeze({initial:()=>managedRoute,publish:route=>{if(managedRoute===null||!port||typeof route!=='string'||route.length>600)return;managedRoute=route;port.postMessage({type:'studio-route',route})}}),writable:false,configurable:false});
+ Object.defineProperty(window,'EVProviewProject',{value:Object.freeze({open:()=>{if(verifiedAccount?.role!=='admin'||!port)throw Error('Diseñador no autorizado');port.postMessage({type:'studio-navigation',section:'proview'})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVContractProject',{value:Object.freeze({open:id=>{if(verifiedAccount?.role!=='admin'||!port||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id))throw Error('Proyecto no autorizado');port.postMessage({type:'studio-navigation',section:'contracts',projectId:id})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVResidentialProject',{value:Object.freeze({open:id=>{if(!port||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id))throw Error('Proyecto no confirmado');port.postMessage({type:'studio-navigation',section:'residential',projectId:id})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVEngineeringAccount',{value:Object.freeze({info:()=>call('account'),action:async action=>{if(!['logout','exit'].includes(action))throw Error('Acción no disponible');if(!port)throw Error('Sesión no conectada');port.postMessage({type:'studio-navigation',section:action})}}),writable:false,configurable:false});
