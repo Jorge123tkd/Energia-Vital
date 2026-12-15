@@ -348,6 +348,20 @@ try{
  const front=refs.locator('[data-view-reference="front"]');assert.equal(await front.count(),1);
  const frontData=await front.getAttribute('href');assert.equal(await front.getAttribute('height'),'3');
  await refs.locator('button[data-view="back"]').click();assert.equal(await refs.locator('[data-view-reference]').count(),0);
+ await refs.locator('button[data-view="front"]').click();
+ await refs.locator('#referenceOpacity').fill('35');await refs.locator('#referenceRotation').fill('30');await refs.locator('#referenceLocked').check();await refs.locator('#referenceApply').click();
+ assert.equal(await front.getAttribute('opacity'),'0.35');assert.match(await front.getAttribute('transform'),/rotate\(-30 /);
+ assert.equal(await refs.locator('#referenceFile').isDisabled(),true);assert.equal(await refs.locator('#referenceRemove').isDisabled(),true);assert.equal(await refs.locator('#referenceCalibrate').isDisabled(),true);
+ for(const [v,label] of [['back','Posterior'],['left','Izquierda'],['right','Derecha'],['bottom','Inferior']]){
+  await refs.locator('button[data-view="'+v+'"]').click();assert.equal(await refs.locator('#referenceView').inputValue(),v);
+  await refs.locator('#referenceFile').setInputFiles({name:v+'.png',mimeType:'image/png',buffer:Buffer.from(pictures[0],'base64')});
+  await refs.locator('#status').filter({hasText:'Imagen privada incorporada a '+label}).waitFor();
+  await refs.locator('#referenceOpacity').fill('60');await refs.locator('#referenceApply').click();
+  assert.equal(await refs.locator('[data-view-reference="'+v+'"]').getAttribute('opacity'),'0.6');
+ }
+ await refs.locator('button[data-view="front"]').click();assert.equal(await refs.locator('#referenceLocked').isChecked(),true);
+ await refs.locator('#referenceLocked').uncheck();await refs.locator('#referenceApply').click();assert.equal(await refs.locator('#referenceRemove').isDisabled(),false);
+
  await refs.locator('button[data-view="top"]').click();assert.equal(await refs.locator('#referenceWidth').inputValue(),'20');
  await refs.locator('#referenceDistance').fill('8');
  await refs.locator('#referenceCalibrate').click();
@@ -358,6 +372,10 @@ try{
  const dlRefs=refs.waitForEvent('download');await refs.locator('#saveProject').click();
  const refBytes=await readFile(await (await dlRefs).path()),refScene=JSON.parse(refBytes).scene;
  assert.equal(refScene.references.front.data,frontData);
+ assert.equal(Object.keys(refScene.references).length,6);
+ assert.equal(refScene.references.front.opacity,.35);assert.equal(refScene.references.front.rotation,30);assert.equal(refScene.references.front.locked,false);
+ for(const v of ['back','left','right','bottom'])assert.equal(refScene.references[v].opacity,.6);
+
  assert.notEqual(refScene.references.top.data,frontData);assert.equal(refScene.objects.length,0);
  await refs.locator('#projectFile').setInputFiles({name:'references.json',mimeType:'application/json',buffer:refBytes});
  await refs.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
