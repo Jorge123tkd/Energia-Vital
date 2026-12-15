@@ -115,7 +115,9 @@ try{
  await detailPage.locator('#redo').click();
  await detailPage.locator('#material').selectOption('ev.proview.civil.contenedor.combustible@1');
  await detailPage.locator('#add').click();
- assert.equal(await detailPage.locator('#containerPreset option[value="0"]').isDisabled(),true);
+ assert.match(await detailPage.locator('#materialRef').innerText(),/ev\.proview\.civil\.contenedor\.combustible/);
+ assert.equal(await detailPage.locator('#containerPreset option[value="0"]').evaluate(el=>el.disabled),true);
+ assert.equal(await detailPage.locator('#containerPreset option[value="1"]').evaluate(el=>el.disabled),false);
  await detailPage.locator('#edit input[name="x"]').fill('3');
  await detailPage.locator('#edit input[name="y"]').fill('2');
  await detailPage.locator('#edit button.primary').click();
