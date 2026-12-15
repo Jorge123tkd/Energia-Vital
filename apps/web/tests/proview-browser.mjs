@@ -123,6 +123,19 @@ try{
  await detailPage.getByRole('button',{name:'Color Rojo',exact:true}).click();
  await detailPage.locator('#edit button.primary').click();
  assert.equal(await detailPage.locator('#edit input[name="color"]').inputValue(),'#b64942');
+
+
+ await detailPage.locator('#leftContextTabs button[data-context="reference"]').click();
+ assert.equal(await detailPage.locator('#terrainReference').isVisible(),true);
+ assert.equal(await detailPage.locator('#material').isVisible(),false);
+ await detailPage.locator('#leftContextTabs button[data-context="library"]').click();
+ assert.equal(await detailPage.locator('#material').isVisible(),true);
+ await detailPage.locator('#rightContextTabs button[data-context="geometry"]').click();
+ assert.equal(await detailPage.locator('#objectGeometry').isVisible(),true);
+ await detailPage.locator('#undo').click();
+ assert.equal(await detailPage.locator('#edit input[name="color"]').inputValue(),'#607c8b');
+ await detailPage.locator('#redo').click();
+ await detailPage.locator('#rightContextTabs [data-context="appearance"]').click();
  await detailPage.locator('#visualCustomization summary').click();
  await detailPage.locator('#visualPart').selectOption('doors');
  await detailPage.locator('#visualPartColor').fill('#ffffff');
@@ -140,17 +153,7 @@ try{
  assert.equal(await detailPage.locator('#visualFinish').inputValue(),'original');
  assert.match(await detailPage.locator('#visualPartState').innerText(),/heredado/);
  console.log('PASS per-part color and visual finish, undo/redo and reset');
-
- await detailPage.locator('#leftContextTabs button[data-context="reference"]').click();
- assert.equal(await detailPage.locator('#terrainReference').isVisible(),true);
- assert.equal(await detailPage.locator('#material').isVisible(),false);
- await detailPage.locator('#leftContextTabs button[data-context="library"]').click();
- assert.equal(await detailPage.locator('#material').isVisible(),true);
- await detailPage.locator('#rightContextTabs button[data-context="geometry"]').click();
- assert.equal(await detailPage.locator('#objectGeometry').isVisible(),true);
- await detailPage.locator('#undo').click();
- assert.equal(await detailPage.locator('#edit input[name="color"]').inputValue(),'#607c8b');
- await detailPage.locator('#redo').click();
+ await detailPage.locator('#rightContextTabs [data-context="geometry"]').click();
  await detailPage.locator('#material').selectOption('ev.proview.civil.contenedor.combustible@1');
  await detailPage.locator('#add').click();
  assert.match(await detailPage.locator('#materialRef').innerText(),/ev\.proview\.civil\.contenedor\.combustible/);
