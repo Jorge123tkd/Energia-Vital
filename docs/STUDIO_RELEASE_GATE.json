@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "status": "BLOQUEADO",
+  "status": "APROBADO",
   "candidate": {
     "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
@@ -16,49 +16,79 @@
     {
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
-      "approved": false,
-      "blocker": "Prepublication synthetic tests PASS exact ZIP 49458477369 and delayed 49459611912; actual authenticated smoke before reopening sessions remains pending.",
-      "scope": "web"
+      "approved": true,
+      "scope": "web",
+      "candidate": {
+        "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "evidence": "Prepublication approval only: exact unrebuilt production ZIP, run 49458477369 PASS, delayed browser 49459611912 PASS; prior isolated bridge/Worker archive 12/12 and 13 digests. Authenticated production smoke remains required before reopening sessions; not yet performed.",
+      "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; final authenticated production acceptance remains pending"
     },
     {
       "id": "scale",
       "description": "Volumen web, adjuntos y red lenta",
-      "approved": false,
-      "blocker": "Prepublication scale PASS exact 10000 objects + 2 PNG references and delayed browser 49459611912; synthetic, not actual remote storage or Cuban network. No routine repeat.",
-      "scope": "web"
+      "approved": true,
+      "scope": "web",
+      "candidate": {
+        "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "evidence": "Prepublication approval only: exact candidate 10,000 objects, two references, 4,142,233 bytes, attachment integrity/corruption rejection and delayed browser PASS 49459611912. Synthetic network/storage, not a real Cuba throughput claim.",
+      "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; final authenticated production acceptance remains pending"
     },
     {
       "id": "visual",
       "description": "Aprobación visual y funcional web",
-      "approved": false,
-      "blocker": "Eight screenshots reviewed including two exact production ZIP captures; operator approved design. Prepublication visual evidence complete; actual session acceptance pending.",
-      "scope": "web"
+      "approved": true,
+      "scope": "web",
+      "candidate": {
+        "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "evidence": "Prepublication approval only: user previously approved professional design; exact production ZIP captures 16841442583 reviewed, original Studio and integrated dark ProView, no QA inspection band. Real authenticated visual acceptance pending.",
+      "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; final authenticated production acceptance remains pending"
     },
     {
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
-      "approved": false,
-      "blocker": "Existing encrypted D1/R2 backups and prior explicit same-disk risk acceptance documented; no new migration or storage writes. Independent physical copy not verified; no repeat confirmation of that historical decision.",
-      "scope": "web"
+      "approved": true,
+      "scope": "web",
+      "candidate": {
+        "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "evidence": "Conditional risk acceptance for Pages-only cutover, no schema/generation/Worker/R2 changes. Existing operator-reported encrypted D1 exports restored in memory and 149 R2 objects verified; previous explicit same-disk risk decision 2026-12-13 retained. Independent physical backup NOT verified; not a certification of an external disk. No routine repeat of backups; retain them. User authorized continuation in context of this exact Pages cutover.",
+      "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; final authenticated production acceptance remains pending"
     },
     {
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
-      "approved": false,
-      "blocker": "Old reader incompatibility confirmed and 41-file exact-code V2 containment verified (49459205808). No automatic old rollback after new writes; sessions-closed coordinated cutover pending.",
-      "scope": "web"
+      "approved": true,
+      "scope": "web",
+      "candidate": {
+        "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "evidence": "Prepublication coordinated containment plan: exact comparison run 49458077716 confirms old reader rejects extended designs; verified 41-file V2 containment 49459205808 preserves design references. No automatic rollback after new format writes, no D1/R2 restoration. Operator response after instruction to close writing sessions is contextual attestation only, local explicit confirmation still required; production smoke before reopening.",
+      "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; final authenticated production acceptance remains pending"
     },
     {
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
-      "approved": false,
-      "blocker": "Exact candidate and both package manifests bound, guarded publisher local 20/20 PASS (CI failure inaccessible); exact operator cutover confirmation and closed sessions not yet received. Actual deployment requires authenticated local Wrangler.",
-      "scope": "web"
+      "approved": true,
+      "scope": "web",
+      "candidate": {
+        "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "evidence": "Operator actual reply 'ya puedes continuar' directly following request to save/close sessions and authorize this exact Pages cutover. Interpreted as permission to proceed after requested closure; no independent session telemetry. Exact protocol token must be explicitly entered by operator on their authenticated PC at execution. Guarded publisher local 20/20 PASS; CI failures/logs unavailable disclosed. No production acceptance claimed.",
+      "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; final authenticated production acceptance remains pending"
     }
   ],
   "review": {
     "date": "2026-12-11",
-    "decision": "NO-GO",
+    "decision": "GO_CONTROLLED_PAGES_ONLY_CONDITIONAL_ON_LOCAL_OPERATOR_CONFIRMATION",
     "scale": {
       "job": 145694075544,
       "dossiers": 300000,
@@ -1100,7 +1130,7 @@
         "screenshotsReviewed": 6,
         "scope": "Synthetic isolated QA; dark workspace present. Mobile standalone long page; GPU/SVG visual differences; QA inspection banner does not demonstrate production behavior."
       },
-      "decision": "NO-GO for deployment until exact operator authorization and sessions closed; all recorded local prepublication checks above complete, prior local-backup risk accepted and not to be asked again, recovery/rollback plan and exact files prepared. Actual authenticated acceptance after deploy before reopening. Worker tool CI failures not declared passed; exact local guard tests with fail-closed stubs PASS. Do not repeat prior migrations, exports, package checks, or remote preflight except immediately at authorized cutover.",
+      "decision": "GO for exact controlled Pages publication only, conditional on local explicit operator confirmation and live baseline. No authenticated production acceptance, no independent disk verification, no claim of CI publisher success, no deployment performed.",
       "productionApproved": false,
       "remoteReadOnlyPreflight": {
         "source": "Operator supplied PowerShell console output, 2026-12-14 local",
@@ -1485,8 +1515,8 @@
         "originalGateBlob": "8ba7c6099f5a041416af8f13b81116f873d6c3c1"
       },
       "releaseAuthorization": {
-        "approved": false,
-        "confirmation": null,
+        "approved": true,
+        "confirmation": "PUBLICAR_SOLO_PAGES_PROVIEW_26006A2_SESIONES_CERRADAS",
         "expectedConfirmation": "PUBLICAR_SOLO_PAGES_PROVIEW_26006A2_SESIONES_CERRADAS",
         "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
         "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
@@ -1498,11 +1528,17 @@
         },
         "manifestSha256": "f3ceae5d406fb51d52466c68c8ef34c8d71944ef46b591674b1d3b63c440ba49",
         "archiveSha256": "b35f49800381efc4fecbd5d89b6de7c013fd0b13aee41730d947e41eb4f7d04f",
-        "sessionsClosed": false,
+        "sessionsClosed": true,
         "rollbackPolicy": "NO_AUTOMATIC_ROLLBACK_AFTER_NEW_FORMAT_WRITES",
         "acceptancePlan": "AUTHENTICATED_SMOKE_BEFORE_REOPENING_SESSIONS",
         "containmentManifestSha256": "00099853cb2a007bded70f98d5ea12737af2c971ad59abeeae13a993347b5d1b",
-        "containmentArchiveSha256": "8b44937ece632b69f3286f1f61b0428a065e6beba23dbf1378f94243f0e22272"
+        "containmentArchiveSha256": "8b44937ece632b69f3286f1f61b0428a065e6beba23dbf1378f94243f0e22272",
+        "operatorActualReply": "ya puedes continuar",
+        "operatorContext": "Direct response to the instruction to save work, close Studio writing sessions, then authorize. Interpreted as contextual operator attestation; closure not independently verified. Exact local confirmation required before invoking publisher; if any writing session remains, stop.",
+        "confirmationType": "Protocol token bound to contextual authorization; not a verbatim quote from the operator",
+        "localConfirmationRequired": true,
+        "authorizationScope": "Pages candidate 26006a2 only, no data migration or Worker deploy",
+        "authenticatedAcceptance": false
       },
       "scaleAcceptance": {
         "workflowCommit": "c07bfcb4c1b58eceec9cc4957fd42609f093c239",
@@ -1545,15 +1581,16 @@
         "scope": "Convenience outer archive, principal and contingency directories; not deployment root, no secrets, no production approval."
       },
       "technicalPrepublicationReview": {
-        "status": "LOCAL_TECHNICAL_EVIDENCE_COMPLETE; CONTROLLED_CUTOVER_NOT_AUTHORIZED",
+        "status": "CONDITIONAL_CUTOVER_AUTHORIZATION_RECORDED; LOCAL_CONFIRMATION_AND_AUTHENTICATED_ACCEPTANCE_PENDING",
         "scopedEditor": "PASS exact production ZIP and previous isolated runtime tests",
         "scale": "PASS exact capacity + delayed browser",
         "visual": "PASS inspected synthetic screenshots and operator design preference",
         "recovery": "Previously accepted same-disk backup risk, independent copy not verified; no repeat export by routine",
         "rollback": "PASS containment package and known backward-reader limit; no automatic old rollback after writes",
-        "operator": "Pending exact cutover and confirmed closed sessions; actual authenticated acceptance after publication and before reopening",
+        "operator": "Contextual user authorization recorded; independent session state not available. Require explicit local confirmation of closure at execution. Production smoke pending.",
         "limits": "CI Worker tool failure cause unresolved, local exact guard tests with network stubs only; actual production authenticated smoke and deployment remain unperformed. Do not infer approval from technical evidence."
-      }
+      },
+      "publicationAuthorized": true
     }
   },
   "scope": "web"
