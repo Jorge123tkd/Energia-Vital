@@ -29,6 +29,14 @@ try{
  const tools=universal.locator('.viewport-tools');
  assert.deepEqual(await tools.locator('button[id^="transform"]').evaluateAll(buttons=>buttons.map(b=>b.id)),['transformMove','transformRotate','transformScale','transformUniversal']);
  assert.equal(await universal.locator('#camera3d button[id^="transform"],[data-proxy^="transform"]').count(),0,'No duplicated transform controls outside the viewport');
+ for(const id of ['boxSelect','fit'])assert.equal(await tools.locator('#'+id).count(),1);
+ assert.equal(await universal.locator('[data-proxy="fit"],#exit3d').count(),0);
+ await universal.locator('#workspaceView').click();
+ assert.equal(await universal.locator('#workspaceViewMenu #panLeft').isVisible(),true);
+ assert.equal(await universal.locator('#workspaceViewMenu #planMode').isVisible(),true);
+ await universal.locator('.view-menu-help summary').click();
+ assert.equal(await universal.locator('.view-menu-help p').first().isVisible(),true);
+ await universal.locator('#workspaceView').click();
  assert.equal(await tools.getByRole('button',{name:'Transformar',exact:true}).isVisible(),true);
  await universal.locator('#add').click();
  await tools.getByRole('button',{name:'Transformar',exact:true}).click();
@@ -278,7 +286,7 @@ try{
   await page.mouse.click(center.x,center.y);assert.notEqual(await page.locator('#objects').inputValue(),'');
   await page.locator('#gpuMode').click();assert.equal(await page.locator('#gpuDrawing').isVisible(),false);
  }else{assert.equal(await page.locator('#gpuMode').getAttribute('aria-pressed'),'false');assert.equal(await page.locator('#gpuDrawing').isVisible(),false)}
- await page.locator('#exit3d').click();
+ await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  assert.equal(await page.locator('#drawing polygon[data-id]').count(),1);
  await page.locator('summary').filter({hasText:'Simulación solar y energética'}).click();
  await page.locator('#sunMode').selectOption('utc');
