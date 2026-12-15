@@ -1,0 +1,46 @@
+name: ProView - aceptación local del paquete exacto de producción
+on:
+  push:
+    branches: [feat/ev-proview]
+    paths: ['.github/workflows/proview-final-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exact-package-navigation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '26006a2366a3cbb7d021a180a8963033ed4f3eb6'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Obtain the already certified production package (no rebuild)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/16834039190/zip > "$RUNNER_TEMP/candidate.zip"
+          echo 'b35f49800381efc4fecbd5d89b6de7c013fd0b13aee41730d947e41eb4f7d04f  '"$RUNNER_TEMP/candidate.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/exact-package"
+          unzip -q "$RUNNER_TEMP/candidate.zip" -d "$RUNNER_TEMP/exact-package"
+          test "$(git rev-parse HEAD)" = "26006a2366a3cbb7d021a180a8963033ed4f3eb6"
+          test ! -e apps/web/dist
+          cp -a "$RUNNER_TEMP/exact-package/dist" apps/web/dist
+          node apps/web/tests/pages-build-output.mjs
+          node apps/web/tests/proview-release-output.mjs
+      - name: Test actual production bundle, synthetic session and API
+        run: |
+          npm install --prefix "$RUNNER_TEMP/evpro-browser" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/evpro-browser/node_modules/.bin/playwright" install --with-deps chromium
+          EV_VISUAL_EVIDENCE="$RUNNER_TEMP/studio-navigation" EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/evpro-browser/node_modules/playwright/index.mjs" node apps/web/tests/studio-production-navigation-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-production-navigation-26006a2
+          path: ${{ runner.temp }}/studio-navigation/
+          if-no-files-found: warn
+          retention-days: 14
