@@ -123,6 +123,24 @@ try{
  await detailPage.getByRole('button',{name:'Color Rojo',exact:true}).click();
  await detailPage.locator('#edit button.primary').click();
  assert.equal(await detailPage.locator('#edit input[name="color"]').inputValue(),'#b64942');
+ await detailPage.locator('#visualCustomization summary').click();
+ await detailPage.locator('#visualPart').selectOption('doors');
+ await detailPage.locator('#visualPartColor').fill('#ffffff');
+ await detailPage.locator('#applyPartColor').click();
+ assert.match(await detailPage.locator('#visualPartState').innerText(),/#ffffff/);
+ await detailPage.locator('#visualFinish').selectOption('steel');
+ await detailPage.locator('#applyFinish').click();
+ assert.equal(await detailPage.locator('#visualFinish').inputValue(),'steel');
+ await detailPage.locator('#undo').click();
+ assert.equal(await detailPage.locator('#visualFinish').inputValue(),'original');
+ await detailPage.locator('#redo').click();
+ assert.equal(await detailPage.locator('#visualFinish').inputValue(),'steel');
+ if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/container-custom-parts.png'});
+ await detailPage.locator('#resetVisual').click();
+ assert.equal(await detailPage.locator('#visualFinish').inputValue(),'original');
+ assert.match(await detailPage.locator('#visualPartState').innerText(),/heredado/);
+ console.log('PASS per-part color and visual finish, undo/redo and reset');
+
  await detailPage.locator('#leftContextTabs button[data-context="reference"]').click();
  assert.equal(await detailPage.locator('#terrainReference').isVisible(),true);
  assert.equal(await detailPage.locator('#material').isVisible(),false);
