@@ -1091,7 +1091,8 @@
         "manifestVerified": true,
         "sourceRoutesVerified": true,
         "compiledFunctionsBytes": 51197,
-        "productionChanged": false
+        "productionChanged": false,
+        "manifestSha256": "f3ceae5d406fb51d52466c68c8ef34c8d71944ef46b591674b1d3b63c440ba49"
       },
       "visual": {
         "artifact": 16835190900,
@@ -1185,6 +1186,16 @@
         "authenticatedAcceptance": false,
         "productionApproved": false,
         "scope": "Existing production versions, active shared generation, catalog head, canonical Pages and anonymous probes. Script pins previous Pages candidate; not an approval of new package."
+      },
+      "offlinePackageVerifier": {
+        "workerRepo": "Jorge123tkd/EV-Pro-Estudio",
+        "branch": "feat/studio-v2-production-fence",
+        "implementation": "e479c9668df5b2d545c731857dd082a6ae9be43f",
+        "tests": "7b5e27b0500ba4a06eb659dcde9138166ee8071c",
+        "script": "cloudflare/scripts/preflight-pages-proview-package.mjs",
+        "scope": "Offline-only exact manifest and file hashes. Reject modified, missing, extra or linked files and unexpected release flags. No deployment or credentials. Existing publisher remains pinned to previous candidate; not a replacement for release gate.",
+        "testStatus": "CI not yet observed",
+        "productionApproved": false
       }
     }
   },
