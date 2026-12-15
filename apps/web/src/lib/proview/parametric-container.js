@@ -63,12 +63,29 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={}){
  }
  if(fuel){
   // One integrated dispenser bay, generic visible silhouette only.
-  box(bodyA,bayEnd,y0+skin,y1-skin,low,high,dark);
+  // Open visual alcove rather than a solid dark block around the dispenser.
+  // Decorative parts only; not a fuel system design or manufacturer drawing.
+  box(bodyA,bayEnd,y1-skin,y1,low,high,dark);
+  box(bodyA,bodyA+skin,y0+skin,y1-skin,low,high,rail);
+  box(bodyA,bayEnd,y0+skin,y1-skin,high-.08,high,rail);
   const cx=(bodyA+bayEnd)/2,half=Math.min(.34,(bayEnd-bodyA)*.3),base=low+.08,top=Math.min(high-.08,base+1.45);
   box(cx-half,cx+half,y0+.025,y0+.33,base,top,parts.dispenser??'#e3e7e5');
   box(cx-half*.8,cx+half*.8,y0+.018,y0+.026,top-.43,top-.13,'#243a42');
   box(cx-half*.7,cx+half*.7,y0+.014,y0+.018,top-.34,top-.24,'#9bc9ae');
   box(bayEnd-.055,bayEnd,y0,y1,low,high,rail);
+  // Visible screen surround and base plinth, contained within the existing envelope.
+  box(cx-half-.025,cx+half+.025,y0+.025,y0+.36,low+.015,base,rail);
+  // A generic contrasting service panel near the fixed bay boundary, with
+  // short decorative louvres. No functional dimensions or capacity supplied.
+  const panelX=bayEnd+.12,panelW=Math.min(.68,bodyB-panelX-.08),panelY=y0+.002;
+  if(panelW>.18&&high-low>.8){
+   const panelTop=high-.12,panelBottom=Math.max(low+.12,panelTop-.72);
+   box(panelX,panelX+panelW,panelY,panelY+.035,panelBottom,panelTop,rail);
+   for(let i=0;i<5;i++){
+    const z=panelBottom+.09+i*(panelTop-panelBottom-.18)/4;
+    box(panelX+.06,panelX+panelW-.06,y0,y0+.008,z,z+.018,dark);
+   }
+  }
   // The integrated storage compartment is closed. No simulated fuel volume or
   // fabricated plumbing. A longer body only changes the enclosure.
  }
