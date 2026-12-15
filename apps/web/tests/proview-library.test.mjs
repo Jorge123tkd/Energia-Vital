@@ -842,7 +842,8 @@ test('container models use fixed-pitch corrugations and keep exact object envelo
  const {corrugationBays,CONTAINER_SIZES}=await import('../src/lib/proview/parametric-container.js');
  const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
  const {buildGpuMesh}=await import('../src/lib/proview/gpu-viewport.js');
- const pack=JSON.parse(await readFile(new URL('../../../docs/proview/contenedores.evp-materials.json',import.meta.url),'utf8'));
+ const {createScene,addObject,objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/contenedores.evp-materials.json',import.meta.url),'utf8'));
  const lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
  assert.equal(lib.list().length,2);
  const [normal,fuel]=pack.materials;
