@@ -1,0 +1,26 @@
+// Cosmetic overrides local to a scene object; not engineering material data.
+// Closed keys and enumerations keep persisted objects bounded and deterministic.
+export const PARTS=Object.freeze(['body','roof','doors','frame','hardware','dispenser','cells','backsheet','infill']);
+export const FINISHES=Object.freeze({original:null,steel:'#87949d',aluminum:'#c1cbd0',wood:'#ad8155',concrete:'#a6a6a0',glass:'#426c80',paint:'#607c8b'});
+export const PART_LABELS=Object.freeze({body:'Cuerpo',roof:'Techo',doors:'Puertas',frame:'Marco y postes',hardware:'Herrajes',dispenser:'Dispensador',cells:'Células',backsheet:'Cara posterior',infill:'Relleno'});
+const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
+export function validateObjectAppearance(value){
+ if(!record(value)||Object.keys(value).some(k=>!['parts','finish'].includes(k)))throw Error('Apariencia visual inválida');
+ const out={};
+ if(value.finish!==undefined){if(!Object.hasOwn(FINISHES,value.finish))throw Error('Acabado inválido');if(value.finish!=='original')out.finish=value.finish}
+ if(value.parts!==undefined){
+  if(!record(value.parts)||Object.keys(value.parts).some(k=>!PARTS.includes(k)))throw Error('Parte visual inválida');
+  const parts={};for(const k of PARTS)if(Object.hasOwn(value.parts,k)){const c=value.parts[k];if(typeof c!=='string'||!/^#[0-9a-f]{6}$/i.test(c))throw Error('Color de parte inválido');parts[k]=c.toLowerCase()}
+  if(Object.keys(parts).length)out.parts=parts;
+ }
+ return out;
+}
+export function appearanceParts(o,m){
+ const style=m?.appearance?.detail?.style;
+ if(style==='container'||style==='fuelContainer')return ['body','roof','doors','frame','hardware',...(style==='fuelContainer'?['dispenser']:[])];
+ if(o.geometry==='pvModule')return ['frame','cells','backsheet'];
+ if(['door','window'].includes(style))return ['frame','infill'];
+ return ['body'];
+}
+export function finishColor(o){return FINISHES[o.visual?.finish]??o.color}
+export function partColor(o,part,fallback){return o.visual?.parts?.[part]??fallback}
