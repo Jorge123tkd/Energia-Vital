@@ -1,0 +1,78 @@
+name: ProView - compatibilidad de materiales y apariencia
+on:
+  push:
+    branches: [feat/proview-universal-transform]
+    paths: ['.github/workflows/proview-appearance-compatibility.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '67fc7c3c80b2a6dc83b0971760ec6295455bd77a'
+          path: previous
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '26006a2366a3cbb7d021a180a8963033ed4f3eb6'
+          path: authorized
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact portable readers, no production access
+        run: |
+          test "$(git -C previous rev-parse HEAD)" = "67fc7c3c80b2a6dc83b0971760ec6295455bd77a"
+          test "$(git -C authorized rev-parse HEAD)" = "26006a2366a3cbb7d021a180a8963033ed4f3eb6"
+          test "$(git -C candidate rev-parse HEAD)" = "$GITHUB_SHA"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {resolve} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          async function load(root){
+            const lib=resolve(root,'apps/web/src/lib/proview'),module=name=>import(pathToFileURL(resolve(lib,name)).href);
+            const g=await module('geometry.js'),pkg=await module('project-package.js'),{createMaterialLibrary}=await module('material-library.js');
+            const schema=JSON.parse(readFileSync(resolve(root,'docs/proview/material-package.schema.json'),'utf8'));
+            const starter=JSON.parse(readFileSync(resolve(root,'docs/proview/biblioteca-inicial.evp-materials.json'),'utf8'));
+            const library=createMaterialLibrary(schema);library.import(JSON.stringify(starter));
+            return {g,pkg,schema,library,material:starter.materials[0]};
+          }
+          const previous=await load('previous'),authorized=await load('authorized'),next=await load('candidate');
+          const baseline=previous.g.addObject(previous.g.createScene('appearance-compat',20,12),previous.g.objectFromMaterial(previous.material,'legacy-piece',{x:3,y:2,z:1}));
+          const restored=next.pkg.decodeProject(previous.pkg.encodeProject(baseline,previous.library),next.schema);
+          assert.deepEqual(restored.scene,baseline);
+          const roundTrip=next.pkg.encodeProject(restored.scene,restored.library);
+          for(const old of [previous,authorized])assert.deepEqual(old.pkg.decodeProject(roundTrip,old.schema).scene,baseline);
+          const painted=next.g.editObject(baseline,'legacy-piece',{visual:{finish:'steel',parts:{body:'#112233'}}});
+          const pack=JSON.parse(readFileSync('candidate/docs/proview/contenedores.evp-materials.json','utf8'));
+          next.library.import(JSON.stringify(pack));
+          const fuel=next.g.addObject(baseline,next.g.objectFromMaterial(pack.materials[1],'fuel',{x:8,y:5,z:2}));
+          const combined=next.g.editObject(fuel,'fuel',{visual:{parts:{doors:'#ffffff',dispenser:'#2967a3'}}});
+          const rows=[];
+          for(const [name,scene] of [['painted legacy object',painted],['new fuel material',fuel],['combined',combined]]){
+            const raw=next.pkg.encodeProject(scene,next.library);
+            assert.deepEqual(next.pkg.decodeProject(raw,next.schema).scene,scene);
+            for(const [reader,old] of [['previous',previous],['authorized',authorized]]){
+              assert.throws(()=>old.pkg.decodeProject(raw,old.schema));
+              rows.push({case:name,reader,result:'REJECTS_NEW_DATA',automaticRollbackSafe:false});
+            }
+          }
+          const result={status:'COMPATIBILITY_LIMIT_IDENTIFIED',candidate:process.env.GITHUB_SHA,legacyBaselineBothDirections:true,rows,productionChanged:false,productionApproved:false,scope:'Portable project readers only; synthetic data'};
+          console.log(JSON.stringify(result,null,2));
+          writeFileSync(process.env.RUNNER_TEMP+'/appearance-compatibility.json',JSON.stringify(result,null,2)+'\n');
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appearance-compatibility
+          path: ${{ runner.temp }}/appearance-compatibility.json
+          if-no-files-found: error
+          retention-days: 14
