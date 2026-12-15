@@ -1,3 +1,51 @@
+# PUNTO DE REANUDACIÓN VIGENTE — 14/15 de diciembre de 2026
+**Leer esta sección antes de pedir al operador cualquier comprobación o iniciar otra fase.** Sustituye las instrucciones de continuación históricas de este archivo para esta actualización de Pages. El historial de abajo se conserva como evidencia, no como lista vigente de tareas.
+
+## Regla permanente de continuidad (instrucción explícita del usuario)
+- GitHub es el registro persistente compartido entre chats. Al iniciar o continuar, consultar este punto y `docs/STUDIO_RELEASE_GATE.json` (review.professionalWorkspaceCandidate); revisar `docs/CONTINUIDAD.md` y AGENTS.md. No depender de que el usuario vuelva a pegar logs.
+- Antes de solicitar una prueba o dato, buscar su resultado registrado. Reutilizar la evidencia ya válida. No repetir certificaciones, inventarios, exportaciones, migraciones ni preguntas respondidas. Solo repetir una comprobación si cambió la versión/infraestructura, la evidencia caducó o una precondición inmediatamente anterior a una operación sensible exige lectura actual; explicar cuál y por qué.
+- Después de cada avance o bloqueo, registrar aquí fecha, revisión exacta, comando, resultado, procedencia, limitaciones, pendientes y siguiente acción concreta; actualizar el gate cuando corresponda y guardar en GitHub. Marcar qué fue comprobado por CI, qué por inspección de artefacto, qué por consola del operador y qué sigue sin verificar. No guardar tokens, contraseñas, archivos de clientes ni respaldos privados.
+- El usuario quiere terminar esta versión web y después Windows; conservar Studio original y Pro View profesional aprobado. No introducir nuevas funcionalidades, cambiar de rama a main, publicar Workers, activar/migrar nuevamente V2 ni tocar D1/R2 por esta actualización. No saltar el gate ni declarar autorización a partir de un PASS de lectura.
+
+## Estado real de la versión
+- Repositorio web: Jorge123tkd/Energia-Vital, rama feat/ev-proview. Repositorio Worker: Jorge123tkd/EV-Pro-Estudio, rama feat/studio-v2-production-fence. Pages producción: energia-vital-web, rama de despliegue main, bnergiv.com.
+- Candidato web exacto: 26006a2366a3cbb7d021a180a8963033ed4f3eb6. Interfaz aprobada: un espacio 3D, menús estilo Blender, orientación dentro de Vista, barra de herramientas compacta, referencias de terreno independientes por orientación; recuperar navegación/expedientes de Studio sin franja QA en producción. El modo de precisión alternativo sigue existiendo; la ausencia de franja QA en producción requiere aceptación real. No afirmar equivalencia completa con Blender.
+- CI 49443156922: SUCCESS, cuatro jobs browser, publication-guards, studio-integration, geometry. Paquete run 49445488164: SUCCESS; artifact 16834039190; SHA-256 b35f49800381efc4fecbd5d89b6de7c013fd0b13aee41730d947e41eb4f7d04f; 48/48 archivos verificados con manifiesto, CRC correcto, Functions 51197 bytes; rutas solo /api/admin-session/*, /api/studio/*, /compartir/*. Paquete PREPARED_NOT_PUBLISHED.
+- Evidencia visual artifact 16835190900, SHA-256 d833d486118a4ad5595122fa5faf10dfba02a3a3940519deeac0be1dc1c378a3; seis capturas QA revisadas. Diseño oscuro presente; quedan diferencias GPU/SVG y distribución móvil mejorable. Capturas QA no acreditan aceptación productiva autenticada. Artefactos Actions tienen retención limitada: si expiran, recuperar copia ya descargada o reconstruir exactamente el candidato verificando hashes, no cambiar el código sin necesidad.
+- Versión web actualmente activa (NO el candidato nuevo): 67fc7c3c80b2a6dc83b0971760ec6295455bd77a; Pages canonical 8a353eef-dead-4b48-a9b8-909058d31af8. Punto de retorno identificado y confirmado en API, compatibilidad de reversión aún no demostrada. No revertir D1/R2 ni reactivar escrituras V1 a ciegas.
+
+## Comprobaciones remotas ya realizadas (NO pedir otra vez para documentar)
+| Evidencia | Resultado | Registro |
+|---|---|---|
+| Repositorio web limpio, rama correcta | PASS; archivos locales movidos al respaldo del escritorio, sin borrar | consola operador, 0002fb7 |
+| `powershell -NoProfile -File scripts/pages-publicacion-controlada.ps1 -HabilitarStudio -HabilitarProView` sin publicar | PASS lectura; Pages main; D1 comercial 36/36 y esquema compatible; Worker anónimo bloqueado | de9b321 |
+| Historial Pages producción por Wrangler 4.151.2 | inventario recibido, último 8a353eef-dead-4b48-a9b8-909058d31af8 | 24ba059 |
+| SELECT sqlite_master de Studio V2 | 13 tablas, 4 triggers; success true, changed_db false, rows_written 0 | 70addda |
+| Worker local `git rev-parse HEAD` | dcdf12b8900094ed432634b011b7334b3876132f, coincide con rama; tres no rastreados FETCH_HEAD, git, node. No borrar; solo limpiar/resguardar si el flujo exacto lo exige. | 70addda |
+| Comparación Worker 9bbf074..dcdf12b | 63 commits adelante, 0 detrás; herramientas, pruebas y CI, sin cambios de runtime/config producción en lista de archivos | 70addda |
+| `node ..\\EV-Pro-Estudio\\cloudflare\\scripts\\preflight-pages-proview.mjs` | PREFLIGHT_READ_ONLY_PASS; versiones, generación, catálogo, Pages canonical y rutas anónimas confirmadas | 9f2df2d |
+
+Valores confirmados por la última consola del operador:
+- evpro-sync-api: 9890e956-e615-49e7-97dd-50af241f138e; energia-vital-api: 6483222e-4377-4e64-9c50-2d1d3a21974f (IDs de versiones Cloudflare, no SHA Git).
+- Generación V2 activa compartida @company: migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e.
+- Revisión catálogo compartido: migration-1c9fc9e871aee29d479ae38896238df9.
+- productionChanged=false, published=false, authenticatedAcceptance=false, productionApproved=false. El script está fijado a la versión Pages anterior 67fc7c3; no acredita aprobación del paquete nuevo.
+
+## Datos y recuperación: conservar, no repetir
+- Consola anterior del operador: ambos D1 exportados cifrados y restaurados en memoria; informe-d1.json aún no recibido. R2 149 objetos, 188086213 bytes, inventarios estables, verificación de descifrado; manifiesto SHA-256 2e78209fd10dd0324ed7697e0b8f3600789c75bea2e455fb7282fcb3d8a2624f. Ensayo offline: 3 espacios, 7 expedientes, 22 proyectos, 86 adjuntos. Evidencia en gate review.proviewClosure.productionMigrationPreparation.currentRecoveryEvidence. No volver a exportar por rutina.
+- NO consta confirmación de copia física independiente ni revisión directa de todos los bytes de los respaldos. No marcarlo aprobado ni inferirlo de la consola. Si el operador confirma ubicación/validez o aporta informe una vez, anotarlo aquí para no preguntarlo de nuevo.
+- Preservar 19 registros comerciales, 4 vínculos, 15 registros individuales, P18 alineado con dos presupuestos conservados; P13 registro, solicitud y dos presupuestos preservados, recuperación técnica pendiente y comercial V2 no disponible para ese caso. No inventar expediente técnico ni relink automático. La generación V2 ya está activa; no repetir migración/activación.
+
+## Pendientes reales y próxima acción
+1. Cerrar únicamente evidencia de recuperación aún faltante: copia independiente/validez y límites de reversión para este cambio exclusivo Pages. Reusar informes y respaldos existentes, no solicitar otra exportación sin causa.
+2. Resolver vinculación exacta del candidato nuevo y autorización: el gate sigue BLOQUEADO; su campo candidate histórico no equivale al candidato profesional. `verifyCandidateTree` permite solo dos docs como diferencias posteriores; el empaquetado ya cambió workflow y el registro de continuidad también es documental. No alterar la protección para pasar; conciliar revisión exacta, diferencias documentales/CI y evidencia por un mecanismo revisado y probado antes de publicar. El publisher del Worker actual fija el paquete anterior; no ejecutarlo para el nuevo ZIP. Mantener identificación SHA del candidato, del paquete y de los Workers.
+3. Cerrar aceptación de alcance, volumen/red y visual real con evidencia específica. No reiniciar las cuatro pruebas CI superadas ni repetir preflights históricos. Preparar comprobación autenticada/aislada segura antes de aprobar; la aceptación productiva del candidato todavía no existe. Obtener aprobación explícita para la publicación exacta.
+4. Solo con el gate válido y la autorización del operador, publicar Pages del candidato exacto y validar hashes/funciones, navegación de Studio, Pro View y acceso autenticado sin comprometer datos. Si falla, evaluar reversión exclusivamente Pages hacia la versión confirmada compatible, no revertir almacenamiento. Windows después de web estable.
+
+**Decisión actual: NO-GO para publicar, no por error de compilación sino por requisitos de autorización y recuperación pendientes.** Último resultado remoto positivo ya registrado: 9f2df2d. Última instrucción del usuario: todos los resultados deben quedar anotados para que este u otro chat vaya directamente a la evidencia y no pregunte lo mismo cada cinco minutos. Si un requisito permanece desconocido, distinguirlo de lo ya confirmado.
+
+---
+
 # Continuidad EV Pro Studio V2 — 08/12/2026
 
 ## Punto de continuidad
