@@ -8,6 +8,7 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  let accept=true;page.on('dialog',d=>accept?d.accept():d.dismiss());
  await page.goto('http://127.0.0.1:5173/proview/index.html');
+ await page.locator('#leftContextTabs [data-context="all"]').click();await page.locator('#rightContextTabs [data-context="all"]').click();
  await page.locator('#material option').nth(3).waitFor({state:'attached'});
  assert.equal(await page.locator('[data-view="axon"]').getAttribute('aria-pressed'),'true');
  await page.keyboard.press('Numpad1');assert.equal(await page.locator('[data-view="front"]').getAttribute('aria-pressed'),'true');
@@ -84,6 +85,7 @@ try{
  const detailPage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const detailErrors=[];detailPage.on('pageerror',e=>detailErrors.push(e.message));detailPage.on('dialog',d=>d.accept());
  await detailPage.goto('http://127.0.0.1:5173/proview/index.html');
+ assert.equal(await detailPage.locator('#leftContextTabs [data-context="library"]').getAttribute('aria-pressed'),'true');assert.equal(await detailPage.locator('#materialEditor').isVisible(),false);assert.equal(await detailPage.locator('[data-right-section="engineering"]').isVisible(),false);
  await detailPage.locator('#material').selectOption('ev.proview.civil.contenedor.modular@1');
  await detailPage.locator('#add').click();
  assert.equal(await detailPage.locator('#edit input[name="lengthM"]').inputValue(),'12');
@@ -369,6 +371,7 @@ try{
  },scope);
  const child=parent.frameLocator('#qa-child');
  await child.locator('#material option').nth(3).waitFor({state:'attached'});
+ await child.locator('#leftContextTabs [data-context="all"]').click();await child.locator('#rightContextTabs [data-context="all"]').click();
  await child.locator('#studioReview').click();
  assert.match(await child.locator('#status').innerText(),/espera la conexión/);
  await parent.evaluate(()=>document.querySelector('#qa-child').contentWindow.postMessage({type:'proview-initialize',nonce:'invalid-init',raw:'not-json'},location.origin));
@@ -423,6 +426,7 @@ try{
  assert.equal(inventory.items.find(i=>i.materialRef.id===pv.id).quantity,6);
  const whole=await browser.newPage({viewport:{width:1440,height:900}});whole.on('pageerror',e=>errors.push(e.message));whole.on('dialog',d=>d.accept());
  await whole.goto('http://127.0.0.1:5173/proview/index.html');
+ await whole.locator('#leftContextTabs [data-context="all"]').click();await whole.locator('#rightContextTabs [data-context="all"]').click();
  await whole.locator('#material option').nth(3).waitFor({state:'attached'});
  await whole.locator('#projectFile').setInputFiles({name:'building.json',mimeType:'application/json',buffer:Buffer.from(encodeProject(model,lib))});
  await whole.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
@@ -446,6 +450,7 @@ try{
  const refs=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
  refs.on('pageerror',e=>errors.push(e.message));refs.on('dialog',d=>d.accept());
  await refs.goto('http://127.0.0.1:5173/proview/index.html');
+ await refs.locator('#leftContextTabs [data-context="all"]').click();await refs.locator('#rightContextTabs [data-context="all"]').click();
  await refs.locator('#material option').nth(3).waitFor({state:'attached'});
  const pictures=await refs.evaluate(()=>['#005599','#cc6633'].map(color=>{const c=document.createElement('canvas');c.width=96;c.height=64;const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,96,64);return c.toDataURL('image/png').split(',')[1]}));
  await refs.locator('#terrainReference summary').click();
