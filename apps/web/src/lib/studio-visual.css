@@ -97,15 +97,15 @@
 .ev-studio-v2-production .ev-v2-reference-actions button:first-child{background:#e6f3ee;color:#205c4b;font-weight:650}
 .ev-studio-v2-production .ev-v2-reference-actions button:last-child{color:#963c3c}
 .ev-studio-v2-production .ev-v2-empty{grid-column:1/-1;background:#fff;border:1px dashed var(--ev-line);border-radius:12px;padding:24px;text-align:center;color:var(--ev-muted)}
-.ev-studio-v2-production .ev-v2-management-dialog{width:min(94vw,760px);max-height:90dvh;padding:24px;border:1px solid var(--ev-line);border-radius:16px}
-.ev-studio-v2-production .ev-v2-management-dialog h2{border-bottom:1px solid var(--ev-line);padding-bottom:12px}
-.ev-studio-v2-production .ev-v2-management-dialog :is(input:not([type=checkbox]),textarea,select){margin-top:5px;background:#fff;min-height:40px}
-.ev-studio-v2-production .ev-v2-management-dialog fieldset{border:1px solid var(--ev-line);border-radius:10px;background:#f8fbfa;padding:14px}
+.ev-v2-management-dialog{--ev-line:#d9e5e4;--ev-ink:#18323a;color:var(--ev-ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;width:min(94vw,760px);max-height:90dvh;padding:24px;border:1px solid var(--ev-line);border-radius:16px}
+.ev-v2-management-dialog h2{border-bottom:1px solid var(--ev-line);padding-bottom:12px}
+.ev-v2-management-dialog :is(input:not([type=checkbox]),textarea,select){margin-top:5px;background:#fff;min-height:40px}
+.ev-v2-management-dialog fieldset{border:1px solid var(--ev-line);border-radius:10px;background:#f8fbfa;padding:14px}
 @media(max-width:650px){
  .ev-studio-v2-production .ev-v2-detail-hero{padding:18px}
  .ev-studio-v2-production .ev-v2-detail-actions>span{margin-left:0;flex-basis:100%}
  .ev-studio-v2-production .ev-v2-contact-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
  .ev-studio-v2-production .ev-v2-contact-list>div{grid-template-columns:minmax(0,1fr)}
  .ev-studio-v2-production .ev-v2-catalog-tabs button:last-child{margin-left:0}
- .ev-studio-v2-production .ev-v2-management-dialog{padding:15px}
+ .ev-v2-management-dialog{padding:15px}
 }
