@@ -118,7 +118,7 @@ details>summary{cursor:pointer;padding:7px 4px;color:#dce4eb;font-weight:600}det
 <div class="notice">Prototipo: envolventes geométricas, no cálculo estructural ni energético. No guarda expedientes reales.</div>
 </aside>
 <aside class="stack properties-panel" id="propertiesPanel" aria-label="Propiedades e inventario"><h2>Escena del proyecto</h2><details open><summary>Capas y visibilidad</summary><div id="sceneLayers" class="stack"></div><button id="showAllLayers" type="button">Mostrar todo</button></details><hr><h2>Propiedades</h2><label>Objeto<select id="objects"></select></label><form id="edit" class="stack" hidden>
-<label>Nombre<input name="name" maxlength="160" required></label>
+<label>Nombre<input name="name" maxlength="160" required></label><label id="containerPresetLabel" hidden>Medidas de contenedor<select id="containerPreset"><option value="">Personalizado</option></select><small class="caption">Medidas conceptuales. La longitud modifica el número de pliegues, no estira puertas ni dispensador.</small></label>
 <div class="fields">
 <label>Largo (m)<input name="lengthM" type="number" step="any" min=".001" required></label>
 <label>Ancho (m)<input name="widthM" type="number" step="any" min=".001" required></label>
@@ -160,6 +160,8 @@ import {cameraProjection,gpuBounds,createGpuViewport} from '../src/lib/proview/g
 import {proposeInventory,compareInventoryProposals} from '../src/lib/proview/inventory-proposal.js';
 import {createHistory} from '../src/lib/proview/history.js';
 import starter from '../../../docs/proview/biblioteca-inicial.evp-materials.json';
+import containerPack from '../../../docs/proview/contenedores.evp-materials.json';
+import {CONTAINER_SIZES,isContainerStyle} from '../src/lib/proview/parametric-container.js';
 import materialSchema from '../../../docs/proview/material-package.schema.json';
 import {createMaterialLibrary,MAX_PACKAGE_BYTES,MAX_DESIGN_BYTES,MAX_SCOPED_DESIGN_BYTES,parsePackageJSON} from '../src/lib/proview/material-library.js';
 const $=id=>document.getElementById(id), ns='http://www.w3.org/2000/svg', labels={bottom:'Inferior',top:'Superior',front:'Frontal',back:'Posterior',left:'Izquierda',right:'Derecha',axon:'3D'};
@@ -173,13 +175,15 @@ function terrainMode(){const polygon=$('terrain').elements.mode.value==='polygon
 $('terrain').elements.mode.addEventListener('change',terrainMode);
 function parseVertices(raw){if(typeof raw!=='string'||raw.length>16000)throw Error('Contorno demasiado grande');return raw.trim().split(/\r?\n/).map(line=>{const values=line.split(',').map(v=>v.trim());if(values.length!==2||values.some(v=>!/^[-+]?\d+(?:\.\d{1,3})?$/.test(v)))throw Error('Introduce X, Y con punto decimal, un vértice por línea');return {x:Number(values[0]),y:Number(values[1])}})}
 const select=(id,value,text)=>{const o=document.createElement('option');o.value=value;o.textContent=text;$(id).append(o)};
-let library=createMaterialLibrary(materialSchema);library.import(JSON.stringify(starter));let pendingPack=null,importRead=0;
+let library=createMaterialLibrary(materialSchema);library.import(JSON.stringify(starter));library.import(JSON.stringify(containerPack));let pendingPack=null,importRead=0;
 function scopedHistory(scene,lib=library){
  return createHistory(scene,localScope?{validateCommit:next=>encodeScopedLocalProject(next,lib,localScope)}:{});
 }
 if(localScope)history=scopedHistory(history.read());
 
 const statusNames={new:'Nuevo',repeated:'Ya existente',revision:'Nueva revisión',historical:'Revisión histórica',conflict:'Conflicto'};
+for(const [i,p] of CONTAINER_SIZES.entries())select('containerPreset',String(i),p.label);
+$('containerPreset').addEventListener('change',()=>{const p=CONTAINER_SIZES[Number($('containerPreset').value)];if(!$('containerPreset').value||!p)return;const f=$('edit').elements;for(const k of ['lengthM','widthM','heightM'])f[k].value=p[k];draftForms.add('edit');status('Medidas preparadas · pulsa Aplicar propiedades')});
 function selectedMaterial(){const [id,rev]=$('material').value.split('@');return library.get(id,Number(rev))}
 function showMaterial(){clearRoofPlan();const r=selectedMaterial(),m=r?.material;$('placePointer').disabled=!m;$('traceProfile').disabled=!isLinearStock(m);$('traceElectrical').disabled=!isElectricalLinear(m);$('traceWall').disabled=!isBulkConstruction(m);$('add').disabled=$('exportMaterial').disabled=$('editMaterial').disabled=$('variantMaterial').disabled=$('historyMaterial').disabled=!m;$('libraryDetail').textContent=m?m.name+' · r'+m.revision+' · '+m.dimensions.lengthM+' × '+m.dimensions.widthM+' × '+m.dimensions.heightM+' m'+(m.pv?' · '+m.pv.stcPowerW+' W · Vmp '+(m.pv.vmpV??'sin datos')+' V · Voc '+(m.pv.vocV??'sin datos')+' V':'')+' · '+m.technicalStatus:''}
 function refreshFrameProfiles(){for(const id of ['framePost','frameBeam']){const old=$(id).value;$(id).replaceChildren();for(const {material:m} of library.list())if(['wood','steel'].includes(m.category)&&['box','hollowRect'].includes(m.geometry)&&m.discipline!=='electrical')select(id,m.id+'@'+m.revision,m.name+' · r'+m.revision);if([...$(id).options].some(o=>o.value===old))$(id).value=old;else if([...$(id).options].some(o=>o.value.startsWith('ev.proview.civil.perfil.')))$(id).value=[...$(id).options].find(o=>o.value.startsWith('ev.proview.civil.perfil.')).value;}}
@@ -412,7 +416,7 @@ $('saveProject').addEventListener('click',()=>{try{if(drag||draftForms.size||mat
 function restoreLocalDesign(p){
  stopTrace();
  cancelPackage();closeMaterialEditor();$('materialHistory').hidden=true;historyId=null;// Recover exact project revisions first; fill absent starter references without replacing any project material.
- for(const m of starter.materials)if(!p.library.get(m.id,m.revision))p.library.import(JSON.stringify({...starter,materials:[m]}));
+ for(const pack of [starter,containerPack])for(const m of pack.materials)if(!p.library.get(m.id,m.revision))p.library.import(JSON.stringify({...pack,materials:[m]}));
  const nextHistory=scopedHistory(p.scene,p.library);library=p.library;history=nextHistory;draftForms.clear();selection.clear();selected='';zoom=1;panU=panV=0;measureMode=false;measurePoints=[];$('materialSearch').value='';refreshLibrary();render();status('Proyecto completo recuperado');
 }
 let projectRead=0;
@@ -601,6 +605,9 @@ function render(){
  invalidatePlanning();$('stringOutput').textContent='';
  renderInventory();
  const s=history.read();refreshSceneLayers(s);const ids=new Set(visibleScene(s).objects.map(o=>o.id));selection=new Set([...selection].filter(id=>ids.has(id)));if(selected&&!ids.has(selected))selected='';if(selected&&!selection.has(selected))selected='';if(!selected&&selection.size)selected=[...selection][0];const chosen=s.objects.filter(o=>selection.has(o.id)),o=chosen.length===1?chosen[0]:null,editable=chosen.length>0&&chosen.every(o=>!o.locked);renderElectricalLinks(s,chosen);
+ const detailStyle=o&&library.get(o.materialRef.id,o.materialRef.revision)?.material?.appearance?.detail?.style;
+ $('containerPresetLabel').hidden=!isContainerStyle(detailStyle);for(const opt of $('containerPreset').options)opt.disabled=detailStyle==='fuelContainer'&&opt.value!==''&&CONTAINER_SIZES[Number(opt.value)]?.lengthM<3;
+ $('containerPreset').value=o&&isContainerStyle(detailStyle)?String(CONTAINER_SIZES.findIndex(p=>['lengthM','widthM','heightM'].every(k=>p[k]===o.dimensions[k]))):'';if($('containerPreset').selectedIndex<0)$('containerPreset').value='';
  $('addOnSupport').disabled=!o;$('exportAssembly').disabled=!chosen.length;$('transformScale').disabled=chosen.length>1||!!chosen.length&&!editable;if(chosen.length>1&&transformMode==='scale'){transformMode='move';syncTransformButtons()}
  $('undo').disabled=!history.status().undo;$('redo').disabled=!history.status().redo;
  refreshReferenceFields(s);
