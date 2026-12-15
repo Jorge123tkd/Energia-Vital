@@ -79,6 +79,26 @@ try{
  await dragUniversal('scale');assert.notDeepEqual(await readFields(['lengthM','widthM','heightM']),startDim);
  await universal.locator('#undo').click();assert.deepEqual(await readFields(['lengthM','widthM','heightM']),startDim);
  await universal.locator('#redo').click();assert.notDeepEqual(await readFields(['lengthM','widthM','heightM']),startDim);
+ const planeCoords=await universal.locator('#drawing').evaluate(svg=>{
+  const m=svg.getScreenCTM(),screen=(x,y)=>{const p=new DOMPoint(x,y).matrixTransform(m);return {x:p.x,y:p.y}};
+  for(const el of svg.querySelectorAll('[data-transform-mode="plane"]')){
+   const p=el.points,verts=Array.from({length:p.numberOfItems},(_,i)=>screen(p.getItem(i).x,p.getItem(i).y));
+   const c={x:verts.reduce((n,v)=>n+v.x,0)/4,y:verts.reduce((n,v)=>n+v.y,0)/4};
+   for(const v of [c,...verts.map(v=>({x:c.x*.65+v.x*.35,y:c.y*.65+v.y*.35}))]){
+    if(document.elementFromPoint(v.x,v.y)===el)return {start:v,end:{x:v.x+23,y:v.y+19},plane:el.dataset.transformAxis};
+   }
+  }
+  return null;
+ });
+ assert.ok(planeCoords,'A projected plane handle must be reachable');
+ const beforePlane=(await readFields(['x','y','z'])).map(Number);
+ await universal.mouse.move(planeCoords.start.x,planeCoords.start.y);await universal.mouse.down();await universal.mouse.move(planeCoords.end.x,planeCoords.end.y,{steps:8});await universal.mouse.up();
+ const afterPlane=(await readFields(['x','y','z'])).map(Number),fixed=['x','y','z'].findIndex(k=>!planeCoords.plane.includes(k));
+ assert.equal(afterPlane[fixed],beforePlane[fixed]);
+ assert.notDeepEqual(afterPlane,beforePlane);
+ await universal.locator('#undo').click();assert.deepEqual((await readFields(['x','y','z'])).map(Number),beforePlane);
+ await universal.locator('#redo').click();assert.deepEqual((await readFields(['x','y','z'])).map(Number),afterPlane);
+ console.log('PASS planar gizmo drag, fixed third axis and undo/redo');
  if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await universal.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/universal-transform.png'})}
  assert.deepEqual(universalErrors,[]);await universal.close();
  console.log('PASS native fullscreen, universal move/rotate/scale without switching tools, undo and redo');
