@@ -2,7 +2,7 @@
 // Local ENU metres. Object position = centre of its bounding volume.
 // Euler rotations (degrees): apply X, then Y, then Z. Orthographic screen v points up.
 // Four initial shapes use envelope vertices only; NOT solid/structural analysis.
-export const VIEWS=Object.freeze(['top','front','back','left','right']);
+export const VIEWS=Object.freeze(['top','front','back','left','right','bottom']);
 export const MAX_OBJECTS=10000;
 const MAX_COORD=100000;
 const GEOMETRIES=['box','hollowRect','sheet','pvModule'];
@@ -158,6 +158,7 @@ export function projectPoint(p,v){
  const {x,y,z}=vector(p,MAX_COORD*4);
  switch(view(v)){
  case 'top':return {u:x,v:y,depth:z};
+ case 'bottom':return {u:x,v:neg(y),depth:neg(z)};
  case 'front':return {u:x,v:z,depth:neg(y)};
  case 'back':return {u:neg(x),v:z,depth:y};
  case 'left':return {u:neg(y),v:z,depth:neg(x)};
@@ -175,6 +176,7 @@ function shifted(p,v,du,dv){
  const next={...p};
  switch(view(v)){
  case 'top':next.x+=du;next.y+=dv;break;
+ case 'bottom':next.x+=du;next.y-=dv;break;
  case 'front':next.x+=du;next.z+=dv;break;
  case 'back':next.x-=du;next.z+=dv;break;
  case 'left':next.y-=du;next.z+=dv;break;
