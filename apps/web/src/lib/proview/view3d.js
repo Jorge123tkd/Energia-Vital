@@ -53,7 +53,7 @@ export function visualSurfaces(o,material){
  if(!(pv||opening)||!(f>0&&2*f<Math.min(L,B)))return base;
  const frame=d.frameColor??'#b7c2ca',infill=o.color!==material.appearance.color?o.color:(d.infillColor??o.color);
  // Replace the original visible face rather than layering coplanar polygons.
- out.push(...base.filter((_,i)=>pv?i!==5:i!==2&&i!==3));
+ out.push(...base.map((face,i)=>pv?{...face,color:i===4?'#697981':frame}:face).filter((_,i)=>pv?i!==5:i!==2&&i!==3));
  const rect=(x,y,w,h,color)=>{
   if(pv)add([[x,y,H/2],[x+w,y,H/2],[x+w,y+h,H/2],[x,y+h,H/2]],color);
   else{add([[x,-W/2,y],[x+w,-W/2,y],[x+w,-W/2,y+h],[x,-W/2,y+h]],color);add([[x,W/2,y],[x,W/2,y+h],[x+w,W/2,y+h],[x+w,W/2,y]],color)}
