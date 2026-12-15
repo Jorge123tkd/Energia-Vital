@@ -1394,7 +1394,31 @@
           },
           "scope": "Exact publisher and test source; network and credential imports replaced with fail-closed stubs; synthetic original gate callback. No authenticated production, no CLI live deploy exercise.",
           "productionChanged": false,
-          "productionApproved": false
+          "productionApproved": false,
+          "originalGateIntegration": {
+            "sourceBlob": "8ba7c6099f5a041416af8f13b81116f873d6c3c1",
+            "sourceBlobMatched": true,
+            "dataUrlImport": true,
+            "syntheticApprovedFixtureAccepted": true,
+            "blockedFixturesRejected": [
+              "BLOQUEADO",
+              "requirement candidate mismatch",
+              "missing requirement evidence"
+            ],
+            "result": "PASS",
+            "scope": "Exact original gate source, no production operations; not a real approved record."
+          },
+          "currentWebDelta": [
+            ".github/workflows/proview-containment-package.yml",
+            ".github/workflows/proview-final-acceptance.yml",
+            ".github/workflows/proview-pages-package.yml",
+            ".github/workflows/proview-rollback-compatibility.yml",
+            ".github/workflows/proview-scale-acceptance.yml",
+            "docs/CONTINUIDAD-STUDIO-V2-2026-12-08.md",
+            "docs/CONTINUIDAD.md",
+            "docs/STUDIO_RELEASE_GATE.json"
+          ],
+          "currentWebDeltaMetadataOnly": true
         }
       },
       "previousGateSnapshot": {
