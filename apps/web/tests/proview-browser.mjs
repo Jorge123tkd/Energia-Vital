@@ -26,7 +26,15 @@ try{
  await universal.locator('#fullscreenToggle').click();
  await universal.waitForFunction(()=>!document.fullscreenElement);
  assert.equal(await universal.locator('#fullscreenToggle').getAttribute('aria-pressed'),'false');
+ const tools=universal.locator('.viewport-tools');
+ assert.deepEqual(await tools.locator('button[id^="transform"]').evaluateAll(buttons=>buttons.map(b=>b.id)),['transformMove','transformRotate','transformScale','transformUniversal']);
+ assert.equal(await universal.locator('#camera3d button[id^="transform"],[data-proxy^="transform"]').count(),0,'No duplicated transform controls outside the viewport');
+ assert.equal(await tools.getByRole('button',{name:'Transformar',exact:true}).isVisible(),true);
  await universal.locator('#add').click();
+ await tools.getByRole('button',{name:'Transformar',exact:true}).click();
+ assert.equal(await universal.locator('#transformUniversal').getAttribute('aria-pressed'),'true');
+ await universal.keyboard.press('g');
+ assert.equal(await universal.locator('#transformMove').getAttribute('aria-pressed'),'true');
  await universal.keyboard.press('u');
  assert.equal(await universal.locator('#transformUniversal').getAttribute('aria-pressed'),'true');
  assert.equal(await universal.locator('[data-gizmo-mode="universal"]').count(),1);
