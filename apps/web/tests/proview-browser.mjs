@@ -298,6 +298,7 @@ try{
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-mobile.png',fullPage:true});
  // Fresh rectangular scene: preview, invalidation, atomic placement and undo.
  await page.reload();
+ await page.locator('#leftContextTabs [data-context="all"]').click();await page.locator('#rightContextTabs [data-context="all"]').click();
  await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
  await page.locator('summary').filter({hasText:'Distribución fotovoltaica'}).click();
@@ -324,6 +325,7 @@ try{
  assert.match(await page.locator('#overlapOutput').innerText(),/0 posibles interferencias/);
  // Exercise recently added tools in the actual browser, not merely the geometry unit tests.
  await page.reload();
+ await page.locator('#leftContextTabs [data-context="all"]').click();await page.locator('#rightContextTabs [data-context="all"]').click();
  await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
  await page.locator('#add').click();
