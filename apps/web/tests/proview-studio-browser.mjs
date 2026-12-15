@@ -71,7 +71,7 @@ try{
  await page.getByRole('button',{name:'Abrir ProView integrado (QA)'}).click();
  const child=page.frameLocator('iframe[title="ProView QA"]');
  await child.getByText('Diseño nuevo · QA',{exact:true}).waitFor();
- await child.locator('#planMode').click();
+ await child.locator('#workspaceView').click();await child.locator('#planMode').click();
  assert.equal(await page.locator('iframe[title="EV Pro Ingeniería original"]').count(),0);
  await child.locator('#material').selectOption({index:3});await child.locator('#add').click();
  // Actual authenticated parent/child shared catalog flow, including an uncertain ACK.
@@ -112,7 +112,7 @@ try{
  assert.deepEqual(state.project.sites[0].budget,[{cost:15}]);assert.deepEqual(state.project.sites[1],{id:'other',name:'Otra',materials:[]});
  await page.getByRole('button',{name:'Abrir ProView integrado (QA)'}).click();
  await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
- await child.locator('#planMode').click();
+ await child.locator('#workspaceView').click();await child.locator('#planMode').click();
  assert.equal(await child.locator('#drawing polygon[data-id]').count(),1);
  assert.equal(calls.filter(x=>x.method==='PUT'&&x.key.includes('/assets/')).length,1);
  await child.locator('#sharedLibrary summary').click();await child.locator('#sharedLoad').click();
