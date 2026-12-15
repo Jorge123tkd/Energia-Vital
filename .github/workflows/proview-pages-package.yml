@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      CANDIDATE: '0c0719bd6fcca7b6e5cd0fc28dae57db36732690'
+      CANDIDATE: '26006a2366a3cbb7d021a180a8963033ed4f3eb6'
       VITE_API_URL: 'https://energia-vital-api.astrustrus.workers.dev'
       VITE_QA_MODE: 'false'
       VITE_STUDIO_V2_QA_ENABLED: 'false'
@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '0c0719bd6fcca7b6e5cd0fc28dae57db36732690'
+          ref: '26006a2366a3cbb7d021a180a8963033ed4f3eb6'
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -60,7 +60,7 @@ jobs:
           JS
       - uses: actions/upload-artifact@v4
         with:
-          name: proview-pages-0c0719b
+          name: proview-pages-26006a2
           path: ${{ runner.temp }}/pages-candidate/
           if-no-files-found: error
           retention-days: 7
