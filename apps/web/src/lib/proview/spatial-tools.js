@@ -1,5 +1,5 @@
 // World-space snapping, with explicit axis or screen-plane constraints.
-import {objectVertices,validateScene,objectFromMaterial,validateObject} from './geometry.js';
+import {objectVertices,validateScene,objectFromMaterial,validateObject,terrainMetrics} from './geometry.js';
 const axes=['x','y','z'];
 const dot=(a,b)=>axes.reduce((n,k)=>n+a[k]*b[k],0);
 const sub=(a,b)=>Object.fromEntries(axes.map(k=>[k,a[k]-b[k]]));
@@ -154,4 +154,21 @@ export function planarDragDelta(plane,basis,dx,dy,step=0){
  delta[plane[0]]=snap((dx*b.y-dy*b.x)/det);
  delta[plane[1]]=snap((a.x*dy-a.y*dx)/det);
  return delta;
+}
+
+// Measurements are in the active orthographic projection, never inferred
+// distances through depth. Area uses the same simple-polygon checks as terrain.
+export function projectedMeasurement(kind,points){
+ if(!Array.isArray(points)||points.length>256||!points.every(p=>Number.isFinite(p.u)&&Number.isFinite(p.v)))throw Error('Puntos de medición inválidos');
+ if(kind==='distance'&&points.length===2)return {distanceM:Math.hypot(points[1].u-points[0].u,points[1].v-points[0].v)};
+ if(kind==='angle'&&points.length===3){
+  const [a,b,c]=points,ux=a.u-b.u,uy=a.v-b.v,vx=c.u-b.u,vy=c.v-b.v,n=Math.hypot(ux,uy)*Math.hypot(vx,vy);
+  if(n<1e-12)throw Error('Los lados del ángulo deben tener longitud');
+  return {degrees:Math.acos(Math.max(-1,Math.min(1,(ux*vx+uy*vy)/n)))*180/Math.PI};
+ }
+ if(kind==='area'&&points.length>=3){
+  const o=points[0],vertices=points.map(p=>({x:Math.round((p.u-o.u)*1000)/1000,y:Math.round((p.v-o.v)*1000)/1000}));
+  const {areaM2,perimeterM}=terrainMetrics({vertices});return {areaM2,perimeterM};
+ }
+ throw Error('Completa los puntos de la medición');
 }
