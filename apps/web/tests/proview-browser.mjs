@@ -140,6 +140,28 @@ try{
  assert.ok(await detailPage.locator('#drawing').evaluate(el=>el.viewBox.baseVal.width)<sceneWidth);
  if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/pv-mounted-focus.png'});
  await detailPage.locator('#fit').click();
+ // Proportional scale changes dimensions, not identity or color, and is undoable.
+ const originalDims=await detailPage.locator('#edit').evaluate(f=>['lengthM','widthM','heightM'].map(k=>f.elements[k].valueAsNumber));
+ await detailPage.locator('#uniformScalePercent').fill('125');
+ await detailPage.locator('#uniformScale').click();
+ const scaled=await detailPage.locator('#edit').evaluate(f=>['lengthM','widthM','heightM'].map(k=>f.elements[k].valueAsNumber));
+ assert.ok(scaled.every((v,i)=>Math.abs(v-originalDims[i]*1.25)<1e-8));
+ await detailPage.locator('#undo').click();
+ assert.deepEqual(await detailPage.locator('#edit').evaluate(f=>['lengthM','widthM','heightM'].map(k=>f.elements[k].valueAsNumber)),originalDims);
+ await detailPage.locator('#rightContextTabs [data-context="layers"]').click();
+ await detailPage.locator('#isolateSelected').click();
+ assert.match(await detailPage.locator('#visibilitySummary').innerText(),/aislamiento activo/);
+ // Selector remains in the properties category even while hidden.
+ assert.equal(await detailPage.locator('#objects option').count(),2);
+ await detailPage.locator('#exitIsolation').click();
+ assert.equal(await detailPage.locator('#objects option').count(),10);
+ await detailPage.locator('#hideSelected').click();
+ assert.match(await detailPage.locator('#visibilitySummary').innerText(),/1 objetos ocultos/);
+ assert.equal(await detailPage.locator('#objects option').count(),9);
+ assert.match(await detailPage.locator('#inventorySummary').innerText(),/9 piezas instaladas/);
+ await detailPage.locator('#showAllObjects').click();
+ assert.equal(await detailPage.locator('#objects option').count(),10);
+ await detailPage.locator('#rightContextTabs [data-context="geometry"]').click();
  if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/containers-contextual-edit.png'});
  const modelExport=detailPage.waitForEvent('download');await detailPage.locator('#saveProject').click();const modelFile=await modelExport;
  assert.ok((await readFile(await modelFile.path())).length>1000);
