@@ -16,14 +16,14 @@ export function corrugationBays(length,pitch=.28){
  const out=[];for(let x=0;x<length-1e-9;x+=pitch)out.push({start:x,end:Math.min(length,x+pitch)});
  return out;
 }
-export function containerSurfaces(dimensions,style,color,detail,world){
+export function containerSurfaces(dimensions,style,color,detail,world,parts={}){
  const {lengthM:L,widthM:W,heightM:H}=dimensions,fuel=style==='fuelContainer';
  if(!containerDimensionsValid(dimensions,style))return null;
  const pitch=detail.pitchM??.28,rib=detail.ribHeightM??.035;
  if(!(pitch>=.1&&pitch<=1&&rib>=.01&&rib<=.08))return null;
  const out=[],add=(p,c=color)=>out.push({polygon:p.map(world),color:c});
  const tone=(c,f)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(c.slice(i,i+2),16)*f))).toString(16).padStart(2,'0')).join('');
- const rail=tone(color,.78),shadow=tone(color,.66),light=tone(color,1.12),metal='#899399',dark='#262c30';
+ const body=parts.body??color,roof=parts.roof??tone(body,1.12),doors=parts.doors??body,rail=parts.frame??tone(body,.78),shadow=tone(body,.66),metal=parts.hardware??'#899399',dark='#262c30';
  function box(x0,x1,y0,y1,z0,z1,c){if(x1<=x0||y1<=y0||z1<=z0)return;
   const v=[[x0,y0,z0],[x0,y0,z1],[x0,y1,z0],[x0,y1,z1],[x1,y0,z0],[x1,y0,z1],[x1,y1,z0],[x1,y1,z1]];
   for(const ids of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])add(ids.map(i=>v[i]),c);
@@ -46,18 +46,18 @@ export function containerSurfaces(dimensions,style,color,detail,world){
    for(let i=0;i<points.length-1;i++){
     const [a,da]=points[i],[c,dc]=points[i+1];if(c-a<1e-9)continue;
     let poly=[[start+a,y-side*da,low],[start+c,y-side*dc,low],[start+c,y-side*dc,high],[start+a,y-side*da,high]];
-    if(side>0)poly.reverse();add(poly,i===1||i===3?shadow:color);
+    if(side>0)poly.reverse();add(poly,i===1||i===3?shadow:body);
    }
   }
  }
  for(const b of corrugationBays(bodyB-bodyA,pitch)){
   const points=[0,.2,.4,.8,1].map((t,i)=>[Math.min(b.end,b.start+t*pitch),i===2||i===3?0:d]);
-  for(let i=0;i<points.length-1;i++){const [a,da]=points[i],[c,dc]=points[i+1];if(c-a<1e-9)continue;add([[bodyA+a,y0+post,z1-.02-da],[bodyA+c,y0+post,z1-.02-dc],[bodyA+c,y1-post,z1-.02-dc],[bodyA+a,y1-post,z1-.02-da]],i===1||i===3?shadow:light)}
+  for(let i=0;i<points.length-1;i++){const [a,da]=points[i],[c,dc]=points[i+1];if(c-a<1e-9)continue;add([[bodyA+a,y0+post,z1-.02-da],[bodyA+c,y0+post,z1-.02-dc],[bodyA+c,y1-post,z1-.02-dc],[bodyA+a,y1-post,z1-.02-da]],i===1||i===3?tone(roof,.74):roof)}
  }
  // Rear end and double door leaves; hardware does not stretch with length.
- box(x1-post,x1,y0+post,y1-post,low,high,color);
+ box(x1-post,x1,y0+post,y1-post,low,high,body);
  for(const [a,b] of [[y0+post,-.012],[.012,y1-post]]){
-  box(x0,x0+skin,a,b,low,high,color);
+  box(x0,x0+skin,a,b,low,high,doors);
   const mid=(a+b)/2;box(x0,x0+.014,mid-.014,mid+.014,low+.06,high-.06,metal);
   for(const z of [low+.18,high-.22])box(x0,x0+.035,a,a+Math.min(.11,(b-a)/3),z,z+.065,metal);
  }
@@ -65,7 +65,7 @@ export function containerSurfaces(dimensions,style,color,detail,world){
   // One integrated dispenser bay, generic visible silhouette only.
   box(bodyA,bayEnd,y0+skin,y1-skin,low,high,dark);
   const cx=(bodyA+bayEnd)/2,half=Math.min(.34,(bayEnd-bodyA)*.3),base=low+.08,top=Math.min(high-.08,base+1.45);
-  box(cx-half,cx+half,y0+.025,y0+.33,base,top,'#e3e7e5');
+  box(cx-half,cx+half,y0+.025,y0+.33,base,top,parts.dispenser??'#e3e7e5');
   box(cx-half*.8,cx+half*.8,y0+.018,y0+.026,top-.43,top-.13,'#243a42');
   box(cx-half*.7,cx+half*.7,y0+.014,y0+.018,top-.34,top-.24,'#9bc9ae');
   box(bayEnd-.055,bayEnd,y0,y1,low,high,rail);
