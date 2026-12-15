@@ -83,6 +83,7 @@ export function placementFromView(view,u,v,depth,heightM){
  if(![u,v,depth,heightM].every(Number.isFinite)||heightM<=0)throw Error('Coordenadas de colocación inválidas');
  switch(view){
  case 'top':return {x:u,y:v,z:depth+heightM/2};
+ case 'bottom':return {x:u,y:-v,z:depth-heightM/2};
  case 'front':return {x:u,y:depth,z:v};
  case 'back':return {x:-u,y:depth,z:v};
  case 'right':return {x:depth,y:u,z:v};
