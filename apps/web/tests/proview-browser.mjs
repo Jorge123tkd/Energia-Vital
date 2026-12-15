@@ -15,7 +15,7 @@ try{
  assert.equal(await page.locator('#magnet').isEnabled(),true);await page.keyboard.press('Numpad0');
  await page.keyboard.press('s');assert.equal(await page.locator('#transformScale').getAttribute('aria-pressed'),'true');
  await page.keyboard.press('g');assert.equal(await page.locator('#transformMove').getAttribute('aria-pressed'),'true');
- await page.locator('#planMode').click();
+ await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  await page.getByRole('button',{name:'Añadir elemento'}).click();
  await page.getByLabel('Alto (m)',{exact:true}).fill('2');
  accept=false;await page.getByRole('button',{name:'Frontal',exact:true}).click();
@@ -167,7 +167,7 @@ try{
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-mobile.png',fullPage:true});
  // Fresh rectangular scene: preview, invalidation, atomic placement and undo.
  await page.reload();
- await page.locator('#planMode').click();
+ await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
  await page.locator('summary').filter({hasText:'Distribución fotovoltaica'}).click();
  await page.getByRole('button',{name:'Previsualizar distribución'}).click();
@@ -193,7 +193,7 @@ try{
  assert.match(await page.locator('#overlapOutput').innerText(),/0 posibles interferencias/);
  // Exercise recently added tools in the actual browser, not merely the geometry unit tests.
  await page.reload();
- await page.locator('#planMode').click();
+ await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
  await page.locator('#add').click();
  await page.getByRole('button',{name:'3D',exact:true}).click();
@@ -266,7 +266,7 @@ try{
  await parent.evaluate(raw=>document.querySelector('#qa-child').contentWindow.postMessage({type:'proview-initialize',nonce:'valid-init',raw},location.origin),envelope);
  await parent.waitForFunction(()=>window.received.some(m=>m.type==='proview-initialized'&&m.nonce==='valid-init'));
  await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
- await child.locator('#planMode').click();
+ await child.locator('#workspaceView').click();await child.locator('#planMode').click();
  assert.equal(await child.locator('#drawing polygon[data-id]').count(),1);
  await child.locator('#studioReview').click();
  await parent.waitForFunction(()=>window.received.some(m=>m.type==='proview-review'));
@@ -313,7 +313,7 @@ try{
  await whole.locator('#material option').nth(3).waitFor({state:'attached'});
  await whole.locator('#projectFile').setInputFiles({name:'building.json',mimeType:'application/json',buffer:Buffer.from(encodeProject(model,lib))});
  await whole.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
- await whole.locator('#planMode').click();
+ await whole.locator('#workspaceView').click();await whole.locator('#planMode').click();
  assert.equal(await whole.locator('#drawing polygon[data-id]').count(),model.objects.length);
  await whole.getByRole('button',{name:'3D',exact:true}).click();
  await whole.locator('#cameraAz').evaluate(el=>{el.value='135';el.dispatchEvent(new Event('input',{bubbles:true}))});
@@ -336,33 +336,33 @@ try{
  await refs.locator('#material option').nth(3).waitFor({state:'attached'});
  const pictures=await refs.evaluate(()=>['#005599','#cc6633'].map(color=>{const c=document.createElement('canvas');c.width=96;c.height=64;const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,96,64);return c.toDataURL('image/png').split(',')[1]}));
  await refs.locator('#terrainReference summary').click();
- await refs.locator('button[data-view="top"]').click();
+ await refs.locator('#workspaceView').click();await refs.locator('button[data-view="top"]').click();
  await refs.locator('#referenceFile').setInputFiles({name:'top.png',mimeType:'image/png',buffer:Buffer.from(pictures[0],'base64')});
  await refs.locator('#status').filter({hasText:'Imagen privada incorporada a Superior'}).waitFor();
- await refs.locator('button[data-view="front"]').click();assert.equal(await refs.locator('#referenceView').inputValue(),'front');
+ await refs.locator('#workspaceView').click();await refs.locator('button[data-view="front"]').click();assert.equal(await refs.locator('#referenceView').inputValue(),'front');
  assert.equal(await refs.locator('#referenceRemove').isDisabled(),true);
  await refs.locator('#referenceFile').setInputFiles({name:'front.png',mimeType:'image/png',buffer:Buffer.from(pictures[1],'base64')});
  await refs.locator('#status').filter({hasText:'Imagen privada incorporada a Frontal'}).waitFor();
  await refs.locator('#referenceWidth').fill('10');await refs.locator('#referenceHeight').fill('3');await refs.locator('#referenceApply').click();
- await refs.locator('button[data-view="front"]').click();
+ await refs.locator('#workspaceView').click();await refs.locator('button[data-view="front"]').click();
  const front=refs.locator('[data-view-reference="front"]');assert.equal(await front.count(),1);
  const frontData=await front.getAttribute('href');assert.equal(await front.getAttribute('height'),'3');
- await refs.locator('button[data-view="back"]').click();assert.equal(await refs.locator('[data-view-reference]').count(),0);
- await refs.locator('button[data-view="front"]').click();
+ await refs.locator('#workspaceView').click();await refs.locator('button[data-view="back"]').click();assert.equal(await refs.locator('[data-view-reference]').count(),0);
+ await refs.locator('#workspaceView').click();await refs.locator('button[data-view="front"]').click();
  await refs.locator('#referenceOpacity').fill('35');await refs.locator('#referenceRotation').fill('30');await refs.locator('#referenceLocked').check();await refs.locator('#referenceApply').click();
  assert.equal(await front.getAttribute('opacity'),'0.35');assert.match(await front.getAttribute('transform'),/rotate\(-30 /);
  assert.equal(await refs.locator('#referenceFile').isDisabled(),true);assert.equal(await refs.locator('#referenceRemove').isDisabled(),true);assert.equal(await refs.locator('#referenceCalibrate').isDisabled(),true);
  for(const [v,label] of [['back','Posterior'],['left','Izquierda'],['right','Derecha'],['bottom','Inferior']]){
-  await refs.locator('button[data-view="'+v+'"]').click();assert.equal(await refs.locator('#referenceView').inputValue(),v);
+  await refs.locator('#workspaceView').click();await refs.locator('button[data-view="'+v+'"]').click();assert.equal(await refs.locator('#referenceView').inputValue(),v);
   await refs.locator('#referenceFile').setInputFiles({name:v+'.png',mimeType:'image/png',buffer:Buffer.from(pictures[0],'base64')});
   await refs.locator('#status').filter({hasText:'Imagen privada incorporada a '+label}).waitFor();
   await refs.locator('#referenceOpacity').fill('60');await refs.locator('#referenceApply').click();
   assert.equal(await refs.locator('[data-view-reference="'+v+'"]').getAttribute('opacity'),'0.6');
  }
- await refs.locator('button[data-view="front"]').click();assert.equal(await refs.locator('#referenceLocked').isChecked(),true);
+ await refs.locator('#workspaceView').click();await refs.locator('button[data-view="front"]').click();assert.equal(await refs.locator('#referenceLocked').isChecked(),true);
  await refs.locator('#referenceLocked').uncheck();await refs.locator('#referenceApply').click();assert.equal(await refs.locator('#referenceRemove').isDisabled(),false);
 
- await refs.locator('button[data-view="top"]').click();assert.equal(await refs.locator('#referenceWidth').inputValue(),'20');
+ await refs.locator('#workspaceView').click();await refs.locator('button[data-view="top"]').click();assert.equal(await refs.locator('#referenceWidth').inputValue(),'20');
  await refs.locator('#referenceDistance').fill('8');
  await refs.locator('#referenceCalibrate').click();
  const anchors=await refs.locator('#drawing').evaluate(svg=>[[2,2],[6,2]].map(([x,y])=>{const p=new DOMPoint(x,-y).matrixTransform(svg.getScreenCTM());return {x:p.x,y:p.y}}));
@@ -379,9 +379,9 @@ try{
  assert.notEqual(refScene.references.top.data,frontData);assert.equal(refScene.objects.length,0);
  await refs.locator('#projectFile').setInputFiles({name:'references.json',mimeType:'application/json',buffer:refBytes});
  await refs.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
- await refs.locator('button[data-view="front"]').click();assert.equal(await front.getAttribute('href'),frontData);
+ await refs.locator('#workspaceView').click();await refs.locator('button[data-view="front"]').click();assert.equal(await front.getAttribute('href'),frontData);
  await refs.locator('#referenceRemove').click();assert.equal(await front.count(),0);
- await refs.locator('button[data-view="top"]').click();assert.equal(await refs.locator('#referenceRemove').isDisabled(),false);
+ await refs.locator('#workspaceView').click();await refs.locator('button[data-view="top"]').click();assert.equal(await refs.locator('#referenceRemove').isDisabled(),false);
  // Test direct drag in the normal 3D workspace with a top camera preset.
  await refs.locator('#referenceRemove').click();await refs.locator('#material').selectOption(initial.materials[3].id+'@'+initial.materials[3].revision);await refs.locator('#add').click();
  await refs.locator('#transformMove').click();
