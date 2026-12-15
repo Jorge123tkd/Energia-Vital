@@ -1,3 +1,9 @@
+# NUEVA MEJORA SOLICITADA — ProView pantalla completa y transformación universal (15-12-2026)
+
+El usuario pidió icono superior derecho de pantalla completa y un único gizmo para mover/rotar/escalar XYZ. Desarrollo aislado en [feat/proview-universal-transform](https://github.com/Jorge123tkd/Energia-Vital/tree/feat/proview-universal-transform), commits e2babd9, 642590f, e6b8683, ce18497; [registro detallado](https://github.com/Jorge123tkd/Energia-Vital/blob/feat/proview-universal-transform/docs/CONTINUIDAD-STUDIO-V2-2026-12-08.md). CI 49462540444 pendiente al registrar. Mantener intacto candidato anterior 26006a2 y su autorización exacta; no se recibió resultado de su despliegue. No reutilizar autorización para la nueva versión. No repetir diagnósticos de infraestructura ni tocar Workers, D1, R2 o Windows. Próximo: verificar CI de la nueva rama y captura, empaquetar nuevo candidato.
+
+---
+
 # PUBLICACIÓN CONTROLADA — autorización vigente 26006a2 (14/15-12-2026)
 
 El operador respondió «ya puedes continuar» a la instrucción de cierre de sesiones y autorización. Gate f16025b: APROBADO solo para publicación exacta Pages condicionada a confirmación local explícita; no hay telemetría independiente de cierre ni aceptación autenticada posterior. Leer [AUTORIZACIÓN VIGENTE](CONTINUIDAD-STUDIO-V2-2026-12-08.md#autorización-vigente--publicación-exclusiva-pages-26006a2) y el [gate](STUDIO_RELEASE_GATE.json). Próxima acción: operador ejecuta publicador exacto con ambos paquetes verificados y Wrangler autenticado, mantiene sesiones cerradas hasta smoke autenticado. No repetir diagnósticos ni migraciones, no publicar Workers ni tocar Windows. Producción aún no desplegada. Las indicaciones históricas de gate bloqueado corresponden a etapas anteriores; prevalece este punto.
