@@ -104,10 +104,11 @@ export function validateScene(scene){
   fields(refs,[],VIEWS);
   const valid={};let total=0;
   for(const [key,r] of Object.entries(refs)){
-   fields(r,['data','x','y','widthM','heightM']);
+   fields(r,['data','x','y','widthM','heightM'],['opacity']);
    if(typeof r.data!=='string'||r.data.length>1000000||!/^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(r.data))fail('Imagen de referencia inválida o demasiado grande');
    total+=r.data.length;
    valid[key]={data:r.data,x:finite(r.x),y:finite(r.y),widthM:positive(r.widthM),heightM:positive(r.heightM)};
+   if(Object.hasOwn(r,'opacity')){const opacity=finite(r.opacity,1);if(opacity<0)fail('Opacidad inválida');valid[key].opacity=opacity;}
   }
   if(total>3000000)fail('Las imágenes de referencia superan el límite conjunto');
   if(Object.keys(valid).length)result.references=valid;
