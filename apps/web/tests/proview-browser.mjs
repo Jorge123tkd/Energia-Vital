@@ -281,6 +281,22 @@ try{
  const value=Number(measured.match(/([\d.]+) m/)[1]);assert.ok(Math.abs(value-3)<.05);
  await page.getByRole('button',{name:'Medir',exact:true}).click();
  assert.equal(await page.locator('#measurement').innerText(),'');
+ await page.getByRole('button',{name:'Medir',exact:true}).click();
+ await page.locator('#measureKind').selectOption('angle');
+ const measureAt=async pts=>{
+  const coords=await drawing.evaluate((el,pts)=>{const b=el.viewBox.baseVal,m=el.getScreenCTM();return pts.map(([x,y])=>{const p=new DOMPoint(b.x+b.width*.4+x,b.y+b.height*.35+y).matrixTransform(m);return {x:p.x,y:p.y}})},pts);
+  for(const p of coords)await page.mouse.click(p.x,p.y);
+ };
+ await measureAt([[2,0],[0,0],[0,2]]);
+ assert.match(await page.locator('#measurement').innerText(),/Ángulo proyectado: 90\.00°/);
+ await page.locator('#measureKind').selectOption('area');
+ await measureAt([[0,0],[3,0],[3,2],[0,2]]);
+ await page.locator('#finishMeasure').click();
+ const area=await page.locator('#measurement').innerText();
+ assert.match(area,/Área proyectada:/);assert.ok(Math.abs(Number(area.match(/([\d.]+) m²/)[1])-6)<.05);
+ await page.locator('#clearMeasure').click();assert.match(await page.locator('#measurement').innerText(),/0 puntos/);
+ await page.getByRole('button',{name:'Medir',exact:true}).click();
+ await page.locator('#measureKind').evaluate(el=>{el.value='distance';el.dispatchEvent(new Event('change',{bubbles:true}))});
  // Import a synthetic material from the established format; preview must not mutate the library.
  const starter=JSON.parse(await readFile(new URL('../../../docs/proview/biblioteca-inicial.evp-materials.json',import.meta.url),'utf8'));
  const material={...starter.materials[0],id:'ev.proview.test.browser.material',name:'Madera nueva QA',dimensions:{lengthM:4,widthM:.12,heightM:.06}};
