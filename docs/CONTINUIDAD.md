@@ -1,3 +1,9 @@
+# PUBLICACIÓN CONTROLADA — autorización vigente 26006a2 (14/15-12-2026)
+
+El operador respondió «ya puedes continuar» a la instrucción de cierre de sesiones y autorización. Gate f16025b: APROBADO solo para publicación exacta Pages condicionada a confirmación local explícita; no hay telemetría independiente de cierre ni aceptación autenticada posterior. Leer [AUTORIZACIÓN VIGENTE](CONTINUIDAD-STUDIO-V2-2026-12-08.md#autorización-vigente--publicación-exclusiva-pages-26006a2) y el [gate](STUDIO_RELEASE_GATE.json). Próxima acción: operador ejecuta publicador exacto con ambos paquetes verificados y Wrangler autenticado, mantiene sesiones cerradas hasta smoke autenticado. No repetir diagnósticos ni migraciones, no publicar Workers ni tocar Windows. Producción aún no desplegada. Las indicaciones históricas de gate bloqueado corresponden a etapas anteriores; prevalece este punto.
+
+---
+
 # LEER PRIMERO — estado vigente de EV Pro Studio / EV Pro View (14/15-12-2026)
 
 **Instrucción permanente del usuario: no volver a preguntar ni ejecutar comprobaciones ya documentadas.** Para reanudar, ir directamente a [CIERRE VIGENTE — entrega controlada 26006a2](CONTINUIDAD-STUDIO-V2-2026-12-08.md#cierre-vigente--entrega-controlada-26006a2-1415-12-2026) y [STUDIO_RELEASE_GATE.json](STUDIO_RELEASE_GATE.json), review.professionalWorkspaceCandidate. Actualizar evidencia tras cada avance; distinguir comprobado, decisión anterior y pendiente.
