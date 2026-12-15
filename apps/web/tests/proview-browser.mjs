@@ -15,6 +15,56 @@ try{
  assert.equal(await page.locator('#magnet').isEnabled(),true);await page.keyboard.press('Numpad0');
  await page.keyboard.press('s');assert.equal(await page.locator('#transformScale').getAttribute('aria-pressed'),'true');
  await page.keyboard.press('g');assert.equal(await page.locator('#transformMove').getAttribute('aria-pressed'),'true');
+ // Independent session for fullscreen and universal transform: do not alter original regression fixtures.
+ const universal=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const universalErrors=[];universal.on('pageerror',e=>universalErrors.push(e.message));universal.on('dialog',d=>d.accept());
+ await universal.goto('http://127.0.0.1:5173/proview/index.html');
+ await universal.locator('#material option').nth(3).waitFor({state:'attached'});
+ await universal.locator('#fullscreenToggle').click();
+ await universal.waitForFunction(()=>document.fullscreenElement===document.documentElement);
+ assert.equal(await universal.locator('#fullscreenToggle').getAttribute('aria-pressed'),'true');
+ await universal.locator('#fullscreenToggle').click();
+ await universal.waitForFunction(()=>!document.fullscreenElement);
+ assert.equal(await universal.locator('#fullscreenToggle').getAttribute('aria-pressed'),'false');
+ await universal.locator('#add').click();
+ await universal.keyboard.press('u');
+ assert.equal(await universal.locator('#transformUniversal').getAttribute('aria-pressed'),'true');
+ assert.equal(await universal.locator('[data-gizmo-mode="universal"]').count(),1);
+ for(const mode of ['move','rotate','scale'])for(const axis of ['x','y','z'])assert.equal(await universal.locator('[data-transform-mode="'+mode+'"][data-transform-axis="'+axis+'"]').count(),1);
+ async function dragUniversal(mode){
+  const coords=await universal.locator('#drawing').evaluate((svg,mode)=>{
+   const center=svg.querySelector('[data-transform-gizmo]>circle:last-child'),m=svg.getScreenCTM(),screen=(x,y)=>{const p=new DOMPoint(x,y).matrixTransform(m);return {x:p.x,y:p.y}};
+   const c=screen(+center.getAttribute('cx'),+center.getAttribute('cy'));
+   for(const el of svg.querySelectorAll('[data-transform-mode="'+mode+'"]')){
+    if(mode==='rotate'){
+     const pts=el.points;for(let i=0;i<pts.numberOfItems-8;i++){
+      const a=screen(pts.getItem(i).x,pts.getItem(i).y),b=screen(pts.getItem(i+8).x,pts.getItem(i+8).y);
+      if(document.elementFromPoint(a.x,a.y)===el&&Math.hypot(b.x-a.x,b.y-a.y)>5)return {a,b,axis:el.dataset.transformAxis};
+     }
+    }else{
+     const box=el.getBBox(),a=screen(box.x+box.width/2,box.y+box.height/2),dx=a.x-c.x,dy=a.y-c.y,len=Math.hypot(dx,dy);
+     if(len>10&&document.elementFromPoint(a.x,a.y)===el)return {a,b:{x:a.x+dx/len*22,y:a.y+dy/len*22},axis:el.dataset.transformAxis};
+    }
+   }
+   return null;
+  },mode);
+  assert.ok(coords,'Reachable '+mode+' handle');
+  await universal.mouse.move(coords.a.x,coords.a.y);await universal.mouse.down();await universal.mouse.move(coords.b.x,coords.b.y,{steps:8});await universal.mouse.up();
+  assert.equal(await universal.locator('#transformUniversal').getAttribute('aria-pressed'),'true');
+  return coords.axis;
+ }
+ const readFields=names=>Promise.all(names.map(name=>universal.locator('#edit input[name='+name+']').inputValue()));
+ const startPos=await readFields(['x','y','z']);
+ await dragUniversal('move');assert.notDeepEqual(await readFields(['x','y','z']),startPos);
+ const startRot=await readFields(['rx','ry','rz']);
+ await dragUniversal('rotate');assert.notDeepEqual(await readFields(['rx','ry','rz']),startRot);
+ const startDim=await readFields(['lengthM','widthM','heightM']);
+ await dragUniversal('scale');assert.notDeepEqual(await readFields(['lengthM','widthM','heightM']),startDim);
+ await universal.locator('#undo').click();assert.deepEqual(await readFields(['lengthM','widthM','heightM']),startDim);
+ await universal.locator('#redo').click();assert.notDeepEqual(await readFields(['lengthM','widthM','heightM']),startDim);
+ if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await universal.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/universal-transform.png'})}
+ assert.deepEqual(universalErrors,[]);await universal.close();
+ console.log('PASS native fullscreen, universal move/rotate/scale without switching tools, undo and redo');
  await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  await page.getByRole('button',{name:'Añadir elemento'}).click();
  await page.getByLabel('Alto (m)',{exact:true}).fill('2');
