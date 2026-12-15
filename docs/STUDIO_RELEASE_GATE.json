@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "0c02c0a2e51befb068a72002d5ce8f27a874b7f9",
+    "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -17,42 +17,42 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "12/12 local stages independently verified on e143668 with exact pinned Worker, both bridge scopes and 106 web tests; subsequent CI-only change passed. Final integrated production acceptance remains pending.",
+      "blocker": "Exact production ZIP synthetic Chromium navigation PASS 49458477369, earlier 12/12 local integration and 106 web tests; authenticated real acceptance remains separate and pending. No repeat of already passed tests.",
       "scope": "web"
     },
     {
       "id": "scale",
       "description": "Volumen web, adjuntos y red lenta",
       "approved": false,
-      "blocker": "Local integration individual and company PASS; prior Node 10000 objects round-trip and Chromium 1000 objects conflict PASS. Representative network and full storage scale evidence pending.",
+      "blocker": "Prior 10000-object Node and 1000-object Chromium checks passed, storage simulation 300000 dossiers; exact candidate representative slow-network/attachment verification still pending.",
       "scope": "web"
     },
     {
       "id": "visual",
       "description": "Aprobación visual y funcional web",
       "approved": false,
-      "blocker": "Reviewed latest actual synthetic desktop and mobile captures; corrected layout passes 49058626165. Full integrated visual acceptance and operator approval pending.",
+      "blocker": "Six isolated QA and two exact production ZIP screenshots independently inspected; restored Studio and dark ProView, no QA inspection band in latter. Operator approved design; actual authenticated production acceptance pending.",
       "scope": "web"
     },
     {
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "approved": false,
-      "blocker": "Operator console PASS: both D1 exports and 149 encrypted R2 objects verified, stable inventories and metadata; independent physical copy and freeze-bound consistency remain unverified. Do not repeat existing backup unnecessarily.",
+      "blocker": "Both D1 encrypted/restored in memory and 149 R2 encrypted objects verified by operator. Previous explicit local-backup risk acceptance recovered (same physical disk, no second copy). Do not request same confirmation again; current recovery/controlled cutover evidence is not yet complete.",
       "scope": "web"
     },
     {
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Commercial correction PASS; P18 aligned, P13 preserved with authorized V2 limitation, 19 registry rows and 4 links preserved. Final coordinated write freeze, cutover and safe rollback evidence still pending.",
+      "blocker": "Exact cross-version test 49458077716 confirms old reader rejects new scene fields. No automatic downgrade after writes. V2-preserving visual containment package in certification; safe coordinated cutover pending.",
       "scope": "web"
     },
     {
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "12/12 local stages and 13/13 archived hashes independently verified on e143668; subsequent CI-only exit correction passed run 49067582436. Actual production backup, migration, final acceptance and explicit approval remain pending.",
+      "blocker": "Exact 26006a2 package and live deployment versions bound; prior V2 authorization applies to earlier release only. Exact current cutover approval and sessions-closed evidence pending.",
       "scope": "web"
     }
   ],
@@ -1100,7 +1100,7 @@
         "screenshotsReviewed": 6,
         "scope": "Synthetic isolated QA; dark workspace present. Mobile standalone long page; GPU/SVG visual differences; QA inspection banner does not demonstrate production behavior."
       },
-      "decision": "NO-GO: remote infrastructure PASS, exact package verified. New rollback compatibility limit identified by source comparison; exact cross-version test pending. Independent physical backup evidence, exact authorization and authenticated acceptance remain pending. Do not repeat migrations.",
+      "decision": "NO-GO: exact production ZIP synthetic acceptance and cross-version limitation confirmed, prior backup risk acceptance recovered, exact candidate bound. Containment and publication guard verification, remaining acceptance/authorization conditions pending. No repeat migration, backup export, or previous preflight.",
       "productionApproved": false,
       "remoteReadOnlyPreflight": {
         "source": "Operator supplied PowerShell console output, 2026-12-14 local",
@@ -1219,7 +1219,7 @@
         }
       },
       "rollbackCompatibility": {
-        "status": "STATIC_INCOMPATIBILITY_IDENTIFIED; SYNTHETIC CROSS_VERSION CI PENDING",
+        "status": "SYNTHETIC_CROSS_VERSION_CONFIRMED_INCOMPATIBILITY",
         "previous": "67fc7c3c80b2a6dc83b0971760ec6295455bd77a",
         "candidate": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
         "previousPages": "8a353eef-dead-4b48-a9b8-909058d31af8",
@@ -1240,17 +1240,191 @@
         "finding": "Previous geometry validateScene rejects unknown keys, including new references and electricalRoutes; both portable project readers call validateScene, same storage adapter persists encoded project. Source analysis: old reader cannot open new extended scene. Does not establish data loss or actual rollback behavior.",
         "testWorkflow": ".github/workflows/proview-rollback-compatibility.yml",
         "testCommit": "a61d5346848c26f018cb09037857d7f32bf59631",
-        "testRunStatus": "not yet returned by GitHub",
+        "testRunStatus": "success",
         "policy": "No automatic rollback to 67fc7c3 after new-format writes. Before any publication require coordinated safe acceptance/reversal plan; prefer compatible forward repair when new writes exist. Never strip fields or restore old D1/R2 automatically.",
         "productionChanged": false,
-        "productionApproved": false
+        "productionApproved": false,
+        "run": 49458077716,
+        "job": 152248023590,
+        "artifact": {
+          "id": 16840677422,
+          "sha256": "8f4df039c9f4c8c44e497a0b287119ff45073ce03562ed110a22776c55eb0596"
+        },
+        "result": {
+          "baselineBothDirections": true,
+          "reference": "new PASS; old rejects",
+          "electricalRoute": "new PASS; old rejects",
+          "combined": "new PASS; old rejects",
+          "automaticRollbackAfterNewWrites": false,
+          "scope": "synthetic portable project encode/decode, not remote rollback"
+        }
       },
       "recoveryContextReview": {
-        "status": "INDEPENDENT_COPY_NOT_ESTABLISHED",
+        "status": "LOCAL_BACKUP_RISK_PREVIOUSLY_ACCEPTED; INDEPENDENT_COPY_NOT_PRESENT_IN_RECORD",
         "source": "Prior operator inventory and console history consulted; no new remote operation",
         "historicalR2Report": "D:\\dd\\Bonaire-Studio-R2-26521-3064-informe.json",
         "historicalPhysicalDiskEvidence": "Inventory 20261212-230921-088: C and D on physical disk 0. No independent physical copy verified.",
-        "repeatExportRequired": false
+        "repeatExportRequired": false,
+        "historicalD1Report": "D:\\Bonaire-Studio-D1-Privado-bTVN7n\\informe-d1.json",
+        "previousOperatorDecision": {
+          "date": "2026-12-13",
+          "source": "Recovered prior explicit operator decision from project conversation; not a fresh verification or approval of 26006a2",
+          "authorization": "PUBLICAR_V2_SIN_DISCO_EXTERNO_SESIONES_CERRADAS",
+          "localBackupAccepted": true,
+          "independentPhysicalCopyVerified": false,
+          "scope": "Earlier V2 cutover with sessions closed; same known backup risk must not be asked again routinely. Does not itself authorize this new Pages candidate."
+        },
+        "doNotAskSameRiskAgain": true
+      },
+      "exactProductionPackageAcceptance": {
+        "workflowCommit": "c0a9b9a74803deb0a16bb2d90bf907456cc51240",
+        "run": 49458477369,
+        "job": 152249357376,
+        "result": "success",
+        "sourceArtifact": 16834039190,
+        "archiveHashMatched": true,
+        "noRebuild": true,
+        "scope": "Real production ZIP served to Chromium at synthetic intercepted bnergiv.com; no actual production credentials, data or writes",
+        "checks": [
+          "original dashboard and dossier",
+          "original scoped engineering editor",
+          "integrated ProView",
+          "RFQ HTML/XLSX/ZIP and stale revision guard",
+          "zero V1 reads and zero writes during navigation",
+          "synthetic contact and multi-site project mutation receipts"
+        ],
+        "visual": {
+          "artifact": 16841442583,
+          "sha256": "377a5edf6114e4a9af547830066766f4ceb0f3d08733961ea99b257799f51cf2",
+          "crcVerified": true,
+          "screenshotsReviewed": 2,
+          "findings": "Original Studio and dark integrated ProView, without the yellow/red QA inspection band in the production bundle; white context header retained. Actual authenticated remote acceptance still unverified."
+        },
+        "productionChanged": false,
+        "productionApproved": false
+      },
+      "containment": {
+        "candidate": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+        "status": "PENDING",
+        "strategy": "Same exact candidate code, Studio V2 enabled, integrated ProView disabled and static ProView entry excluded. No old-reader downgrade. Preserve design asset refs; not full rollback of core Studio, no automatic deploy.",
+        "workflow": ".github/workflows/proview-containment-package.yml",
+        "attempts": [
+          {
+            "commit": "cb0d1b7d124643f4448777df1344fd59d478c8ed",
+            "run": 49458653562,
+            "result": "failure",
+            "cause": "Containment build correctly excluded ProView; test incorrectly required its HTML."
+          },
+          {
+            "commit": "8552eac300a64360843ed5a8439d61713d38cc49",
+            "run": 49458744084,
+            "result": "failure",
+            "passed": [
+              "capability and opaque reference preservation",
+              "build and ProView entry exclusion",
+              "browser blocked integrated open; original frame remained"
+            ],
+            "cause": "Generated test then waited for summary heading after a blocked open; should return directly from retained editor."
+          },
+          {
+            "commit": "671220cfbe544e0f3185010d230b8c30aa358abd",
+            "result": "pending",
+            "fix": "Skip inappropriate return-to-summary wait; retain dossier update and design-reference assertion."
+          }
+        ],
+        "productionChanged": false,
+        "productionApproved": false
+      },
+      "exactArtifactPublisher": {
+        "repo": "Jorge123tkd/EV-Pro-Estudio",
+        "branch": "feat/studio-v2-production-fence",
+        "script": "cloudflare/scripts/publish-proview-professional-pages.mjs",
+        "implementation": "82ae29c50f483f5b2d95f282009211dbc752d561",
+        "tests": "b766e6a9df99a394efb114177a73350aab2b9911",
+        "workflow": "57e740e2724553bea6ee02230450f3a1b68a1f68",
+        "testStatus": "pending",
+        "scope": "No build from HEAD. Verify exact package, import pinned original assessRelease, reject non-allowlisted source changes, require six approvals, exact operator cutover confirmation, verified containment pins, sessions closed, live unchanged Workers/generation and canonical previous Pages. Never auto-retry or auto-rollback. No deployment executed."
+      },
+      "previousGateSnapshot": {
+        "candidate": {
+          "web": "0c02c0a2e51befb068a72002d5ce8f27a874b7f9",
+          "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+        },
+        "requirements": [
+          {
+            "id": "scoped-editor",
+            "description": "Integración web V2, edición selectiva y flujos comerciales completos",
+            "approved": false,
+            "blocker": "12/12 local stages independently verified on e143668 with exact pinned Worker, both bridge scopes and 106 web tests; subsequent CI-only change passed. Final integrated production acceptance remains pending.",
+            "scope": "web"
+          },
+          {
+            "id": "scale",
+            "description": "Volumen web, adjuntos y red lenta",
+            "approved": false,
+            "blocker": "Local integration individual and company PASS; prior Node 10000 objects round-trip and Chromium 1000 objects conflict PASS. Representative network and full storage scale evidence pending.",
+            "scope": "web"
+          },
+          {
+            "id": "visual",
+            "description": "Aprobación visual y funcional web",
+            "approved": false,
+            "blocker": "Reviewed latest actual synthetic desktop and mobile captures; corrected layout passes 49058626165. Full integrated visual acceptance and operator approval pending.",
+            "scope": "web"
+          },
+          {
+            "id": "recovery",
+            "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
+            "approved": false,
+            "blocker": "Operator console PASS: both D1 exports and 149 encrypted R2 objects verified, stable inventories and metadata; independent physical copy and freeze-bound consistency remain unverified. Do not repeat existing backup unnecessarily.",
+            "scope": "web"
+          },
+          {
+            "id": "rollback",
+            "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
+            "approved": false,
+            "blocker": "Commercial correction PASS; P18 aligned, P13 preserved with authorized V2 limitation, 19 registry rows and 4 links preserved. Final coordinated write freeze, cutover and safe rollback evidence still pending.",
+            "scope": "web"
+          },
+          {
+            "id": "operator",
+            "description": "Aprobación del operador para los commits web y Worker exactos",
+            "approved": false,
+            "blocker": "12/12 local stages and 13/13 archived hashes independently verified on e143668; subsequent CI-only exit correction passed run 49067582436. Actual production backup, migration, final acceptance and explicit approval remain pending.",
+            "scope": "web"
+          }
+        ],
+        "status": "BLOQUEADO"
+      },
+      "releaseBinding": {
+        "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+        "workerSourceAnchor": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
+        "workerVersionIds": {
+          "evpro-sync-api": "9890e956-e615-49e7-97dd-50af241f138e",
+          "energia-vital-api": "6483222e-4377-4e64-9c50-2d1d3a21974f"
+        },
+        "generation": "migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e",
+        "previousPages": "8a353eef-dead-4b48-a9b8-909058d31af8",
+        "scope": "Exact artifact only, not rebuild from modified branch; Worker source anchor from original gate and previously verified unchanged runtime diff; deployment IDs are not Git SHAs.",
+        "originalGateBlob": "8ba7c6099f5a041416af8f13b81116f873d6c3c1"
+      },
+      "releaseAuthorization": {
+        "approved": false,
+        "confirmation": null,
+        "expectedConfirmation": "PUBLICAR_SOLO_PAGES_PROVIEW_26006A2_SESIONES_CERRADAS",
+        "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
+        "previousPages": "8a353eef-dead-4b48-a9b8-909058d31af8",
+        "generation": "migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e",
+        "workers": {
+          "evpro-sync-api": "9890e956-e615-49e7-97dd-50af241f138e",
+          "energia-vital-api": "6483222e-4377-4e64-9c50-2d1d3a21974f"
+        },
+        "manifestSha256": "f3ceae5d406fb51d52466c68c8ef34c8d71944ef46b591674b1d3b63c440ba49",
+        "archiveSha256": "b35f49800381efc4fecbd5d89b6de7c013fd0b13aee41730d947e41eb4f7d04f",
+        "sessionsClosed": false,
+        "rollbackPolicy": "NO_AUTOMATIC_ROLLBACK_AFTER_NEW_FORMAT_WRITES",
+        "acceptancePlan": "AUTHENTICATED_SMOKE_BEFORE_REOPENING_SESSIONS"
       }
     }
   },
