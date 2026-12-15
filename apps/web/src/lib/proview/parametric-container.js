@@ -9,6 +9,7 @@ export const CONTAINER_SIZES=Object.freeze([
  {label:'40 pies · referencia ISO',lengthM:12.192,widthM:2.438,heightM:2.591}
 ]);
 export const isContainerStyle=s=>s==='container'||s==='fuelContainer';
+export function containerDimensionsValid(d,style){const {lengthM:L,widthM:W,heightM:H}=d,fuel=style==='fuelContainer';return [L,W,H].every(Number.isFinite)&&L>=(fuel?2.991:.7)&&L<=60&&W>=(fuel?1.4:.7)&&W<=8&&H>=(fuel?1.8:.7)&&H<=8;}
 // A fixed pitch, never stretch the repeated bays. The last bay is clipped.
 export function corrugationBays(length,pitch=.28){
  if(!Number.isFinite(length)||length<=0||length>60||!Number.isFinite(pitch)||pitch<.1||pitch>1)throw Error('Longitud de chapa fuera de rango visual');
@@ -17,7 +18,7 @@ export function corrugationBays(length,pitch=.28){
 }
 export function containerSurfaces(dimensions,style,color,detail,world){
  const {lengthM:L,widthM:W,heightM:H}=dimensions,fuel=style==='fuelContainer';
- if(![L,W,H].every(Number.isFinite)||L<(fuel?3:.7)||L>60||W<.7||W>8||H<.7||H>8)return null;
+ if(!containerDimensionsValid(dimensions,style))return null;
  const pitch=detail.pitchM??.28,rib=detail.ribHeightM??.035;
  if(!(pitch>=.1&&pitch<=1&&rib>=.01&&rib<=.08))return null;
  const out=[],add=(p,c=color)=>out.push({polygon:p.map(world),color:c});
@@ -30,10 +31,12 @@ export function containerSurfaces(dimensions,style,color,detail,world){
  const x0=-L/2,x1=L/2,y0=-W/2,y1=W/2,z0=-H/2,z1=H/2;
  const post=Math.min(.115,L*.14,W*.14),r=Math.min(.13,H*.13),skin=Math.min(.055,W*.09),d=Math.min(rib,skin*.8);
  // Fixed-depth end frame and continuous rails.
- box(x0,x1,y0,y1,z0,z0+r,rail);box(x0,x1,y0,y1,z1-r,z1,rail);
+ box(x0,x1,y0,y1,z0,z0+r,rail);
+ for(const y of [y0,y1-post])box(x0,x1,y,y+post,z1-r,z1,rail);
+ for(const x of [x0,x1-post])box(x,x+post,y0+post,y1-post,z1-r,z1,rail);
  for(const x of [x0,x1-post])for(const y of [y0,y1-post])box(x,x+post,y,y+post,z0,z1,rail);
  const bodyA=x0+post,bodyB=x1-post,low=z0+r,high=z1-r;
- const bayEnd=fuel?Math.min(bodyB,bodyA+Math.min(1.65,(bodyB-bodyA)*.48)):bodyA;
+ const bayEnd=fuel?bodyA+1.5:bodyA;
  // Side wall surface: repeated trapezoidal ribs with fixed dimensions and end clipping.
  for(const side of [-1,1]){
   const start=fuel&&side===-1?bayEnd:bodyA;
@@ -47,7 +50,10 @@ export function containerSurfaces(dimensions,style,color,detail,world){
    }
   }
  }
- box(bodyA,bodyB,y0+skin,y1-skin,high-d,high,light);
+ for(const b of corrugationBays(bodyB-bodyA,pitch)){
+  const points=[0,.2,.4,.8,1].map((t,i)=>[Math.min(b.end,b.start+t*pitch),i===2||i===3?0:d]);
+  for(let i=0;i<points.length-1;i++){const [a,da]=points[i],[c,dc]=points[i+1];if(c-a<1e-9)continue;add([[bodyA+a,y0+post,z1-.02-da],[bodyA+c,y0+post,z1-.02-dc],[bodyA+c,y1-post,z1-.02-dc],[bodyA+a,y1-post,z1-.02-da]],i===1||i===3?shadow:light)}
+ }
  // Rear end and double door leaves; hardware does not stretch with length.
  box(x1-post,x1,y0+post,y1-post,low,high,color);
  for(const [a,b] of [[y0+post,-.012],[.012,y1-post]]){
