@@ -1100,7 +1100,7 @@
         "screenshotsReviewed": 6,
         "scope": "Synthetic isolated QA; dark workspace present. Mobile standalone long page; GPU/SVG visual differences; QA inspection banner does not demonstrate production behavior."
       },
-      "decision": "NO-GO: remote read-only runtime and canonical Pages PASS, shared generation and expected Worker deployment versions confirmed. New candidate remains unapproved: exact release binding, safe rollback, recovery evidence and authenticated acceptance/operator requirements remain. No repeat migrations or production writes.",
+      "decision": "NO-GO: remote infrastructure PASS, exact package verified. New rollback compatibility limit identified by source comparison; exact cross-version test pending. Independent physical backup evidence, exact authorization and authenticated acceptance remain pending. Do not repeat migrations.",
       "productionApproved": false,
       "remoteReadOnlyPreflight": {
         "source": "Operator supplied PowerShell console output, 2026-12-14 local",
@@ -1217,6 +1217,40 @@
           "productionApproved": false,
           "published": false
         }
+      },
+      "rollbackCompatibility": {
+        "status": "STATIC_INCOMPATIBILITY_IDENTIFIED; SYNTHETIC CROSS_VERSION CI PENDING",
+        "previous": "67fc7c3c80b2a6dc83b0971760ec6295455bd77a",
+        "candidate": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+        "previousPages": "8a353eef-dead-4b48-a9b8-909058d31af8",
+        "comparison": {
+          "ahead": 100,
+          "behind": 0,
+          "changedFiles": 25,
+          "unchangedExactBlobs": {
+            "apps/web/src/lib/api.ts": "2023c8995e5683f456bf8254e20455fe5966a78b",
+            "apps/web/functions/api/studio/[[path]].js": "e5713c77d2d48a95ddffc85a317baf315c0e5f17",
+            "apps/web/public/studio-engineering/bridge.js": "4e36c8c3a683e187b6f1d3b9ee6cc522ff40139f",
+            "apps/web/wrangler.toml": "e4a21d0799cf72aa59fe86cf21b6dd0a2b20c01e",
+            "apps/web/src/lib/proview/studio-design-assets.js": "cc51ae39a208d2f6bbfabd717212b206d458c769"
+          },
+          "geometryOld": "cd0ca04113cc075779a10771f5a24cf08cf1edc5",
+          "geometryNew": "24ad2da456759425371acb46448f6990d297439d"
+        },
+        "finding": "Previous geometry validateScene rejects unknown keys, including new references and electricalRoutes; both portable project readers call validateScene, same storage adapter persists encoded project. Source analysis: old reader cannot open new extended scene. Does not establish data loss or actual rollback behavior.",
+        "testWorkflow": ".github/workflows/proview-rollback-compatibility.yml",
+        "testCommit": "a61d5346848c26f018cb09037857d7f32bf59631",
+        "testRunStatus": "not yet returned by GitHub",
+        "policy": "No automatic rollback to 67fc7c3 after new-format writes. Before any publication require coordinated safe acceptance/reversal plan; prefer compatible forward repair when new writes exist. Never strip fields or restore old D1/R2 automatically.",
+        "productionChanged": false,
+        "productionApproved": false
+      },
+      "recoveryContextReview": {
+        "status": "INDEPENDENT_COPY_NOT_ESTABLISHED",
+        "source": "Prior operator inventory and console history consulted; no new remote operation",
+        "historicalR2Report": "D:\\dd\\Bonaire-Studio-R2-26521-3064-informe.json",
+        "historicalPhysicalDiskEvidence": "Inventory 20261212-230921-088: C and D on physical disk 0. No independent physical copy verified.",
+        "repeatExportRequired": false
       }
     }
   },
