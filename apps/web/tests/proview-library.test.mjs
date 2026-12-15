@@ -604,7 +604,7 @@ test('measured material visual detail keeps geometry and inventory identity',asy
  const m={...starter.materials[3],appearance:{...starter.materials[3].appearance,detail:{style:'pv',frameWidthM:.025,cellRows:6,cellColumns:10}}};
  const lib=createMaterialLibrary(schema);lib.import(JSON.stringify({...starter,materials:[m]}));
  const o=objectFromMaterial(m,'pv-detail',{x:2,y:3,z:4}),s=addObject(createScene('detail-test',12,8),o),before=JSON.stringify(s);
- const faces=visualSurfaces(o,m);assert.equal(faces.length,69);
+ const faces=visualSurfaces(o,m);assert.equal(faces.length,70);
  assert.ok(faces.every(f=>f.polygon.length===4&&f.polygon.every(p=>[p.x,p.y,p.z].every(Number.isFinite))));
  assert.ok(projectAxonometric(s,{library:lib}).faces.length>3);
  assert.equal(JSON.stringify(s),before);
@@ -836,4 +836,36 @@ test('route links survive project export and flag moved or deleted equipment ins
  const deleted=removeObject(scene,'destination');assert.equal(inspectElectricalLinks(deleted,lib)[0].status,'incomplete');
  assert.throws(()=>associateElectricalRoute(scene,lib,{...link,id:'duplicate'}),/Tramo repetido/);
  assert.equal(removeElectricalLink(scene,'link').objects.length,4);assert.equal(removeElectricalLink(scene,'link').electricalRoutes,undefined);
+});
+
+test('container models use fixed-pitch corrugations and keep exact object envelope, color and material reference',async()=>{
+ const {corrugationBays,CONTAINER_SIZES}=await import('../src/lib/proview/parametric-container.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {buildGpuMesh}=await import('../src/lib/proview/gpu-viewport.js');
+ const pack=JSON.parse(await readFile(new URL('../../../docs/proview/contenedores.evp-materials.json',import.meta.url),'utf8'));
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
+ assert.equal(lib.list().length,2);
+ const [normal,fuel]=pack.materials;
+ const lengths=[.9144,2.991,5,12,12.192],counts=[];
+ for(const lengthM of lengths){
+  const bays=corrugationBays(lengthM,.28);
+  assert.ok(bays.every((b,i)=>b.end-b.start<=.28+1e-9&&(!i||Math.abs(b.start-bays[i-1].end)<1e-9)));
+  assert.equal(bays.at(-1).end,lengthM);
+  const o={...objectFromMaterial(normal,'container',{x:0,y:0,z:0}),dimensions:{lengthM,widthM:2,heightM:2.5},color:'#b64942'};
+  const faces=visualSurfaces(o,normal);counts.push(faces.length);
+  assert.ok(faces.length>6&&faces.some(f=>f.color===o.color));
+  assert.ok(faces.every(f=>f.polygon.every(p=>Math.abs(p.x)<=lengthM/2+1e-8&&Math.abs(p.y)<=1+1e-8&&Math.abs(p.z)<=1.25+1e-8)));
+  assert.equal(o.materialRef.id,normal.id);
+ }
+ assert.ok(counts[3]>counts[2]&&counts[2]>counts[1]&&counts[1]>counts[0]);
+ assert.ok(CONTAINER_SIZES.some(p=>p.lengthM===12&&p.widthM===2&&p.heightM===2.5));
+ const short=objectFromMaterial(fuel,'fuel',{x:0,y:0,z:0}),long={...short,dimensions:{...short.dimensions,lengthM:12}};
+ const dispenserWidth=o=>{const ps=visualSurfaces(o,fuel).filter(f=>f.color==='#e3e7e5').flatMap(f=>f.polygon);assert.ok(ps.length>0);return Math.max(...ps.map(p=>p.x))-Math.min(...ps.map(p=>p.x))};
+ assert.ok(Math.abs(dispenserWidth(short)-dispenserWidth(long))<1e-9);
+ const mesh=buildGpuMesh(addObject(createScene('container-test',20,12),long),lib);
+ assert.deepEqual(mesh.ids,['','fuel']);assert.ok(mesh.vertices.every(Number.isFinite));
+ const pv=starter.materials[3],o=objectFromMaterial(pv,'pv',{x:0,y:0,z:0});
+ assert.equal(visualSurfaces(o,pv).length,70);
+ assert.ok(visualSurfaces({...o,color:'#2967a3'},pv).some(f=>f.color==='#2967a3'));
+ assert.throws(()=>createMaterialLibrary(schema).import(JSON.stringify({...pack,materials:[{...fuel,dimensions:{lengthM:.9,widthM:2,heightM:2.5}}]})));
 });
