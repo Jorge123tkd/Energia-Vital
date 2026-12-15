@@ -18,12 +18,12 @@ try{
  await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  await page.getByRole('button',{name:'Añadir elemento'}).click();
  await page.getByLabel('Alto (m)',{exact:true}).fill('2');
- accept=false;await page.getByRole('button',{name:'Frontal',exact:true}).click();
+ accept=false;await page.locator('#workspaceView').click();await page.locator('[data-view="front"]').click();
  assert.equal(await page.getByLabel('Alto (m)',{exact:true}).inputValue(),'2');
- assert.equal(await page.getByRole('button',{name:'Superior',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('[data-view="top"]').getAttribute('aria-pressed'),'true');
  accept=true;await page.getByRole('button',{name:'Aplicar propiedades'}).click();
- await page.getByRole('button',{name:'Frontal',exact:true}).click();
- assert.equal(await page.getByRole('button',{name:'Frontal',exact:true}).getAttribute('aria-pressed'),'true');
+ await page.locator('#workspaceView').click();await page.locator('[data-view="front"]').click();
+ assert.equal(await page.locator('[data-view="front"]').getAttribute('aria-pressed'),'true');
  const bounds=await page.locator('#drawing polygon[data-id]').evaluate(el=>({w:el.getBBox().width,h:el.getBBox().height}));
  assert.ok(Math.abs(bounds.w-3)<1e-6);assert.ok(Math.abs(bounds.h-2)<1e-6);
  await page.getByLabel('Horizontal (m)',{exact:true}).fill('1');await page.getByLabel('Vertical (m)',{exact:true}).fill('2');
@@ -42,7 +42,7 @@ try{
  await coords.fill('0, 0\n10, 0\n10, 4\n4, 4\n4, 10\n0, 10');
  await page.getByRole('button',{name:'Aplicar terreno'}).click();
  assert.match(await page.locator('#terrainMetrics').innerText(),/64 m².*40 m/);
- await page.getByRole('button',{name:'Superior',exact:true}).click();
+ await page.locator('#workspaceView').click();await page.locator('[data-view="top"]').click();
  const dlPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar JSON'}).click();
  const dl=await dlPromise,raw=await readFile(await dl.path()),scene=JSON.parse(raw);
  assert.equal(scene.terrain.vertices.length,6);assert.equal(scene.objects.length,1);assert.equal(scene.objects[0].position.x,11);
@@ -196,7 +196,7 @@ try{
  await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
  await page.locator('#add').click();
- await page.getByRole('button',{name:'3D',exact:true}).click();
+ await page.locator('#workspaceView').click();await page.locator('[data-view="axon"]').click();
  await page.locator('#transformRotate').click();
  assert.ok(await page.locator('#drawing polygon[data-face]').count()>0);
  assert.equal(await page.locator('#duplicate').isDisabled(),false);
@@ -315,7 +315,7 @@ try{
  await whole.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
  await whole.locator('#workspaceView').click();await whole.locator('#planMode').click();
  assert.equal(await whole.locator('#drawing polygon[data-id]').count(),model.objects.length);
- await whole.getByRole('button',{name:'3D',exact:true}).click();
+ await whole.locator('#workspaceView').click();await whole.locator('[data-view="axon"]').click();
  await whole.locator('#cameraAz').evaluate(el=>{el.value='135';el.dispatchEvent(new Event('input',{bubbles:true}))});
  await whole.locator('#fit').click();
  assert.ok(await whole.locator('#drawing polygon[data-face]').count()>0);
