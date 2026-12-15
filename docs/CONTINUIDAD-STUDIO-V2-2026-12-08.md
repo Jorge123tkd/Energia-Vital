@@ -1,3 +1,11 @@
+# MEJORA POSTERIOR SOLICITADA — pantalla completa y transformación universal (15-12-2026)
+El operador solicita dos cambios de ProView: icono de pantalla completa arriba a la derecha y un único botón que reúna mover, rotar y escalar X/Y/Z sin cambiar herramientas. Se implementa en rama feat/proview-universal-transform, derivada de ae8422f, separada de feat/ev-proview para no invalidar la autorización/paquete exacto 26006a2. No se conoce aún el resultado del despliegue anterior por consola; no afirmar que ya esté publicado ni ejecutar de nuevo.
+- e2babd9: botón de pantalla completa nativa en header, alterna icono/aria según fullscreenchange, Escape del navegador, informa si API no disponible; ajuste viewport SVG y GPU. Modo Transformar todo / U, menú Objeto y herramienta lateral; flechas de traslación global XYZ, anillos de rotación global XYZ, cuadrados de escala local XYZ en el mismo gizmo, con tiradores separados y previsualización/undo existentes. Arrastre libre conservado. Los tres modos individuales siguen disponibles. Escala de grupo no habilitada para evitar deformaciones no definidas de múltiples objetos rotados; mover/rotar grupo sí. Objetos bloqueados no reciben gizmo.
+- 642590f: permitir fullscreen en iframe integrado de ProView, sin ampliar permisos de red ni autorización de escritura.
+- e6b8683 / ce18497: pruebas Chromium de fullscreen standalone e integrado, arrastre real mover/rotar/escalar sin cambiar modo, undo/redo y evidencia visual. 2454658 habilita CI en rama aislada. Run 49462540444 inicialmente pendiente; consultar resultado exacto y logs, no declarar PASS hasta confirmación.
+- Siguiente: cerrar CI, revisar captura, preparar candidato nuevo por separado con su propio paquete y autorización exacta. No repetir certificaciones de datos/infraestructura anteriores por rutina. No modificar Workers, D1, R2, Windows ni publicar desde esta intervención.
+---
+
 # PUNTO DE REANUDACIÓN VIGENTE — 14/15 de diciembre de 2026
 **Leer esta sección antes de pedir al operador cualquier comprobación o iniciar otra fase.** Sustituye las instrucciones de continuación históricas de este archivo para esta actualización de Pages. El historial de abajo se conserva como evidencia, no como lista vigente de tareas.
 
