@@ -1,13 +1,13 @@
 name: Studio - navegación de producción
 on:
   push:
-    branches: [feat/ev-proview]
-    paths: ['apps/web/src/AdminPage.svelte','apps/web/src/components/Studio*.svelte','apps/web/src/lib/studio-visual.css','apps/web/public/studio-engineering/**','apps/web/tests/studio-production-navigation-browser.mjs','.github/workflows/studio-navigation-hotfix.yml']
+    branches: [feat/ev-proview, feat/proview-universal-transform]
+    paths: ['apps/web/src/AdminPage.svelte','apps/web/src/components/Studio*.svelte','apps/web/src/lib/studio-visual.css','apps/web/public/studio-engineering/**','apps/web/proview/**','apps/web/tests/studio-production-navigation-browser.mjs','.github/workflows/studio-navigation-hotfix.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: studio-navigation-hotfix
+  group: studio-navigation-hotfix-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   navigation:
