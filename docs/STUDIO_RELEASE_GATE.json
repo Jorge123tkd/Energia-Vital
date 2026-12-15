@@ -1099,7 +1099,7 @@
         "screenshotsReviewed": 6,
         "scope": "Synthetic isolated QA; dark workspace present. Mobile standalone long page; GPU/SVG visual differences; QA inspection banner does not demonstrate production behavior."
       },
-      "decision": "NO-GO: operator read-only Pages/36 migration/anonymous access preflight PASS; exact candidate gate, Studio V2 schema and runtime, current rollback record and remaining recovery/acceptance evidence pending. No repeated migrations or production changes.",
+      "decision": "NO-GO: remote read-only preflight and recent production Pages rollback inventory recorded. Confirm active deployment, exact Worker, Studio V2 schema/generation, safe rollback and remaining approvals; no repeat migrations or production changes.",
       "productionApproved": false,
       "remoteReadOnlyPreflight": {
         "source": "Operator supplied PowerShell console output, 2026-12-14 local",
@@ -1119,6 +1119,29 @@
         },
         "productionChanged": false,
         "limits": "Read-only plan does not verify exact deployed Worker revision, Studio V2 table and trigger checks, actual active Pages deployment ID, or final release approval."
+      },
+      "pagesRollbackInventory": {
+        "source": "Operator Wrangler 4.151.2 production deployment list after checkout de9b321; 2026-12-15 transcript",
+        "project": "energia-vital-web",
+        "branch": "main",
+        "mostRecentListed": {
+          "id": "8a353eef-dead-4b48-a9b8-909058d31af8",
+          "source": "67fc7c3",
+          "url": "https://8a353eef.energia-vital-web.pages.dev"
+        },
+        "otherRecent": [
+          {
+            "id": "6cabaae7-9f64-45dc-aeee-ac1ee9622b45",
+            "source": "1cc1573"
+          },
+          {
+            "id": "1db96725-5205-4f19-b8b6-b64216577653",
+            "source": "0c02c0a"
+          }
+        ],
+        "activeDeploymentIndependentlyVerified": false,
+        "rollbackCompatibilityVerified": false,
+        "productionChanged": false
       }
     }
   },
