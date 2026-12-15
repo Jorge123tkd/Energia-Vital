@@ -17,42 +17,42 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "approved": false,
-      "blocker": "Exact production ZIP synthetic Chromium navigation PASS 49458477369, earlier 12/12 local integration and 106 web tests; authenticated real acceptance remains separate and pending. No repeat of already passed tests.",
+      "blocker": "Prepublication synthetic tests PASS exact ZIP 49458477369 and delayed 49459611912; actual authenticated smoke before reopening sessions remains pending.",
       "scope": "web"
     },
     {
       "id": "scale",
       "description": "Volumen web, adjuntos y red lenta",
       "approved": false,
-      "blocker": "Prior 10000-object Node and 1000-object Chromium checks passed, storage simulation 300000 dossiers; exact candidate representative slow-network/attachment verification still pending.",
+      "blocker": "Prepublication scale PASS exact 10000 objects + 2 PNG references and delayed browser 49459611912; synthetic, not actual remote storage or Cuban network. No routine repeat.",
       "scope": "web"
     },
     {
       "id": "visual",
       "description": "Aprobación visual y funcional web",
       "approved": false,
-      "blocker": "Six isolated QA and two exact production ZIP screenshots independently inspected; restored Studio and dark ProView, no QA inspection band in latter. Operator approved design; actual authenticated production acceptance pending.",
+      "blocker": "Eight screenshots reviewed including two exact production ZIP captures; operator approved design. Prepublication visual evidence complete; actual session acceptance pending.",
       "scope": "web"
     },
     {
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "approved": false,
-      "blocker": "Both D1 encrypted/restored in memory and 149 R2 encrypted objects verified by operator. Previous explicit local-backup risk acceptance recovered (same physical disk, no second copy). Do not request same confirmation again; current recovery/controlled cutover evidence is not yet complete.",
+      "blocker": "Existing encrypted D1/R2 backups and prior explicit same-disk risk acceptance documented; no new migration or storage writes. Independent physical copy not verified; no repeat confirmation of that historical decision.",
       "scope": "web"
     },
     {
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "approved": false,
-      "blocker": "Exact cross-version test 49458077716 confirms old reader rejects new scene fields. No automatic downgrade after writes. V2-preserving visual containment package in certification; safe coordinated cutover pending.",
+      "blocker": "Old reader incompatibility confirmed and 41-file exact-code V2 containment verified (49459205808). No automatic old rollback after new writes; sessions-closed coordinated cutover pending.",
       "scope": "web"
     },
     {
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "approved": false,
-      "blocker": "Exact 26006a2 package and live deployment versions bound; prior V2 authorization applies to earlier release only. Exact current cutover approval and sessions-closed evidence pending.",
+      "blocker": "Exact candidate and both package manifests bound, guarded publisher local 20/20 PASS (CI failure inaccessible); exact operator cutover confirmation and closed sessions not yet received. Actual deployment requires authenticated local Wrangler.",
       "scope": "web"
     }
   ],
@@ -1100,7 +1100,7 @@
         "screenshotsReviewed": 6,
         "scope": "Synthetic isolated QA; dark workspace present. Mobile standalone long page; GPU/SVG visual differences; QA inspection banner does not demonstrate production behavior."
       },
-      "decision": "NO-GO: exact production ZIP synthetic acceptance and cross-version limitation confirmed, prior backup risk acceptance recovered, exact candidate bound. Containment and publication guard verification, remaining acceptance/authorization conditions pending. No repeat migration, backup export, or previous preflight.",
+      "decision": "NO-GO for deployment until exact operator authorization and sessions closed; all recorded local prepublication checks above complete, prior local-backup risk accepted and not to be asked again, recovery/rollback plan and exact files prepared. Actual authenticated acceptance after deploy before reopening. Worker tool CI failures not declared passed; exact local guard tests with fail-closed stubs PASS. Do not repeat prior migrations, exports, package checks, or remote preflight except immediately at authorized cutover.",
       "productionApproved": false,
       "remoteReadOnlyPreflight": {
         "source": "Operator supplied PowerShell console output, 2026-12-14 local",
@@ -1143,7 +1143,8 @@
         "activeDeploymentIndependentlyVerified": true,
         "rollbackCompatibilityVerified": false,
         "productionChanged": false,
-        "activeDeploymentEvidence": "Operator read-only Cloudflare API canonical_deployment matches listed latest ID; rollback compatibility not yet demonstrated."
+        "activeDeploymentEvidence": "Operator read-only Cloudflare API canonical_deployment matches listed latest ID; rollback compatibility not yet demonstrated.",
+        "compatibleContainmentPrepared": true
       },
       "studioSchemaPreflight": {
         "source": "Operator PowerShell Wrangler read-only transcript after checkout 24ba059",
@@ -1305,7 +1306,7 @@
       },
       "containment": {
         "candidate": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
-        "status": "PENDING",
+        "status": "VERIFIED_NOT_PUBLISHED",
         "strategy": "Same exact candidate code, Studio V2 enabled, integrated ProView disabled and static ProView entry excluded. No old-reader downgrade. Preserve design asset refs; not full rollback of core Studio, no automatic deploy.",
         "workflow": ".github/workflows/proview-containment-package.yml",
         "attempts": [
@@ -1328,12 +1329,28 @@
           },
           {
             "commit": "671220cfbe544e0f3185010d230b8c30aa358abd",
-            "result": "pending",
-            "fix": "Skip inappropriate return-to-summary wait; retain dossier update and design-reference assertion."
+            "result": "success",
+            "fix": "Skip inappropriate return-to-summary wait; retain dossier update and design-reference assertion.",
+            "run": 49459205808,
+            "job": 152251783812
           }
         ],
         "productionChanged": false,
-        "productionApproved": false
+        "productionApproved": false,
+        "artifact": 16840762997,
+        "visualArtifact": 16840747996,
+        "archiveSha256": "8b44937ece632b69f3286f1f61b0428a065e6beba23dbf1378f94243f0e22272",
+        "manifestSha256": "00099853cb2a007bded70f98d5ea12737af2c971ad59abeeae13a993347b5d1b",
+        "filesVerified": 41,
+        "crcVerified": true,
+        "tests": [
+          "capability disabled; original V2 editor retained",
+          "ordinary scoped edit and dossier mutation preserve opaque design references",
+          "real containment build excludes ProView HTML",
+          "browser integrated open blocked; synthetic contact and multi-installation mutations passed",
+          "all artifact file sizes and SHA-256 verified"
+        ],
+        "limit": "Alternative UI containment only, not full rollback of Studio core; no actual Cloudflare deployment or restoration."
       },
       "exactArtifactPublisher": {
         "repo": "Jorge123tkd/EV-Pro-Estudio",
@@ -1342,8 +1359,43 @@
         "implementation": "82ae29c50f483f5b2d95f282009211dbc752d561",
         "tests": "b766e6a9df99a394efb114177a73350aab2b9911",
         "workflow": "57e740e2724553bea6ee02230450f3a1b68a1f68",
-        "testStatus": "pending",
-        "scope": "No build from HEAD. Verify exact package, import pinned original assessRelease, reject non-allowlisted source changes, require six approvals, exact operator cutover confirmation, verified containment pins, sessions closed, live unchanged Workers/generation and canonical previous Pages. Never auto-retry or auto-rollback. No deployment executed."
+        "testStatus": "LOCAL_EXACT_SOURCE_PASS; CI_FAILURE_LOGS_UNAVAILABLE",
+        "scope": "No build from HEAD. Verify exact package, import pinned original assessRelease, reject non-allowlisted source changes, require six approvals, exact operator cutover confirmation, verified containment pins, sessions closed, live unchanged Workers/generation and canonical previous Pages. Never auto-retry or auto-rollback. No deployment executed.",
+        "implementationFinal": "10439e646e9ba3b68afe025a4a9f87606473dadc",
+        "testsFinal": "9426dd2242d331c1c5776d69cdab8672bf9a38d1",
+        "ci": [
+          {
+            "run": 49459174915,
+            "job": 152251680576,
+            "result": "failure",
+            "logs": "404 BlobNotFound",
+            "cause": "unknown"
+          },
+          {
+            "run": 49459711500,
+            "job": 152253446563,
+            "result": "failure",
+            "logs": "404 BlobNotFound",
+            "cause": "unknown"
+          }
+        ],
+        "local": {
+          "node": "22.16.0",
+          "implementationBlob": "f66cfc1506ab7701552730b05b57402bda1ad500",
+          "testBlob": "1c45303a1c755179fc227195a1e1df479690a3fe",
+          "packageVerifierBlob": "8196abfe98b31813318bb1ab220f91b91596869b",
+          "sourceBlobsMatched": true,
+          "syntaxCheck": true,
+          "testsPassed": 20,
+          "testsFailed": 0,
+          "actualPackagesVerified": {
+            "principal": 48,
+            "contingency": 41
+          },
+          "scope": "Exact publisher and test source; network and credential imports replaced with fail-closed stubs; synthetic original gate callback. No authenticated production, no CLI live deploy exercise.",
+          "productionChanged": false,
+          "productionApproved": false
+        }
       },
       "previousGateSnapshot": {
         "candidate": {
@@ -1424,7 +1476,59 @@
         "archiveSha256": "b35f49800381efc4fecbd5d89b6de7c013fd0b13aee41730d947e41eb4f7d04f",
         "sessionsClosed": false,
         "rollbackPolicy": "NO_AUTOMATIC_ROLLBACK_AFTER_NEW_FORMAT_WRITES",
-        "acceptancePlan": "AUTHENTICATED_SMOKE_BEFORE_REOPENING_SESSIONS"
+        "acceptancePlan": "AUTHENTICATED_SMOKE_BEFORE_REOPENING_SESSIONS",
+        "containmentManifestSha256": "00099853cb2a007bded70f98d5ea12737af2c971ad59abeeae13a993347b5d1b",
+        "containmentArchiveSha256": "8b44937ece632b69f3286f1f61b0428a065e6beba23dbf1378f94243f0e22272"
+      },
+      "scaleAcceptance": {
+        "workflowCommit": "c07bfcb4c1b58eceec9cc4957fd42609f093c239",
+        "run": 49459611912,
+        "result": "success",
+        "capacityJob": 152253118190,
+        "browserJob": 152253118582,
+        "artifact": 16842003691,
+        "artifactSha256": "e952e0f98a1998922342b42972e2da19a1c9fa1a3f607f72fd20175a7e83d9da",
+        "objects": 10000,
+        "references": 2,
+        "referenceBytes": [
+          492206,
+          492206
+        ],
+        "portableBytes": 4142233,
+        "encodedAssetBytes": 5523009,
+        "projectWriteBytes": 259,
+        "encodeDecodeMs": 354,
+        "assetRoundTripWith700msDelayMs": 1670,
+        "attachmentReads": 1,
+        "corruptAttachmentRejected": true,
+        "browser": {
+          "get": 16,
+          "write": 2,
+          "readDelayMs": 650,
+          "writeDelayMs": 350,
+          "zeroWritesDuringNavigation": true
+        },
+        "scope": "Exact candidate Node synthetic capacity and exact ZIP Chromium intercepted synthetic API, not actual Cuba network or full remote storage",
+        "productionChanged": false,
+        "productionApproved": false
+      },
+      "combinedDelivery": {
+        "name": "Bonaire-EV-ProView-26006a2-Entrega-Controlada.zip",
+        "sha256": "aed71eb48af2376ce67f0f01b27637b94db1e24b3d8890c71d0eebefff21faa4",
+        "bytes": 3040380,
+        "verifiedPayloadFiles": 89,
+        "unchangedManifests": 2,
+        "scope": "Convenience outer archive, principal and contingency directories; not deployment root, no secrets, no production approval."
+      },
+      "technicalPrepublicationReview": {
+        "status": "LOCAL_TECHNICAL_EVIDENCE_COMPLETE; CONTROLLED_CUTOVER_NOT_AUTHORIZED",
+        "scopedEditor": "PASS exact production ZIP and previous isolated runtime tests",
+        "scale": "PASS exact capacity + delayed browser",
+        "visual": "PASS inspected synthetic screenshots and operator design preference",
+        "recovery": "Previously accepted same-disk backup risk, independent copy not verified; no repeat export by routine",
+        "rollback": "PASS containment package and known backward-reader limit; no automatic old rollback after writes",
+        "operator": "Pending exact cutover and confirmed closed sessions; actual authenticated acceptance after publication and before reopening",
+        "limits": "CI Worker tool failure cause unresolved, local exact guard tests with network stubs only; actual production authenticated smoke and deployment remain unperformed. Do not infer approval from technical evidence."
       }
     }
   },
