@@ -71,7 +71,7 @@ jobs:
           import {readFileSync,writeFileSync} from 'node:fs';
           const source=readFileSync('apps/web/tests/studio-production-navigation-browser.mjs','utf8');
           const start=source.indexOf(" await legacy.locator('[aria-controls=\"discipline-nav-civil\"]').click();");
-          const end=source.indexOf(" await legacy.getByRole('heading',{name:project.name,exact:true}).waitFor({timeout:45000});",start);
+          const end=source.indexOf(" await page.getByRole('button',{name:'Volver a expedientes',exact:true}).click();",start);
           assert.ok(start>0&&end>start);
           const replacement=` await legacy.locator('[aria-controls="discipline-nav-civil"]').click();
            const button=legacy.locator('#discipline-nav-civil').getByRole('button',{name:'EV ProView · Diseño 2D/3D'});
