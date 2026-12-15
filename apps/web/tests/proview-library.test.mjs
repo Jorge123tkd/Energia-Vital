@@ -870,3 +870,21 @@ test('container models use fixed-pitch corrugations and keep exact object envelo
  assert.ok(visualSurfaces({...o,color:'#2967a3'},pv).some(f=>f.color==='#2967a3'));
  assert.throws(()=>createMaterialLibrary(schema).import(JSON.stringify({...pack,materials:[{...fuel,dimensions:{lengthM:.9,widthM:2,heightM:2.5}}]})));
 });
+
+test('PV rack consists of real stock members and preserves panel rotation, identity and original scene',async()=>{
+ const {buildPvMount}=await import('../src/lib/proview/pv-mount.js');
+ const {createScene,addObject,objectFromMaterial,objectVertices}=await import('../src/lib/proview/geometry.js');
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify(starter));
+ const panel={...objectFromMaterial(starter.materials[3],'pv-rack',{x:5,y:4,z:.1}),rotation:{x:12,y:15,z:28}},stock=starter.materials[1],s=addObject(createScene('rack-test',20,12),panel),before=JSON.stringify(s),ids=Array.from({length:6},(_,i)=>'rack-'+i);
+ const result=buildPvMount(s,panel.id,stock,ids,{baseZ:0,clearanceM:.8});
+ assert.equal(result.parts.length,6);assert.equal(result.scene.objects.length,7);
+ assert.equal(JSON.stringify(s),before);
+ const p=result.scene.objects[0];assert.deepEqual(p.rotation,panel.rotation);assert.deepEqual(p.materialRef,panel.materialRef);assert.equal(p.position.x,panel.position.x);
+ assert.ok(Math.abs(Math.min(...objectVertices(p).map(v=>v.z))-.8)<1e-8);
+ for(const part of result.parts){assert.deepEqual(part.materialRef,{id:stock.id,revision:stock.revision});assert.ok(part.dimensions.lengthM<=stock.dimensions.lengthM)}
+ assert.ok(result.parts.filter(v=>v.rotation.y===-90).length===4);
+ assert.equal(result.technicalApproval,false);
+ const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');const report=inspectSceneMaterials(result.scene,lib);assert.equal(report.cuts.length,6);assert.equal(report.nominalPvW,starter.materials[3].pv.stcPowerW);
+ assert.throws(()=>buildPvMount(s,panel.id,starter.materials[0],ids));
+ assert.throws(()=>buildPvMount({...s,objects:[{...panel,locked:true}]},panel.id,stock,ids));
+});
