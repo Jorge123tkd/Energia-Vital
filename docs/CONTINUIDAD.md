@@ -1,3 +1,9 @@
+# REVISIÓN VISUAL STUDIO Y CONTROLES PROVIEW — 15-12-2026
+
+Solicitud posterior: recuperar CSS de expediente abierto, proyectos y biblioteca; eliminar duplicados del visor y revisar controles. Implementación en rama aislada [feat/proview-universal-transform](https://github.com/Jorge123tkd/Energia-Vital/tree/feat/proview-universal-transform), [auditoría completa](https://github.com/Jorge123tkd/Energia-Vital/blob/feat/proview-universal-transform/docs/proview/AUDITORIA-CONTROLES-2026-12-15.md), [continuidad detallada](https://github.com/Jorge123tkd/Energia-Vital/blob/feat/proview-universal-transform/docs/CONTINUIDAD-STUDIO-V2-2026-12-08.md). Transformador universal previo CI 49463048068 PASS; nueva revisión b9583d4 + CSS diálogo 8771193: CI 49464760276 y 49464897435 en curso al registrar. No repetir comprobaciones de infraestructura ni confundir nueva rama con paquete autorizado 26006a2. No se ha confirmado por consola el despliegue anterior. Próxima acción: comprobar nuevas pruebas y capturas; preparar paquete exacto nuevo si procede.
+
+---
+
 # NUEVA MEJORA SOLICITADA — ProView pantalla completa y transformación universal (15-12-2026)
 
 El usuario pidió icono superior derecho de pantalla completa y un único gizmo para mover/rotar/escalar XYZ. Desarrollo aislado en [feat/proview-universal-transform](https://github.com/Jorge123tkd/Energia-Vital/tree/feat/proview-universal-transform), commits e2babd9, 642590f, e6b8683, ce18497; [registro detallado](https://github.com/Jorge123tkd/Energia-Vital/blob/feat/proview-universal-transform/docs/CONTINUIDAD-STUDIO-V2-2026-12-08.md). CI 49462540444 pendiente al registrar. Mantener intacto candidato anterior 26006a2 y su autorización exacta; no se recibió resultado de su despliegue. No reutilizar autorización para la nueva versión. No repetir diagnósticos de infraestructura ni tocar Workers, D1, R2 o Windows. Próximo: verificar CI de la nueva rama y captura, empaquetar nuevo candidato.
