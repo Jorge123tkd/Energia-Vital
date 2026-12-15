@@ -37,7 +37,7 @@ export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true)
  const data=[],ids=[''];let detailBudget=60000;
  function face(p,color,id,selected=false){
   const a=p[0],b=p[1],c=p[2],u=[b.x-a.x,b.y-a.y,b.z-a.z],v=[c.x-a.x,c.y-a.y,c.z-a.z],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...n)||1;
-  const shade=.57+.43*Math.abs((n[0]*.3+n[1]*.4+n[2]*.866)/len),base=rgb(color),col=base.map((x,i)=>selected?Math.min(1,x*.65+[1,.68,.12][i]*.35):x*shade);
+  const shade=.57+.43*Math.abs((n[0]*.3+n[1]*.4+n[2]*.866)/len),base=rgb(color),col=base.map((x,i)=>selected?Math.min(1,x*shade*.92+[1,.68,.12][i]*.08):x*shade);
   const pick=[(id&255)/255,((id>>8)&255)/255,((id>>16)&255)/255];
   for(let i=1;i<p.length-1;i++)for(const q of [p[0],p[i],p[i+1]])data.push(q.x,q.y,q.z,...col,...pick);
  }
