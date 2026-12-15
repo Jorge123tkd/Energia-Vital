@@ -142,3 +142,16 @@ export function buildElectricalRoute(scene,material,points,ids){
  if(lengthM>material.dimensions.lengthM+1e-8)throw Error('El recorrido supera la longitud comercial disponible');
  return {scene:validateScene({...s,objects:[...s.objects,...objects]}),lengthM,segmentCount:objects.length,technicalApproval:false};
 }
+
+// Invert the screen projection of a world-axis plane. The third world axis
+// remains exactly zero, even if the view is oblique. Reject edge-on planes.
+export function planarDragDelta(plane,basis,dx,dy,step=0){
+ if(!['xy','xz','yz'].includes(plane)||!Array.isArray(basis)||basis.length!==2||!basis.every(v=>Number.isFinite(v.x)&&Number.isFinite(v.y))||![dx,dy,step].every(Number.isFinite)||step<0)throw Error('Desplazamiento por plano inválido');
+ const [a,b]=basis,det=a.x*b.y-a.y*b.x,scale=Math.hypot(a.x,a.y)*Math.hypot(b.x,b.y);
+ if(scale<1e-8||Math.abs(det)/scale<.08)throw Error('Plano de canto: cambia la orientación de cámara');
+ const snap=v=>step?Math.round(v/step)*step:v;
+ const delta={x:0,y:0,z:0};
+ delta[plane[0]]=snap((dx*b.y-dy*b.x)/det);
+ delta[plane[1]]=snap((a.x*dy-a.y*dx)/det);
+ return delta;
+}
