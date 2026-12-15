@@ -6,9 +6,9 @@ const library=JSON.parse(readFileSync(new URL('../../../docs/proview/biblioteca-
 const material={...library.materials[0],dimensions:{lengthM:6,widthM:2,heightM:3}};
 const scene=()=>addObject(createScene('synthetic-site',20,10),objectFromMaterial(material,'object-1',{x:3,y:2,z:1.5}));
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9, a+' != '+b);
-test('all five views derive from one model with correct orientation, dimensions and hull',()=>{
+test('all six views derive from one model with correct orientation, dimensions and hull',()=>{
  const s=scene();
- for(const v of VIEWS){const p=projectScene(s,v)[0];close(p.bounds.maxU-p.bounds.minU,['left','right'].includes(v)?2:6);close(p.bounds.maxV-p.bounds.minV,v==='top'?2:3);assert.equal(p.polygon.length,4)}
+ for(const v of VIEWS){const p=projectScene(s,v)[0];close(p.bounds.maxU-p.bounds.minU,['left','right'].includes(v)?2:6);close(p.bounds.maxV-p.bounds.minV,['top','bottom'].includes(v)?2:3);assert.equal(p.polygon.length,4)}
  const point={x:3,y:4,z:5};
  assert.deepEqual(projectPoint(point,'top'),{u:3,v:4,depth:5});
  assert.deepEqual(projectPoint(point,'front'),{u:3,v:5,depth:-4});
@@ -105,4 +105,13 @@ test('reference opacity is independent, optional for legacy scenes and validated
  assert.equal(Object.hasOwn(s.references.back,'opacity'),false);
  assert.deepEqual(validateScene({...base,reference:image}).references.top,image);
  for(const opacity of [-.01,1.01,NaN,Infinity,'0.5',null])assert.throws(()=>validateScene({...base,references:{top:{...image,opacity}}}));
+});
+
+test('bottom projection and reference transformations survive serialization',()=>{
+ const base=scene(),image={data:'data:image/png;base64,AAAA',x:0,y:0,widthM:20,heightM:10};
+ assert.deepEqual(projectPoint({x:3,y:4,z:5},'bottom'),{u:3,v:-4,depth:-5});
+ const references=Object.fromEntries(VIEWS.map((v,i)=>[v,{...image,opacity:i/5,rotation:i*15,locked:i===5}]));
+ const s=validateScene({...base,references});
+ assert.deepEqual(decodeScene(encodeScene(s)),s);
+ for(const patch of [{rotation:361},{rotation:NaN},{locked:1}])assert.throws(()=>validateScene({...base,references:{bottom:{...image,...patch}}}));
 });
