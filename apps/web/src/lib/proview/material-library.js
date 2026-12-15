@@ -11,6 +11,7 @@ const key=(id,revision)=>id+'@'+revision;
 // Only plain JSON text allowed; no permissive comments, trailing commas or nonfinite numbers.
 // Separate bounded profiles: importing materials never inherits the larger design allowance.
 import {MAX_DESIGN_BYTES,MAX_SCOPED_DESIGN_BYTES} from './design-capacity.js';
+import {containerDimensionsValid} from './parametric-container.js';
 export {MAX_DESIGN_BYTES,MAX_SCOPED_DESIGN_BYTES};
 export function parsePackageJSON(input){return strictJSON(input,MAX_PACKAGE_BYTES,100000,'Paquete supera 1 MiB')}
 export function parseDesignJSON(input,{scoped=false}={}){
@@ -119,7 +120,7 @@ function semantic(m){
   const style=detail.style,pv=style==='pv',opening=style==='door'||style==='window',roof=style==='corrugated';
   if(pv&&m.geometry!=='pvModule'||opening&&(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud')||roof&&(m.category!=='roof'||m.geometry!=='sheet'))fail(m.id+': detalle incompatible con material');
   if(['container','fuelContainer'].includes(style)){
-   if(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||!(detail.pitchM>=.1&&detail.pitchM<=1)||!(detail.ribHeightM>=.01&&detail.ribHeightM<=.08)||d.lengthM<(style==='fuelContainer'?3:.7)||d.lengthM>60||d.widthM<.7||d.widthM>8||d.heightM<.7||d.heightM>8||['frameWidthM','cellRows','cellColumns','frameColor','infillColor'].some(k=>detail[k]!==undefined))fail(m.id+': envolvente de contenedor inválida');
+   if(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||!(detail.pitchM>=.1&&detail.pitchM<=1)||!(detail.ribHeightM>=.01&&detail.ribHeightM<=.08)||!containerDimensionsValid(d,style)||['frameWidthM','cellRows','cellColumns','frameColor','infillColor'].some(k=>detail[k]!==undefined))fail(m.id+': envolvente de contenedor inválida');
   }
   if(pv||opening){
    if(!(detail.frameWidthM>0)||detail.frameWidthM*2>=Math.min(d.lengthM,pv?d.widthM:d.heightM))fail(m.id+': ancho de marco inválido');
