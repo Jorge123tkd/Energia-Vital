@@ -1,0 +1,78 @@
+name: ProView - compatibilidad de retorno entre versiones exactas
+on:
+  push:
+    branches: [feat/ev-proview]
+    paths: ['.github/workflows/proview-rollback-compatibility.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '67fc7c3c80b2a6dc83b0971760ec6295455bd77a'
+          path: previous
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '26006a2366a3cbb7d021a180a8963033ed4f3eb6'
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare exact portable project readers with synthetic data only
+        run: |
+          test "$(git -C previous rev-parse HEAD)" = "67fc7c3c80b2a6dc83b0971760ec6295455bd77a"
+          test "$(git -C candidate rev-parse HEAD)" = "26006a2366a3cbb7d021a180a8963033ed4f3eb6"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {resolve} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          async function load(root){
+            const lib=resolve(root,'apps/web/src/lib/proview');
+            const module=name=>import(pathToFileURL(resolve(lib,name)).href);
+            const g=await module('geometry.js');
+            const pkg=await module('project-package.js');
+            const {createMaterialLibrary}=await module('material-library.js');
+            const schema=JSON.parse(readFileSync(resolve(root,'docs/proview/material-package.schema.json'),'utf8'));
+            const starter=JSON.parse(readFileSync(resolve(root,'docs/proview/biblioteca-inicial.evp-materials.json'),'utf8'));
+            const library=createMaterialLibrary(schema);
+            library.import(JSON.stringify(starter));
+            return {g,pkg,schema,library,material:starter.materials[0]};
+          }
+          const old=await load('previous'),next=await load('candidate');
+          let scene=old.g.createScene('compat-fixture',20,15);
+          for(const [id,x] of [['equipment-a',2],['equipment-b',5],['segment-a',3]])scene=old.g.addObject(scene,old.g.objectFromMaterial(old.material,id,{x,y:2,z:1}));
+          const oldBytes=old.pkg.encodeProject(scene,old.library);
+          const readNew=next.pkg.decodeProject(oldBytes,next.schema);
+          assert.deepEqual(readNew.scene,scene);
+          const baseline=next.pkg.encodeProject(readNew.scene,readNew.library);
+          assert.deepEqual(old.pkg.decodeProject(baseline,old.schema).scene,scene);
+          const ref={data:'data:image/png;base64,iVBORw0KGgo=',x:0,y:0,widthM:20,heightM:15,opacity:0.6,rotation:20,locked:true};
+          const route={id:'route-a',name:'Synthetic route',segments:['segment-a'],from:{objectId:'equipment-a',face:'+x'},to:{objectId:'equipment-b',face:'-x'}};
+          const rows=[];
+          for(const [name,extra] of [['reference',{references:{front:ref,bottom:ref}}],['electrical-route',{electricalRoutes:[route]}],['combined',{references:{top:ref},electricalRoutes:[route]}]]){
+            const extended=next.g.validateScene({...scene,...extra});
+            const raw=next.pkg.encodeProject(extended,readNew.library);
+            const restored=next.pkg.decodeProject(raw,next.schema);
+            assert.deepEqual(restored.scene,extended);
+            // Rejection by the previous reader is expected evidence of an unsafe
+            // automatic rollback AFTER such a design has been saved.
+            assert.throws(()=>old.pkg.decodeProject(raw,old.schema),/Campos inválidos/);
+            rows.push({case:name,newReader:'PASS',previousReader:'REJECTS_NEW_FIELDS',safeAutomaticRollbackAfterNewWrite:false});
+          }
+          const result={status:'ROLLBACK_LIMIT_IDENTIFIED',previous:'67fc7c3c80b2a6dc83b0971760ec6295455bd77a',candidate:'26006a2366a3cbb7d021a180a8963033ed4f3eb6',baselineBothDirections:true,rows,scope:'synthetic portable project encode/decode, not actual production rollback',productionChanged:false,productionApproved:false};
+          console.log(JSON.stringify(result,null,2));
+          writeFileSync(process.env.RUNNER_TEMP+'/proview-rollback-compatibility.json',JSON.stringify(result,null,2)+'\n');
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proview-rollback-compatibility
+          path: ${{ runner.temp }}/proview-rollback-compatibility.json
+          if-no-files-found: error
+          retention-days: 14
