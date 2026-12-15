@@ -94,3 +94,15 @@ test('magnetic alignment snaps projected edges without changing hidden depth or 
  assert.equal(snapSelectionInView(s,['object-1'],'top',.6,.3,.1).snapped,false);
  assert.throws(()=>snapSelectionInView(s,['object-1'],'top',1,0,0));
 });
+
+test('reference opacity is independent, optional for legacy scenes and validated on round trip',()=>{
+ const base=scene(),image={data:'data:image/png;base64,AAAA',x:0,y:0,widthM:20,heightM:10};
+ const s=validateScene({...base,references:{top:{...image,opacity:0},front:{...image,opacity:.45},back:image,right:{...image,opacity:1}}});
+ assert.deepEqual(decodeScene(encodeScene(s)),s);
+ assert.equal(s.references.top.opacity,0);
+ assert.equal(s.references.front.opacity,.45);
+ assert.equal(s.references.right.opacity,1);
+ assert.equal(Object.hasOwn(s.references.back,'opacity'),false);
+ assert.deepEqual(validateScene({...base,reference:image}).references.top,image);
+ for(const opacity of [-.01,1.01,NaN,Infinity,'0.5',null])assert.throws(()=>validateScene({...base,references:{top:{...image,opacity}}}));
+});
