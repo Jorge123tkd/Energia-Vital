@@ -1099,7 +1099,7 @@
         "screenshotsReviewed": 6,
         "scope": "Synthetic isolated QA; dark workspace present. Mobile standalone long page; GPU/SVG visual differences; QA inspection banner does not demonstrate production behavior."
       },
-      "decision": "NO-GO: remote read-only preflight and recent production Pages rollback inventory recorded. Confirm active deployment, exact Worker, Studio V2 schema/generation, safe rollback and remaining approvals; no repeat migrations or production changes.",
+      "decision": "NO-GO: remote read-only Pages and commercial schema PASS; Studio V2 schema 13/4 PASS, Pages history recorded. Existing Worker read-only inspectProduction can confirm exact deployed versions, active shared generation, catalog and canonical Pages. Release gate and remaining recovery/acceptance conditions still pending; no production writes.",
       "productionApproved": false,
       "remoteReadOnlyPreflight": {
         "source": "Operator supplied PowerShell console output, 2026-12-14 local",
@@ -1142,6 +1142,31 @@
         "activeDeploymentIndependentlyVerified": false,
         "rollbackCompatibilityVerified": false,
         "productionChanged": false
+      },
+      "studioSchemaPreflight": {
+        "source": "Operator PowerShell Wrangler read-only transcript after checkout 24ba059",
+        "database": "evpro-sync-db",
+        "tablesReady": 13,
+        "triggersReady": 4,
+        "success": true,
+        "rowsWritten": 0,
+        "changedDb": false,
+        "workerCheckout": "dcdf12b8900094ed432634b011b7334b3876132f",
+        "workerCheckoutMatchesBranch": true,
+        "workerCheckoutClean": false,
+        "untracked": [
+          "FETCH_HEAD",
+          "git",
+          "node"
+        ],
+        "workerComparison": {
+          "oldGateCommit": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
+          "ahead": 63,
+          "behind": 0,
+          "scope": "Preparation scripts, offline tooling, workflows and tests; compare did not list deployed runtime code or production config changes."
+        },
+        "runtimeDeploymentVerified": false,
+        "activeGenerationVerified": false
       }
     }
   },
