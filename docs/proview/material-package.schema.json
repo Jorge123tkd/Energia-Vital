@@ -323,7 +323,9 @@
                     "pv",
                     "door",
                     "window",
-                    "corrugated"
+                    "corrugated",
+                    "container",
+                    "fuelContainer"
                   ]
                 },
                 "frameWidthM": {
