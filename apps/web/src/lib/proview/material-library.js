@@ -118,6 +118,9 @@ function semantic(m){
  if(detail){
   const style=detail.style,pv=style==='pv',opening=style==='door'||style==='window',roof=style==='corrugated';
   if(pv&&m.geometry!=='pvModule'||opening&&(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud')||roof&&(m.category!=='roof'||m.geometry!=='sheet'))fail(m.id+': detalle incompatible con material');
+  if(['container','fuelContainer'].includes(style)){
+   if(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||!(detail.pitchM>=.1&&detail.pitchM<=1)||!(detail.ribHeightM>=.01&&detail.ribHeightM<=.08)||d.lengthM<(style==='fuelContainer'?3:.7)||d.lengthM>60||d.widthM<.7||d.widthM>8||d.heightM<.7||d.heightM>8||['frameWidthM','cellRows','cellColumns','frameColor','infillColor'].some(k=>detail[k]!==undefined))fail(m.id+': envolvente de contenedor inválida');
+  }
   if(pv||opening){
    if(!(detail.frameWidthM>0)||detail.frameWidthM*2>=Math.min(d.lengthM,pv?d.widthM:d.heightM))fail(m.id+': ancho de marco inválido');
    if(detail.pitchM!==undefined||detail.ribHeightM!==undefined)fail(m.id+': detalle de cubierta no aplicable');
