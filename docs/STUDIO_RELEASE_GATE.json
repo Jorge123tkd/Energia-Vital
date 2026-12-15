@@ -1194,8 +1194,29 @@
         "tests": "7b5e27b0500ba4a06eb659dcde9138166ee8071c",
         "script": "cloudflare/scripts/preflight-pages-proview-package.mjs",
         "scope": "Offline-only exact manifest and file hashes. Reject modified, missing, extra or linked files and unexpected release flags. No deployment or credentials. Existing publisher remains pinned to previous candidate; not a replacement for release gate.",
-        "testStatus": "CI not yet observed",
-        "productionApproved": false
+        "testStatus": "Local exact verifier PASS on actual 48-file artifact and seven extracted package tests PASS; CI failure unresolved",
+        "productionApproved": false,
+        "ci": {
+          "run": 49456984518,
+          "job": 152244355330,
+          "conclusion": "failure",
+          "logs": "404 BlobNotFound",
+          "cause": "unknown"
+        },
+        "local": {
+          "node": "22.16.0",
+          "verifierGitBlob": "8196abfe98b31813318bb1ab220f91b91596869b",
+          "sourceBlobMatched": true,
+          "actualArtifact": 16834039190,
+          "actualPackageStatus": "PACKAGE_OFFLINE_VERIFIED",
+          "files": 48,
+          "testsPassed": 7,
+          "testsFailed": 0,
+          "scope": "Exact verifier source verified by git hash-object; seven package tests extracted from checked-in combined suite, executed with native Node; remote mock suite not executed in this local run.",
+          "productionChanged": false,
+          "productionApproved": false,
+          "published": false
+        }
       }
     }
   },
