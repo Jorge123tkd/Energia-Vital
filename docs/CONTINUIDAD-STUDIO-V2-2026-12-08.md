@@ -1,3 +1,12 @@
+# AJUSTE VISUAL STUDIO Y AUDITORÍA PROVIEW — 15-12-2026
+El usuario solicita recuperar presentación original de Ver expediente, interior de expediente, proyectos y biblioteca técnica (CSS), revisar controles repetidos y útiles del editor. Se conserva el almacenamiento V2, transportes y manejadores; no sustituir de nuevo Studio.
+- Auditoría completa de 105 botones estáticos iniciales (103 tras depuración) y comparación con original en [AUDITORIA-CONTROLES-2026-12-15.md](proview/AUDITORIA-CONTROLES-2026-12-15.md), commit f807610.
+- aa11c3e, 7ded1dd, 03ca20b, 8771193: visual de expediente, proyectos, contactos, biblioteca/plantillas, formulario y CSS responsive. Biblioteca muestra metadatos existentes y busca nombre, familia, marca, modelo y tipo. Mantiene edición selectiva, no equivale a edición completa de fichas legacy. Diálogo fuera del shell con clase de producción propia.
+- cd69ccf, 69eaef0, b9583d4: barra vertical única para transformaciones, recuadro y encuadrar; flechas cámara y precisión en Vista, ayuda de controles, menú Objeto contextual, distinguir descarga local de guardar en Studio. Mantener accesos de menú que reutilizan la acción, no duplicar implementaciones.
+- 9399bc7 y 75d908f: prueba de bundle productivo con datos sintéticos, tarjetas expediente/biblioteca/plantillas y móvil; captura de pantalla y ausencia de escrituras de catálogo. 49463048068 PASS del ajuste anterior; nuevos runs 49464760276 / 49464760323 y revisión CSS 8771193 pendientes de resultado. Runs anteriores 49464607988 / 49464691730 cancelados por concurrencia al actualizar código, no repetir por separado.
+- Próximo: comprobar resultados del último código y revisar capturas reales, corregir defectos si aparecen. No publicar todavía ni alterar gate anterior. No pedir más migraciones, respaldos o diagnósticos ya registrados.
+---
+
 # AJUSTE DE INTERFAZ — herramientas dentro del área editable (15-12-2026)
 - El usuario corrigió la ubicación: eliminar los controles superiores Mover XYZ, Rotar XYZ, Escalar XYZ y Transformar todo; mantener los iconos existentes dentro del visor, colocar Transformar directamente debajo de Escalar. No duplicar controles.
 - 5ce06cd implementa cuatro botones reales únicos en .viewport-tools, orden Mover, Rotar, Escalar, Transformar; elimina botones superiores y proxies duplicados en menú Objeto; conserva atajos G/R/S/U, indicador activo y lógica del gizmo; icono propio con flechas, arco y cuadrados. 748f73d prueba orden, ausencia de duplicados, activación por icono/teclado y gestos.
