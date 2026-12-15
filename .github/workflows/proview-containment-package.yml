@@ -60,7 +60,8 @@ jobs:
         run: |
           npm run build --workspace=apps/web
           node apps/web/tests/pages-build-output.mjs
-          node apps/web/tests/proview-release-output.mjs
+          test ! -e apps/web/dist/proview/index.html
+          echo '[OK] El build de contingencia excluye la entrada de ProView, tal como exige VITE_PROVIEW_PRODUCTION_ENABLED=false.'
       - name: Browser containment with synthetic session and fixture design reference
         run: |
           npm install --prefix "$RUNNER_TEMP/evpro-browser" --no-audit --no-fund playwright@1.56.1
