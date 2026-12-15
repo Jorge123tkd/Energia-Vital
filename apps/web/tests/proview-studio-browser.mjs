@@ -71,6 +71,13 @@ try{
  await page.getByRole('button',{name:'Abrir ProView integrado (QA)'}).click();
  const child=page.frameLocator('iframe[title="ProView QA"]');
  await child.getByText('Diseño nuevo · QA',{exact:true}).waitFor();
+ assert.equal(await page.locator('iframe[title="ProView QA"]').getAttribute('allow'),'fullscreen');
+ await child.locator('#fullscreenToggle').click();
+ await page.waitForFunction(()=>document.fullscreenElement?.tagName==='IFRAME');
+ await child.locator('#fullscreenToggle[aria-pressed="true"]').waitFor();
+ await child.locator('#fullscreenToggle').click();
+ await page.waitForFunction(()=>!document.fullscreenElement);
+ console.log('PASS fullscreen in the actual integrated ProView iframe');
  await child.locator('#workspaceView').click();await child.locator('#planMode').click();
  assert.equal(await page.locator('iframe[title="EV Pro Ingeniería original"]').count(),0);
  await child.locator('#material').selectOption({index:3});await child.locator('#add').click();
