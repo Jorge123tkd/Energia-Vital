@@ -82,6 +82,13 @@ try{
  await child.locator('#workspaceView').click();await child.locator('#planMode').click();
  assert.equal(await page.locator('iframe[title="EV Pro Ingeniería original"]').count(),0);
  await child.locator('#material').selectOption('ev.proview.solar.fv.320.demo@1');await child.locator('#add').click();
+ await child.locator('#visualCustomization summary').click();
+ await child.locator('#visualPart').selectOption('frame');
+ await child.locator('#visualPartColor').fill('#e5e7eb');
+ await child.locator('#applyPartColor').click();
+ assert.match(await child.locator('#visualPartState').innerText(),/#e5e7eb/);
+ await child.locator('#visualFinish').selectOption('aluminum');
+ await child.locator('#applyFinish').click();
  // Actual authenticated parent/child shared catalog flow, including an uncertain ACK.
  await child.locator('#sharedLibrary summary').click();
  await child.locator('#sharedLoad').click();
@@ -98,6 +105,11 @@ try{
  await child.locator('#sharedStatus').filter({hasText:'2 referencias compartidas'}).waitFor();
  assert.equal(catalogWrites,2);
  assert.equal(catalog.value.library.filter(r=>r.kind==='proview-assembly').length,1);
+ await child.locator('#material').selectOption('ev.proview.civil.contenedor.combustible@1');await child.locator('#add').click();
+ await child.locator('#visualPart').selectOption('doors');
+ await child.locator('#visualPartColor').fill('#ffffff');await child.locator('#applyPartColor').click();
+ await child.locator('#visualPart').selectOption('dispenser');
+ await child.locator('#visualPartColor').fill('#2967a3');await child.locator('#applyPartColor').click();
 
  await child.locator('#studioReview').click();
  await page.getByRole('button',{name:'Guardar diseño y nuevas partidas QA'}).click();
@@ -110,19 +122,33 @@ try{
  const pendingDownload=page.waitForEvent('download');
  await page.getByRole('button',{name:'Descargar respaldo del diseño'}).click();
  const backup=JSON.parse(await readFile(await (await pendingDownload).path(),'utf8'));
- assert.deepEqual(backup.scope,scope);assert.equal(JSON.parse(backup.design).scene.objects.length,1);
+ assert.deepEqual(backup.scope,scope);const savedDesign=JSON.parse(backup.design);
+ assert.equal(savedDesign.scene.objects.length,2);
+ assert.deepEqual(savedDesign.scene.objects.find(o=>o.geometry==='pvModule').visual,{finish:'aluminum',parts:{frame:'#e5e7eb'}});
+ assert.deepEqual(savedDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.contenedor.combustible').visual,{parts:{doors:'#ffffff',dispenser:'#2967a3'}});
  assert.equal(writes,1);
 
  await retry.click();
  await legacy.getByText('Renderer listo '+state.revision).waitFor();
- assert.equal(writes,1);assert.equal(receipts.size,1);assert.equal(state.project.sites[0].materials.length,2);
+ assert.equal(writes,1);assert.equal(receipts.size,1);assert.equal(state.project.sites[0].materials.length,3);
  assert.equal(state.project.sites[0].materials[0].id,'manual');
  assert.deepEqual(state.project.sites[0].budget,[{cost:15}]);assert.deepEqual(state.project.sites[1],{id:'other',name:'Otra',materials:[]});
  await page.getByRole('button',{name:'Abrir ProView integrado (QA)'}).click();
  await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
  await child.locator('#leftContextTabs [data-context="all"]').click();await child.locator('#rightContextTabs [data-context="all"]').click();
  await child.locator('#workspaceView').click();await child.locator('#planMode').click();
- assert.equal(await child.locator('#drawing polygon[data-id]').count(),1);
+ assert.equal(await child.locator('#drawing polygon[data-id]').count(),2);
+ for(const saved of savedDesign.scene.objects){
+  await child.locator('#objects').selectOption(saved.id);
+  assert.equal(await child.locator('#visualFinish').inputValue(),saved.visual.finish??'original');
+  for(const [part,color] of Object.entries(saved.visual.parts)){
+   await child.locator('#visualPart').selectOption(part);
+   assert.equal(await child.locator('#visualPartColor').inputValue(),color);
+   assert.match(await child.locator('#visualPartState').innerText(),new RegExp(color));
+  }
+ }
+ assert.equal(JSON.parse(Buffer.from(assets.get(state.project.sites[0].proview.__evAsset).split(',')[1],'base64').toString('utf8')).scene.objects.length,2);
+ console.log('PASS new fuel material and part colors recovered from immutable asset through Studio parent, including lost ACK');
  assert.equal(calls.filter(x=>x.method==='PUT'&&x.key.includes('/assets/')).length,1);
  await child.locator('#sharedLibrary summary').click();await child.locator('#sharedLoad').click();
  await child.locator('#sharedStatus').filter({hasText:'2 referencias compartidas'}).waitFor();
