@@ -1099,8 +1099,27 @@
         "screenshotsReviewed": 6,
         "scope": "Synthetic isolated QA; dark workspace present. Mobile standalone long page; GPU/SVG visual differences; QA inspection banner does not demonstrate production behavior."
       },
-      "decision": "NO-GO pending actual remote read-only preflight, exact release gate approval and current rollback deployment record. Do not repeat migrations, bypass gate or modify production services.",
-      "productionApproved": false
+      "decision": "NO-GO: operator read-only Pages/36 migration/anonymous access preflight PASS; exact candidate gate, Studio V2 schema and runtime, current rollback record and remaining recovery/acceptance evidence pending. No repeated migrations or production changes.",
+      "productionApproved": false,
+      "remoteReadOnlyPreflight": {
+        "source": "Operator supplied PowerShell console output, 2026-12-14 local",
+        "checkout": "0002fb732bdd440d7142b9823378caff6d4a71da",
+        "branch": "feat/ev-proview",
+        "clean": true,
+        "script": "scripts/pages-publicacion-controlada.ps1 -HabilitarStudio -HabilitarProView",
+        "pagesProductionMain": true,
+        "commercialD1": {
+          "migrations": 36,
+          "lastId": 36,
+          "schemaCompatible": true
+        },
+        "studioWorker": {
+          "anonymousAccessDenied": true,
+          "manifestAccessDenied": true
+        },
+        "productionChanged": false,
+        "limits": "Read-only plan does not verify exact deployed Worker revision, Studio V2 table and trigger checks, actual active Pages deployment ID, or final release approval."
+      }
     }
   },
   "scope": "web"
