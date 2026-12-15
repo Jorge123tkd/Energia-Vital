@@ -888,3 +888,17 @@ test('PV rack consists of real stock members and preserves panel rotation, ident
  assert.throws(()=>buildPvMount(s,panel.id,starter.materials[0],ids));
  assert.throws(()=>buildPvMount({...s,objects:[{...panel,locked:true}]},panel.id,stock,ids));
 });
+
+test('planar gizmo solves both axes and never moves the excluded axis',async()=>{
+ const {planarDragDelta,transformSelection}=await import('../src/lib/proview/spatial-tools.js');
+ const {createScene,addObject,objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const s=addObject(createScene('plane-test',20,12),objectFromMaterial(starter.materials[0],'piece',{x:5,y:5,z:5}));
+ for(const plane of ['xy','xz','yz']){
+  const basis=[{x:20,y:8},{x:-12,y:24}],dx=20*1.2-12*(-.7),dy=8*1.2+24*(-.7),delta=planarDragDelta(plane,basis,dx,dy,.1);
+  assert.ok(Math.abs(delta[plane[0]]-1.2)<1e-9);assert.ok(Math.abs(delta[plane[1]]+.7)<1e-9);
+  const fixed=['x','y','z'].find(k=>!plane.includes(k));assert.equal(delta[fixed],0);
+  const next=transformSelection(s,['piece'],{delta});assert.equal(next.objects[0].position[fixed],s.objects[0].position[fixed]);assert.deepEqual(next.objects[0].dimensions,s.objects[0].dimensions);
+ }
+ assert.throws(()=>planarDragDelta('xy',[{x:10,y:0},{x:20,y:.01}],5,3));
+ assert.throws(()=>planarDragDelta('xx',[{x:1,y:0},{x:0,y:1}],5,3));
+});
