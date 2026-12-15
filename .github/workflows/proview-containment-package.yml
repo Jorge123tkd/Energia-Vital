@@ -1,0 +1,127 @@
+name: ProView - paquete de contingencia V2 sin edición visual
+on:
+  push:
+    branches: [feat/ev-proview]
+    paths: ['.github/workflows/proview-containment-package.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  containment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      CANDIDATE: '26006a2366a3cbb7d021a180a8963033ed4f3eb6'
+      VITE_API_URL: 'https://energia-vital-api.astrustrus.workers.dev'
+      VITE_QA_MODE: 'false'
+      VITE_STUDIO_V2_QA_ENABLED: 'false'
+      VITE_STUDIO_UI_ENABLED: 'true'
+      VITE_STUDIO_V2_PRODUCTION_ENABLED: 'true'
+      VITE_PROVIEW_PRODUCTION_ENABLED: 'false'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '26006a2366a3cbb7d021a180a8963033ed4f3eb6'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Check containment and preservation of opaque design references
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {proviewCapability} from './apps/web/src/lib/proview/release-policy.js';
+          import {applyScopedEdits,prepareProjectWrite,prepareMutation,attachmentRefs} from './apps/web/src/lib/studio-v2-editor.js';
+          const env={...process.env,DEV:false,MODE:'production'};
+          const inspection={project:'p',projectEdits:true,production:true};
+          assert.deepEqual(proviewCapability({env,origin:'https://bnergiv.com',inspection,role:'admin'}),{read:false,write:false,production:false});
+          assert.equal(proviewCapability({env:{...env,VITE_PROVIEW_PRODUCTION_ENABLED:'true'},origin:'https://bnergiv.com',inspection,role:'admin'}).write,true);
+          const h='a'.repeat(64),other='b'.repeat(64);
+          const project={id:'p',companyId:'d',sites:[{id:'s',work:5,proview:{__evAsset:h},files:[{name:'Private',data:{__evAsset:other}}]},{id:'s2',proview:{__evAsset:other}}]};
+          let n=0;const uuid=()=> 'synthetic-'+ ++n;
+          const edited=applyScopedEdits(project,[{site:'s',key:'work',value:8}]);
+          const write=prepareProjectWrite(edited,'d','r1',uuid);
+          assert.deepEqual(write.project.sites[0].proview,project.sites[0].proview);
+          assert.deepEqual(write.project.sites[1],project.sites[1]);
+          assert.deepEqual(attachmentRefs(write.project).sort(),[h,other].sort());
+          assert.throws(()=>applyScopedEdits(project,[{site:'s',key:'proview',value:null}]));
+          const dossier={company:{id:'d',name:'Fixture'},projects:[project]};
+          const changed=structuredClone(dossier);changed.company.name='Fixture renamed';
+          const mutation=prepareMutation({action:'update',expected:'r1',original:dossier,snapshot:changed},uuid);
+          assert.deepEqual(mutation.snapshot.projects,[project]);
+          assert.deepEqual(project.sites[0].proview,{__evAsset:h});
+          console.log('PASS disabled visual capability; ordinary scoped edit and dossier update preserve opaque design references. Synthetic only.');
+          JS
+      - run: npm ci --no-audit --no-fund
+      - name: Build containment (Studio V2 remains active)
+        run: |
+          npm run build --workspace=apps/web
+          node apps/web/tests/pages-build-output.mjs
+          node apps/web/tests/proview-release-output.mjs
+      - name: Browser containment with synthetic session and fixture design reference
+        run: |
+          npm install --prefix "$RUNNER_TEMP/evpro-browser" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/evpro-browser/node_modules/.bin/playwright" install --with-deps chromium
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const source=readFileSync('apps/web/tests/studio-production-navigation-browser.mjs','utf8');
+          const start=source.indexOf(" await legacy.locator('[aria-controls=\"discipline-nav-civil\"]').click();");
+          const end=source.indexOf(" await legacy.getByRole('heading',{name:project.name,exact:true}).waitFor({timeout:45000});",start);
+          assert.ok(start>0&&end>start);
+          const replacement=` await legacy.locator('[aria-controls="discipline-nav-civil"]').click();
+           const button=legacy.locator('#discipline-nav-civil').getByRole('button',{name:'EV ProView · Diseño 2D/3D'});
+           if(await button.isVisible())await button.click();
+           await page.waitForTimeout(500);
+           assert.equal(await page.locator('iframe[title="ProView"]').count(),0);
+           assert.equal(await page.locator('iframe[title="EV Pro Ingeniería original"]').count(),1);
+           assert.equal(calls.filter(x=>x.p.includes('/engineering/assets/')).length,0);
+           assert.equal(calls.filter(x=>['PUT','POST','PATCH','DELETE'].includes(x.m)).length,0);
+           assert.deepEqual(errors,[]);
+           if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/containment-studio.png'});
+           console.log('PASS ProView integrated open blocked; original editor remains available');
+          `;
+          let test=source.slice(0,start)+replacement+source.slice(end);
+          assert.ok(test.includes('sites:[{id:site,'));
+          test=test.replace('sites:[{id:site,',"sites:[{id:site,proview:{__evAsset:'a'.repeat(64)},");
+          assert.ok(test.includes('assert.equal(mutations.length,1);'));
+          test=test.replace('assert.equal(mutations.length,1);',"assert.equal(mutations.length,1);assert.deepEqual(dossierSnapshot.projects.find(p=>p.id===projectId).sites[0].proview,{__evAsset:'a'.repeat(64)});");
+          writeFileSync('apps/web/tests/proview-containment-generated.mjs',test);
+          JS
+          mkdir -p "$RUNNER_TEMP/containment-visual"
+          EV_VISUAL_EVIDENCE="$RUNNER_TEMP/containment-visual" EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/evpro-browser/node_modules/playwright/index.mjs" node apps/web/tests/proview-containment-generated.mjs
+      - name: Stage contingency package; never deploy
+        run: |
+          mkdir -p "$RUNNER_TEMP/containment/compiled"
+          cd apps/web
+          ../../node_modules/.bin/wrangler pages functions build functions --outfile "$RUNNER_TEMP/containment/compiled/functions.js" --output-routes-path "$RUNNER_TEMP/containment/compiled/routes.json"
+          cp -a dist functions lib wrangler.toml "$RUNNER_TEMP/containment/"
+          cd ../..
+          node --input-type=module <<'JS'
+          import {verifySourceRoutes} from './apps/web/tests/pages-package-preflight.mjs';
+          import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
+          import {join,relative} from 'node:path';
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const root=join(process.env.RUNNER_TEMP,'containment'),files={};
+          verifySourceRoutes(JSON.parse(readFileSync(join(root,'dist/_routes.json'),'utf8')));
+          function walk(dir){for(const e of readdirSync(dir,{withFileTypes:true})){const p=join(dir,e.name);assert.ok(!e.isSymbolicLink());if(e.isDirectory())walk(p);else if(e.isFile()){const b=readFileSync(p);files[relative(root,p)]={bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')}}}}
+          walk(root);
+          writeFileSync(join(root,'manifest.json'),JSON.stringify({schema:1,status:'CONTINGENCY_PREPARED_NOT_PUBLISHED',candidate:process.env.CANDIDATE,studioV2:true,proviewIntegrated:false,files,productionChanged:false,productionApproved:false,workerDeployed:false,d1Migrated:false},null,2)+'\n',{flag:'wx'});
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proview-containment-26006a2
+          path: ${{ runner.temp }}/containment/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proview-containment-visual
+          path: ${{ runner.temp }}/containment-visual/
+          if-no-files-found: warn
+          retention-days: 14
