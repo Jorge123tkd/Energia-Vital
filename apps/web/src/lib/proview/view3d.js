@@ -1,4 +1,5 @@
 import {validateScene,terrainVertices,objectVertices} from './geometry.js';
+import {containerSurfaces,isContainerStyle} from './parametric-container.js';
 const rad=x=>x*Math.PI/180;
 // Physical cross-section for rectangular hollow stock. Coordinates use the
 // same X/Y/Z Euler convention as geometry.js. No invented wall thickness.
@@ -25,11 +26,13 @@ export function materialSurfaces(o){
 // and inventory remain unchanged. No inferred manufacturer data.
 export function visualSurfaces(o,material){
  const base=materialSurfaces(o).map(polygon=>({polygon,color:o.color}));
- const d=material?.appearance?.detail;
- if(!d||o.geometry!==material.geometry||Object.keys(o.dimensions).some(k=>o.dimensions[k]!==material.dimensions[k]))return base;
+ const d=material?.appearance?.detail??(material?.geometry==='pvModule'?{style:'pv',frameWidthM:.025,cellRows:6,cellColumns:10}:null);
+ if(!d||o.geometry!==material.geometry)return base;
+ if(!isContainerStyle(d.style)&&Object.keys(o.dimensions).some(k=>o.dimensions[k]!==material.dimensions[k]))return base;
  const {lengthM:L,widthM:W,heightM:H}=o.dimensions;
  const a=rad(o.rotation.x),b=rad(o.rotation.y),c=rad(o.rotation.z);
  const world=([x,y,z])=>{const y1=y*Math.cos(a)-z*Math.sin(a),z1=y*Math.sin(a)+z*Math.cos(a),x2=x*Math.cos(b)+z1*Math.sin(b),z2=-x*Math.sin(b)+z1*Math.cos(b);return {x:x2*Math.cos(c)-y1*Math.sin(c)+o.position.x,y:x2*Math.sin(c)+y1*Math.cos(c)+o.position.y,z:z2+o.position.z}};
+ if(isContainerStyle(d.style))return containerSurfaces(o.dimensions,d.style,o.color,d,world)??base;
  const out=[],add=(p,color=o.color)=>out.push({polygon:p.map(world),color});
  if(d.style==='corrugated'){
   const pitch=d.pitchM,h=d.ribHeightM;if(!(pitch>0&&h>0&&h<=H&&pitch<=W&&W/pitch<=128))return base;
@@ -48,7 +51,7 @@ export function visualSurfaces(o,material){
  }
  const pv=d.style==='pv',opening=['door','window'].includes(d.style),f=d.frameWidthM,B=pv?W:H;
  if(!(pv||opening)||!(f>0&&2*f<Math.min(L,B)))return base;
- const frame=d.frameColor??'#9daab0',infill=d.infillColor??o.color;
+ const frame=d.frameColor??'#b7c2ca',infill=o.color!==material.appearance.color?o.color:(d.infillColor??o.color);
  // Replace the original visible face rather than layering coplanar polygons.
  out.push(...base.filter((_,i)=>pv?i!==5:i!==2&&i!==3));
  const rect=(x,y,w,h,color)=>{
@@ -60,7 +63,13 @@ export function visualSurfaces(o,material){
  const rows=pv?d.cellRows:1,cols=pv?d.cellColumns:1;
  if(!Number.isInteger(rows)||!Number.isInteger(cols)||rows<1||cols<1||rows*cols>256)return base;
  const w=(L-2*f)/cols,h=(B-2*f)/rows;
- for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)rect(-L/2+f+i*w,-B/2+f+j*h,w,h,infill);
+ if(pv){
+  // Glass/backplane and separated cell faces. A tiny inset gives both GPU and
+  // SVG a distinct grid without painting lines or changing technical data.
+  const gap=Math.min(.003,w*.06,h*.06),z=H/2-Math.min(.0002,H*.01);
+  add([[-L/2+f,-B/2+f,z],[L/2-f,-B/2+f,z],[L/2-f,B/2-f,z],[-L/2+f,B/2-f,z]],'#172732');
+  for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)rect(-L/2+f+i*w+gap,-B/2+f+j*h+gap,w-2*gap,h-2*gap,infill);
+ }else rect(-L/2+f,-B/2+f,L-2*f,B-2*f,infill);
  return out;
 }
 export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35,library}={}){
