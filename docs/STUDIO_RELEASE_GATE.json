@@ -1538,7 +1538,14 @@
         "confirmationType": "Protocol token bound to contextual authorization; not a verbatim quote from the operator",
         "localConfirmationRequired": true,
         "authorizationScope": "Pages candidate 26006a2 only, no data migration or Worker deploy",
-        "authenticatedAcceptance": false
+        "authenticatedAcceptance": false,
+        "localOperatorConfirmation": {
+          "actualInput": "PUBLICAR",
+          "source": "Operator PowerShell transcript supplied after c11266a fast-forward; prompt explicitly asked to type PUBLICAR only if all editing sessions are closed.",
+          "sessionClosureOperatorAttested": true,
+          "independentlyVerified": false,
+          "scope": "Exact controlled Pages cutover 26006a2; remains valid only while editing sessions stay closed."
+        }
       },
       "scaleAcceptance": {
         "workflowCommit": "c07bfcb4c1b58eceec9cc4957fd42609f093c239",
@@ -1590,7 +1597,18 @@
         "operator": "Contextual user authorization recorded; independent session state not available. Require explicit local confirmation of closure at execution. Production smoke pending.",
         "limits": "CI Worker tool failure cause unresolved, local exact guard tests with network stubs only; actual production authenticated smoke and deployment remain unperformed. Do not infer approval from technical evidence."
       },
-      "publicationAuthorized": true
+      "publicationAuthorized": true,
+      "localPublicationAttempt": {
+        "status": "PREPARATION_ERRORS; NO DEPLOYMENT RESULT RECEIVED",
+        "source": "Operator console transcript",
+        "webPull": "24ba059..c11266a fast-forward PASS",
+        "workerFetch": "origin/feat/studio-v2-production-fence advanced dcdf12b..9426dd2, local pull said Already up to date but HEAD check failed",
+        "packagePath": "Downloads expected ZIP absent, hash and extraction failed",
+        "operatorConfirmed": "PUBLICAR",
+        "lastCommand": "node publish-proview-professional-pages.mjs invoked; no resulting output or exit code supplied",
+        "productionChanged": "not independently verified after last invocation; missing extraction and incorrect publisher checkout block intended verified release",
+        "safeNext": "Use exact detached worktree from already fetched 9426dd2, file picker for existing verified ZIP, single fail-closed PowerShell script block. Publisher must confirm live unchanged canonical Pages baseline immediately before deploy. Do not start while earlier command still running or if sessions reopened."
+      }
     }
   },
   "scope": "web"
