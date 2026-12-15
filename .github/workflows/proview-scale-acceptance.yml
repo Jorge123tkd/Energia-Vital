@@ -1,0 +1,105 @@
+name: ProView - capacidad exacta y latencia simulada
+on:
+  push:
+    branches: [feat/ev-proview]
+    paths: ['.github/workflows/proview-scale-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capacity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '26006a2366a3cbb7d021a180a8963033ed4f3eb6'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact candidate, 10000 objects and two real synthetic PNG references
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {deflateSync} from 'node:zlib';
+          import {performance} from 'node:perf_hooks';
+          import {createScene,objectFromMaterial,validateScene} from './apps/web/src/lib/proview/geometry.js';
+          import {createMaterialLibrary} from './apps/web/src/lib/proview/material-library.js';
+          import {encodeProject,decodeProject} from './apps/web/src/lib/proview/project-package.js';
+          import {prepareStudioDesignAssetWrite,readStudioDesignAsset} from './apps/web/src/lib/proview/studio-design-assets.js';
+          function png(seed){
+            const w=384,h=320,raw=Buffer.alloc((w*3+1)*h);
+            let x=seed;
+            for(let y=0;y<h;y++)for(let i=1;i<=w*3;i++){x^=x<<13;x^=x>>>17;x^=x<<5;raw[y*(w*3+1)+i]=x&255;}
+            const crc=b=>{let c=0xffffffff;for(const v of b){c^=v;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^0xffffffff)>>>0};
+            const chunk=(type,data)=>{const bytes=Buffer.concat([Buffer.from(type),data]),len=Buffer.alloc(4),tail=Buffer.alloc(4);len.writeUInt32BE(data.length);tail.writeUInt32BE(crc(bytes));return Buffer.concat([len,bytes,tail])};
+            const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(w,0);ihdr.writeUInt32BE(h,4);ihdr[8]=8;ihdr[9]=2;
+            return 'data:image/png;base64,'+Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]).toString('base64');
+          }
+          const schema=JSON.parse(readFileSync('docs/proview/material-package.schema.json','utf8'));
+          const starter=JSON.parse(readFileSync('docs/proview/biblioteca-inicial.evp-materials.json','utf8'));
+          const library=createMaterialLibrary(schema);library.import(JSON.stringify(starter));
+          const first=objectFromMaterial(starter.materials[0],'sample',{x:0,y:0,z:1});
+          const ref=data=>({data,x:0,y:0,widthM:120,heightM:120,opacity:0.6,rotation:15,locked:true});
+          const references={top:ref(png(12345)),front:ref(png(54321))};
+          const scene=validateScene({...createScene('scale-fixture',120,120),objects:Array.from({length:10000},(_,i)=>({...first,id:'object-'+i,position:{x:i%100,y:Math.floor(i/100),z:1}})),references});
+          const t=performance.now(),raw=encodeProject(scene,library),decoded=decodeProject(raw,schema),encodeDecodeMs=Math.round(performance.now()-t);
+          assert.equal(decoded.scene.objects.length,10000);assert.deepEqual(decoded.scene.references,references);
+          const scope={dossier:'d',project:'p',generation:'g',site:'s'},result={generation:'g',dossier:'d',revision:'r1',project:{id:'p',companyId:'d',sites:[{id:'s',materials:[]},{id:'other',work:12}]}};
+          let i=0;const start=performance.now();
+          const prepared=await prepareStudioDesignAssetWrite({result,scope,expected:'r1',raw,schema,uuid:()=> 'synthetic-'+ ++i});
+          assert.deepEqual(prepared.payload.project.sites[1],result.project.sites[1]);
+          assert.equal(prepared.payload.project.sites[0].proview.__evAsset,prepared.hash);
+          const saved={...result,revision:prepared.payload.revision,project:prepared.payload.project};
+          let reads=0;
+          const recovered=await readStudioDesignAsset({result:saved,scope,schema,authorize:()=>true,request:async path=>{assert.equal(path,'/api/studio/v1/engineering/assets/'+prepared.hash);reads++;await new Promise(r=>setTimeout(r,700));return prepared.asset}});
+          assert.equal(reads,1);assert.deepEqual(recovered.design.scene,scene);
+          await assert.rejects(readStudioDesignAsset({result:saved,scope,schema,authorize:()=>true,request:async()=>({data:prepared.asset.data.slice(0,-8)+'AAAAAAAA'})}),/Integridad|inválido/i);
+          const report={status:'PASS',candidate:'26006a2366a3cbb7d021a180a8963033ed4f3eb6',objects:10000,references:2,referenceBytes:Object.values(references).map(x=>x.data.length),portableBytes:Buffer.byteLength(raw),encodedAssetBytes:Buffer.byteLength(prepared.asset.data),projectWriteBytes:Buffer.byteLength(prepared.bytes),encodeDecodeMs,assetRoundTripWith700msDelayMs:Math.round(performance.now()-start),attachmentReads:reads,corruptAttachmentRejected:true,scope:'Synthetic in-memory asset and delayed request; no production storage',productionChanged:false,productionApproved:false};
+          console.log(JSON.stringify(report,null,2));writeFileSync(process.env.RUNNER_TEMP+'/proview-scale.json',JSON.stringify(report,null,2)+'\n');
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proview-scale-26006a2
+          path: ${{ runner.temp }}/proview-scale.json
+          if-no-files-found: error
+          retention-days: 14
+  delayed-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '26006a2366a3cbb7d021a180a8963033ed4f3eb6'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Obtain exact original production ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/16834039190/zip > "$RUNNER_TEMP/candidate.zip"
+          echo 'b35f49800381efc4fecbd5d89b6de7c013fd0b13aee41730d947e41eb4f7d04f  '"$RUNNER_TEMP/candidate.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/candidate.zip" -d "$RUNNER_TEMP/exact-package"
+          cp -a "$RUNNER_TEMP/exact-package/dist" apps/web/dist
+      - name: Exercise delayed API in isolated browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/evpro-browser" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/evpro-browser/node_modules/.bin/playwright" install --with-deps chromium
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const source=readFileSync('apps/web/tests/studio-production-navigation-browser.mjs','utf8');
+          const anchor="   calls.push({p,m});";
+          assert.equal(source.split(anchor).length,2);
+          let test=source.replace(anchor,"   await new Promise(r=>setTimeout(r,m==='GET'?650:350));\n"+anchor);
+          const end='}finally{await browser.close()}';
+          assert.equal(test.split(end).length,2);
+          test=test.replace(end," assert.ok(calls.filter(c=>c.m==='GET').length>=8);console.log('PASS delayed synthetic API: '+JSON.stringify({get:calls.filter(c=>c.m==='GET').length,write:calls.filter(c=>['PUT','POST','PATCH','DELETE'].includes(c.m)).length,readDelayMs:650,writeDelayMs:350}));\n"+end);
+          writeFileSync('apps/web/tests/proview-delayed-generated.mjs',test);
+          JS
+          EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/evpro-browser/node_modules/playwright/index.mjs" node apps/web/tests/proview-delayed-generated.mjs
