@@ -157,7 +157,7 @@ import {samplePanelShading,estimateDailyEnergy} from '../src/lib/proview/solar-a
 import {groundShadows} from '../src/lib/proview/solar-shadows.js';
 import {projectAxonometric} from '../src/lib/proview/view3d.js';
 import {isRouteEquipment,inspectElectricalLinks,associateElectricalRoute,removeElectricalLink} from '../src/lib/proview/electrical-links.js';
-import {localAxis,spatialSnap,resizeAlongLocalAxis,rotateWorld,selectionPivot,transformSelection,snapGroup,placementFromView,boxSelection,calibrateReference,isLinearStock,profileBetween,isElectricalLinear,buildElectricalRoute} from '../src/lib/proview/spatial-tools.js';
+import {localAxis,spatialSnap,planarDragDelta,resizeAlongLocalAxis,rotateWorld,selectionPivot,transformSelection,snapGroup,placementFromView,boxSelection,calibrateReference,isLinearStock,profileBetween,isElectricalLinear,buildElectricalRoute} from '../src/lib/proview/spatial-tools.js';
 import {cameraProjection,gpuBounds,createGpuViewport} from '../src/lib/proview/gpu-viewport.js';
 import {proposeInventory,compareInventoryProposals} from '../src/lib/proview/inventory-proposal.js';
 import {createHistory} from '../src/lib/proview/history.js';
@@ -292,7 +292,7 @@ let roofPlan=null;
 refreshLibrary();$('material').value=starter.materials[0].id+'@'+starter.materials[0].revision;showMaterial();
 let planMode=false,cameraPreset='axon',placing=false,boxMode=false,calibration=null,trace=null;
 const presetAngles={front:[0,0],back:[180,0],right:[90,0],left:[270,0],top:[0,90],bottom:[0,-90],axon:[135,35]};
-function setView(v){if(!canLeave()||materialBase)return;if(v==='axon'&&placing)stopPlacement();if(calibration)stopCalibration();if(trace)stopTrace();draftForms.clear();cameraPreset=v;if(v!=='axon')$('referenceView').value=v;activeView=planMode&&v!=='axon'?v:'axon';if(activeView==='axon'){const [a,e]=presetAngles[v];$('cameraAz').value=a;$('cameraEl').value=e;measureMode=false}zoom=1;panU=panV=0;measurePoints=[];render()}
+function setView(v){if(!canLeave()||materialBase)return;if(v==='axon'){if(placing)stopPlacement();planMode=false;planButton.textContent='Proyección de precisión'}if(calibration)stopCalibration();if(trace)stopTrace();draftForms.clear();cameraPreset=v;if(v!=='axon')$('referenceView').value=v;activeView=planMode&&v!=='axon'?v:'axon';if(activeView==='axon'){const [a,e]=presetAngles[v];$('cameraAz').value=a;$('cameraEl').value=e;measureMode=false}zoom=1;panU=panV=0;measurePoints=[];render()}
 for(const v of ['axon',...VIEWS]){const b=document.createElement('button');b.type='button';b.textContent=labels[v];b.dataset.view=v;b.addEventListener('click',()=>setView(v));$('views').append(b)}
 const planButton=document.createElement('button');planButton.id='planMode';planButton.type='button';planButton.textContent='Proyección de precisión';planButton.addEventListener('click',()=>{if(!canLeave()||materialBase)return;planMode=!planMode;planButton.textContent=planMode?'Vista 3D libre':'Proyección de precisión';if(planMode){switchGpu(false);setView('top')}else{switchGpu(true);setView('axon')}});$('views').append(planButton);
 window.addEventListener('keydown',e=>{if((e.ctrlKey&&e.code!=='Numpad7')||e.metaKey||e.altKey||e.repeat||e.target.closest?.('input,textarea,select,[contenteditable]')||drag||transformGesture||materialBase)return;const v={Numpad1:'front',Numpad2:'back',Numpad3:'right',Numpad4:'left',Numpad7:e.ctrlKey?'bottom':'top',Numpad0:'axon'}[e.code];if(v){e.preventDefault();setView(v)}else{const id={u:'transformUniversal',g:'transformMove',r:'transformRotate',s:'transformScale',f:'fit'}[e.key.toLowerCase()];if(e.key.toLowerCase()==='b'){e.preventDefault();$('boxSelect').click()}else if(e.key.toLowerCase()==='f'&&e.shiftKey){e.preventDefault();$('fitSelection').click()}else if(id&&activeView==='axon'){e.preventDefault();$(id).click()}}});
@@ -526,6 +526,17 @@ function transformHandles(svg,s){
  const center=axonProject(pivot),matrix=svg.getScreenCTM();if(!matrix)return;
  const radius=48/Math.max(Math.abs(matrix.a),.000001),universal=transformMode==='universal';
  const group=shape('g',{'data-transform-gizmo':'true','data-gizmo-mode':transformMode});
+ // Plane handles precede the axis handles so that arrows and rings stay
+ // reachable. Do not draw a degenerate handle when the plane is edge-on.
+ if(universal||transformMode==='move')for(const plane of ['xy','xz','yz']){
+  const [a,b]=plane,at=(u,v)=>{const p={...pivot};p[a]+=u*radius;p[b]+=v*radius;return axonProject(p)};
+  const va=at(1,0),vb=at(0,1),dx=va.x-center.x,dy=va.y-center.y,ex=vb.x-center.x,ey=vb.y-center.y;
+  if(Math.hypot(dx,dy)*Math.hypot(ex,ey)<radius*radius*.06||Math.abs(dx*ey-dy*ex)<radius*radius*.08)continue;
+  const pts=[[.31,.31],[.63,.31],[.63,.63],[.31,.63]].map(([u,v])=>at(u,v));
+  const color=axisColors[['x','y','z'].find(k=>!plane.includes(k))];
+  const el=shape('polygon',{points:pts.map(p=>p.x+','+p.y).join(' '),fill:color,'fill-opacity':.42,stroke:color,'stroke-width':1.5,'vector-effect':'non-scaling-stroke','data-transform-axis':plane,'data-transform-mode':'plane','pointer-events':'all','aria-label':'Mover en plano '+plane.toUpperCase(),cursor:'move'});
+  const title=shape('title',{});title.textContent='Mover en plano '+plane.toUpperCase();el.append(title);group.append(el);
+ }
  const modes=universal?['rotate','move',...(objects.length===1?['scale']:[])]:[transformMode];
  for(const mode of modes)for(const axis of ['x','y','z']){
   const color=axisColors[axis],others=['x','y','z'].filter(k=>k!==axis);
@@ -774,13 +785,13 @@ drawing.addEventListener('pointerdown',e=>{
  const axis=handle.dataset.transformAxis,mode=handle.dataset.transformMode,m=drawing.getScreenCTM();if(!m||mode==='scale'&&objects.length!==1)return;
  const direction=mode==='scale'?localAxis(o.rotation,axis):{x:axis==='x'?1:0,y:axis==='y'?1:0,z:axis==='z'?1:0};const center=axonProject(pivot),unit=Object.fromEntries(['x','y','z'].map(k=>[k,pivot[k]+direction[k]]));const end=axonProject(unit);
  const c=new DOMPoint(center.x,center.y).matrixTransform(m),q=new DOMPoint(end.x,end.y).matrixTransform(m);
- const ringAxes={x:['y','z'],y:['z','x'],z:['x','y']}[axis],ring=ringAxes.map(k=>{const p={...pivot};p[k]+=1;const v=axonProject(p),q=new DOMPoint(v.x,v.y).matrixTransform(m);return {x:q.x-c.x,y:q.y-c.y}}),det=ring[0].x*ring[1].y-ring[0].y*ring[1].x;
+ const ringAxes=mode==='plane'?[...axis]:{x:['y','z'],y:['z','x'],z:['x','y']}[axis],ring=ringAxes.map(k=>{const p={...pivot};p[k]+=1;const v=axonProject(p),q=new DOMPoint(v.x,v.y).matrixTransform(m);return {x:q.x-c.x,y:q.y-c.y}}),det=ring[0].x*ring[1].y-ring[0].y*ring[1].x;
  const angleAt=(x,y)=>{x-=c.x;y-=c.y;return Math.abs(det)>.001?Math.atan2((ring[0].x*y-ring[0].y*x)/det,(x*ring[1].y-y*ring[1].x)/det):null};
  if(mode==='rotate'&&angleAt(e.clientX,e.clientY)===null)return;
  const dx=q.x-c.x,dy=q.y-c.y;
- if(mode!=='rotate'&&Math.hypot(dx,dy)<.01)return;
+ if(mode==='plane'){try{planarDragDelta(axis,ring,0,0)}catch{return}}else if(mode!=='rotate'&&Math.hypot(dx,dy)<.01)return;
  e.preventDefault();e.stopImmediatePropagation();draftForms.clear();
- transformGesture={id:e.pointerId,scene,o,objects,pivot,ids:objects.map(o=>o.id),axis,direction,mode,box:drawing.getAttribute('viewBox').split(/\s+/).map(Number),x:e.clientX,y:e.clientY,c,dx,dy,angleAt,lastAngle:angleAt(e.clientX,e.clientY),angle:0,preview:null};
+ transformGesture={id:e.pointerId,scene,o,objects,pivot,ids:objects.map(o=>o.id),axis,direction,mode,planeBasis:ring,box:drawing.getAttribute('viewBox').split(/\s+/).map(Number),x:e.clientX,y:e.clientY,c,dx,dy,angleAt,lastAngle:angleAt(e.clientX,e.clientY),angle:0,preview:null};
  drawing.setPointerCapture(e.pointerId);
 },true);
 drawing.addEventListener('pointermove',e=>{
@@ -792,6 +803,10 @@ drawing.addEventListener('pointermove',e=>{
    const u=snapDelta((e.clientX-g.x)/g.pixels,Number($('snap').value)),v=snapDelta(-(e.clientY-g.y)/g.pixels,Number($('snap').value));
    let delta=Object.fromEntries(['x','y','z'].map((k,i)=>[k,u*g.camera.u[i]+v*g.camera.v[i]]));
    if($('magnet').checked){const normal=Object.fromEntries(['x','y','z'].map((k,i)=>[k,g.camera.d[i]]));delta=snapGroup(g.objects,visibleScene(g.scene).objects,delta,Math.min(5,12/g.pixels),{normal}).delta}
+   groupTransform={delta};
+  }else if(g.mode==='plane'){
+   let delta=planarDragDelta(g.axis,g.planeBasis,e.clientX-g.x,e.clientY-g.y,Number($('snap').value));
+   if($('magnet').checked){const normal=Object.fromEntries(['x','y','z'].map(k=>[k,g.axis.includes(k)?0:1]));delta=snapGroup(g.objects,visibleScene(g.scene).objects,delta,Math.min(5,12/Math.abs(drawing.getScreenCTM()?.a||1)),{normal}).delta}
    groupTransform={delta};
   }else if(g.mode==='move'||g.mode==='scale'){
    const d=((e.clientX-g.x)*g.dx+(e.clientY-g.y)*g.dy)/(g.dx*g.dx+g.dy*g.dy);
@@ -808,7 +823,7 @@ drawing.addEventListener('pointermove',e=>{
 function finishTransform(e,commit){
  const g=transformGesture;if(!g||e&&g.id!==e.pointerId)return;
  transformGesture=null;if(drawing.hasPointerCapture(g.id))drawing.releasePointerCapture(g.id);
- if(commit&&g.preview)run(()=>history.commit(g.preview),['move','free'].includes(g.mode)?'Posición XYZ actualizada':g.mode==='scale'?'Dimensiones actualizadas':'Rotación XYZ actualizada');else render();
+ if(commit&&g.preview)run(()=>history.commit(g.preview),['move','free','plane'].includes(g.mode)?'Posición XYZ actualizada':g.mode==='scale'?'Dimensiones actualizadas':'Rotación XYZ actualizada');else render();
 }
 drawing.addEventListener('pointerup',e=>finishTransform(e,true));
 for(const name of ['pointercancel','lostpointercapture'])drawing.addEventListener(name,e=>finishTransform(e,false));
