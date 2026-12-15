@@ -1069,6 +1069,38 @@
           ]
         }
       }
+    },
+    "professionalWorkspaceCandidate": {
+      "candidate": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+      "scope": "Pages only; no Worker, D1, R2 or Windows changes",
+      "validation": {
+        "run": 49443156922,
+        "result": "success",
+        "jobs": [
+          "browser",
+          "publication-guards",
+          "studio-integration",
+          "geometry"
+        ]
+      },
+      "package": {
+        "run": 49445488164,
+        "artifact": 16834039190,
+        "sha256": "b35f49800381efc4fecbd5d89b6de7c013fd0b13aee41730d947e41eb4f7d04f",
+        "filesVerified": 48,
+        "manifestVerified": true,
+        "sourceRoutesVerified": true,
+        "compiledFunctionsBytes": 51197,
+        "productionChanged": false
+      },
+      "visual": {
+        "artifact": 16835190900,
+        "sha256": "d833d486118a4ad5595122fa5faf10dfba02a3a3940519deeac0be1dc1c378a3",
+        "screenshotsReviewed": 6,
+        "scope": "Synthetic isolated QA; dark workspace present. Mobile standalone long page; GPU/SVG visual differences; QA inspection banner does not demonstrate production behavior."
+      },
+      "decision": "NO-GO pending actual remote read-only preflight, exact release gate approval and current rollback deployment record. Do not repeat migrations, bypass gate or modify production services.",
+      "productionApproved": false
     }
   },
   "scope": "web"
