@@ -902,3 +902,14 @@ test('planar gizmo solves both axes and never moves the excluded axis',async()=>
  assert.throws(()=>planarDragDelta('xy',[{x:10,y:0},{x:20,y:.01}],5,3));
  assert.throws(()=>planarDragDelta('xx',[{x:1,y:0},{x:0,y:1}],5,3));
 });
+
+test('projected measurements support angles, concave area, perimeter and invalid contours',async()=>{
+ const {projectedMeasurement}=await import('../src/lib/proview/spatial-tools.js');
+ const pts=arr=>arr.map(([u,v])=>({u,v}));
+ assert.equal(projectedMeasurement('distance',pts([[0,0],[3,4]])).distanceM,5);
+ assert.equal(projectedMeasurement('angle',pts([[3,0],[0,0],[0,2]])).degrees,90);
+ const p=projectedMeasurement('area',pts([[0,0],[10,0],[10,4],[4,4],[4,10],[0,10]]));
+ assert.equal(p.areaM2,64);assert.equal(p.perimeterM,40);
+ assert.throws(()=>projectedMeasurement('area',pts([[0,0],[3,3],[0,3],[3,0]])));
+ assert.throws(()=>projectedMeasurement('angle',pts([[0,0],[0,0],[2,0]])));
+});
