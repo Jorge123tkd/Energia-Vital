@@ -913,3 +913,27 @@ test('projected measurements support angles, concave area, perimeter and invalid
  assert.throws(()=>projectedMeasurement('area',pts([[0,0],[3,3],[0,3],[3,0]])));
  assert.throws(()=>projectedMeasurement('angle',pts([[0,0],[0,0],[2,0]])));
 });
+
+test('per-object finishes and part colors survive project export and do not change material inventory',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject,encodeScene,decodeScene}=await import('../src/lib/proview/geometry.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/contenedores.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);
+ lib.import(JSON.stringify(starter));lib.import(JSON.stringify(pack));
+ const m=pack.materials[0],o=objectFromMaterial(m,'painted',{x:7,y:5,z:1.25}),s=addObject(createScene('appearance',20,12),o);
+ const next=editObject(s,o.id,{visual:{finish:'steel',parts:{roof:'#FFFF00',doors:'#0000FF',frame:'#990000'}}});
+ const q=next.objects[0],colors=new Set(visualSurfaces(q,m).map(f=>f.color));
+ for(const color of ['#ffff00','#0000ff','#990000'])assert.ok(colors.has(color),color);
+ assert.deepEqual(inspectSceneMaterials(s,lib),inspectSceneMaterials(next,lib));
+ assert.deepEqual(decodeScene(encodeScene(next)),next);
+ assert.deepEqual(decodeProject(encodeProject(next,lib),schema).scene,next);
+ assert.deepEqual(editObject(next,o.id,{visual:{finish:'original',parts:{}}}),s);
+ assert.throws(()=>editObject(s,o.id,{visual:{parts:{unknown:'#000000'}}}));
+ assert.throws(()=>editObject(s,o.id,{visual:{finish:'unknown'}}));
+ assert.throws(()=>editObject(s,o.id,{visual:{parts:{doors:'red'}}}));
+ const panel=objectFromMaterial(starter.materials[3],'pv',{x:0,y:0,z:1});
+ const pv={...panel,visual:{parts:{frame:'#ccddcc',cells:'#112288',backsheet:'#eeeeee'}}};
+ const pc=new Set(visualSurfaces(pv,starter.materials[3]).map(f=>f.color));
+ for(const c of ['#ccddcc','#112288','#eeeeee'])assert.ok(pc.has(c),c);
+});
