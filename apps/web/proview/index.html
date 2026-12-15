@@ -979,6 +979,7 @@ function chooseContext(side,key){
  for(const b of $(side+'ContextTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.context===key));
  if(side==='right'){document.body.classList.toggle('context-appearance',key==='appearance');document.body.classList.toggle('context-geometry',key==='geometry')}
  if(side==='left'&&key==='reference')$('terrainReference').open=true;
+ $(side==='left'?'libraryPanel':'propertiesPanel').scrollTop=0;
 }
 function configureContext(mode){
  document.body.classList.remove('context-appearance','context-geometry');
