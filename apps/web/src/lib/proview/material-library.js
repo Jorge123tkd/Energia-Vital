@@ -123,6 +123,7 @@ function semantic(m){
    if(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||!(detail.pitchM>=.1&&detail.pitchM<=1)||!(detail.ribHeightM>=.01&&detail.ribHeightM<=.08)||!containerDimensionsValid(d,style)||['frameWidthM','cellRows','cellColumns','frameColor','infillColor'].some(k=>detail[k]!==undefined))fail(m.id+': envolvente de contenedor inválida');
   }
   if(style==='waveRoof'&&(m.category!=='roof'||m.geometry!=='sheet'||!(d.thicknessM>0)||detail.ribHeightM+d.thicknessM>d.heightM))fail(m.id+': teja ondulada inválida');
+  if(['inverter','battery','breakerCabinet'].includes(style)&&(m.category!==(style==='battery'?'storage':'electrical')||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='electrical'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': equipo visual inválido');
   if(style==='basePlate'&&(m.category!=='steel'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': placa base inválida');
   if(pv||opening){
    if(!(detail.frameWidthM>0)||detail.frameWidthM*2>=Math.min(d.lengthM,pv?d.widthM:d.heightM))fail(m.id+': ancho de marco inválido');
