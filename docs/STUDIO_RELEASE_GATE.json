@@ -1713,7 +1713,15 @@
         "verifier": "ebf0232033ae49e7e0fab3ccb434b11e85958b90",
         "test": "a86f49816368b8bb3161dba87bfd6dac0a04ce51",
         "workflow": "a6e58feaf065fac31c104d8328c387a9a9d9ed84",
-        "status": "TEST_PENDING"
+        "status": "CI_FAILED_LOG_UNAVAILABLE",
+        "run": 49702041685,
+        "job": 153101509050,
+        "logError": "GitHub BlobNotFound 404; actual failure cause not established. Offline publisher test must be run before authorization."
+      },
+      "releaseAuthorization": {
+        "approved": false,
+        "confirmationRequired": "PUBLICAR_SOLO_PAGES_PROVIEW_DB80125_SESIONES_CERRADAS",
+        "reason": "Await validated publisher, actual live Pages baseline and explicit operator approval."
       }
     }
   },
