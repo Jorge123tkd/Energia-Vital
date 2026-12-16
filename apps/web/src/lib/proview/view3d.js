@@ -33,7 +33,7 @@ export function visualSurfaces(o,material){
  const {lengthM:L,widthM:W,heightM:H}=o.dimensions;
  const a=rad(o.rotation.x),b=rad(o.rotation.y),c=rad(o.rotation.z);
  const world=([x,y,z])=>{const y1=y*Math.cos(a)-z*Math.sin(a),z1=y*Math.sin(a)+z*Math.cos(a),x2=x*Math.cos(b)+z1*Math.sin(b),z2=-x*Math.sin(b)+z1*Math.cos(b);return {x:x2*Math.cos(c)-y1*Math.sin(c)+o.position.x,y:x2*Math.sin(c)+y1*Math.cos(c)+o.position.y,z:z2+o.position.z}};
- if(isContainerStyle(d.style))return containerSurfaces(o.dimensions,d.style,color,d,world,parts)??base;
+ if(isContainerStyle(d.style))return containerSurfaces(o.dimensions,d.style,color,d,world,parts,o.visual?.pump)??base;
  const out=[],add=(p,color=partColor(o,'body',finishColor(o)))=>out.push({polygon:p.map(world),color});
  if(d.style==='corrugated'){
   const pitch=d.pitchM,h=d.ribHeightM;if(!(pitch>0&&h>0&&h<=H&&pitch<=W&&W/pitch<=128))return base;
