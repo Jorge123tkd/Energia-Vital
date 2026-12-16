@@ -18,6 +18,33 @@ try{
  await page.keyboard.press('g');assert.equal(await page.locator('#transformMove').getAttribute('aria-pressed'),'true');
 
  {
+ // Full structural assembly uses the same frame planner and isolated scene history.
+ const framePage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const frameErrors=[];framePage.on('pageerror',e=>frameErrors.push(e.message));framePage.on('dialog',d=>d.accept());
+ await framePage.goto('http://127.0.0.1:5173/proview/index.html');
+ await framePage.locator('#workspaceMode').selectOption('edit');
+ await framePage.locator('#rightContextTabs [data-context="all"]').click();
+ await framePage.getByText('Generador de estructura rectangular',{exact:true}).click();
+ await framePage.locator('#framePost').selectOption('ev.proview.civil.viga.rectangular@1');
+ await framePage.locator('#frameBeam').selectOption('ev.proview.civil.viga.rectangular@1');
+ await framePage.locator('#framePlate').selectOption('ev.proview.civil.placa.base4@1');
+ await framePage.locator('#frameRoof').selectOption('ev.proview.civil.teja.onda@1');
+ await framePage.locator('#framePlanning').getByRole('button',{name:'Previsualizar estructura'}).click();
+ assert.match(await framePage.locator('#frameOutput').innerText(),/27 elementos \(13 perfiles, 6 placas, 8 tejas\)/);
+ await framePage.locator('#applyFrame').click();
+ assert.equal(await framePage.locator('#objects option').count(),28);
+ await framePage.locator('#undo').click();assert.equal(await framePage.locator('#objects option').count(),1);
+ await framePage.locator('#redo').click();assert.equal(await framePage.locator('#objects option').count(),28);
+ const frameDownloadPending=framePage.waitForEvent('download');await framePage.locator('#saveProject').click();
+ const frameDesign=JSON.parse(await readFile(await (await frameDownloadPending).path(),'utf8'));
+ assert.equal(frameDesign.scene.objects.length,27);
+ assert.equal(frameDesign.scene.objects.filter(o=>o.materialRef.id==='ev.proview.civil.placa.base4').length,6);
+ assert.equal(frameDesign.scene.objects.filter(o=>o.materialRef.id==='ev.proview.civil.teja.onda').length,8);
+ assert.deepEqual(frameErrors,[]);
+ await framePage.close();
+ console.log('PASS modular rectangular assembly with base plates and roof');
+ }
+ {
  // Independent catalog fixture: dispenser moves on all faces; new pieces render and export.
  const materialsPage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const materialErrors=[];materialsPage.on('pageerror',e=>materialErrors.push(e.message));materialsPage.on('dialog',d=>d.accept());
