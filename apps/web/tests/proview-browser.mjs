@@ -149,6 +149,22 @@ try{
  await detailPage.locator('#redo').click();
  assert.equal(await detailPage.locator('#visualFinish').inputValue(),'steel');
  if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/container-custom-parts.png'});
+ // Render the same painted instance with and without procedural detail.
+ await detailPage.locator('#visualFinish').selectOption('wood');
+ await detailPage.locator('#applyFinish').click();
+ await detailPage.locator('#fitSelection').click();
+ if(await detailPage.locator('#gpuDrawing').isVisible()){
+  const canvas=detailPage.locator('#gpuDrawing');
+  const textured=await canvas.evaluate(el=>el.toDataURL());
+  await detailPage.locator('#finishTextures').uncheck();
+  const flat=await canvas.evaluate(el=>el.toDataURL());
+  assert.notEqual(textured,flat,'Texture shader must change actual rendered pixels');
+  await detailPage.locator('#finishTextures').check();
+  assert.equal(await canvas.evaluate(el=>el.toDataURL()),textured,'Restoring display detail must restore the same pixels');
+  if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/procedural-wood-finish.png'});
+  console.log('PASS procedural material texture changes pixels and can be disabled');
+ }
+ await detailPage.locator('#fit').click();
  await detailPage.locator('#resetVisual').click();
  assert.equal(await detailPage.locator('#visualFinish').inputValue(),'original');
  assert.match(await detailPage.locator('#visualPartState').innerText(),/heredado/);
@@ -162,6 +178,16 @@ try{
  await detailPage.locator('#edit input[name="x"]').fill('3');
  await detailPage.locator('#edit input[name="y"]').fill('2');
  await detailPage.locator('#edit button.primary').click();
+ // Isolate fuel station and focus the side where its dispenser is located.
+ await detailPage.locator('#rightContextTabs [data-context="layers"]').click();
+ await detailPage.locator('#isolateSelected').click();
+ await detailPage.locator('#cameraAz').evaluate(el=>{el.value='345';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await detailPage.locator('#cameraEl').evaluate(el=>{el.value='20';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await detailPage.locator('#fitSelection').click();
+ if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/fuel-station-dispenser-detail.png'});
+ await detailPage.locator('#exitIsolation').click();
+ await detailPage.locator('#fit').click();
+ await detailPage.locator('#rightContextTabs [data-context="geometry"]').click();
  await detailPage.locator('#material').selectOption('ev.proview.solar.fv.320.demo@1');
  await detailPage.locator('#add').click();
  await detailPage.locator('#edit input[name="x"]').fill('14');
