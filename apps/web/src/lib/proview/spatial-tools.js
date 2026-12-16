@@ -133,6 +133,19 @@ export function editProfileEndpoints(scene,id,material,a,b){
  return validateScene({...s,objects:s.objects.map(x=>x.id===id?updated:x)});
 }
 
+// Snap a moving centerline endpoint to an actual visible profile endpoint.
+// True 3D distance avoids false connections between screen-overlapping objects.
+export function snapProfileEndpoint(point,targets,tolerance){
+ if(!point||!axes.every(k=>Number.isFinite(point[k]))||!Array.isArray(targets)||!Number.isFinite(tolerance)||tolerance<0||tolerance>5)throw Error('Imán de extremos inválido');
+ let best=null;
+ for(const target of targets){
+  for(const [end,p] of Object.entries(profileEndpoints(target))){
+   const distance=length(sub(p,point));
+   if(distance<=tolerance&&(!best||distance<best.distance))best={point:p,objectId:target.id,end,distance};
+  }
+ }
+ return best??{point:{...point},objectId:null,end:null,distance:null};
+}
 // Endpoints describe the centerline, not exterior faces. No automatic splices.
 export function profileBetween(material,id,a,b){
  if(!isLinearStock(material))throw Error('Selecciona un perfil lineal de acero o madera en metros');
