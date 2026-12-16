@@ -66,6 +66,43 @@ try{
  await materialsPage.close();
  console.log('PASS configurable fuel face, undo/redo, new structural pieces and portable structuralDesign');
  }
+
+ {
+ const eq=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const eqErrors=[];eq.on('pageerror',e=>eqErrors.push(e.message));eq.on('dialog',d=>d.accept());
+ await eq.goto('http://127.0.0.1:5173/proview/index.html');
+ await eq.locator('#material').selectOption('ev.proview.electrical.inversor.verde@1');await eq.locator('#add').click();
+ await eq.locator('#workspaceMode').selectOption('edit');
+ await eq.locator('#rightContextTabs [data-context="appearance"]').click();
+ await eq.locator('#visualCustomization summary').click();
+ await eq.locator('#bankRows').fill('2');await eq.locator('#bankColumns').fill('3');
+ await eq.locator('#applyBank').click();
+ assert.equal(await eq.locator('#objects option').count(),7);
+ await eq.locator('#undo').click();assert.equal(await eq.locator('#objects option').count(),2);
+ await eq.locator('#redo').click();assert.equal(await eq.locator('#objects option').count(),7);
+ await eq.locator('#fitSelection').click();
+ if(process.env.EV_VISUAL_EVIDENCE)await eq.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/inverter-bank.png'});
+ await eq.locator('#material').selectOption('ev.proview.electrical.bateria.individual@1');await eq.locator('#add').click();
+ if(!await eq.locator('#visualCustomization').evaluate(e=>e.open))await eq.locator('#visualCustomization summary').click();
+ await eq.locator('#bankRows').fill('2');await eq.locator('#bankColumns').fill('2');await eq.locator('#bankLayout').selectOption('floor');await eq.locator('#applyBank').click();
+ assert.equal(await eq.locator('#objects option').count(),11);
+ await eq.locator('#material').selectOption('ev.proview.electrical.brequera.modular@1');await eq.locator('#add').click();
+ if(!await eq.locator('#visualCustomization').evaluate(e=>e.open))await eq.locator('#visualCustomization summary').click();
+ await eq.locator('#breakerRows').fill('3');await eq.locator('#breakerPerRow').fill('8');await eq.locator('#breakerCount').fill('19');await eq.locator('#applyBreakers').click();
+ assert.equal(await eq.locator('#breakerCount').inputValue(),'19');
+ await eq.locator('#rightContextTabs [data-context="layers"]').click();await eq.locator('#isolateSelected').click();
+ await eq.locator('#cameraAz').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await eq.locator('#cameraEl').evaluate(el=>{el.value='15';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await eq.locator('#fitSelection').click();
+ if(process.env.EV_VISUAL_EVIDENCE)await eq.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/breaker-cabinet-19.png'});
+ await eq.locator('#exitIsolation').click();
+ const dl=eq.waitForEvent('download');await eq.locator('#saveProject').click();
+ const design=JSON.parse(await readFile(await (await dl).path(),'utf8'));
+ assert.equal(design.scene.objects.length,11);
+ assert.deepEqual(design.scene.objects.find(o=>o.materialRef.id==='ev.proview.electrical.brequera.modular').visual.breakers,{rows:3,perRow:8,count:19});
+ assert.deepEqual(eqErrors,[]);await eq.close();
+ console.log('PASS independent battery and inverter banks, breaker configuration, history and portable design');
+ }
  // Independent session for fullscreen and universal transform: do not alter original regression fixtures.
  const universal=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const universalErrors=[];universal.on('pageerror',e=>universalErrors.push(e.message));universal.on('dialog',d=>d.accept());
