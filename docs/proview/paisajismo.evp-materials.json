@@ -1,0 +1,164 @@
+{
+  "format": "ev-proview-materials",
+  "schemaVersion": 1,
+  "packageId": "ev.proview.starter.landscape",
+  "revision": 1,
+  "title": "Paisajismo y vegetación conceptual",
+  "license": "CC0-1.0",
+  "materials": [
+    {
+      "id": "ev.proview.civil.paisaje.arbol",
+      "revision": 1,
+      "name": "Árbol de copa ancha · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 4,
+        "widthM": 4,
+        "heightM": 5
+      },
+      "appearance": {
+        "color": "#537c43",
+        "detail": {
+          "style": "treeBroadleaf"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, dimensiones de referencia editables; no representa especie botánica ni propiedades térmicas."
+    },
+    {
+      "id": "ev.proview.civil.paisaje.palmera",
+      "revision": 1,
+      "name": "Palmera · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 3,
+        "heightM": 6
+      },
+      "appearance": {
+        "color": "#5e8947",
+        "detail": {
+          "style": "treePalm"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, dimensiones de referencia editables; no representa especie botánica ni propiedades térmicas."
+    },
+    {
+      "id": "ev.proview.civil.paisaje.arbusto",
+      "revision": 1,
+      "name": "Arbusto · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 1.4,
+        "widthM": 1.4,
+        "heightM": 1.1
+      },
+      "appearance": {
+        "color": "#648746",
+        "detail": {
+          "style": "shrub"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, dimensiones de referencia editables; no representa especie botánica ni propiedades térmicas."
+    },
+    {
+      "id": "ev.proview.civil.paisaje.cesped",
+      "revision": 1,
+      "name": "Parcela de césped · conceptual",
+      "category": "terrain",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 3,
+        "heightM": 0.12
+      },
+      "appearance": {
+        "color": "#6c914e",
+        "detail": {
+          "style": "grassPatch"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, dimensiones de referencia editables; no representa especie botánica ni propiedades térmicas."
+    },
+    {
+      "id": "ev.proview.civil.paisaje.piedra",
+      "revision": 1,
+      "name": "Piedra decorativa · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 0.8,
+        "widthM": 0.6,
+        "heightM": 0.5
+      },
+      "appearance": {
+        "color": "#92908a",
+        "detail": {
+          "style": "stone"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, dimensiones de referencia editables; no representa especie botánica ni propiedades térmicas."
+    },
+    {
+      "id": "ev.proview.civil.paisaje.rocas",
+      "revision": 1,
+      "name": "Conjunto de rocas · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 2,
+        "widthM": 1.8,
+        "heightM": 1
+      },
+      "appearance": {
+        "color": "#8c8a80",
+        "detail": {
+          "style": "rockCluster"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, dimensiones de referencia editables; no representa especie botánica ni propiedades térmicas."
+    },
+    {
+      "id": "ev.proview.civil.paisaje.jardinera",
+      "revision": 1,
+      "name": "Jardinera con vegetación · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 1.2,
+        "widthM": 1.2,
+        "heightM": 1.3
+      },
+      "appearance": {
+        "color": "#67884c",
+        "detail": {
+          "style": "planter"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, dimensiones de referencia editables; no representa especie botánica ni propiedades térmicas."
+    }
+  ]
+}
