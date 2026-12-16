@@ -327,7 +327,10 @@
                     "container",
                     "fuelContainer",
                     "waveRoof",
-                    "basePlate"
+                    "basePlate",
+                    "inverter",
+                    "battery",
+                    "breakerCabinet"
                   ]
                 },
                 "frameWidthM": {
