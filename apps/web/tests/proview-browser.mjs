@@ -211,6 +211,33 @@ try{
  console.log('PASS 3D ambient modes preserve solar controls');
  }
  {
+ const cornerPage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const cornerErrors=[];cornerPage.on('pageerror',e=>cornerErrors.push(e.message));cornerPage.on('dialog',d=>d.accept());
+ await cornerPage.goto('http://127.0.0.1:5173/proview/index.html');
+ await cornerPage.locator('#material').selectOption('ev.proview.civil.urbano.asfalto@1');await cornerPage.locator('#add').click();
+ await cornerPage.locator('#workspaceMode').selectOption('edit');
+ await cornerPage.locator('#rightContextTabs [data-context="geometry"]').click();
+ await cornerPage.locator('#cornerOptions summary').click();await cornerPage.locator('#cornerMode').check();await cornerPage.locator('#cornerAxis').selectOption('x');
+ await cornerPage.locator('#cameraAz').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await cornerPage.locator('#fitSelection').click();
+ const field=k=>cornerPage.locator('#edit [name="'+k+'"]');
+ const oldLength=Number(await field('lengthM').inputValue()),oldX=Number(await field('x').inputValue());
+ const drag=async(cancel=false)=>{
+  const bounds=await cornerPage.locator('[data-envelope-corner="7"]').boundingBox();assert.ok(bounds);
+  const pixels=await cornerPage.locator('#drawing').evaluate(el=>Math.abs(el.getScreenCTM().a));
+  const x=bounds.x+bounds.width/2,y=bounds.y+bounds.height/2;
+  await cornerPage.mouse.move(x,y);await cornerPage.mouse.down();await cornerPage.mouse.move(x+.5*pixels,y,{steps:5});
+  if(cancel)await cornerPage.keyboard.press('Escape');await cornerPage.mouse.up();
+ };
+ await drag(true);assert.equal(Number(await field('lengthM').inputValue()),oldLength);
+ await drag();assert.ok(Math.abs(Number(await field('lengthM').inputValue())-oldLength-.5)<.011);
+ assert.ok(Math.abs(Number(await field('x').inputValue())-oldX-.25)<.006);
+ await cornerPage.locator('#undo').click();assert.equal(Number(await field('lengthM').inputValue()),oldLength);
+ await cornerPage.locator('#redo').click();assert.ok(Math.abs(Number(await field('lengthM').inputValue())-oldLength-.5)<.011);
+ assert.deepEqual(cornerErrors,[]);await cornerPage.close();
+ console.log('PASS anchored 3D corner resizing, cancellation and undo');
+ }
+ {
  const eq=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const eqErrors=[];eq.on('pageerror',e=>eqErrors.push(e.message));eq.on('dialog',d=>d.accept());
  await eq.goto('http://127.0.0.1:5173/proview/index.html');
