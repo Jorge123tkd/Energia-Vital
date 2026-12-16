@@ -37,8 +37,23 @@ export function terrainTriangles(points){
  if(p.length===3)out.push(p);
  return out;
 }
-export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true){
- const data=[],surface=[],ids=[''];let detailBudget=60000;
+export const GPU_QUALITY=Object.freeze(['detail','auto','low']);
+export function gpuDetailPlan(scene,quality='detail',pixelsPerM=1){
+ if(!GPU_QUALITY.includes(quality)||!Number.isFinite(pixelsPerM)||pixelsPerM<=0)throw Error('Calidad gráfica inválida');
+ const threshold=quality==='auto'?18:quality==='low'?64:0;
+ const simplified=new Set(scene.objects.filter(o=>Math.hypot(o.dimensions.lengthM,o.dimensions.widthM,o.dimensions.heightM)*pixelsPerM<threshold).map(o=>o.id));
+ return {simplified,budget:quality==='low'?12000:60000};
+}
+// Only inputs that affect the geometry buffer; large reference images,
+// camera positions and solar/presentation settings do not belong in this key.
+export function gpuMeshKey(scene,library,selection,showTerrain,plan){
+ const materials=new Map();
+ for(const o of scene.objects){const k=o.materialRef.id+'@'+o.materialRef.revision;if(!materials.has(k)){const m=library?.get(o.materialRef.id,o.materialRef.revision)?.material;materials.set(k,m?[m.geometry,m.dimensions,m.appearance]:null)}}
+ return JSON.stringify([showTerrain?scene.terrain:null,scene.objects,[...selection].sort(),[...materials],plan.budget,[...plan.simplified]]);
+}
+export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true,{plan=gpuDetailPlan(scene),cache=null}={}){
+ const data=[],surface=[],ids=[''];let detailBudget=plan.budget,simplifiedCount=0,faceCount=0,cacheHits=0,cacheFaces=0;
+ const nextCache=new Map();
  function face(p,color,id,selected=false,local=null,finish=0,emissive=false){
   const a=p[0],b=p[1],c=p[2],u=[b.x-a.x,b.y-a.y,b.z-a.z],v=[c.x-a.x,c.y-a.y,c.z-a.z],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...n)||1;
   const shade=.57+.43*Math.abs((n[0]*.3+n[1]*.4+n[2]*.866)/len),base=rgb(color),col=base.map((x,i)=>selected?Math.min(1,x*shade*.92+[1,.68,.12][i]*.08):x*shade);
@@ -47,13 +62,19 @@ export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true)
  }
  if(showTerrain)for(const tri of terrainTriangles(terrainVertices(scene.terrain)))face(tri,'#345349',0);
  for(const o of scene.objects){
-  const id=ids.push(o.id)-1,m=detailBudget>0?library?.get(o.materialRef.id,o.materialRef.revision)?.material:null;
-  let faces=visualSurfaces(o,m);if(faces.length>detailBudget&&m)faces=visualSurfaces(o,null);
-  detailBudget-=faces.length;
+  const id=ids.push(o.id)-1,original=library?.get(o.materialRef.id,o.materialRef.revision)?.material,m=detailBudget>0&&!plan.simplified.has(o.id)?original:null;
+  const key=cache?JSON.stringify([o,m?.geometry,m?.dimensions,m?.appearance]):null,entry=cache?.get(o.id);
+  let faces=entry&&entry.key===key?entry.faces:visualSurfaces(o,m);
+  if(entry&&entry.key===key)cacheHits++;
+  if(faces.length>detailBudget&&m){faces=visualSurfaces(o,null);simplifiedCount++;}
+  else if(!m&&original)simplifiedCount++;
+  else if(cache&&cacheFaces+faces.length<=30000){nextCache.set(o.id,{key,faces});cacheFaces+=faces.length}
+  detailBudget-=faces.length;faceCount+=faces.length;
   const finish=FINISH_PATTERN[o.visual?.finish]??0,local=finish?localCoordinates(o):null;
   for(const f of faces)face(f.polygon,f.color,id,selection.has(o.id),local,finish,f.emissive===true);
  }
- return {vertices:new Float32Array(data),surface:new Float32Array(surface),ids,count:data.length/9};
+ if(cache){cache.clear();for(const [id,entry] of nextCache)cache.set(id,entry)}
+ return {vertices:new Float32Array(data),surface:new Float32Array(surface),ids,count:data.length/9,stats:{objects:scene.objects.length,faceCount,simplifiedCount,cacheHits,cacheFaces}};
 }
 export function createGpuViewport(canvas){
  const gl=canvas.getContext('webgl2',{antialias:false,alpha:true,preserveDrawingBuffer:true});
@@ -94,7 +115,7 @@ export function createGpuViewport(canvas){
  for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}
  gl.bindBuffer(gl.ARRAY_BUFFER,surfaceBuffer);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,16,0);
  const loc=Object.fromEntries(['ambientTint','lampEmission','showFinishes','axisU','axisV','axisD','bounds','depthRange','picking','hasReference','referenceBounds','referenceTexture','referenceOpacity','referenceRotation'].map(k=>[k,gl.getUniformLocation(program,k)]));
- let mesh=null,lastKey='',last=null,referenceData='',referenceReady=false,disposed=false;const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([52,83,73,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ let mesh=null,lastKey='',last=null,referenceData='',referenceReady=false,disposed=false,rebuilds=0;const faceCache=new Map();const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([52,83,73,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  function loadReference(ref){const data=ref?.data??'';if(data===referenceData)return;referenceData=data;referenceReady=false;if(!data)return;const image=new Image();image.onload=()=>{if(disposed||gl.isContextLost()||referenceData!==data)return;gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);referenceReady=true;draw()};image.src=data;}
  function draw(picking=false){
   if(!last||!mesh||gl.isContextLost())return;
@@ -107,15 +128,15 @@ export function createGpuViewport(canvas){
   gl.useProgram(program);gl.bindVertexArray(vao);gl.uniform3fv(loc.axisU,camera.u);gl.uniform3fv(loc.axisV,camera.v);gl.uniform3fv(loc.axisD,camera.d);
   gl.uniform4f(loc.bounds,x-(vw-bw)/2,-y-bh-(vh-bh)/2,vw,vh);gl.uniform2f(loc.depthRange,depth[0],depth[1]);gl.uniform1i(loc.picking,picking?1:0);gl.uniform1i(loc.showFinishes,last.showFinishes?1:0);gl.uniform3fv(loc.ambientTint,last.ambient.tint);gl.uniform1f(loc.lampEmission,last.ambient.emission);const ref=last.reference;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(loc.referenceTexture,0);gl.uniform1i(loc.hasReference,ref&&referenceReady?1:0);gl.uniform4f(loc.referenceBounds,ref?.x??0,ref?.y??0,ref?.widthM??1,ref?.heightM??1);gl.uniform1f(loc.referenceOpacity,ref?.opacity??1);gl.uniform1f(loc.referenceRotation,(ref?.rotation??0)*Math.PI/180);gl.drawArrays(gl.TRIANGLES,0,mesh.count);
  }
- return {render(scene,library,selection,showTerrain,camera,viewBox,depth,referenceView='axon',showFinishes=true,ambient=ambientSettings()){
+ return {render(scene,library,selection,showTerrain,camera,viewBox,depth,referenceView='axon',showFinishes=true,ambient=ambientSettings(),quality='detail'){
   if(gl.isContextLost())throw Error('Contexto gráfico perdido');
-  const key=JSON.stringify([scene,[...selection],showTerrain]);
-  if(key!==lastKey){mesh=buildGpuMesh(scene,library,selection,showTerrain);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,surfaceBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.surface,gl.STATIC_DRAW);lastKey=key}
-  last={camera,viewBox,depth,showFinishes,ambient,reference:showTerrain&&['top','axon'].includes(referenceView)?scene.references?.top??null:null};loadReference(last.reference);draw();
+  const pixels=Math.max(1e-9,Math.min(canvas.clientWidth/viewBox[2],canvas.clientHeight/viewBox[3])),plan=gpuDetailPlan(scene,quality,pixels),key=gpuMeshKey(scene,library,selection,showTerrain,plan);
+  if(key!==lastKey){mesh=buildGpuMesh(scene,library,selection,showTerrain,{plan,cache:faceCache});rebuilds++;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,surfaceBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.surface,gl.STATIC_DRAW);lastKey=key}
+  last={camera,viewBox,depth,showFinishes,ambient,reference:showTerrain&&['top','axon'].includes(referenceView)?scene.references?.top??null:null};loadReference(last.reference);draw();return {...mesh.stats,rebuilds,vertices:mesh.count,bufferBytes:mesh.vertices.byteLength+mesh.surface.byteLength};
  },pick(clientX,clientY){
   const r=canvas.getBoundingClientRect();if(!last||!r.width||!r.height)return '';
   draw(true);const pixel=new Uint8Array(4),x=Math.floor((clientX-r.left)*canvas.width/r.width),y=canvas.height-1-Math.floor((clientY-r.top)*canvas.height/r.height);
   if(x>=0&&x<canvas.width&&y>=0&&y<canvas.height)gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
   draw();return mesh.ids[pixel[0]+256*pixel[1]+65536*pixel[2]]||'';
- },dispose(){disposed=true;gl.deleteTexture(texture);gl.deleteBuffer(buffer);gl.deleteBuffer(surfaceBuffer);gl.deleteVertexArray(vao);gl.deleteProgram(program)}};
+ },dispose(){disposed=true;faceCache.clear();gl.deleteTexture(texture);gl.deleteBuffer(buffer);gl.deleteBuffer(surfaceBuffer);gl.deleteVertexArray(vao);gl.deleteProgram(program)}};
 }
