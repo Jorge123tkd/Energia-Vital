@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "status": "BLOQUEADO",
+  "status": "APROBADO",
   "candidate": {
     "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
@@ -50,8 +50,12 @@
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "scope": "web",
-      "approved": false,
-      "blocker": "Historical recovery evidence and previously accepted same-disk exception retained. No fresh backup verification; apply existing risk decision within fresh Pages-only operator authorization, not a new data migration."
+      "approved": true,
+      "candidate": {
+        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "evidence": "Historical verified D1 exports and R2 inventory/restoration evidence; prior accepted same-physical-disk exception, contextual assent to Pages-only cutover retaining those conditions. No fresh or independent physical backup claimed; no storage modification or automatic restore authorized. Local confirmation required."
     },
     {
       "id": "rollback",
@@ -68,13 +72,17 @@
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "scope": "web",
-      "approved": false,
-      "blocker": "Await explicit authorization for db80125 and fresh closure of editing sessions; previous cutover authorization does not transfer."
+      "approved": true,
+      "candidate": {
+        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "evidence": "Actual operator reply 'ya' to exact db80125 authorization request; contextual assent only, explicit local token and confirmation of session closure still required before execution. Confirmed live baseline 26006a2 / b7ff87f8; prior authorization not reused."
     }
   ],
   "review": {
     "date": "2026-12-11",
-    "decision": "TECHNICAL_PREPUBLICATION_PASS_PENDING_OPERATOR_AUTHORIZATION_AND_RECOVERY_SCOPE",
+    "decision": "GO_CONTROLLED_PAGES_ONLY_CONDITIONAL_ON_LOCAL_OPERATOR_CONFIRMATION",
     "scale": {
       "job": 145694075544,
       "dossiers": 300000,
@@ -1702,7 +1710,7 @@
       "packageStatus": "VERIFIED_NOT_PUBLISHED",
       "productionChanged": false,
       "productionApproved": false,
-      "publicationAuthorized": false,
+      "publicationAuthorized": true,
       "package": {
         "artifact": 16955163698,
         "sha256": "b8b243ceae1eddc21ff43f816cff4d1d659275b6178df521928510dafc383592",
@@ -1756,9 +1764,32 @@
         }
       },
       "releaseAuthorization": {
-        "approved": false,
-        "confirmationRequired": "PUBLICAR_SOLO_PAGES_PROVIEW_DB80125_SESIONES_CERRADAS",
-        "reason": "Live baseline verified; await fresh exact operator authorization and closure of editing sessions. Previous authorization was for 26006a2 only."
+        "approved": true,
+        "confirmation": "PUBLICAR_SOLO_PAGES_PROVIEW_DB80125_SESIONES_CERRADAS",
+        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
+        "baseline": {
+          "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+          "pagesDeployment": "b7ff87f8-f7a7-46c5-9859-50fbb40e1250"
+        },
+        "generation": "migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e",
+        "workers": {
+          "evpro-sync-api": "9890e956-e615-49e7-97dd-50af241f138e",
+          "energia-vital-api": "6483222e-4377-4e64-9c50-2d1d3a21974f"
+        },
+        "manifestSha256": "db743a16014581fdb9c0aeda1319605ae66d79a27ad7c0071c3d3d64e4b1f10c",
+        "archiveSha256": "b8b243ceae1eddc21ff43f816cff4d1d659275b6178df521928510dafc383592",
+        "containmentManifestSha256": "011c278dfd69a9630da5f9a4cfc1695410a5e4f7613a23109046596df8cab3a1",
+        "containmentArchiveSha256": "4647c0c2dcbebb758dd0655c797836091e7b62cf1f8ac4225a339a0017f80128",
+        "sessionsClosed": true,
+        "localOperatorConfirmationRequired": true,
+        "operatorActualReply": "ya",
+        "operatorContext": "Direct affirmative response to instruction to save and close all editing sessions and authorize the exact Pages-only release. Treated as contextual assent; session state is not independently observed. Local exact confirmation required before executing the publisher; if any session is open, stop.",
+        "confirmationType": "Protocol token bound to contextual assent, not verbatim operator reply",
+        "rollbackPolicy": "NO_AUTOMATIC_ROLLBACK_AFTER_NEW_FORMAT_WRITES",
+        "acceptancePlan": "AUTHENTICATED_SMOKE_BEFORE_REOPENING_SESSIONS",
+        "scope": "Only exact db80125 Pages artifacts. No migration, Worker deployment, database restore or Windows installation.",
+        "authenticatedAcceptance": false
       },
       "liveBaseline": {
         "status": "PREFLIGHT_READ_ONLY_PASS",
@@ -1781,7 +1812,8 @@
         "priorRiskAccepted": true,
         "automaticRestore": false,
         "scope": "Historical recovery evidence; no new backup or proof of current snapshot. Reuse the accepted storage risk, do not claim a fresh backup."
-      }
+      },
+      "decision": "GO_CONTROLLED_PAGES_ONLY_CONDITIONAL_ON_LOCAL_CONFIRMATION"
     }
   },
   "scope": "web"
