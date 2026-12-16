@@ -1132,3 +1132,23 @@ test('six additional steel profiles retain pinned sections, editable length and 
  assert.deepEqual(decodeProject(encodeProject(s,lib),schema).scene,s);
  const bad=structuredClone(pack);bad.materials=[{...bad.materials[1],category:'wood'}];assert.throws(()=>lib.preview(JSON.stringify(bad)));
 });
+
+
+test('beam between existing column tops respects support levels and commercial stock',async()=>{
+ const {addBeamBetweenColumns}=await import('../src/lib/proview/structures.js');
+ const {createScene,addObject,editObject}=await import('../src/lib/proview/geometry.js');
+ const {profileBetween,profileEndpoints}=await import('../src/lib/proview/spatial-tools.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const profile=JSON.parse(readFileSync(new URL('../../../docs/proview/estructuras-modulares.evp-materials.json',import.meta.url),'utf8')).materials[0];
+ let s=createScene('join-columns',12,8);
+ for(const [id,x,y] of [['a',2,2],['b',5,6]])s=addObject(s,profileBetween(profile,id,{x,y,z:0},{x,y,z:3}));
+ const cols=['a','b'].map(id=>({id,material:profile}));
+ const result=addBeamBetweenColumns(s,cols,profile,'beam'),o=result.scene.objects.at(-1),p=profileEndpoints(o);
+ assert.deepEqual(result.scene.objects.slice(0,2),s.objects);assert.equal(o.dimensions.lengthM,5);
+ for(const [q,x,y] of [[p.a,2,2],[p.b,5,6]]){assert.ok(Math.abs(q.x-x)<1e-9&&Math.abs(q.y-y)<1e-9&&Math.abs(q.z-(3+profile.dimensions.heightM/2))<1e-9)}
+ assert.throws(()=>addBeamBetweenColumns(result.scene,cols,profile,'duplicate'));
+ assert.throws(()=>addBeamBetweenColumns(editObject(s,'a',{position:{x:2,y:2,z:2}}),cols,profile,'uneven'));
+ assert.throws(()=>addBeamBetweenColumns(editObject(s,'b',{locked:true}),cols,profile,'locked'));
+ assert.throws(()=>addBeamBetweenColumns(s,cols,{...profile,dimensions:{...profile.dimensions,lengthM:4}},'short'));
+ const h=createHistory(s);h.commit(result.scene);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),result.scene);
+});
