@@ -1152,3 +1152,38 @@ test('beam between existing column tops respects support levels and commercial s
  assert.throws(()=>addBeamBetweenColumns(s,cols,{...profile,dimensions:{...profile.dimensions,lengthM:4}},'short'));
  const h=createHistory(s);h.commit(result.scene);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),result.scene);
 });
+
+
+test('shed and gable frames generate sloping rafters, correct sheet planes and conservative millimetre cuts',async()=>{
+ const {planRectangularFrame,applyRectangularFrame}=await import('../src/lib/proview/structures.js');
+ const {createScene,encodeScene}=await import('../src/lib/proview/geometry.js');
+ const {profileEndpoints,localAxis}=await import('../src/lib/proview/spatial-tools.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const [profile,plate,roof]=JSON.parse(readFileSync(new URL('../../../docs/proview/estructuras-modulares.evp-materials.json',import.meta.url),'utf8')).materials;
+ const s=createScene('pitched-frame',12,8),materials={post:profile,beam:profile,plate,roof},opts={lengthM:6,widthM:4,heightM:3,bays:2,slopeDeg:15};
+ const angle=15*Math.PI/180,base=.018,near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' != '+b);
+ for(const roofType of ['shed','gable']){
+  const p=planRectangularFrame(s,materials,{...opts,roofType}),gable=roofType==='gable';
+  near(p.riseM,(gable?2:4)*Math.tan(angle));near(p.roofAreaM2,24/Math.cos(angle));
+  assert.equal(p.profileCount,gable?18:13);assert.equal(p.plateCount,6);assert.equal(p.roofCount,12);
+  const posts=p.scene.objects.filter(o=>o.id.startsWith('post-')),rafters=p.scene.objects.filter(o=>o.id.startsWith('cross-')),sheets=p.scene.objects.filter(o=>o.id.startsWith('roof-'));
+  const height=y=>3+(gable?Math.min(y-2,6-y):y-2)*Math.tan(angle)+base;
+  for(const o of posts)near(o.position.z+o.dimensions.lengthM/2,height(o.position.y));
+  for(const o of rafters){const e=profileEndpoints(o);near(e.a.z,height(e.a.y));near(e.b.z,height(e.b.y))}
+  for(const o of sheets){
+   const n=localAxis(o.rotation,'z'),distance=(profile.dimensions.heightM+roof.dimensions.heightM)/2;
+   near(o.position.z-n.z*distance,height(o.position.y-n.y*distance));
+   assert.ok(o.dimensions.lengthM<=roof.dimensions.lengthM+1e-10&&o.dimensions.widthM<=roof.dimensions.widthM+1e-10);
+   near(Math.abs(o.rotation.y),15);
+  }
+  near(sheets.reduce((sum,o)=>sum+o.dimensions.lengthM*o.dimensions.widthM,0),p.roofAreaM2);
+  const cuts=new Map(p.cuts.flatMap(c=>c.bars.flatMap(b=>b.pieces.map(q=>[q.id,q.lengthM]))));
+  for(const o of [...posts,...rafters]){assert.ok(cuts.get(o.id)+1e-10>=o.dimensions.lengthM);assert.ok(cuts.get(o.id)-o.dimensions.lengthM<.00100001)}
+  const ids=Array.from({length:p.memberCount},(_,i)=>roofType+'-'+i),result=applyRectangularFrame(s,materials,{...opts,roofType},ids);
+  assert.deepEqual(result.scene.objects.map(o=>o.id),ids);
+  const history=createHistory(s);history.commit(result.scene);assert.equal(history.undo(),true);assert.deepEqual(history.read(),s);assert.equal(history.redo(),true);assert.deepEqual(history.read(),result.scene);
+ }
+ const flat=planRectangularFrame(s,materials,{...opts,roofType:'flat',slopeDeg:0});assert.equal(flat.memberCount,27);assert.equal(flat.riseM,0);assert.equal(flat.roofAreaM2,24);
+ for(const bad of [{roofType:'shed',slopeDeg:0},{roofType:'gable',slopeDeg:46},{roofType:'flat',slopeDeg:15},{roofType:'unknown',slopeDeg:15},{roofType:'shed',slopeDeg:45}])assert.throws(()=>planRectangularFrame(s,materials,{...opts,...bad}));
+ assert.equal(encodeScene(s),encodeScene(createScene('pitched-frame',12,8)));
+});
