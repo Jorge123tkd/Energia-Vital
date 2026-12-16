@@ -1,0 +1,77 @@
+{
+  "format": "ev-proview-materials",
+  "schemaVersion": 1,
+  "packageId": "ev.proview.starter.structures",
+  "revision": 1,
+  "title": "Estructuras modulares conceptuales",
+  "license": "CC0-1.0",
+  "materials": [
+    {
+      "id": "ev.proview.civil.viga.rectangular",
+      "revision": 1,
+      "name": "Viga rectangular de acero · conceptual",
+      "category": "steel",
+      "discipline": "civil",
+      "geometry": "hollowRect",
+      "unit": "m",
+      "dimensions": {
+        "lengthM": 6,
+        "widthM": 0.18,
+        "heightM": 0.3,
+        "thicknessM": 0.006
+      },
+      "appearance": {
+        "color": "#87949d"
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, perfil hueco rectangular editable; sin cálculo de resistencia."
+    },
+    {
+      "id": "ev.proview.civil.placa.base4",
+      "revision": 1,
+      "name": "Placa base con cuatro pernos",
+      "category": "steel",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 0.3,
+        "widthM": 0.3,
+        "heightM": 0.045
+      },
+      "appearance": {
+        "color": "#68767c",
+        "detail": {
+          "style": "basePlate"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo conceptual propio, placa y cuatro cabezas hexagonales decorativas; no especifica anclajes estructurales."
+    },
+    {
+      "id": "ev.proview.civil.teja.onda",
+      "revision": 1,
+      "name": "Teja ondulada con tramos planos",
+      "category": "roof",
+      "discipline": "civil",
+      "geometry": "sheet",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 1,
+        "heightM": 0.045,
+        "thicknessM": 0.0006
+      },
+      "appearance": {
+        "color": "#9aabb2",
+        "detail": {
+          "style": "waveRoof",
+          "pitchM": 0.22,
+          "ribHeightM": 0.035
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo conceptual propio, repetición de onda a paso fijo con espesor visual; no especifica cubierta certificada."
+    }
+  ]
+}
