@@ -5,8 +5,8 @@ export function structuralSurfaces(o,d,world,color,parts={}){
  const out=[],add=(p,c=color)=>out.push({polygon:p.map(world),color:c});
  const box=(x0,x1,y0,y1,z0,z1,c)=>{const v=[[x0,y0,z0],[x0,y0,z1],[x0,y1,z0],[x0,y1,z1],[x1,y0,z0],[x1,y0,z1],[x1,y1,z0],[x1,y1,z1]];for(const ids of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])add(ids.map(i=>v[i]),c)};
  if(d.style==='waveRoof'){
-  const pitch=d.pitchM,rise=Math.min(d.ribHeightM,H-(T??.001)),thick=T??.001;
-  if(!(pitch>0&&rise>0&&thick>0&&W/pitch<=128))return null;
+  const pitch=o.visual?.roofWave?.pitchM??d.pitchM,rise=Math.min(o.visual?.roofWave?.ribHeightM??d.ribHeightM,H-(T??.001)),thick=T??.001;
+  if(!(pitch>0&&rise>0&&thick>0&&W>1e-9&&W/pitch<=128))return null;
   // Flat trough, gently sloping hump, flat crest, sloping descent.
   const shape=[[0,0],[.20,0],[.34,.5],[.43,1],[.57,1],[.66,.5],[.80,0],[1,0]];
   const z0=-H/2+thick,ys=[];
