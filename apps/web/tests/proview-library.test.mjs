@@ -1187,3 +1187,35 @@ test('shed and gable frames generate sloping rafters, correct sheet planes and c
  for(const bad of [{roofType:'shed',slopeDeg:0},{roofType:'gable',slopeDeg:46},{roofType:'flat',slopeDeg:15},{roofType:'unknown',slopeDeg:15},{roofType:'shed',slopeDeg:45}])assert.throws(()=>planRectangularFrame(s,materials,{...opts,...bad}));
  assert.equal(encodeScene(s),encodeScene(createScene('pitched-frame',12,8)));
 });
+
+
+test('facade presets and instance patterns generate bounded panels and preserve pinned references',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject,encodeScene,decodeScene}=await import('../src/lib/proview/geometry.js');
+ const {facadeDefaults,facadeTiles}=await import('../src/lib/proview/facade-surfaces.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/fachadas.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);
+ lib.import(JSON.stringify(pack));assert.equal(lib.list().length,4);
+ let s=createScene('facade-patterns',20,12);
+ for(const [i,m] of pack.materials.entries()){
+  const o=objectFromMaterial(m,'facade-'+i,{x:3+i*4,y:4,z:2}),style=m.appearance.detail.style,tiles=facadeTiles(o,style),faces=visualSurfaces(o,m);
+  assert.ok(tiles.length>1&&tiles.length<=512);assert.equal(faces.length,6+5*tiles.length);
+  assert.ok(faces.flatMap(f=>f.polygon).every(p=>Math.abs(p.x-o.position.x)<=1.5+1e-9&&Math.abs(p.y-o.position.y)<=.06+1e-9&&Math.abs(p.z-o.position.z)<=1.35+1e-9));
+  s=addObject(s,o);
+ }
+ const old=s.objects[0],style=pack.materials[0].appearance.detail.style,facade={...facadeDefaults(style),pattern:'brick',pitchXM:.5,pitchZM:.2,gapM:.01,depthM:.03},h=createHistory(s);
+ const next=editObject(s,old.id,{visual:{facade,parts:{body:'#aa4433',infill:'#eeeeee'}}}),q=next.objects[0],tiles=facadeTiles(q,style),faces=visualSurfaces(q,pack.materials[0]);
+ assert.deepEqual(q.materialRef,old.materialRef);assert.deepEqual(q.dimensions,old.dimensions);
+ assert.ok(tiles.length>facadeTiles(old,style).length);
+ assert.ok(tiles.some(t=>Math.abs(t[0]-(-1.5+.25))<1e-9));
+ assert.deepEqual(new Set(faces.map(f=>f.color)),new Set(['#aa4433','#eeeeee']));
+ assert.equal(facadeTiles(q,style,{...facade,pitchXM:.03,pitchZM:.03}),null);
+ assert.equal(facadeTiles(q,style,{...facade,depthM:.2}),null);
+ assert.throws(()=>editObject(s,old.id,{visual:{facade:{...facade,gapM:.5}}}));
+ assert.throws(()=>editObject(s,old.id,{visual:{facade:{...facade,pattern:'other'}}}));
+ h.commit(next);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),next);
+ assert.deepEqual(decodeScene(encodeScene(next)),next);
+ assert.deepEqual(decodeProject(encodeProject(next,lib),schema).scene,next);
+ const bad=structuredClone(pack);bad.materials=[{...bad.materials[0],category:'steel'}];assert.throws(()=>lib.preview(JSON.stringify(bad)));
+});
