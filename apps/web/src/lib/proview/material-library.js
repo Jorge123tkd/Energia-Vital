@@ -122,13 +122,15 @@ function semantic(m){
   if(['container','fuelContainer'].includes(style)){
    if(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||!(detail.pitchM>=.1&&detail.pitchM<=1)||!(detail.ribHeightM>=.01&&detail.ribHeightM<=.08)||!containerDimensionsValid(d,style)||['frameWidthM','cellRows','cellColumns','frameColor','infillColor'].some(k=>detail[k]!==undefined))fail(m.id+': envolvente de contenedor inválida');
   }
+  if(style==='waveRoof'&&(m.category!=='roof'||m.geometry!=='sheet'||!(d.thicknessM>0)||detail.ribHeightM+d.thicknessM>d.heightM))fail(m.id+': teja ondulada inválida');
+  if(style==='basePlate'&&(m.category!=='steel'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': placa base inválida');
   if(pv||opening){
    if(!(detail.frameWidthM>0)||detail.frameWidthM*2>=Math.min(d.lengthM,pv?d.widthM:d.heightM))fail(m.id+': ancho de marco inválido');
    if(detail.pitchM!==undefined||detail.ribHeightM!==undefined)fail(m.id+': detalle de cubierta no aplicable');
    if(pv&&(!Number.isInteger(detail.cellRows)||!Number.isInteger(detail.cellColumns)||detail.cellRows*detail.cellColumns>256))fail(m.id+': distribución de células inválida');
    if(opening&&(detail.cellRows!==undefined||detail.cellColumns!==undefined))fail(m.id+': células no aplicables');
   }
-  if(roof&&(!(detail.pitchM>0)||!(detail.ribHeightM>0)||detail.ribHeightM>d.heightM||detail.pitchM>d.widthM||d.widthM/detail.pitchM>128||['frameWidthM','cellRows','cellColumns','frameColor','infillColor'].some(k=>detail[k]!==undefined)))fail(m.id+': perfil de cubierta inválido');
+  if((roof||style==='waveRoof')&&(!(detail.pitchM>0)||!(detail.ribHeightM>0)||detail.ribHeightM>d.heightM||detail.pitchM>d.widthM||d.widthM/detail.pitchM>128||['frameWidthM','cellRows','cellColumns','frameColor','infillColor'].some(k=>detail[k]!==undefined)))fail(m.id+': perfil de cubierta inválido');
  }
  if(m.massKg!=null&&m.densityKgM3!=null)w.push('Contrastar masa y densidad con geometría real');
  if(m.technicalStatus==='illustrative'||m.technicalStatus==='preliminary')w.push('Material sin aprobación técnica');
