@@ -14,9 +14,20 @@
 | Placa base con cuatro pernos | 0.30 × 0.30 × 0.045 m | Cuatro cabezas hexagonales visibles, placa independiente dimensionable y color por cuerpo/herrajes. Se puede colocar bajo viga con herramientas de posición y encaje existentes. No dimensiona anclajes, ni calcula cargas; ensamblaje automático queda pendiente. |
 | Teja ondulada | 3 × 1 × 0.045 m, espesor 0.0006 m; paso 0.22 m, altura de onda 0.035 m | Alterna tramos planos y ondas, sección con espesor visual; al ampliar ancho añade módulos conservando paso, última onda recortada. Paso/altura en ficha de material; dimensiones y rotación por objeto. Máximo 128 ondas para representación detallada; sobre ese límite se simplifica a envolvente. No CAD de vértices libre. |
 
-## Próximos lotes solicitados (no implementados aún)
+## Segundo lote: equipos eléctricos (en validación)
+| Material | Dimensiones de referencia | Parámetros y reglas |
+| --- | --- | --- |
+| Inversor verde | 0.52 × 0.22 × 0.82 m | Carcasa, pantalla, rejillas; largo/ancho/alto, rotación y colores de partes. Ficha conceptual, no potencia nominal. |
+| Batería individual | 0.48 × 0.38 × 0.22 m | Carcasa, indicador y dos bornes decorativos; dimensiones y colores editables. No capacidad, tensión o química inferida. |
+| Brequera modular | 0.55 × 0.16 × 0.68 m | Gabinete abierto con filas 1–8, espacios por fila 1–18 y cantidad 1–filas×espacios (máximo 144). Apariencia > Distribución de breakers; configuración persistida en visual.breakers. No calibre ni conexión eléctrica. |
+| Banco de inversores o baterías | Seleccionar unidad existente | Apariencia > Crear banco: filas, columnas, separación libre 0–2 m y distribución vertical (X/Z locales) u horizontal (X/Y locales). Incluye unidad original, máximo 100 por operación, unidades independientes con referencia, posición, rotación y apariencia propias. Undo/redo atómico. Sin rack ni cableado automático. |
+- Los equipos conservan geometría detallada al redimensionar; la simplificación de detalle del visor sigue vigente. Los bancos sí incrementan cantidad de unidades en inventario, la distribución visual de breakers no genera partidas independientes.
+- Nuevo paquete equipos-electricos.evp-materials.json, licencia CC0, estilos inverter/battery/breakerCabinet y visual.breakers. Lectores antiguos pueden rechazar estos estilos/campos. No publicar ni revertir automáticamente.
+- Pendiente: variantes de montaje y modelos de fabricantes con datos verificados, rack físico, integración con recorridos eléctricos y aprobación técnica. No afirmar que existe cálculo eléctrico.
+
+## Próximos lotes solicitados (pendientes)
 1. Edición directa por extremos y vértices controlados, ensamblaje de viga/base/cubierta, parámetros de onda por instancia, variantes de perfiles.
-2. Inversor base verde dimensionable; variantes genéricas de montaje y conexiones visuales. Baterías individuales y bancos modulares de baterías e inversores; filas, columnas y separación. Brequeras de gabinete dimensionable y cantidad configurable de breakers sin inferir calibres ni esquema eléctrico.
+2. Ampliar variantes de equipos eléctricos, racks físicos, montaje, y conexiones visuales verificables; mantener la separación de inventario y datos técnicos.
 3. Fachadas con patrones y líneas; viales de uno, dos o tres carriles o cantidad configurable, marcas y bordes. Vehículos portátiles como objetos del catálogo; postes de luz, vegetación, piedras y rocas ligeras.
 4. Vista energética soleada/nublada: recuperar y reutilizar controles existentes, separar representación de clima de simulación energética; no atribuir producción al aspecto visual.
 5. Pruebas de escenas completas y rendimiento; documentación por familia y compatibilidad de lectura antes de una entrega nueva.
