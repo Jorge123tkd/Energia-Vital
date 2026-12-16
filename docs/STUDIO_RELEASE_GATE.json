@@ -42,14 +42,14 @@
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "scope": "web",
       "approved": false,
-      "blocker": "Authenticated operator read-only preflight and recoverable backup verification pending for current production state."
+      "blocker": "Authenticated read-only production baseline PASS; recoverable backup verification or documented current-candidate risk decision still pending. No fresh backup verified."
     },
     {
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "scope": "web",
       "approved": false,
-      "blocker": "Containment package PASS synthetic design reference preservation; 72/84 historical reader comparisons reject new materials. Actual prior Pages deployment and containment plan must be confirmed before any cutover."
+      "blocker": "Prior canonical Pages db80125 deployment cd393a2c confirmed; exact same-candidate containment 41/41 verified. 72/84 old-reader comparisons reject new materials; operator must acknowledge containment-only policy and closed editing sessions before any cutover."
     },
     {
       "id": "operator",
@@ -1833,7 +1833,7 @@
         "workflowCommit": "fefc35a302cd841c2c2f9835544c33ec88977d36",
         "compatibilityWorkflowCommit": "eb9016dde9b46f08b1d25140e54bd2db91e49e34",
         "workflowBranch": "feat/proview-parametric-materials",
-        "status": "BOTH_PACKAGES_VERIFIED_PREFLIGHT_PENDING",
+        "status": "BOTH_PACKAGES_VERIFIED_LIVE_BASELINE_CONFIRMED_APPROVAL_PENDING",
         "note": "Both workflows pin integrated source; no deploy or changes to release code.",
         "deliveryRun": 49721791343,
         "compatibilityRun": 49721829142,
@@ -1846,7 +1846,8 @@
           "variant": "principal",
           "visualArtifact": 16964690547,
           "visualSha256": "e8c79be30054ee445d52256d68a946901a08860d3868fc44c8cb139abfe5ff92",
-          "visualReview": "Six screenshots reviewed in contact sheet: original Studio, dossier, library, templates, mobile and integrated dark ProView. Synthetic account; no real production acceptance."
+          "visualReview": "Six screenshots reviewed in contact sheet: original Studio, dossier, library, templates, mobile and integrated dark ProView. Synthetic account; no real production acceptance.",
+          "manifestSha256": "5e4bad04ebaca3931e7742074264c64ef3ce45585706ef62c4abb8cf91117662"
         },
         "contingency": {
           "initialJob": 153166861868,
@@ -1860,7 +1861,8 @@
           "variant": "contingencia",
           "visualArtifact": 16965190641,
           "visualSha256": "291b195e966042b2cc14986afee8e834a0936c2aa5f6446a7f5a241118a29fff",
-          "scope": "Compiled production build with ProView excluded; synthetic navigation, original Studio, scoped design-reference preservation and edit regression PASS. Not deployed."
+          "scope": "Compiled production build with ProView excluded; synthetic navigation, original Studio, scoped design-reference preservation and edit regression PASS. Not deployed.",
+          "manifestSha256": "2a66a22ab8bcec514a62dc5b7ade78eb911275ceeb7c39836f30e8eec806c40f"
         },
         "compatibility": {
           "artifact": 16964297016,
@@ -1874,6 +1876,39 @@
           "automaticRollbackApproved": false,
           "scope": "Synthetic portable readers only; 42 new materials against two historical readers"
         }
+      },
+      "liveBaseline": {
+        "status": "PREFLIGHT_READ_ONLY_PASS",
+        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+        "pagesDeployment": "cd393a2c-edbe-4505-b85b-2c860e1ce2e8",
+        "generation": "migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e",
+        "workers": {
+          "evpro-sync-api": "9890e956-e615-49e7-97dd-50af241f138e",
+          "energia-vital-api": "6483222e-4377-4e64-9c50-2d1d3a21974f"
+        },
+        "catalogRevision": "migration-1c9fc9e871aee29d479ae38896238df9",
+        "historicalCandidateField": "67fc7c3c80b2a6dc83b0971760ec6295455bd77a",
+        "source": "Operator PowerShell transcript, 2026-12-16, exact read-only inspector a6e58fe; commercial preflight 36/36",
+        "productionChanged": false,
+        "authenticatedAcceptance": false
+      },
+      "publisher": {
+        "repository": "Jorge123tkd/EV-Pro-Estudio",
+        "branch": "feat/proview-8f7cffd-publisher",
+        "commit": "e7640e3fe3988c0d4c745635ddf9d227024e02b1",
+        "status": "OFFLINE_GUARDS_AND_REAL_ARTIFACT_MANIFESTS_PASS_NOT_AUTHORIZED",
+        "tests": 5,
+        "failed": 0,
+        "node": "24.24.0",
+        "dependencies": "Original read-only Cloudflare preflight, inventory and auth modules at a6e58fe. Fetch responses simulated in guard tests. No authenticated run of new publisher or deployment.",
+        "confirmation": "PUBLICAR_SOLO_PAGES_PROVIEW_8F7CFFD_SESIONES_CERRADAS",
+        "scope": "Exact principal and contingency; pinned canonical Pages/Workers/generation/catalog baseline, original gate, no Worker deploy or D1/R2 mutations"
+      },
+      "recoveryReview": {
+        "previousEvidence": "Historical report of both D1 exports and 149 encrypted R2 objects; independent physical copy not verified.",
+        "freshBackupVerified": false,
+        "riskAcceptedForThisCandidate": false,
+        "automaticRestore": false
       }
     }
   },
