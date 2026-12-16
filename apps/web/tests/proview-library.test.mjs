@@ -1031,3 +1031,34 @@ test('equipment banks preserve separate inventory and follow the selected object
   assert.throws(()=>buildEquipmentBank(s,o.id,m,{rows:101,columns:1,gapM:.1,layout:'floor'},ids));
  }
 });
+
+
+test('rectangular frame optionally generates independent plates and roof sheets with traceable cuts',async()=>{
+ const {planRectangularFrame,applyRectangularFrame}=await import('../src/lib/proview/structures.js');
+ const {createScene,encodeScene}=await import('../src/lib/proview/geometry.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const [profile,plate,roof]=JSON.parse(readFileSync(new URL('../../../docs/proview/estructuras-modulares.evp-materials.json',import.meta.url),'utf8')).materials;
+ const s=createScene('covered-frame',12,8),opts={lengthM:6,widthM:4,heightM:3,bays:2},materials={post:profile,beam:profile,plate,roof},p=planRectangularFrame(s,materials,opts);
+ assert.equal(p.profileCount,13);assert.equal(p.plateCount,6);assert.equal(p.roofCount,8);assert.equal(p.memberCount,27);
+ assert.equal(p.technicalApproval,false);assert.equal(p.structuralAnalysis,false);
+ const posts=p.scene.objects.filter(o=>o.id.startsWith('post-')),plates=p.scene.objects.filter(o=>o.id.startsWith('plate-')),roofs=p.scene.objects.filter(o=>o.id.startsWith('roof-'));
+ for(const post of posts){
+  const base=plates.find(o=>o.position.x===post.position.x&&o.position.y===post.position.y);
+  assert.ok(base);assert.equal(base.position.z-base.dimensions.heightM/2,0);
+  assert.ok(Math.abs(post.position.z-post.dimensions.lengthM/2-.018)<1e-10);
+ }
+ assert.equal(roofs.reduce((a,o)=>a+o.dimensions.lengthM*o.dimensions.widthM,0),24);
+ for(const o of roofs){assert.ok(Math.abs(o.position.z-o.dimensions.heightM/2-(3+.018+.15))<1e-10);assert.deepEqual(o.materialRef,{id:roof.id,revision:roof.revision})}
+ const ids=Array.from({length:p.memberCount},(_,i)=>'complete-'+i),a=applyRectangularFrame(s,materials,opts,ids);
+ assert.deepEqual(a.scene.objects.map(o=>o.id),ids);
+ assert.deepEqual(a.cuts.flatMap(c=>c.bars.flatMap(b=>b.pieces.map(q=>q.id))).sort(),ids.slice(0,13).sort());
+ const h=createHistory(s);h.commit(a.scene);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),a.scene);
+ assert.deepEqual(JSON.parse(encodeScene(a.scene)),a.scene);
+ assert.throws(()=>planRectangularFrame(s,{...materials,post:plate},opts));
+ assert.throws(()=>planRectangularFrame(s,{...materials,plate:roof},opts));
+ assert.throws(()=>planRectangularFrame(s,{...materials,plate:{...plate,dimensions:{...plate.dimensions,lengthM:.1}}},opts));
+ assert.throws(()=>planRectangularFrame(s,materials,{...opts,lengthM:12}));
+ assert.throws(()=>planRectangularFrame(s,{...materials,roof:{...roof,dimensions:{...roof.dimensions,lengthM:.001,widthM:.001}}},opts));
+ assert.throws(()=>applyRectangularFrame(s,materials,opts,ids.map(()=>ids[0])));
+ assert.equal(s.objects.length,0);
+});
