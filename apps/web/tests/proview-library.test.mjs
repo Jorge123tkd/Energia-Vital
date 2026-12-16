@@ -1295,3 +1295,25 @@ test('landscape catalog is deterministic, bounded and portable with editable den
  assert.throws(()=>editObject(s,s.objects[0].id,{visual:{landscape:{density:49,seed:42}}}));
  assert.throws(()=>editObject(s,s.objects[0].id,{visual:{landscape:{density:4,seed:-1}}}));
 });
+
+
+test('ambient presentation presets preserve scene data, picking IDs and lamp-only emission flags',async()=>{
+ const {ambientSettings,ambientColor}=await import('../src/lib/proview/ambient-view.js');
+ const {createScene,objectFromMaterial,addObject,encodeScene}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces,projectAxonometric}=await import('../src/lib/proview/view3d.js');
+ const {buildGpuMesh}=await import('../src/lib/proview/gpu-viewport.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/exteriores.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
+ const m=pack.materials.find(m=>m.appearance.detail.style==='streetLight'),o=objectFromMaterial(m,'lamp',{x:3,y:3,z:3}),s=addObject(createScene('ambient',12,8),o),before=encodeScene(s);
+ assert.equal(ambientColor('#887766',ambientSettings('normal')),'#887766');
+ assert.notEqual(ambientColor('#887766',ambientSettings('sunny')),ambientColor('#887766',ambientSettings('cloudy')));
+ assert.equal(ambientColor('#ffffff',ambientSettings('night')),'#38476b');
+ assert.equal(ambientColor('#ffffff',ambientSettings('night'),true),'#ffffff');
+ assert.equal(ambientColor('#ffffff',ambientSettings('night',false),true),'#38476b');
+ assert.throws(()=>ambientSettings('rain'));assert.throws(()=>ambientSettings('night',1));
+ const faces=visualSurfaces(o,m);assert.equal(faces.filter(f=>f.emissive).length,6);
+ const projected=projectAxonometric(s,{library:lib});assert.ok(projected.faces.some(f=>f.emissive));
+ const mesh=buildGpuMesh(s,lib);assert.deepEqual(mesh.ids,['','lamp']);
+ const flags=Array.from(mesh.surface).filter((_,i)=>i%4===3);
+ assert.equal(flags.filter(x=>x===8).length,36);assert.ok(flags.includes(0));
+ assert.equal(encodeScene(s),before);
+});
