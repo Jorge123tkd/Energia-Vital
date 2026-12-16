@@ -49,6 +49,7 @@ try{
  assert.match(await framePage.locator('#frameOutput').innerText(),/36 elementos \(18 perfiles, 6 placas, 12 tejas\)/);
  await framePage.locator('#applyFrame').click();
  assert.equal(await framePage.locator('#objects option').count(),37);
+ if(process.env.EV_VISUAL_EVIDENCE)await framePage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/frame-gable.png'});
  await framePage.locator('#undo').click();assert.equal(await framePage.locator('#objects option').count(),1);
  await framePage.locator('#frameRoofType').selectOption('shed');
  await framePage.locator('#framePlanning').getByRole('button',{name:'Previsualizar estructura'}).click();
@@ -110,8 +111,16 @@ try{
  assert.equal(await materialsPage.locator('#objects option').count(),5);
  await materialsPage.locator('#edit input[name="widthM"]').fill('2');
  await materialsPage.locator('#edit button.primary').click();
- await materialsPage.locator('#fitSelection').click();
- if(process.env.EV_VISUAL_EVIDENCE)await materialsPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/wave-roof-wide.png'});
+ if(process.env.EV_VISUAL_EVIDENCE){
+  await materialsPage.locator('#rightContextTabs [data-context="layers"]').click();
+  await materialsPage.locator('#isolateSelected').click();
+  await materialsPage.locator('#cameraAz').evaluate(el=>{el.value='135';el.dispatchEvent(new Event('input',{bubbles:true}))});
+  await materialsPage.locator('#cameraEl').evaluate(el=>{el.value='35';el.dispatchEvent(new Event('input',{bubbles:true}))});
+  await materialsPage.locator('#fitSelection').click();
+  await materialsPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/wave-roof-wide.png'});
+  await materialsPage.locator('#exitIsolation').click();
+  await materialsPage.locator('#rightContextTabs [data-context="geometry"]').click();
+ }
  const structuralDownloadPending=materialsPage.waitForEvent('download');await materialsPage.locator('#saveProject').click();const structuralDownload=await structuralDownloadPending;
  const structuralDesign=JSON.parse(await readFile(await structuralDownload.path(),'utf8'));
  assert.deepEqual(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.contenedor.combustible').visual.pump,{face:'front',offset:.5,openingM:1.5});
@@ -123,6 +132,7 @@ try{
  await materialsPage.locator('#fitSelection').click();
  await materialsPage.locator('#profileEndpoints').evaluate(el=>el.open=true);
  await materialsPage.locator('#profileDragMode').check();await materialsPage.locator('#profileDragAxis').selectOption('z');
+ if(process.env.EV_VISUAL_EVIDENCE)await materialsPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/profile-endpoints.png'});
  const fixed=await Promise.all(['X','Y','Z'].map(k=>materialsPage.locator('#profileA'+k).inputValue()));
  const original=Number(await materialsPage.locator('#profileBZ').inputValue());
  const dragEnd=async(cancel=false)=>{
@@ -161,6 +171,7 @@ try{
  await facadePage.locator('#undo').click();assert.equal(await facadePage.locator('#facadePattern').inputValue(),'vertical');
  await facadePage.locator('#redo').click();assert.equal(await facadePage.locator('#facadePattern').inputValue(),'brick');
  await facadePage.locator('#fitSelection').click();
+ if(process.env.EV_VISUAL_EVIDENCE)await facadePage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/facade-brick.png'});
  const pending=facadePage.waitForEvent('download');await facadePage.locator('#saveProject').click();
  const design=JSON.parse(await readFile(await (await pending).path(),'utf8'));
  assert.deepEqual(design.scene.objects[0].visual.facade,{pattern:'brick',pitchXM:.5,pitchZM:.2,gapM:.01,depthM:.03});
@@ -183,6 +194,7 @@ try{
  assert.match(await urban.locator('#roadMetrics').innerText(),/2.20 m/);
  await urban.locator('#undo').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'2');
  await urban.locator('#redo').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'3');
+ if(process.env.EV_VISUAL_EVIDENCE){await urban.locator('#fitSelection').click();await urban.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/road-three-lanes.png'});}
  const download=urban.waitForEvent('download');await urban.locator('#saveProject').click();
  const design=JSON.parse(await readFile(await (await download).path(),'utf8'));
  assert.equal(design.scene.objects[0].visual.road.lanes,3);assert.equal(design.scene.objects[0].visual.road.curbM,.2);
@@ -202,6 +214,7 @@ try{
   assert.notEqual(await ambient.locator('#viewportSurface').evaluate(el=>el.style.background),'');
   assert.equal(await ambient.locator('#sunAzimuth').inputValue(),sun);
   assert.equal(await ambient.locator('#sunElevation').inputValue(),elevation);
+  if(process.env.EV_VISUAL_EVIDENCE)await ambient.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/ambient-'+mode+'.png'});
  }
  assert.equal(await ambient.locator('#ambientLamps').isEnabled(),true);
  await ambient.locator('#ambientLamps').uncheck();
@@ -230,6 +243,7 @@ try{
  await cornerPage.locator('#cornerOptions summary').click();await cornerPage.locator('#cornerMode').check();await cornerPage.locator('#cornerAxis').selectOption('x');
  await cornerPage.locator('#cameraAz').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}))});
  await cornerPage.locator('#fitSelection').click();
+ if(process.env.EV_VISUAL_EVIDENCE)await cornerPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/corner-handles.png'});
  const field=k=>cornerPage.locator('#edit [name="'+k+'"]');
  const oldLength=Number(await field('lengthM').inputValue()),oldX=Number(await field('x').inputValue());
  const drag=async(cancel=false)=>{
@@ -260,8 +274,13 @@ try{
  assert.equal(await eq.locator('#objects option').count(),7);
  await eq.locator('#undo').click();assert.equal(await eq.locator('#objects option').count(),2);
  await eq.locator('#redo').click();assert.equal(await eq.locator('#objects option').count(),7);
- await eq.locator('#fitSelection').click();
- if(process.env.EV_VISUAL_EVIDENCE)await eq.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/inverter-bank.png'});
+ if(process.env.EV_VISUAL_EVIDENCE){
+  await eq.locator('#selectAllVisible').click();
+  await eq.locator('#cameraAz').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}))});
+  await eq.locator('#cameraEl').evaluate(el=>{el.value='15';el.dispatchEvent(new Event('input',{bubbles:true}))});
+  await eq.locator('#fitSelection').click();
+  await eq.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/inverter-bank.png'});
+ }
  await eq.locator('#material').selectOption('ev.proview.electrical.bateria.individual@1');await eq.locator('#add').click();
  if(!await eq.locator('#visualCustomization').evaluate(e=>e.open))await eq.locator('#visualCustomization summary').click();
  await eq.locator('#bankRows').fill('2');await eq.locator('#bankColumns').fill('2');await eq.locator('#bankLayout').selectOption('floor');await eq.locator('#applyBank').click();
