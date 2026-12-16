@@ -1244,3 +1244,27 @@ test('urban catalog road markings, curb dimensions and parking parameters remain
  const crossing=pack.materials.find(m=>m.appearance.detail?.style==='roadCrossing'),c=objectFromMaterial(crossing,'crossing',{x:0,y:0,z:0});
  assert.ok(roadLayout(c,'roadCrossing').marks.length>1);
 });
+
+
+test('portable exterior catalog renders lightweight independent objects in editable envelopes',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {appearanceParts}=await import('../src/lib/proview/object-appearance.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/exteriores.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));assert.equal(lib.list().length,7);
+ let s=createScene('exteriors',40,20);
+ for(const [i,m] of pack.materials.entries()){
+  const o=objectFromMaterial(m,'exterior-'+i,{x:3+i*4,y:5,z:m.dimensions.heightM/2}),faces=visualSurfaces(o,m);
+  assert.ok(faces.length>6&&faces.length<100);
+  assert.ok(faces.flatMap(f=>f.polygon).every(p=>Math.abs(p.x-o.position.x)<=o.dimensions.lengthM/2+1e-9&&Math.abs(p.y-o.position.y)<=o.dimensions.widthM/2+1e-9&&Math.abs(p.z-o.position.z)<=o.dimensions.heightM/2+1e-9),m.id);
+  assert.ok(appearanceParts(o,m).includes('body'));
+  s=addObject(s,o);
+  const dimensions={...o.dimensions,lengthM:o.dimensions.lengthM*1.2,heightM:o.dimensions.heightM*.9};
+  s=editObject(s,o.id,{dimensions,rotation:{x:0,y:0,z:90},visual:{parts:{body:'#ee4433'}}});
+  const q=s.objects.at(-1),f=visualSurfaces(q,m);
+  assert.deepEqual(q.materialRef,o.materialRef);assert.equal(f.length,faces.length);assert.ok(f.some(face=>face.color==='#ee4433'));
+  assert.ok(f.flatMap(face=>face.polygon).every(p=>Math.abs(p.x-q.position.x)<=dimensions.widthM/2+1e-9&&Math.abs(p.y-q.position.y)<=dimensions.lengthM/2+1e-9&&Math.abs(p.z-q.position.z)<=dimensions.heightM/2+1e-9));
+ }
+ assert.deepEqual(decodeProject(encodeProject(s,lib),schema).scene,s);
+ const bad=structuredClone(pack);bad.materials=[{...bad.materials[0],category:'steel'}];assert.throws(()=>lib.preview(JSON.stringify(bad)));
+});
