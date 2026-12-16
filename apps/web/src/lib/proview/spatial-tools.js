@@ -40,6 +40,27 @@ export function resizeAlongLocalAxis(object,axis,delta){
  return {...object.dimensions,[key]:Math.max(minimum,object.dimensions[key]+2*delta)};
 }
 
+// Anchored envelope editing. No shear, taper, arbitrary mesh or material mutation.
+export function canEditEnvelope(o,m){
+ return !!o&&!!m&&!o.locked&&o.materialRef.id===m.id&&o.materialRef.revision===m.revision&&o.geometry===m.geometry&&['box','sheet'].includes(o.geometry)&&!isLinearStock(m)&&!isElectricalLinear(m)&&!m.appearance?.detail&&!m.pv&&!m.coverage&&m.discipline!=='electrical';
+}
+export function envelopeCorners(object){
+ const o=validateObject(object),keys=['lengthM','widthM','heightM'];
+ return Array.from({length:8},(_,i)=>{
+  const signs=axes.map((_,j)=>i&(4>>j)?1:-1);
+  const point=axes.reduce((p,k,j)=>add(p,scale(localAxis(o.rotation,k),signs[j]*o.dimensions[keys[j]]/2)),{...o.position});
+  return {index:i,signs,point};
+ });
+}
+export function resizeEnvelopeCorner(scene,id,material,corner,axis,delta){
+ const s=validateScene(scene),o=s.objects.find(x=>x.id===id),idx=axes.indexOf(axis),keys=['lengthM','widthM','heightM'];
+ if(!canEditEnvelope(o,material)||!Number.isInteger(corner)||corner<0||corner>7||idx<0||!Number.isFinite(delta)||o.geometry==='sheet'&&axis==='z')throw Error('Edición de esquina no disponible');
+ const sign=corner&(4>>idx)?1:-1,key=keys[idx],next=o.dimensions[key]+sign*delta;
+ if(next<.001||next>100000)throw Error('Dimensión de esquina fuera de rango');
+ const dimensions={...o.dimensions,[key]:next},position=add(o.position,scale(localAxis(o.rotation,axis),delta/2));
+ return validateScene({...s,objects:s.objects.map(v=>v.id===id?validateObject({...o,dimensions,position}):v)});
+}
+
 export function rotateWorld(rotation,axis,degrees){
  const a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
  const turn=p=>axis==='x'?{x:p.x,y:c*p.y-s*p.z,z:s*p.y+c*p.z}:axis==='y'?{x:c*p.x+s*p.z,y:p.y,z:-s*p.x+c*p.z}:{x:c*p.x-s*p.y,y:s*p.x+c*p.y,z:p.z};
