@@ -339,7 +339,14 @@
                     "facadeVertical",
                     "facadeHorizontal",
                     "facadeGrid",
-                    "facadeBrick"
+                    "facadeBrick",
+                    "roadOne",
+                    "roadTwo",
+                    "roadThree",
+                    "roadParking",
+                    "roadCrossing",
+                    "roadArrow",
+                    "roadCurb"
                   ]
                 },
                 "frameWidthM": {
