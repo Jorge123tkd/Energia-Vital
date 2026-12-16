@@ -65,7 +65,7 @@ test('projected measurements and zero coordinates are canonical',()=>{
 });
 
 
-import {profileEndpoints,editProfileEndpoints} from '../src/lib/proview/spatial-tools.js';
+import {profileEndpoints,editProfileEndpoints,snapProfileEndpoint,profileBetween} from '../src/lib/proview/spatial-tools.js';
 const profileMaterial={...m,id:'demo.profile',category:'steel',unit:'m',geometry:'hollowRect',dimensions:{lengthM:6,widthM:.18,heightM:.3,thicknessM:.006}};
 const closePoint=(actual,expected)=>{for(const k of ['x','y','z'])assert.ok(Math.abs(actual[k]-expected[k])<1e-9,k+': '+actual[k]+' != '+expected[k])};
 test('profile endpoint edit preserves the other end, section, material, appearance and undo history',()=>{
@@ -98,4 +98,20 @@ test('profile endpoints reject invalid coordinates, commercial overlength, locke
  assert.throws(()=>editProfileEndpoints(s,'beam',{...profileMaterial,unit:'ud'},a,b));
  assert.throws(()=>editProfileEndpoints(s,'missing',profileMaterial,a,b));
  assert.equal(encodeScene(s),before);
+});
+
+test('endpoint magnet uses true 3D distance, nearest candidate and unchanged target objects',()=>{
+ const a={x:2,y:3,z:1},b={x:5,y:3,z:1},c={x:5,y:3,z:4};
+ const first=profileBetween(profileMaterial,'target1',a,b),second=profileBetween(profileMaterial,'target2',c,{x:8,y:3,z:4});
+ const point={x:5.03,y:3.02,z:1.01};
+ const hit=snapProfileEndpoint(point,[first,second],.1);
+ assert.equal(hit.objectId,'target1');assert.equal(hit.end,'b');closePoint(hit.point,b);
+ assert.equal(snapProfileEndpoint({x:5,y:3,z:2.5},[first,second],.1).objectId,null);
+ assert.equal(snapProfileEndpoint(point,[],.1).objectId,null);
+ assert.throws(()=>snapProfileEndpoint(point,[first],6));
+ const moving=profileBetween(profileMaterial,'moving',{x:5,y:0,z:1},{x:5,y:2.9,z:1});
+ let s=createScene('magnet',20,12);for(const o of [moving,first,second])s=addObject(s,o);
+ const fixed=profileEndpoints(moving).a,next=editProfileEndpoints(s,moving.id,profileMaterial,fixed,hit.point);
+ closePoint(profileEndpoints(next.objects[0]).a,fixed);closePoint(profileEndpoints(next.objects[0]).b,b);
+ assert.deepEqual(next.objects.slice(1),s.objects.slice(1));
 });
