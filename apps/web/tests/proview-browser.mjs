@@ -17,6 +17,7 @@ try{
  await page.keyboard.press('s');assert.equal(await page.locator('#transformScale').getAttribute('aria-pressed'),'true');
  await page.keyboard.press('g');assert.equal(await page.locator('#transformMove').getAttribute('aria-pressed'),'true');
 
+ {
  // Independent catalog fixture: dispenser moves on all faces; new pieces render and export.
  const materialsPage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const materialErrors=[];materialsPage.on('pageerror',e=>materialErrors.push(e.message));materialsPage.on('dialog',d=>d.accept());
@@ -41,6 +42,8 @@ try{
  await materialsPage.locator('#pumpFace').selectOption('front');
  await materialsPage.locator('#pumpOffset').fill('50');
  await materialsPage.locator('#applyPump').click();
+ await materialsPage.locator('#cameraAz').evaluate(el=>{el.value='300';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await materialsPage.locator('#cameraEl').evaluate(el=>{el.value='20';el.dispatchEvent(new Event('input',{bubbles:true}))});
  await materialsPage.locator('#fitSelection').click();
  if(process.env.EV_VISUAL_EVIDENCE)await materialsPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/fuel-front-configurable.png'});
  await materialsPage.locator('#rightContextTabs [data-context="geometry"]').click();
@@ -54,14 +57,15 @@ try{
  await materialsPage.locator('#edit button.primary').click();
  await materialsPage.locator('#fitSelection').click();
  if(process.env.EV_VISUAL_EVIDENCE)await materialsPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/wave-roof-wide.png'});
- const pending=materialsPage.waitForEvent('download');await materialsPage.locator('#saveProject').click();const exported=await pending;
- const design=JSON.parse(await readFile(await exported.path(),'utf8'));
- assert.deepEqual(design.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.contenedor.combustible').visual.pump,{face:'front',offset:.5,openingM:1.5});
- assert.equal(design.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.teja.onda').dimensions.widthM,2);
- assert.equal(design.packages.length,4);
+ const structuralDownloadPending=materialsPage.waitForEvent('download');await materialsPage.locator('#saveProject').click();const structuralDownload=await structuralDownloadPending;
+ const structuralDesign=JSON.parse(await readFile(await structuralDownload.path(),'utf8'));
+ assert.deepEqual(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.contenedor.combustible').visual.pump,{face:'front',offset:.5,openingM:1.5});
+ assert.equal(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.teja.onda').dimensions.widthM,2);
+ assert.equal(structuralDesign.packages.length,4);
  assert.deepEqual(materialErrors,[]);
  await materialsPage.close();
- console.log('PASS configurable fuel face, undo/redo, new structural pieces and portable design');
+ console.log('PASS configurable fuel face, undo/redo, new structural pieces and portable structuralDesign');
+ }
  // Independent session for fullscreen and universal transform: do not alter original regression fixtures.
  const universal=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const universalErrors=[];universal.on('pageerror',e=>universalErrors.push(e.message));universal.on('dialog',d=>d.accept());
