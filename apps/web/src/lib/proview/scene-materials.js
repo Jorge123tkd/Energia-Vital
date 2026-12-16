@@ -1,3 +1,4 @@
+import {isProfileStyle,profileArea} from './profile-surfaces.js';
 import {validateScene} from './geometry.js';
 import {isElectricalLinear} from './spatial-tools.js';
 import {isBulkConstruction} from './architecture.js';
@@ -42,7 +43,7 @@ export function inspectSceneMaterials(scene,library){
    row.installedLengthM+=d.lengthM;
    row.nominalLengthM+=d.lengthM;
    row.nominalFaceM2+=d.lengthM*d.widthM;
-   const section=m.geometry==='hollowRect'?d.widthM*d.heightM-(d.widthM-2*d.thicknessM)*(d.heightM-2*d.thicknessM):d.widthM*d.heightM;
+   const section=isProfileStyle(m.appearance?.detail?.style)?profileArea(m.appearance.detail.style,d):m.geometry==='hollowRect'?d.widthM*d.heightM-(d.widthM-2*d.thicknessM)*(d.heightM-2*d.thicknessM):d.widthM*d.heightM;
    row.nominalVolumeM3+=section*d.lengthM;
    if(isBulkConstruction(m)&&m.densityKgM3!=null)row.knownMassKg+=section*d.lengthM*m.densityKgM3;else if(m.massKg!=null&&!bulk)row.knownMassKg+=m.massKg*(cut||linear?d.lengthM/m.dimensions.lengthM:1);else row.unknownMassCount++;
    if(m.coverage)row.usableCoverageM2+=m.coverage.usableWidthM*m.coverage.usableLengthM;
