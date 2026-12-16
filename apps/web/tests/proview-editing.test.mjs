@@ -137,3 +137,16 @@ test('anchored corner resizing preserves opposite corner for rotated box and she
   if(material.geometry==='sheet')assert.throws(()=>resizeEnvelopeCorner(scene,'piece',material,7,'z',.2));
  }
 });
+
+test('crosspieces join arbitrary profile-axis anchors without modifying supports',async()=>{
+ const {addProfileCrosspiece}=await import('../src/lib/proview/structures.js');
+ const first=profileBetween(profileMaterial,'first',{x:2,y:2,z:0},{x:2,y:2,z:3}),second=profileBetween(profileMaterial,'second',{x:6,y:2,z:0},{x:6,y:2,z:3});
+ let scene=createScene('braces',20,12);for(const o of [first,second])scene=addObject(scene,o);
+ const supports=[{id:first.id,material:profileMaterial,fraction:0},{id:second.id,material:profileMaterial,fraction:1}];
+ const result=addProfileCrosspiece(scene,supports,profileMaterial,'brace');
+ assert.equal(result.lengthM,5);assert.deepEqual(result.scene.objects.slice(0,2),scene.objects);
+ const ends=profileEndpoints(result.scene.objects[2]);closePoint(ends.a,{x:2,y:2,z:0});closePoint(ends.b,{x:6,y:2,z:3});
+ assert.throws(()=>addProfileCrosspiece(result.scene,supports,profileMaterial,'duplicate'));
+ assert.throws(()=>addProfileCrosspiece(scene,[{...supports[0],fraction:-1},supports[1]],profileMaterial,'bad'));
+ const h=createHistory(scene);h.commit(result.scene);assert.equal(h.undo(),true);assert.deepEqual(h.read(),scene);assert.equal(h.redo(),true);assert.deepEqual(h.read(),result.scene);
+});
