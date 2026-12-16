@@ -1,0 +1,98 @@
+{
+  "format": "ev-proview-materials",
+  "schemaVersion": 1,
+  "packageId": "ev.proview.starter.facades",
+  "revision": 1,
+  "title": "Fachadas y revestimientos conceptuales",
+  "license": "CC0-1.0",
+  "materials": [
+    {
+      "id": "ev.proview.civil.fachada.vertical",
+      "revision": 1,
+      "name": "Revestimiento vertical · conceptual",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 0.12,
+        "heightM": 2.7
+      },
+      "appearance": {
+        "color": "#a7b4bc",
+        "detail": {
+          "style": "facadeVertical"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; revestimiento sobre una cara, sin sistema de anclaje ni propiedades térmicas certificadas."
+    },
+    {
+      "id": "ev.proview.civil.fachada.horizontal",
+      "revision": 1,
+      "name": "Revestimiento horizontal · conceptual",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 0.12,
+        "heightM": 2.7
+      },
+      "appearance": {
+        "color": "#b39978",
+        "detail": {
+          "style": "facadeHorizontal"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; revestimiento sobre una cara, sin sistema de anclaje ni propiedades térmicas certificadas."
+    },
+    {
+      "id": "ev.proview.civil.fachada.paneles",
+      "revision": 1,
+      "name": "Fachada de paneles · conceptual",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 0.12,
+        "heightM": 2.7
+      },
+      "appearance": {
+        "color": "#c4c9c8",
+        "detail": {
+          "style": "facadeGrid"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; revestimiento sobre una cara, sin sistema de anclaje ni propiedades térmicas certificadas."
+    },
+    {
+      "id": "ev.proview.civil.fachada.ladrillo",
+      "revision": 1,
+      "name": "Fachada de ladrillo · conceptual",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 0.12,
+        "heightM": 2.7
+      },
+      "appearance": {
+        "color": "#a86248",
+        "detail": {
+          "style": "facadeBrick"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; revestimiento sobre una cara, sin sistema de anclaje ni propiedades térmicas certificadas."
+    }
+  ]
+}
