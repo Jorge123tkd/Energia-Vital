@@ -37,7 +37,7 @@ export function exteriorSurfaces(o,style,world,color,parts={}){
   box(-.47,-.20,-.40,.40,-.5,-.46,metal);
   box(-.39,-.28,-.12,.12,-.46,.45,body);
   box(-.39,.39,-.12,.12,.41,.47,body);
-  box(.16,.50,-.35,.35,.39,.5,metal);box(.21,.48,-.28,.28,.38,.39,lamp);
+  box(.16,.50,-.35,.35,.39,.5,metal);box(.21,.48,-.28,.28,.38,.39,lamp);for(const f of out.slice(-6))f.emissive=true;
  }else if(style==='outdoorBench'){
   for(const x of [-.36,.36]){box(x-.035,x+.035,-.38,.38,-.5,-.04,metal);box(x-.035,x+.035,.30,.38,-.04,.48,metal)}
   for(let j=0;j<5;j++){const y=-.45+j*.18;box(-.5,.5,y,y+.15,-.06,.02,body)}
