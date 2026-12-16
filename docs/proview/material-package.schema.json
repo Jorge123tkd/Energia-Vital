@@ -325,7 +325,9 @@
                     "window",
                     "corrugated",
                     "container",
-                    "fuelContainer"
+                    "fuelContainer",
+                    "waveRoof",
+                    "basePlate"
                   ]
                 },
                 "frameWidthM": {
