@@ -1,3 +1,4 @@
+import {isFacadeStyle} from './facade-surfaces.js';
 import {isProfileStyle} from './profile-surfaces.js';
 // ProView P2: strict local library. No network, dependencies, or executable imports.
 // The bundled schema is trusted application code, never supplied by a material package.
@@ -126,6 +127,7 @@ function semantic(m){
   if(style==='waveRoof'&&(m.category!=='roof'||m.geometry!=='sheet'||!(d.thicknessM>0)||detail.ribHeightM+d.thicknessM>d.heightM))fail(m.id+': teja ondulada inválida');
   if(['inverter','battery','breakerCabinet'].includes(style)&&(m.category!==(style==='battery'?'storage':'electrical')||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='electrical'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': equipo visual inválido');
   if(isProfileStyle(style)&&(m.category!=='steel'||m.geometry!=='hollowRect'||m.unit!=='m'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')||!(d.thicknessM>0)))fail(m.id+': sección de acero inválida');
+  if(isFacadeStyle(style)&&(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||d.widthM<=.02||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': revestimiento inválido');
   if(style==='basePlate'&&(m.category!=='steel'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': placa base inválida');
   if(pv||opening){
    if(!(detail.frameWidthM>0)||detail.frameWidthM*2>=Math.min(d.lengthM,pv?d.widthM:d.heightM))fail(m.id+': ancho de marco inválido');
