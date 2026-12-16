@@ -567,8 +567,8 @@ function renderGpu(s,svg){
  const box=transformGesture?.box??[(b.minU+b.maxU)/2-w/2+panU,-(b.minV+b.maxV)/2-h/2-panV,w,h];
  $('gpuDrawing').hidden=false;gpu??=createGpuViewport($('gpuDrawing'));
  svg.setAttribute('viewBox',box.join(' '));
- const bg=$('referenceBackground');bg.replaceChildren();bg.setAttribute('viewBox',box.join(' '));if(cameraPreset!=='axon'&&cameraPreset!=='top')drawElevationReference(bg,s,cameraPreset,$('finishTextures').checked);
- gpu.render(visible,library,selection,!hiddenFamilies.has('terrain'),camera,box,[b.minD-pad,Math.max(1e-6,b.maxD-b.minD+2*pad)],cameraPreset);
+ const bg=$('referenceBackground');bg.replaceChildren();bg.setAttribute('viewBox',box.join(' '));if(cameraPreset!=='axon'&&cameraPreset!=='top')drawElevationReference(bg,s,cameraPreset);
+ gpu.render(visible,library,selection,!hiddenFamilies.has('terrain'),camera,box,[b.minD-pad,Math.max(1e-6,b.maxD-b.minD+2*pad)],cameraPreset,$('finishTextures').checked);
  transformHandles(svg,visible);
  $('info').textContent='Vista 3D · WebGL2 · '+s.objects.length+' elementos · geometría preliminar';
 }
