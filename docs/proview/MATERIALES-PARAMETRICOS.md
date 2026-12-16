@@ -25,8 +25,13 @@
 - Nuevo paquete equipos-electricos.evp-materials.json, licencia CC0, estilos inverter/battery/breakerCabinet y visual.breakers. Lectores antiguos pueden rechazar estos estilos/campos. No publicar ni revertir automáticamente.
 - Pendiente: variantes de montaje y modelos de fabricantes con datos verificados, rack físico, integración con recorridos eléctricos y aprobación técnica. No afirmar que existe cálculo eléctrico.
 
+## Edición de perfiles existentes (desarrollo)
+- Selecciona un único perfil lineal de acero o madera, abre Geometría > Editar extremos de la viga. Introduce A y B en coordenadas XYZ globales (m). Modificar solo B mantiene A fijo. Aplicar actualiza longitud, centro y orientación de una pieza existente; conserva sección, espesor, giro X local, color, ID y revisión de material.
+- Longitud mínima 1 mm y máxima largo comercial de la ficha. Los extremos corresponden al eje central, no a las esquinas. No permite deformar arbitrariamente la sección ni calcula resistencia. El arrastre directo de vértices y el ensamblaje automático siguen pendientes.
+- Una operación de historial por aplicación; validación de bloqueo, coordenadas, referencia y longitud; pruebas unitarias y de Chromium añadidas, resultado de ejecución pendiente. No se modifica el formato persistido.
+
 ## Próximos lotes solicitados (pendientes)
-1. Edición directa por extremos y vértices controlados, ensamblaje de viga/base/cubierta, parámetros de onda por instancia, variantes de perfiles.
+1. Edición por coordenadas XYZ de ambos extremos implementada en el panel de geometría; validación CI pendiente. Restan arrastre directo de extremos/vértices controlados, ensamblaje de viga/base/cubierta, parámetros de onda por instancia y variantes de perfiles.
 2. Ampliar variantes de equipos eléctricos, racks físicos, montaje, y conexiones visuales verificables; mantener la separación de inventario y datos técnicos.
 3. Fachadas con patrones y líneas; viales de uno, dos o tres carriles o cantidad configurable, marcas y bordes. Vehículos portátiles como objetos del catálogo; postes de luz, vegetación, piedras y rocas ligeras.
 4. Vista energética soleada/nublada: recuperar y reutilizar controles existentes, separar representación de clima de simulación energética; no atribuir producción al aspecto visual.
