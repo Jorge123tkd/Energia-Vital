@@ -140,6 +140,7 @@ try{
  assert.equal(await child.locator('#drawing polygon[data-id]').count(),2);
  for(const saved of savedDesign.scene.objects){
   await child.locator('#objects').selectOption(saved.id);
+  if(!await child.locator('#visualCustomization').evaluate(el=>el.open))await child.locator('#visualCustomization summary').click();
   assert.equal(await child.locator('#visualFinish').inputValue(),saved.visual.finish??'original');
   for(const [part,color] of Object.entries(saved.visual.parts)){
    await child.locator('#visualPart').selectOption(part);
