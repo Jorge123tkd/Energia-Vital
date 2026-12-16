@@ -18,7 +18,7 @@
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "scope": "web",
       "approved": false,
-      "blocker": "CI 49700135758 PASS; verify exact production package and keep synthetic/authenticated acceptance distinct."
+      "blocker": "CI 49700135758 and exact production bundle 49701051303 PASS; final operator review and authenticated smoke remain."
     },
     {
       "id": "scale",
@@ -32,7 +32,7 @@
       "description": "Aprobación visual y funcional web",
       "scope": "web",
       "approved": false,
-      "blocker": "Focused fuel and texture captures inspected; production bundle visual acceptance pending exact package."
+      "blocker": "Exact bundle synthetic acceptance PASS, focused fuel and texture inspection recorded; operator acceptance pending."
     },
     {
       "id": "recovery",
@@ -46,7 +46,7 @@
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "scope": "web",
       "approved": false,
-      "blocker": "Old reader incompatible after new writes; exact matching contingency package and publisher pins pending."
+      "blocker": "Matching contingency verified, old reader incompatible; publisher tests and live baseline pending."
     },
     {
       "id": "operator",
@@ -58,7 +58,7 @@
   ],
   "review": {
     "date": "2026-12-11",
-    "decision": "NO-GO_PENDING_EXACT_DELIVERY_AND_LOCAL_OPERATOR",
+    "decision": "NO-GO_PENDING_PUBLISHER_VALIDATION_LIVE_BASELINE_AND_OPERATOR",
     "scale": {
       "job": 145694075544,
       "dossiers": 300000,
@@ -1683,10 +1683,38 @@
       "visualSha256": "845ad8b4ee7bdf8c6866ecb38fedfadd0d8451dd789c88a5315ad9a09955947f",
       "visualInspection": "fuel alcove and procedural wood finish inspected; laboratory synthetic data; glass opaque and no physical PBR",
       "packageRun": 49701051303,
-      "packageStatus": "PENDING_VERIFICATION",
+      "packageStatus": "VERIFIED_NOT_PUBLISHED",
       "productionChanged": false,
       "productionApproved": false,
-      "publicationAuthorized": false
+      "publicationAuthorized": false,
+      "package": {
+        "artifact": 16955163698,
+        "sha256": "b8b243ceae1eddc21ff43f816cff4d1d659275b6178df521928510dafc383592",
+        "manifestSha256": "db743a16014581fdb9c0aeda1319605ae66d79a27ad7c0071c3d3d64e4b1f10c",
+        "files": 48
+      },
+      "containment": {
+        "status": "VERIFIED_NOT_PUBLISHED",
+        "candidate": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+        "artifact": 16955785248,
+        "archiveSha256": "4647c0c2dcbebb758dd0655c797836091e7b62cf1f8ac4225a339a0017f80128",
+        "manifestSha256": "011c278dfd69a9630da5f9a4cfc1695410a5e4f7613a23109046596df8cab3a1",
+        "files": 41
+      },
+      "combinedDelivery": {
+        "sha256": "c7e8e46453d42e93369373aba747f17faf8fdc8dea29581209136c3d3ebef7e4",
+        "bytes": 3084589,
+        "entries": 92
+      },
+      "publisher": {
+        "repository": "Jorge123tkd/EV-Pro-Estudio",
+        "branch": "feat/studio-v2-production-fence",
+        "commit": "7fe3064fa292d5e049099527ce4613f4439ff636",
+        "verifier": "ebf0232033ae49e7e0fab3ccb434b11e85958b90",
+        "test": "a86f49816368b8bb3161dba87bfd6dac0a04ce51",
+        "workflow": "a6e58feaf065fac31c104d8328c387a9a9d9ed84",
+        "status": "TEST_PENDING"
+      }
     }
   },
   "scope": "web"
