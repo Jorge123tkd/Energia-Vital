@@ -123,6 +123,30 @@ try{
  }
 
  {
+ const facadePage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const facadeErrors=[];facadePage.on('pageerror',e=>facadeErrors.push(e.message));facadePage.on('dialog',d=>d.accept());
+ await facadePage.goto('http://127.0.0.1:5173/proview/index.html');
+ await facadePage.locator('#material').selectOption('ev.proview.civil.fachada.vertical@1');await facadePage.locator('#add').click();
+ await facadePage.locator('#workspaceMode').selectOption('edit');
+ await facadePage.locator('#rightContextTabs [data-context="appearance"]').click();
+ await facadePage.locator('#visualCustomization summary').click();
+ await facadePage.locator('#facadePattern').selectOption('brick');
+ await facadePage.locator('#facadePitchX').fill('.5');await facadePage.locator('#facadePitchZ').fill('.2');
+ await facadePage.locator('#facadeGap').fill('.01');await facadePage.locator('#facadeDepth').fill('.03');
+ await facadePage.locator('#applyFacade').click();
+ assert.equal(await facadePage.locator('#facadePattern').inputValue(),'brick');
+ await facadePage.locator('#undo').click();assert.equal(await facadePage.locator('#facadePattern').inputValue(),'vertical');
+ await facadePage.locator('#redo').click();assert.equal(await facadePage.locator('#facadePattern').inputValue(),'brick');
+ await facadePage.locator('#fitSelection').click();
+ const pending=facadePage.waitForEvent('download');await facadePage.locator('#saveProject').click();
+ const design=JSON.parse(await readFile(await (await pending).path(),'utf8'));
+ assert.deepEqual(design.scene.objects[0].visual.facade,{pattern:'brick',pitchXM:.5,pitchZM:.2,gapM:.01,depthM:.03});
+ assert.equal(design.scene.objects[0].materialRef.id,'ev.proview.civil.fachada.vertical');
+ await facadePage.locator('#resetFacade').click();assert.equal(await facadePage.locator('#facadePattern').inputValue(),'vertical');
+ assert.deepEqual(facadeErrors,[]);await facadePage.close();
+ console.log('PASS configurable facade pattern, undo/redo and portable design');
+ }
+ {
  const eq=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const eqErrors=[];eq.on('pageerror',e=>eqErrors.push(e.message));eq.on('dialog',d=>d.accept());
  await eq.goto('http://127.0.0.1:5173/proview/index.html');
