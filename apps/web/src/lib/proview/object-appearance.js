@@ -1,3 +1,4 @@
+import {isExteriorStyle} from './exterior-surfaces.js';
 import {isRoadStyle,validRoadOptions} from './road-surfaces.js';
 import {FACADE_PATTERNS,isFacadeStyle} from './facade-surfaces.js';
 // Cosmetic overrides local to a scene object; not engineering material data.
@@ -46,6 +47,7 @@ export function appearanceParts(o,m){
  const style=m?.appearance?.detail?.style;
  if(style==='container'||style==='fuelContainer')return ['body','roof','doors','frame','hardware',...(style==='fuelContainer'?['dispenser']:[])];
  if(['inverter','battery','breakerCabinet'].includes(style))return ['body','frame','infill','hardware'];
+ if(isExteriorStyle(style))return style.startsWith('vehicle')?['body','infill','hardware','roof','frame']:style==='outdoorBench'?['body','frame']:['body','frame','roof'];
  if(isRoadStyle(style))return ['body','infill','frame'];
  if(isFacadeStyle(style))return ['body','infill'];
  if(style==='waveRoof')return ['body','roof'];
