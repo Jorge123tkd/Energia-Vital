@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "77d518c366bfbf034fbd9e9913c96af4cf5cd1fc",
+    "web": "8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -18,47 +18,47 @@
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "scope": "web",
       "approved": false,
-      "blocker": "New material candidate, not covered by frozen db80125 authorization."
+      "blocker": "Integrated commit CI 49721532820 and production-navigation CI 49721532811 pending; previous branch CI passed with synthetic API only."
     },
     {
       "id": "scale",
       "description": "Volumen web, adjuntos y red lenta",
       "scope": "web",
       "approved": false,
-      "blocker": "New material candidate, not covered by frozen db80125 authorization."
+      "blocker": "Previous 103/103 and 10,000-object scale passed; integrated candidate and slow-network/attachment checks pending."
     },
     {
       "id": "visual",
       "description": "Aprobación visual y funcional web",
       "scope": "web",
       "approved": false,
-      "blocker": "New material candidate, not covered by frozen db80125 authorization."
+      "blocker": "24 real QA captures reviewed partially; integrated candidate navigation and final visual verification pending."
     },
     {
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "scope": "web",
       "approved": false,
-      "blocker": "New material candidate, not covered by frozen db80125 authorization."
+      "blocker": "Authenticated operator read-only preflight and recoverable backup verification pending for current production state."
     },
     {
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "scope": "web",
       "approved": false,
-      "blocker": "New material candidate, not covered by frozen db80125 authorization."
+      "blocker": "Verify exact previous Pages deployment and containment of new-format writes before any rollback; no automatic D1/R2 restoration."
     },
     {
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "scope": "web",
       "approved": false,
-      "blocker": "New material candidate, not covered by frozen db80125 authorization."
+      "blocker": "No explicit authorization for this integrated web/Worker pair; prior Pages-only approval does not carry over."
     }
   ],
   "review": {
-    "date": "2026-12-11",
-    "decision": "NO_GO_NEW_PARAMETRIC_MATERIALS_DEVELOPMENT",
+    "date": "2026-12-16",
+    "decision": "NO_GO_INTEGRATED_CANDIDATE_PENDING_FINAL_CHECKS",
     "scale": {
       "job": 145694075544,
       "dossiers": 300000,
@@ -1799,7 +1799,30 @@
     "parametricMaterials": {
       "publicationAuthorized": false,
       "productionApproved": false,
-      "productionChanged": false
+      "productionChanged": false,
+      "previousCandidate": {
+        "web": "77d518c366bfbf034fbd9e9913c96af4cf5cd1fc",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "integratedCandidate": {
+        "web": "8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "pullRequest": 10,
+      "branch": "feat/ev-proview",
+      "developmentCommit": "487fbe27e4ba0299c7390c66646467792c0ff879",
+      "integrationBase": "4371e6af9618d426a22fe431163ec457a843b89d",
+      "priorValidation": {
+        "commit": "2b67ef1960a53c600f8fd527ee6fda42305c7afa",
+        "run": 49720333105,
+        "tests": 103,
+        "result": "PASS isolated only"
+      },
+      "integratedValidation": {
+        "proviewRun": 49721532820,
+        "navigationRun": 49721532811,
+        "status": "PENDING"
+      }
     }
   },
   "scope": "web"
