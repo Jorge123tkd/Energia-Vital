@@ -996,3 +996,38 @@ test('structural pack roof repeats fixed waves, beam uses real profile and plate
  let s=createScene('structures',20,12);for(const o of [b,p,wide])s=addObject(s,o);
  assert.deepEqual(decodeProject(encodeProject(s,lib),schema).scene,s);
 });
+
+test('electrical equipment retains detail after resizing; cabinet count is bounded and persists',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/equipos-electricos.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
+ let s=createScene('equipment',20,12);
+ for(const [i,m] of pack.materials.entries()){
+  const o=objectFromMaterial(m,'equipment-'+i,{x:0,y:0,z:0}),larger={...o,dimensions:{lengthM:o.dimensions.lengthM*1.5,widthM:o.dimensions.widthM*2,heightM:o.dimensions.heightM*1.2}};
+  const f=visualSurfaces(larger,m),{lengthM:L,widthM:W,heightM:H}=larger.dimensions;
+  assert.ok(f.length>6);assert.ok(f.every(q=>q.polygon.every(p=>Math.abs(p.x)<=L/2+1e-8&&Math.abs(p.y)<=W/2+1e-8&&Math.abs(p.z)<=H/2+1e-8)));
+  s=addObject(s,o);
+ }
+ const config={rows:3,perRow:8,count:19},next=editObject(s,'equipment-2',{visual:{breakers:config}});
+ assert.equal(visualSurfaces(next.objects[2],pack.materials[2]).filter(f=>f.color==='#e4e7e6').length,19*6);
+ assert.deepEqual(decodeProject(encodeProject(next,lib),schema).scene,next);
+ for(const breakers of [{rows:9,perRow:1,count:1},{rows:2,perRow:4,count:9},{rows:1,perRow:1,count:0}])assert.throws(()=>editObject(s,'equipment-2',{visual:{breakers}}));
+});
+test('equipment banks preserve separate inventory and follow the selected object rotation',async()=>{
+ const {createScene,addObject,objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const {buildEquipmentBank}=await import('../src/lib/proview/equipment-bank.js');
+ const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/equipos-electricos.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
+ for(const m of pack.materials.slice(0,2)){
+  const o={...objectFromMaterial(m,'base',{x:2,y:3,z:1}),rotation:{x:0,y:0,z:90}},s=addObject(createScene('bank',20,12),o),ids=Array.from({length:5},(_,i)=>'bank-'+i);
+  for(const layout of ['wall','floor']){
+   const result=buildEquipmentBank(s,o.id,m,{rows:2,columns:3,gapM:.1,layout},ids);
+   assert.equal(s.objects.length,1);assert.equal(result.scene.objects.length,6);
+   assert.equal(inspectSceneMaterials(result.scene,lib).groups[0].count,6);
+   assert.ok(Math.abs(result.scene.objects[1].position.y-(3+o.dimensions.lengthM+.1))<1e-8);
+   assert.equal(result.technicalApproval,false);
+  }
+  assert.throws(()=>buildEquipmentBank(s,o.id,m,{rows:101,columns:1,gapM:.1,layout:'floor'},ids));
+ }
+});
