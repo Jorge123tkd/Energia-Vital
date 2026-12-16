@@ -958,3 +958,41 @@ test('procedural finish coordinates remain local under rotation and preserve GPU
  }
  assert.ok(grain.surface.every(Number.isFinite));
 });
+
+test('dispenser face and offset persist, remain within the envelope and preserve dispenser dimensions',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {dispenserLayout}=await import('../src/lib/proview/parametric-container.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/contenedores.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
+ const fuel=pack.materials[1],o=objectFromMaterial(fuel,'fuel-move',{x:0,y:0,z:0}),s=addObject(createScene('fuel-positions',20,12),o);
+ for(const face of ['front','left','right'])for(const offset of [0,.5,1]){
+  const pump={face,offset,openingM:1.5},next=editObject(s,o.id,{visual:{pump}}),q=next.objects[0],faces=visualSurfaces(q,fuel),L=q.dimensions.lengthM,W=q.dimensions.widthM,H=q.dimensions.heightM;
+  const pts=faces.filter(f=>f.color==='#e3e7e5').flatMap(f=>f.polygon),u=p=>face==='front'?-p.y:face==='right'?-p.x:p.x,v=p=>face==='front'?p.x+L/2:face==='right'?W/2-p.y:p.y+W/2;
+  assert.ok(pts.length);
+  assert.ok(Math.abs(Math.max(...pts.map(u))-Math.min(...pts.map(u))-.68)<1e-9);
+  assert.ok(Math.abs((Math.max(...pts.map(u))+Math.min(...pts.map(u)))/2-(dispenserLayout(q.dimensions,pump).start+dispenserLayout(q.dimensions,pump).end)/2)<1e-9);
+  assert.ok(pts.every(p=>v(p)>=.024&&v(p)<=.331));
+  assert.ok(faces.every(f=>f.polygon.every(p=>Math.abs(p.x)<=L/2+1e-8&&Math.abs(p.y)<=W/2+1e-8&&Math.abs(p.z)<=H/2+1e-8)));
+  assert.deepEqual(decodeProject(encodeProject(next,lib),schema).scene,next);
+ }
+ for(const pump of [{face:'back',offset:0,openingM:1.5},{face:'left',offset:1.1,openingM:1.5},{face:'left',offset:0,openingM:.2}])assert.throws(()=>editObject(s,o.id,{visual:{pump}}));
+ assert.throws(()=>editObject(s,o.id,{visual:{finish:['steel']}}));
+});
+test('structural pack roof repeats fixed waves, beam uses real profile and plate keeps four bolt heads',async()=>{
+ const {createScene,addObject,objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/estructuras-modulares.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
+ const [beam,plate,roof]=pack.materials;
+ const b=objectFromMaterial(beam,'beam',{x:0,y:0,z:0}),p=objectFromMaterial(plate,'plate',{x:0,y:0,z:0}),t=objectFromMaterial(roof,'tile',{x:0,y:0,z:0});
+ assert.equal(visualSurfaces(b,beam).length,16);
+ const bolts=o=>visualSurfaces(o,plate).filter(f=>f.color==='#a9b3ba'&&f.polygon.length===6);
+ assert.equal(bolts(p).length,4);assert.equal(bolts({...p,dimensions:{...p.dimensions,lengthM:.6,widthM:.5}}).length,4);
+ const wide={...t,dimensions:{...t.dimensions,widthM:2}},small=visualSurfaces(t,roof),large=visualSurfaces(wide,roof);
+ assert.ok(large.length>small.length);
+ assert.ok(large.every(f=>f.polygon.every(p=>Math.abs(p.x)<=1.5+1e-8&&Math.abs(p.y)<=1+1e-8&&Math.abs(p.z)<=.0225+1e-8)));
+ assert.ok(large.length<1000);
+ let s=createScene('structures',20,12);for(const o of [b,p,wide])s=addObject(s,o);
+ assert.deepEqual(decodeProject(encodeProject(s,lib),schema).scene,s);
+});
