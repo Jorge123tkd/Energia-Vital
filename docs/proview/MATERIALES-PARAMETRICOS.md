@@ -64,10 +64,15 @@
 - Marcas limitadas a 512 candidatas por pieza; si las dimensiones exceden el presupuesto se simplifica la representación. Parámetros visual.road opcionales, persistidos en cada instancia sin cambiar su ficha. Elementos independientes rectos: no hay curvas, cruces automáticos, sentido individual por carril, reglas de tráfico ni cumplimiento normativo. Flecha y paso peatonal son piezas delgadas con fondo, no calcomanías transparentes.
 - Pruebas unitarias y de Chromium añadidas; ejecución pendiente. No se publica a producción; lectores antiguos pueden rechazar nuevos estilos/campos.
 
+## Vehículos y mobiliario exterior (desarrollo)
+- Paquete exteriores.evp-materials.json con siete fichas CC0: sedán, SUV, motocicleta, camión de caja, poste de iluminación, banco y bolardo. Modelos originales de baja complejidad, sin imágenes ni archivos externos. Se cargan en Complementos y se recuperan junto con las fichas de proyecto.
+- Dimensiones, orientación y colores por instancia editables con herramientas existentes. Ruedas de 12 segmentos; carrocerías, cristales, luces y estructuras conceptuales. No son modelos de fabricante, ni simulan conducción, fotometría, anclajes o seguridad. La geometría se simplifica según el presupuesto del visor.
+- Pruebas unitarias de envolvente, color, rotación, referencia y exportación añadidas. La ejecución 49715476904 anterior al bloque exterior aprobó geometría, integración Studio y guardas de publicación, pero falló Chromium por buscar la pestaña Todas en modo edición. Se corrigió el recorrido de prueba a modo objeto y se inicializa la carpeta de evidencias. Falta confirmar la nueva ejecución completa.
+
 ## Próximos lotes solicitados (pendientes)
 1. Edición por coordenadas XYZ de ambos extremos implementada en el panel de geometría; validación CI pendiente. Generador rectangular con placas y cubierta incorporado. Restan arrastre directo de extremos/vértices controlados, ensamblaje libre de placas y ondas por instancia incorporados; perfiles adicionales y vigas horizontales entre columnas incorporados; cubiertas inclinadas incorporadas; restan arrastre de extremos y conexiones adicionales.
 2. Ampliar variantes de equipos eléctricos, racks físicos, montaje, y conexiones visuales verificables; mantener la separación de inventario y datos técnicos.
-3. Fachadas con patrones y líneas, viales configurables, marcas, bordes y estacionamientos incorporados. Pendientes vehículos portátiles, postes de luz, vegetación, piedras y rocas ligeras.
+3. Fachadas con patrones y líneas, viales configurables, marcas, bordes y estacionamientos incorporados. Vehículos portátiles, postes de luz, banco y bolardo incorporados. Pendientes vegetación, piedras y rocas ligeras.
 4. Vista energética soleada/nublada: recuperar y reutilizar controles existentes, separar representación de clima de simulación energética; no atribuir producción al aspecto visual.
 5. Pruebas de escenas completas y rendimiento; documentación por familia y compatibilidad de lectura antes de una entrega nueva.
 
