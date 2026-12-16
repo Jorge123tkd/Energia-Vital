@@ -2,7 +2,7 @@
   "schema": 1,
   "status": "BLOQUEADO",
   "candidate": {
-    "web": "ce18497a120535acd5b1fd3b95f89416c8d995ab",
+    "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -18,47 +18,47 @@
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "scope": "web",
       "approved": false,
-      "blocker": "New editor candidate; previous exact Pages authorization does not transfer. Reuse valid infrastructure/recovery evidence; certify changed UI and exact package before authorization."
+      "blocker": "CI 49700135758 PASS; verify exact production package and keep synthetic/authenticated acceptance distinct."
     },
     {
       "id": "scale",
       "description": "Volumen web, adjuntos y red lenta",
       "scope": "web",
       "approved": false,
-      "blocker": "New editor candidate; previous exact Pages authorization does not transfer. Reuse valid infrastructure/recovery evidence; certify changed UI and exact package before authorization."
+      "blocker": "1000-object synthetic browser import/render 257 ms, 368822 bytes; reuse prior slow-network and infrastructure evidence only after assessing applicability."
     },
     {
       "id": "visual",
       "description": "Aprobación visual y funcional web",
       "scope": "web",
       "approved": false,
-      "blocker": "New editor candidate; previous exact Pages authorization does not transfer. Reuse valid infrastructure/recovery evidence; certify changed UI and exact package before authorization."
+      "blocker": "Focused fuel and texture captures inspected; production bundle visual acceptance pending exact package."
     },
     {
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "scope": "web",
       "approved": false,
-      "blocker": "New editor candidate; previous exact Pages authorization does not transfer. Reuse valid infrastructure/recovery evidence; certify changed UI and exact package before authorization."
+      "blocker": "Prior D1/R2 backup and restoration evidence retained; physical-copy exception and current applicability require operator review."
     },
     {
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "scope": "web",
       "approved": false,
-      "blocker": "New editor candidate; previous exact Pages authorization does not transfer. Reuse valid infrastructure/recovery evidence; certify changed UI and exact package before authorization."
+      "blocker": "Old reader incompatible after new writes; exact matching contingency package and publisher pins pending."
     },
     {
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "scope": "web",
       "approved": false,
-      "blocker": "New editor candidate; previous exact Pages authorization does not transfer. Reuse valid infrastructure/recovery evidence; certify changed UI and exact package before authorization."
+      "blocker": "No exact authorization for db80125; live baseline and local session closure must be confirmed."
     }
   ],
   "review": {
     "date": "2026-12-11",
-    "decision": "NO-GO_NEW_EDITOR_CANDIDATE",
+    "decision": "NO-GO_PENDING_EXACT_DELIVERY_AND_LOCAL_OPERATOR",
     "scale": {
       "job": 145694075544,
       "dossiers": 300000,
@@ -1674,6 +1674,19 @@
       "firstRunIntegrationFailure": "Inherited APROBADO gate for previous candidate caused existing fail-closed regression to fail. This new branch must remain blocked; reset new candidate approval only. Original release branch remains unchanged.",
       "productionChanged": false,
       "productionApproved": false
+    },
+    "proceduralFinishesCandidate": {
+      "candidate": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+      "validationRun": 49700135758,
+      "validation": "4/4 SUCCESS",
+      "visualArtifact": 16955276699,
+      "visualSha256": "845ad8b4ee7bdf8c6866ecb38fedfadd0d8451dd789c88a5315ad9a09955947f",
+      "visualInspection": "fuel alcove and procedural wood finish inspected; laboratory synthetic data; glass opaque and no physical PBR",
+      "packageRun": 49701051303,
+      "packageStatus": "PENDING_VERIFICATION",
+      "productionChanged": false,
+      "productionApproved": false,
+      "publicationAuthorized": false
     }
   },
   "scope": "web"
