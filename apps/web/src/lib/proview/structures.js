@@ -1,6 +1,6 @@
 import {validateScene,objectFromMaterial,objectVertices,MAX_OBJECTS} from './geometry.js';
 import {planCuts} from './planning.js';
-import {isLinearStock,localAxis} from './spatial-tools.js';
+import {isLinearStock,localAxis,profileEndpoints,profileBetween} from './spatial-tools.js';
 const fail=m=>{throw Error(m)};
 function measure(v){if(typeof v!=='number'||!Number.isFinite(v)||v<=0||v>1000||Math.abs(v*1000-Math.round(v*1000))>1e-6)fail('Medida positiva en metros, precisión de 1 mm');return v}
 function profile(m){if(!isLinearStock(m))fail('Se requiere perfil civil de madera o acero');objectFromMaterial(m,'sample',{x:0,y:0,z:0});return m}
@@ -86,4 +86,29 @@ export function addColumnPlates(scene,columns,plate,ids,{lift=false,existingPlat
   added.push(p);
  }
  return {scene:validateScene({...s,objects:[...s.objects.map(o=>changes.get(o.id)??o),...added]}),ids:added.map(o=>o.id),liftedCount:changes.size,technicalApproval:false};
+}
+
+
+// Conceptual horizontal beam supported on two existing column tops.
+// Does not mutate the columns or infer welds, bolts, bearing or capacity.
+export function addBeamBetweenColumns(scene,columns,beam,id){
+ const s=validateScene(scene);
+ if(!Array.isArray(columns)||columns.length!==2||columns[0].id===columns[1].id||!isLinearStock(beam))fail('Selecciona dos columnas y un perfil lineal');
+ const ends=columns.map(({id,material})=>{
+  const o=s.objects.find(v=>v.id===id);
+  if(!o||o.locked||!isLinearStock(material)||o.materialRef.id!==material.id||o.materialRef.revision!==material.revision||o.geometry!==material.geometry)fail('Columna o ficha inválida');
+  const axis=localAxis(o.rotation,'x');
+  if(Math.hypot(axis.x,axis.y)>1e-7)fail('Los dos apoyos deben ser columnas verticales');
+  return {x:o.position.x,y:o.position.y,z:o.position.z+o.dimensions.lengthM/2};
+ });
+ if(Math.abs(ends[0].z-ends[1].z)>1e-6)fail('Las columnas deben tener la misma altura superior');
+ const z=(ends[0].z+ends[1].z)/2+beam.dimensions.heightM/2;
+ const a={...ends[0],z},b={...ends[1],z},o=profileBetween(beam,id,a,b);
+ const close=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1e-6;
+ for(const item of s.objects){
+  if(!['box','hollowRect'].includes(item.geometry))continue;
+  const e=profileEndpoints(item);
+  if(close(a,e.a)&&close(b,e.b)||close(a,e.b)&&close(b,e.a))fail('Ya existe una pieza sobre ese mismo eje');
+ }
+ return {scene:validateScene({...s,objects:[...s.objects,o]}),id:o.id,technicalApproval:false};
 }
