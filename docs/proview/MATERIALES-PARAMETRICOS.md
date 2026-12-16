@@ -74,11 +74,16 @@
 - Apariencia > Variación de paisaje: semilla determinista de 0 a 65535; densidad máxima de 48 para césped, 16 para palmera/rocas y 12 para otras formas repetidas. Piedra simple sin controles de variación. La semilla modifica disposición de detalles y se conserva al guardar. Colores de copa, tronco, tierra y maceta según pieza. No requiere archivos externos.
 - Pruebas unitarias de envolventes, determinismo, límites, undo/redo y exportación añadidas; todavía no confirmadas en CI. No son modelos botánicos ni cálculo de sombra exacta, crecimiento o vegetación real. Lectores anteriores pueden rechazar visual.landscape y los nuevos estilos. No publicación.
 
+## Ambiente visual 3D (desarrollo)
+- Cuatro modos en la barra de cámara: Original, Soleado, Nublado y Nocturno. Fondo y multiplicadores cromáticos visuales; en WebGL2 cambian uniforms sin regenerar la malla. SVG aplica los mismos multiplicadores a las caras. Planos de precisión conservan sus colores y fondos anteriores.
+- Luminarias visibles en modo Nocturno: marca emisiva exclusivamente en la lente del poste de iluminación. No proyecta luz sobre suelo u objetos, no simula lux, sombras nuevas, irradiancia ni meteorología. Las referencias de terreno conservan su representación sin tinte en GPU. Selección por ID conserva sus colores de picking.
+- Ajuste de visualización de sesión, no guardado en el diseño ni contabilizado en inventario. No toca los controles astronómicos, estimación de energía o posiciones de sombra; conserva la apariencia Original como predeterminada. Pruebas unitarias y de Chromium añadidas; pendiente ejecución confirmada.
+
 ## Próximos lotes solicitados (pendientes)
 1. Edición por coordenadas XYZ de ambos extremos implementada en el panel de geometría; validación CI pendiente. Generador rectangular con placas y cubierta incorporado. Restan arrastre directo de extremos/vértices controlados, ensamblaje libre de placas y ondas por instancia incorporados; perfiles adicionales y vigas horizontales entre columnas incorporados; cubiertas inclinadas incorporadas; restan arrastre de extremos y conexiones adicionales.
 2. Ampliar variantes de equipos eléctricos, racks físicos, montaje, y conexiones visuales verificables; mantener la separación de inventario y datos técnicos.
 3. Fachadas con patrones y líneas, viales configurables, marcas, bordes y estacionamientos incorporados. Vehículos portátiles, postes de luz, banco y bolardo incorporados. Vegetación, piedras y rocas ligeras incorporadas.
-4. Vista energética soleada/nublada: recuperar y reutilizar controles existentes, separar representación de clima de simulación energética; no atribuir producción al aspecto visual.
+4. Ambiente visual soleado, nublado y nocturno incorporado, independiente de simulación energética; iluminación física y fotometría no implementadas.
 5. Pruebas de escenas completas y rendimiento; documentación por familia y compatibilidad de lectura antes de una entrega nueva.
 
 ## Compatibilidad
