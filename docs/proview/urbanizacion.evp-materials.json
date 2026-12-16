@@ -1,0 +1,221 @@
+{
+  "format": "ev-proview-materials",
+  "schemaVersion": 1,
+  "packageId": "ev.proview.starter.urban",
+  "revision": 1,
+  "title": "Urbanización y señalización conceptual",
+  "license": "CC0-1.0",
+  "materials": [
+    {
+      "id": "ev.proview.civil.urbano.calle.1",
+      "revision": 1,
+      "name": "Calle de un carril · conceptual",
+      "category": "terrain",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 12,
+        "widthM": 3.5,
+        "heightM": 0.15
+      },
+      "appearance": {
+        "color": "#3d444b",
+        "detail": {
+          "style": "roadOne"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; dimensiones iniciales editables, sin diseño vial normativo ni especificación constructiva."
+    },
+    {
+      "id": "ev.proview.civil.urbano.calle.2",
+      "revision": 1,
+      "name": "Calle de dos carriles · conceptual",
+      "category": "terrain",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 12,
+        "widthM": 7,
+        "heightM": 0.15
+      },
+      "appearance": {
+        "color": "#3d444b",
+        "detail": {
+          "style": "roadTwo"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; dimensiones iniciales editables, sin diseño vial normativo ni especificación constructiva."
+    },
+    {
+      "id": "ev.proview.civil.urbano.calle.3",
+      "revision": 1,
+      "name": "Calle de tres carriles · conceptual",
+      "category": "terrain",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 12,
+        "widthM": 10.5,
+        "heightM": 0.15
+      },
+      "appearance": {
+        "color": "#3d444b",
+        "detail": {
+          "style": "roadThree"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; dimensiones iniciales editables, sin diseño vial normativo ni especificación constructiva."
+    },
+    {
+      "id": "ev.proview.civil.urbano.asfalto",
+      "revision": 1,
+      "name": "Pavimento de asfalto · conceptual",
+      "category": "terrain",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 6,
+        "widthM": 4,
+        "heightM": 0.12
+      },
+      "appearance": {
+        "color": "#424950"
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; dimensiones iniciales editables, sin diseño vial normativo ni especificación constructiva."
+    },
+    {
+      "id": "ev.proview.civil.urbano.hormigon",
+      "revision": 1,
+      "name": "Pavimento de hormigón · conceptual",
+      "category": "terrain",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 6,
+        "widthM": 4,
+        "heightM": 0.15
+      },
+      "appearance": {
+        "color": "#a7aaa5"
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; dimensiones iniciales editables, sin diseño vial normativo ni especificación constructiva."
+    },
+    {
+      "id": "ev.proview.civil.urbano.acera",
+      "revision": 1,
+      "name": "Acera · conceptual",
+      "category": "terrain",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 6,
+        "widthM": 1.5,
+        "heightM": 0.15
+      },
+      "appearance": {
+        "color": "#c1c1b9"
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; dimensiones iniciales editables, sin diseño vial normativo ni especificación constructiva."
+    },
+    {
+      "id": "ev.proview.civil.urbano.bordillo",
+      "revision": 1,
+      "name": "Bordillo · conceptual",
+      "category": "terrain",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 0.18,
+        "heightM": 0.2
+      },
+      "appearance": {
+        "color": "#a5aba6",
+        "detail": {
+          "style": "roadCurb"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; dimensiones iniciales editables, sin diseño vial normativo ni especificación constructiva."
+    },
+    {
+      "id": "ev.proview.civil.urbano.peatonal",
+      "revision": 1,
+      "name": "Paso peatonal · conceptual",
+      "category": "terrain",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 2.5,
+        "widthM": 7,
+        "heightM": 0.02
+      },
+      "appearance": {
+        "color": "#41474d",
+        "detail": {
+          "style": "roadCrossing"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; dimensiones iniciales editables, sin diseño vial normativo ni especificación constructiva."
+    },
+    {
+      "id": "ev.proview.civil.urbano.parking",
+      "revision": 1,
+      "name": "Estacionamientos en batería · conceptual",
+      "category": "terrain",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 15,
+        "widthM": 5,
+        "heightM": 0.12
+      },
+      "appearance": {
+        "color": "#42494f",
+        "detail": {
+          "style": "roadParking"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; dimensiones iniciales editables, sin diseño vial normativo ni especificación constructiva."
+    },
+    {
+      "id": "ev.proview.civil.urbano.flecha",
+      "revision": 1,
+      "name": "Flecha de circulación · conceptual",
+      "category": "terrain",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 1,
+        "heightM": 0.005
+      },
+      "appearance": {
+        "color": "#41474d",
+        "detail": {
+          "style": "roadArrow"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico conceptual propio; dimensiones iniciales editables, sin diseño vial normativo ni especificación constructiva."
+    }
+  ]
+}
