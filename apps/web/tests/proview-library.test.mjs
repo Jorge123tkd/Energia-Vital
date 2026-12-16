@@ -1062,3 +1062,40 @@ test('rectangular frame optionally generates independent plates and roof sheets 
  assert.throws(()=>applyRectangularFrame(s,materials,opts,ids.map(()=>ids[0])));
  assert.equal(s.objects.length,0);
 });
+
+
+test('plates can be added below several existing vertical columns, preserving unrelated objects and undo',async()=>{
+ const {addColumnPlates}=await import('../src/lib/proview/structures.js');
+ const {createScene,addObject,objectFromMaterial,editObject,encodeScene}=await import('../src/lib/proview/geometry.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const [profile,plate]=JSON.parse(readFileSync(new URL('../../../docs/proview/estructuras-modulares.evp-materials.json',import.meta.url),'utf8')).materials;
+ let s=createScene('free-plates',12,8);
+ for(const [id,x,z] of [['a',3,1.5],['b',6,1.7]]){s=addObject(s,objectFromMaterial(profile,id,{x,y:3,z}));s=editObject(s,id,{dimensions:{...profile.dimensions,lengthM:3},rotation:{x:0,y:-90,z:0}})}
+ s=addObject(s,objectFromMaterial(profile,'beam',{x:5,y:6,z:4}));
+ const columns=['a','b'].map(id=>({id,material:profile})),before=encodeScene(s);
+ assert.throws(()=>addColumnPlates(s,columns,plate,['p1','p2']));
+ const result=addColumnPlates(s,columns,plate,['p1','p2'],{lift:true});
+ assert.equal(result.liftedCount,1);assert.equal(result.scene.objects.length,5);
+ assert.ok(Math.abs(result.scene.objects[0].position.z-1.518)<1e-9);
+ assert.deepEqual(result.scene.objects[1],s.objects[1]);assert.deepEqual(result.scene.objects[2],s.objects[2]);
+ assert.ok(Math.abs(result.scene.objects[3].position.z-plate.dimensions.heightM/2)<1e-9);
+ assert.ok(Math.abs(result.scene.objects[4].position.z-(.2-.018+plate.dimensions.heightM/2))<1e-9);
+ assert.throws(()=>addColumnPlates(result.scene,columns,plate,['p3','p4'],{lift:true}));
+ assert.throws(()=>addColumnPlates(s,[{id:'beam',material:profile}],plate,['p3'],{lift:true}));
+ assert.throws(()=>addColumnPlates(editObject(s,'a',{locked:true}),columns,plate,['p3','p4'],{lift:true}));
+ assert.equal(encodeScene(s),before);
+ const h=createHistory(s);h.commit(result.scene);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),result.scene);
+});
+test('roof wave overrides preserve material identity, regenerate surfaces and survive scene roundtrip',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject,encodeScene,decodeScene}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const roof=JSON.parse(readFileSync(new URL('../../../docs/proview/estructuras-modulares.evp-materials.json',import.meta.url),'utf8')).materials[2];
+ const s=addObject(createScene('waves',10,10),objectFromMaterial(roof,'roof',{x:3,y:3,z:2})),o=s.objects[0],original=visualSurfaces(o,roof);
+ const wave={pitchM:.1,ribHeightM:.02},next=editObject(s,'roof',{visual:{roofWave:wave}}),q=next.objects[0],faces=visualSurfaces(q,roof);
+ assert.ok(faces.length>original.length);assert.deepEqual(q.materialRef,o.materialRef);assert.deepEqual(q.dimensions,o.dimensions);
+ assert.deepEqual(decodeScene(encodeScene(next)),next);assert.equal(roof.appearance.detail.pitchM,.22);
+ const top=Math.max(...faces.flatMap(f=>f.polygon.map(p=>p.z)));
+ assert.ok(Math.abs(top-(2-roof.dimensions.heightM/2+roof.dimensions.thicknessM+.02))<1e-9);
+ for(const roofWave of [{pitchM:0,ribHeightM:.02},{pitchM:.1,ribHeightM:NaN},{pitchM:6,ribHeightM:.02},{pitchM:.1,ribHeightM:.02,extra:1}])assert.throws(()=>editObject(s,'roof',{visual:{roofWave}}));
+ assert.deepEqual(editObject(next,'roof',{visual:{}}),s);
+});
