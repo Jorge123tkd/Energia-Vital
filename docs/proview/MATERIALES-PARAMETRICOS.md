@@ -58,10 +58,16 @@
 - Apariencia > Colores por partes y acabados > Patrón de fachada: distribución, paso X/Z de 0.03–10 m, junta inferior al paso, relieve de 0.001–1 m y menor que el grosor de la pieza. Cuerpo = color de revestimiento; Relleno = color de fondo. Máximo 512 celdas candidatas por pieza. Si un redimensionamiento posterior supera el presupuesto geométrico, se simplifica a la envolvente.
 - Parámetros opcionales visual.facade persistidos por instancia; no alteran referencia, cantidades ni propiedades técnicas de ficha. Undo/redo y exportación incluidos en pruebas. Lectores antiguos estrictos pueden rechazar los nuevos estilos/campos. No calcula anclaje, aislamiento ni sistema constructivo. Pruebas unitarias y de Chromium añadidas, ejecución pendiente de confirmación.
 
+## Urbanización y señalización (desarrollo)
+- Paquete urbanizacion.evp-materials.json, diez fichas conceptuales CC0: calles de uno, dos y tres carriles; asfalto, hormigón, acera, bordillo, paso peatonal, estacionamiento en batería y flecha. Se mantienen las herramientas de transformación, colocación y exportación.
+- Apariencia > Configuración vial: calles de 1–12 carriles, líneas continuas/discontinuas/ninguna, borde, bordillos de 0–3 m por lado, ancho de línea, segmento y separación, flechas en sentido X local. Ancho útil por carril = (ancho total - 2 × bordillo)/carriles. Estacionamiento de 1–100 plazas y franjas de paso peatonal ajustables. Cuerpo = pavimento; Relleno = pintura; Marco = bordes.
+- Marcas limitadas a 512 candidatas por pieza; si las dimensiones exceden el presupuesto se simplifica la representación. Parámetros visual.road opcionales, persistidos en cada instancia sin cambiar su ficha. Elementos independientes rectos: no hay curvas, cruces automáticos, sentido individual por carril, reglas de tráfico ni cumplimiento normativo. Flecha y paso peatonal son piezas delgadas con fondo, no calcomanías transparentes.
+- Pruebas unitarias y de Chromium añadidas; ejecución pendiente. No se publica a producción; lectores antiguos pueden rechazar nuevos estilos/campos.
+
 ## Próximos lotes solicitados (pendientes)
 1. Edición por coordenadas XYZ de ambos extremos implementada en el panel de geometría; validación CI pendiente. Generador rectangular con placas y cubierta incorporado. Restan arrastre directo de extremos/vértices controlados, ensamblaje libre de placas y ondas por instancia incorporados; perfiles adicionales y vigas horizontales entre columnas incorporados; cubiertas inclinadas incorporadas; restan arrastre de extremos y conexiones adicionales.
 2. Ampliar variantes de equipos eléctricos, racks físicos, montaje, y conexiones visuales verificables; mantener la separación de inventario y datos técnicos.
-3. Fachadas con patrones y líneas; viales de uno, dos o tres carriles o cantidad configurable, marcas y bordes. Vehículos portátiles como objetos del catálogo; postes de luz, vegetación, piedras y rocas ligeras.
+3. Fachadas con patrones y líneas, viales configurables, marcas, bordes y estacionamientos incorporados. Pendientes vehículos portátiles, postes de luz, vegetación, piedras y rocas ligeras.
 4. Vista energética soleada/nublada: recuperar y reutilizar controles existentes, separar representación de clima de simulación energética; no atribuir producción al aspecto visual.
 5. Pruebas de escenas completas y rendimiento; documentación por familia y compatibilidad de lectura antes de una entrega nueva.
 
