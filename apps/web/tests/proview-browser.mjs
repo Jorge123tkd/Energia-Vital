@@ -51,6 +51,19 @@ try{
   await materialsPage.locator('#material').selectOption(id+'@1');
   await materialsPage.locator('#add').click();
   assert.match(await materialsPage.locator('#materialRef').innerText(),new RegExp(id.replaceAll('.','\\.')));
+  if(id==='ev.proview.civil.viga.rectangular'){
+   await materialsPage.locator('#profileEndpoints summary').click();
+   const a=await Promise.all(['X','Y','Z'].map(async k=>Number(await materialsPage.locator('#profileA'+k).inputValue())));
+   for(const [i,k] of ['X','Y','Z'].entries())await materialsPage.locator('#profileB'+k).fill(String(a[i]+(k==='Z'?4:0)));
+   await materialsPage.locator('#applyProfileEndpoints').click();
+   assert.equal(Number(await materialsPage.locator('#edit [name="lengthM"]').inputValue()),4);
+   assert.equal(Number(await materialsPage.locator('#edit [name="ry"]').inputValue()),-90);
+   await materialsPage.locator('#undo').click();
+   assert.equal(Number(await materialsPage.locator('#edit [name="lengthM"]').inputValue()),6);
+   await materialsPage.locator('#redo').click();
+   assert.equal(Number(await materialsPage.locator('#edit [name="lengthM"]').inputValue()),4);
+   for(const [i,k] of ['X','Y','Z'].entries())assert.ok(Math.abs(Number(await materialsPage.locator('#profileA'+k).inputValue())-a[i])<1e-9);
+  }
  }
  assert.equal(await materialsPage.locator('#objects option').count(),5);
  await materialsPage.locator('#edit input[name="widthM"]').fill('2');
@@ -61,6 +74,7 @@ try{
  const structuralDesign=JSON.parse(await readFile(await structuralDownload.path(),'utf8'));
  assert.deepEqual(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.contenedor.combustible').visual.pump,{face:'front',offset:.5,openingM:1.5});
  assert.equal(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.teja.onda').dimensions.widthM,2);
+ assert.equal(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.viga.rectangular').dimensions.lengthM,4);
  assert.equal(structuralDesign.packages.length,4);
  assert.deepEqual(materialErrors,[]);
  await materialsPage.close();
