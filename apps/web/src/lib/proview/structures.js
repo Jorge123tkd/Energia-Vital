@@ -1,6 +1,6 @@
-import {validateScene,objectFromMaterial,MAX_OBJECTS} from './geometry.js';
+import {validateScene,objectFromMaterial,objectVertices,MAX_OBJECTS} from './geometry.js';
 import {planCuts} from './planning.js';
-import {isLinearStock} from './spatial-tools.js';
+import {isLinearStock,localAxis} from './spatial-tools.js';
 const fail=m=>{throw Error(m)};
 function measure(v){if(typeof v!=='number'||!Number.isFinite(v)||v<=0||v>1000||Math.abs(v*1000-Math.round(v*1000))>1e-6)fail('Medida positiva en metros, precisión de 1 mm');return v}
 function profile(m){if(!isLinearStock(m))fail('Se requiere perfil civil de madera o acero');objectFromMaterial(m,'sample',{x:0,y:0,z:0});return m}
@@ -57,4 +57,33 @@ export function applyRectangularFrame(scene,materials,options,ids){
  if(!Array.isArray(ids)||ids.length!==p.memberCount||ids.length>MAX_OBJECTS)fail('Identificadores inválidos');
  const map=new Map(p.scene.objects.map((o,i)=>[o.id,ids[i]]));
  return {...p,scene:validateScene({...p.scene,objects:p.scene.objects.map(o=>({...o,id:map.get(o.id)}))}),cuts:p.cuts.map(c=>({...c,bars:c.bars.map(b=>({...b,pieces:b.pieces.map(q=>({...q,id:map.get(q.id)}))}))}))};
+}
+
+
+ // Add independent plates under existing vertical profiles, without changing their
+ // material references. Optional lift is explicit; no connected beams are moved.
+export function addColumnPlates(scene,columns,plate,ids,{lift=false,existingPlateIds=[]}={}){
+ const s=validateScene(scene);
+ if(!Array.isArray(columns)||!columns.length||columns.length>100||new Set(columns.map(c=>c.id)).size!==columns.length||!Array.isArray(ids)||ids.length!==columns.length||s.objects.length+ids.length>MAX_OBJECTS||typeof lift!=='boolean')fail('Selección de columnas inválida');
+ if(plate?.appearance?.detail?.style!=='basePlate'||plate.geometry!=='box'||plate.unit!=='ud'||plate.discipline==='electrical')fail('Selecciona una placa base de cuatro pernos');
+ const pd=objectFromMaterial(plate,'sample',{x:0,y:0,z:0}).dimensions,thick=Math.min(pd.heightM*.6,.018);
+ const changes=new Map(),added=[],bounds=o=>{const v=objectVertices(o);return Object.fromEntries(['x','y','z'].map(k=>[k,[Math.min(...v.map(p=>p[k])),Math.max(...v.map(p=>p[k]))]]))};
+ const overlaps=(a,b)=>['x','y','z'].every(k=>Math.min(a[k][1],b[k][1])-Math.max(a[k][0],b[k][0])>1e-7);
+ const plateIds=new Set(existingPlateIds),occupied=s.objects.filter(o=>o.materialRef.id===plate.id||plateIds.has(o.materialRef.id)).map(bounds);
+ for(const [i,{id,material}] of columns.entries()){
+  const o=s.objects.find(v=>v.id===id);
+  if(!o||o.locked||!isLinearStock(material)||o.materialRef.id!==material.id||o.materialRef.revision!==material.revision||o.geometry!==material.geometry)fail('Selecciona únicamente perfiles desbloqueados con su ficha original');
+  const axis=localAxis(o.rotation,'x');
+  if(Math.hypot(axis.x,axis.y)>1e-7)fail('La placa requiere una columna vertical');
+  const b=bounds(o),bottom=b.z[0];
+  if(b.x[1]-b.x[0]>pd.lengthM+1e-8||b.y[1]-b.y[0]>pd.widthM+1e-8)fail('La sección de la columna supera la placa');
+  const raise=Math.max(0,thick-bottom);
+  if(raise>1e-8&&!lift)fail('No hay espacio bajo la columna; autoriza elevarla o cambia su altura');
+  const z=bottom+raise-thick+pd.heightM/2;
+  const p=objectFromMaterial(plate,ids[i],{x:o.position.x,y:o.position.y,z}),pb=bounds(p);
+  if([...occupied,...added.map(bounds)].some(other=>overlaps(pb,other)))fail('Ya existe una placa en esa posición o las placas se superponen');
+  if(raise>1e-8)changes.set(id,{...o,position:{...o.position,z:o.position.z+raise}});
+  added.push(p);
+ }
+ return {scene:validateScene({...s,objects:[...s.objects.map(o=>changes.get(o.id)??o),...added]}),ids:added.map(o=>o.id),liftedCount:changes.size,technicalApproval:false};
 }
