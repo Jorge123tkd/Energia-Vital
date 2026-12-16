@@ -436,7 +436,7 @@ $('applyFrame').addEventListener('click',()=>{const d=frameDraft;if(!d)return;le
  if(run(()=>{const s=history.read(),materials=frameMaterials();if(encodeScene(s)!==d.scene||JSON.stringify(materials)!==d.refs)throw Error('El proyecto o perfiles cambiaron; repite vista previa');result=applyRectangularFrame(s,materials,d.options,Array.from({length:d.count},()=>crypto.randomUUID()));history.commit(result.scene);for(const m of Object.values(materials).filter(Boolean))hiddenFamilies.delete(materialFamily(m));selection.clear();selected=''},'Estructura preliminar incorporada')&&result){frameReport={cuts:result.cuts,profileCount:result.profileCount,plateCount:result.plateCount,roofCount:result.roofCount,roofType:result.roofType,slopeDeg:result.slopeDeg,riseM:result.riseM,roofAreaM2:result.roofAreaM2,technicalApproval:false,warning:result.warning};$('frameOutput').textContent=frameText(result);$('exportFrame').disabled=false}
 });
 $('exportFrame').addEventListener('click',()=>{if(frameReport)planningDownload('proview-despece-estructural.json',frameReport)});
-$('saveProject').addEventListener('click',()=>{try{if(drag||draftForms.size||materialBase)throw Error('Aplica o cancela las ediciones antes de guardar');const raw=encodeScopedLocalProject(history.read(),library,localScope);planningDownload('proview-proyecto.json',raw);status('Proyecto completo preparado')}catch(err){status(err.message,true)}});
+$('saveProject').addEventListener('click',()=>{try{if(drag||transformGesture||draftForms.size||materialBase)throw Error('Aplica o cancela las ediciones antes de guardar');const raw=encodeScopedLocalProject(history.read(),library,localScope);planningDownload('proview-proyecto.json',raw);status('Proyecto completo preparado')}catch(err){status(err.message,true)}});
 function restoreLocalDesign(p){
  stopTrace();
  cancelPackage();closeMaterialEditor();$('materialHistory').hidden=true;historyId=null;// Recover exact project revisions first; fill absent starter references without replacing any project material.
@@ -928,13 +928,13 @@ drawing.addEventListener('pointerdown',e=>{if(!placing||e.button!==0||e.shiftKey
 const transformModes=[['transformUniversal','universal'],['transformMove','move'],['transformRotate','rotate'],['transformScale','scale']];
 function syncTransformButtons(){for(const [id,key] of transformModes)$(id).setAttribute('aria-pressed',String(transformMode===key))}
 for(const [id,mode] of transformModes)$(id).addEventListener('click',()=>{
- if(!canLeave()||materialBase||transformGesture||drag||cameraGesture)return;draftForms.clear();transformMode=mode;
+ if(!canLeave()||materialBase||transformGesture||drag||cameraGesture)return;draftForms.clear();$('profileDragMode').checked=false;transformMode=mode;
  syncTransformButtons();if(activeView!=='axon'){planMode=false;planButton.textContent='Proyección de precisión';switchGpu(true);setView('axon')}else renderAxon(history.read());
 });
 for(const id of ['profileDragMode','profileDragAxis'])$(id).addEventListener('change',()=>{if(!canLeave()||materialBase)return;if(activeView==='axon')renderAxon(history.read(),true)});
 drawing.addEventListener('pointerdown',e=>{
  const handle=e.target.closest('[data-profile-end]');
- if(!handle||e.button!==0||e.shiftKey||cameraGesture||!canLeave()||materialBase)return;
+ if(!handle||e.button!==0||e.shiftKey||cameraGesture||trace||placing||boxMode||calibration||!canLeave()||materialBase)return;
  const scene=history.read(),o=visualTarget(),material=o&&library.get(o.materialRef.id,o.materialRef.revision)?.material,m=drawing.getScreenCTM();
  if(!o||o.locked||!m||!isLinearStock(material))return;
  const end=handle.dataset.profileEnd,ends=profileEndpoints(o),axis=$('profileDragAxis').value,camera=cameraProjection(Number($('cameraAz').value),Number($('cameraEl').value)),pixels=Math.abs(m.a);
