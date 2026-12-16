@@ -346,7 +346,14 @@
                     "roadParking",
                     "roadCrossing",
                     "roadArrow",
-                    "roadCurb"
+                    "roadCurb",
+                    "vehicleCar",
+                    "vehicleSuv",
+                    "vehicleMotorcycle",
+                    "vehicleTruck",
+                    "streetLight",
+                    "outdoorBench",
+                    "bollard"
                   ]
                 },
                 "frameWidthM": {
