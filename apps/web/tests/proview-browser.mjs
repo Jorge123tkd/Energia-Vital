@@ -169,6 +169,27 @@ try{
  console.log('PASS editable urban road settings, undo and portable export');
  }
  {
+ const ambient=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const ambientErrors=[];ambient.on('pageerror',e=>ambientErrors.push(e.message));ambient.on('dialog',d=>d.accept());
+ await ambient.goto('http://127.0.0.1:5173/proview/index.html');
+ await ambient.locator('#material').selectOption('ev.proview.civil.exterior.poste@1');await ambient.locator('#add').click();
+ const sun=await ambient.locator('#sunAzimuth').inputValue();
+ const elevation=await ambient.locator('#sunElevation').inputValue();
+ for(const mode of ['sunny','cloudy','night']){
+  await ambient.locator('#ambientMode').selectOption(mode);
+  assert.notEqual(await ambient.locator('#viewportSurface').evaluate(el=>el.style.background),'');
+  assert.equal(await ambient.locator('#sunAzimuth').inputValue(),sun);
+  assert.equal(await ambient.locator('#sunElevation').inputValue(),elevation);
+ }
+ assert.equal(await ambient.locator('#ambientLamps').isEnabled(),true);
+ await ambient.locator('#ambientLamps').uncheck();
+ await ambient.locator('#ambientMode').selectOption('normal');
+ assert.equal(await ambient.locator('#viewportSurface').evaluate(el=>el.style.background),'');
+ assert.equal(await ambient.locator('#ambientLamps').isEnabled(),false);
+ assert.deepEqual(ambientErrors,[]);await ambient.close();
+ console.log('PASS 3D ambient modes preserve solar controls');
+ }
+ {
  const eq=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const eqErrors=[];eq.on('pageerror',e=>eqErrors.push(e.message));eq.on('dialog',d=>d.accept());
  await eq.goto('http://127.0.0.1:5173/proview/index.html');
