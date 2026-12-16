@@ -330,7 +330,12 @@
                     "basePlate",
                     "inverter",
                     "battery",
-                    "breakerCabinet"
+                    "breakerCabinet",
+                    "profileRound",
+                    "profileL",
+                    "profileU",
+                    "profileI",
+                    "profileH"
                   ]
                 },
                 "frameWidthM": {
