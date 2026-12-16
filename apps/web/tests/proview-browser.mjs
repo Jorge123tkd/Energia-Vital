@@ -4,6 +4,7 @@ import {readFile,mkdir} from 'node:fs/promises';
 const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).href);
 const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader']});
 try{
+ if(process.env.EV_VISUAL_EVIDENCE)await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});
  const page=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  let accept=true;page.on('dialog',d=>accept?d.accept():d.dismiss());
@@ -22,7 +23,7 @@ try{
  const framePage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const frameErrors=[];framePage.on('pageerror',e=>frameErrors.push(e.message));framePage.on('dialog',d=>d.accept());
  await framePage.goto('http://127.0.0.1:5173/proview/index.html');
- await framePage.locator('#workspaceMode').selectOption('edit');
+ // Object mode exposes the real 'Todas' tab, including planner and export.
  await framePage.locator('#rightContextTabs [data-context="all"]').click();
  await framePage.getByText('Generador de estructura rectangular',{exact:true}).click();
  await framePage.locator('#framePost').selectOption('ev.proview.civil.viga.rectangular@1');
