@@ -21,7 +21,7 @@
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "scope": "web",
       "approved": false,
-      "blocker": "Integrated Chromium and production navigation PASS with synthetic API; exact packaged variant and authenticated acceptance pending."
+      "blocker": "Exact principal and contingency packages PASS synthetic production navigation and design preservation; authenticated acceptance and complete real workflows pending."
     },
     {
       "id": "scale",
@@ -35,7 +35,7 @@
       "description": "Aprobación visual y funcional web",
       "scope": "web",
       "approved": false,
-      "blocker": "Exact principal package verified and six production-build synthetic screenshots reviewed; real authenticated acceptance and contingency proof pending."
+      "blocker": "Exact principal and contingency package hashes verified; principal synthetic captures reviewed, actual authenticated visual acceptance pending."
     },
     {
       "id": "recovery",
@@ -49,7 +49,7 @@
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "scope": "web",
       "approved": false,
-      "blocker": "Exact reader comparison: 72/84 new-material comparisons rejected, 12 read same scene. Never automatically revert after new writes; contingency rerun and real deployment baseline pending."
+      "blocker": "Containment package PASS synthetic design reference preservation; 72/84 historical reader comparisons reject new materials. Actual prior Pages deployment and containment plan must be confirmed before any cutover."
     },
     {
       "id": "operator",
@@ -61,7 +61,7 @@
   ],
   "review": {
     "date": "2026-12-16",
-    "decision": "NO_GO_PRINCIPAL_PACKAGE_VERIFIED_CONTINGENCY_PREFLIGHT_PENDING",
+    "decision": "NO_GO_BOTH_PACKAGES_VERIFIED_AUTHENTICATED_PREFLIGHT_PENDING",
     "scale": {
       "job": 145694075544,
       "dossiers": 300000,
@@ -1833,7 +1833,7 @@
         "workflowCommit": "fefc35a302cd841c2c2f9835544c33ec88977d36",
         "compatibilityWorkflowCommit": "eb9016dde9b46f08b1d25140e54bd2db91e49e34",
         "workflowBranch": "feat/proview-parametric-materials",
-        "status": "PRINCIPAL_VERIFIED_CONTINGENCY_RETRY_PENDING",
+        "status": "BOTH_PACKAGES_VERIFIED_PREFLIGHT_PENDING",
         "note": "Both workflows pin integrated source; no deploy or changes to release code.",
         "deliveryRun": 49721791343,
         "compatibilityRun": 49721829142,
@@ -1850,7 +1850,17 @@
         },
         "contingency": {
           "initialJob": 153166861868,
-          "result": "FAIL runner apt Microsoft repository HTTP 403; rerun requested, no application failure established"
+          "result": "PASS",
+          "retryJob": 153170841119,
+          "artifact": 16964542120,
+          "bytes": 1466361,
+          "sha256": "7b7ce8c490469071f6980bb6cc891ecb6fa42411c7969c9da308ea747fd9a80a",
+          "manifestFiles": 41,
+          "allHashesVerified": true,
+          "variant": "contingencia",
+          "visualArtifact": 16965190641,
+          "visualSha256": "291b195e966042b2cc14986afee8e834a0936c2aa5f6446a7f5a241118a29fff",
+          "scope": "Compiled production build with ProView excluded; synthetic navigation, original Studio, scoped design-reference preservation and edit regression PASS. Not deployed."
         },
         "compatibility": {
           "artifact": 16964297016,
