@@ -1,3 +1,4 @@
+import {isLandscapeStyle} from './landscape-surfaces.js';
 import {isExteriorStyle} from './exterior-surfaces.js';
 import {isRoadStyle} from './road-surfaces.js';
 import {isFacadeStyle} from './facade-surfaces.js';
@@ -132,6 +133,7 @@ function semantic(m){
   if(isFacadeStyle(style)&&(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||d.widthM<=.02||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': revestimiento inválido');
   if(isRoadStyle(style)&&(m.category!=='terrain'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': elemento vial inválido');
   if(isExteriorStyle(style)&&(m.category!=='obstacle'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': objeto exterior inválido');
+  if(isLandscapeStyle(style)&&(!['terrain','obstacle'].includes(m.category)||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': elemento de paisaje inválido');
   if(style==='basePlate'&&(m.category!=='steel'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': placa base inválida');
   if(pv||opening){
    if(!(detail.frameWidthM>0)||detail.frameWidthM*2>=Math.min(d.lengthM,pv?d.widthM:d.heightM))fail(m.id+': ancho de marco inválido');
