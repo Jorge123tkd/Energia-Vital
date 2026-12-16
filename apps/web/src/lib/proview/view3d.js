@@ -6,6 +6,7 @@ import {isProfileStyle,profileSurfaces} from './profile-surfaces.js';
 import {isFacadeStyle,facadeSurfaces} from './facade-surfaces.js';
 import {isRoadStyle,roadSurfaces} from './road-surfaces.js';
 import {isExteriorStyle,exteriorSurfaces} from './exterior-surfaces.js';
+import {isLandscapeStyle,landscapeSurfaces} from './landscape-surfaces.js';
 import {finishColor,partColor} from './object-appearance.js';
 const rad=x=>x*Math.PI/180;
 // Physical cross-section for rectangular hollow stock. Coordinates use the
@@ -35,12 +36,13 @@ export function visualSurfaces(o,material){
  const color=finishColor(o),parts=o.visual?.parts??{},base=materialSurfaces(o).map(polygon=>({polygon,color:partColor(o,'body',color)}));
  const d=material?.appearance?.detail??(material?.geometry==='pvModule'?{style:'pv',frameWidthM:.025,cellRows:6,cellColumns:10}:null);
  if(!d||o.geometry!==material.geometry)return base;
- if(!isContainerStyle(d.style)&&!isStructuralStyle(d.style)&&!isProfileStyle(d.style)&&!isFacadeStyle(d.style)&&!isRoadStyle(d.style)&&!isExteriorStyle(d.style)&&!isEquipmentStyle(d.style)&&!['pv','door','window'].includes(d.style)&&Object.keys(o.dimensions).some(k=>o.dimensions[k]!==material.dimensions[k]))return base;
+ if(!isContainerStyle(d.style)&&!isStructuralStyle(d.style)&&!isProfileStyle(d.style)&&!isFacadeStyle(d.style)&&!isRoadStyle(d.style)&&!isExteriorStyle(d.style)&&!isLandscapeStyle(d.style)&&!isEquipmentStyle(d.style)&&!['pv','door','window'].includes(d.style)&&Object.keys(o.dimensions).some(k=>o.dimensions[k]!==material.dimensions[k]))return base;
  const {lengthM:L,widthM:W,heightM:H}=o.dimensions;
  const a=rad(o.rotation.x),b=rad(o.rotation.y),c=rad(o.rotation.z);
  const world=([x,y,z])=>{const y1=y*Math.cos(a)-z*Math.sin(a),z1=y*Math.sin(a)+z*Math.cos(a),x2=x*Math.cos(b)+z1*Math.sin(b),z2=-x*Math.sin(b)+z1*Math.cos(b);return {x:x2*Math.cos(c)-y1*Math.sin(c)+o.position.x,y:x2*Math.sin(c)+y1*Math.cos(c)+o.position.y,z:z2+o.position.z}};
  if(isContainerStyle(d.style))return containerSurfaces(o.dimensions,d.style,color,d,world,parts,o.visual?.pump)??base;
  if(isEquipmentStyle(d.style))return equipmentSurfaces(o,d,world,color,parts)??base;
+ if(isLandscapeStyle(d.style))return landscapeSurfaces(o,d.style,world,color,parts)??base;
  if(isExteriorStyle(d.style))return exteriorSurfaces(o,d.style,world,color,parts)??base;
  if(isRoadStyle(d.style))return roadSurfaces(o,d.style,world,color,parts)??base;
  if(isFacadeStyle(d.style))return facadeSurfaces(o,d.style,world,color,parts)??base;
