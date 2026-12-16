@@ -17,48 +17,64 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "scope": "web",
-      "approved": false,
-      "blocker": "CI 49700135758 and exact production bundle 49701051303 PASS; final operator review and authenticated smoke remain."
+      "approved": true,
+      "candidate": {
+        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "evidence": "PASS CI 49700135758 and exact package production synthetic navigation 49701051303; actual authenticated smoke remains after cutover."
     },
     {
       "id": "scale",
       "description": "Volumen web, adjuntos y red lenta",
       "scope": "web",
-      "approved": false,
-      "blocker": "1000-object synthetic browser import/render 257 ms, 368822 bytes; reuse prior slow-network and infrastructure evidence only after assessing applicability."
+      "approved": true,
+      "candidate": {
+        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "evidence": "PASS current synthetic 1000 objects, 368822 bytes, 257 ms and conflict rejection; prior slow-network/10000 object capacity evidence retained for unchanged storage protocol, not a real-network benchmark."
     },
     {
       "id": "visual",
       "description": "Aprobación visual y funcional web",
       "scope": "web",
-      "approved": false,
-      "blocker": "Exact bundle synthetic acceptance PASS, focused fuel and texture inspection recorded; operator acceptance pending."
+      "approved": true,
+      "candidate": {
+        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "evidence": "PASS inspected focused texture/fuel captures 16955276699 and exact production bundle synthetic browser checks; operator production acceptance pending."
     },
     {
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "scope": "web",
       "approved": false,
-      "blocker": "Prior D1/R2 backup and restoration evidence retained; physical-copy exception and current applicability require operator review."
+      "blocker": "Historical recovery evidence and previously accepted same-disk exception retained. No fresh backup verification; apply existing risk decision within fresh Pages-only operator authorization, not a new data migration."
     },
     {
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "scope": "web",
-      "approved": false,
-      "blocker": "Exact contingency and both real packages verified with Node 22; four isolated exact-source publisher tests PASS. Need local full dependency test, fresh live baseline and operator authorization."
+      "approved": true,
+      "candidate": {
+        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "evidence": "PASS matching contingency 16955785248 and exact local publisher 4/4 with original dependencies; live baseline verified; no automatic old-reader rollback after new writes; no database restore."
     },
     {
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "scope": "web",
       "approved": false,
-      "blocker": "No exact authorization for db80125; live baseline and local session closure must be confirmed."
+      "blocker": "Await explicit authorization for db80125 and fresh closure of editing sessions; previous cutover authorization does not transfer."
     }
   ],
   "review": {
     "date": "2026-12-11",
-    "decision": "NO-GO_PENDING_LIVE_BASELINE_AND_OPERATOR",
+    "decision": "TECHNICAL_PREPUBLICATION_PASS_PENDING_OPERATOR_AUTHORIZATION_AND_RECOVERY_SCOPE",
     "scale": {
       "job": 145694075544,
       "dossiers": 300000,
@@ -1713,7 +1729,7 @@
         "verifier": "ebf0232033ae49e7e0fab3ccb434b11e85958b90",
         "test": "a86f49816368b8bb3161dba87bfd6dac0a04ce51",
         "workflow": "a6e58feaf065fac31c104d8328c387a9a9d9ed84",
-        "status": "OFFLINE_EXACT_SOURCE_TESTS_PASS_LIVE_PREFLIGHT_PENDING",
+        "status": "FULL_LOCAL_DEPENDENCY_TESTS_PASS_AND_LIVE_READ_ONLY_PREFLIGHT_PASS",
         "run": 49702041685,
         "job": 153101509050,
         "logError": "GitHub BlobNotFound 404; actual failure cause not established. Offline publisher test must be run before authorization.",
@@ -1728,12 +1744,43 @@
           "dependencies": "Read-only Cloudflare preflight and credential helper replaced with throwing stubs for offline tests; no live call or deployment tested.",
           "ciFailureUnresolved": true,
           "productionChanged": false
+        },
+        "operatorValidation": {
+          "source": "PowerShell transcript supplied by operator 2026-12-15 local",
+          "checkout": "a6e58feaf065fac31c104d8328c387a9a9d9ed84",
+          "passed": 4,
+          "failed": 0,
+          "durationMs": 773.7835,
+          "originalDependencies": true,
+          "productionChanged": false
         }
       },
       "releaseAuthorization": {
         "approved": false,
         "confirmationRequired": "PUBLICAR_SOLO_PAGES_PROVIEW_DB80125_SESIONES_CERRADAS",
-        "reason": "Await validated publisher, actual live Pages baseline and explicit operator approval."
+        "reason": "Live baseline verified; await fresh exact operator authorization and closure of editing sessions. Previous authorization was for 26006a2 only."
+      },
+      "liveBaseline": {
+        "status": "PREFLIGHT_READ_ONLY_PASS",
+        "web": "26006a2366a3cbb7d021a180a8963033ed4f3eb6",
+        "pagesDeployment": "b7ff87f8-f7a7-46c5-9859-50fbb40e1250",
+        "generation": "migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e",
+        "workers": {
+          "evpro-sync-api": "9890e956-e615-49e7-97dd-50af241f138e",
+          "energia-vital-api": "6483222e-4377-4e64-9c50-2d1d3a21974f"
+        },
+        "catalogRevision": "migration-1c9fc9e871aee29d479ae38896238df9",
+        "source": "Operator transcript, inspectLive, existing Wrangler session",
+        "historicalCandidateField": "67fc7c3c80b2a6dc83b0971760ec6295455bd77a",
+        "authenticatedAcceptance": false,
+        "productionChanged": false
+      },
+      "recoveryReview": {
+        "previousEvidence": "Both D1 exports and 149 encrypted R2 objects; independent physical copy absent; operator previously accepted same-disk risk. This Pages-only cutover leaves storage unchanged.",
+        "freshBackupVerified": false,
+        "priorRiskAccepted": true,
+        "automaticRestore": false,
+        "scope": "Historical recovery evidence; no new backup or proof of current snapshot. Reuse the accepted storage risk, do not claim a fresh backup."
       }
     }
   },
