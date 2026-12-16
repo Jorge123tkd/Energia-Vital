@@ -4,9 +4,13 @@ import {isLinearStock,localAxis,profileEndpoints,profileBetween} from './spatial
 const fail=m=>{throw Error(m)};
 function measure(v){if(typeof v!=='number'||!Number.isFinite(v)||v<=0||v>1000||Math.abs(v*1000-Math.round(v*1000))>1e-6)fail('Medida positiva en metros, precisión de 1 mm');return v}
 function profile(m){if(!isLinearStock(m))fail('Se requiere perfil civil de madera o acero');objectFromMaterial(m,'sample',{x:0,y:0,z:0});return m}
-export function planRectangularFrame(scene,materials,{lengthM,widthM,heightM,bays=1,kerfM=.003,trimM=0}={}){
+export function planRectangularFrame(scene,materials,{lengthM,widthM,heightM,bays=1,kerfM=.003,trimM=0,roofType='flat',slopeDeg=0}={}){
  const s=validateScene(scene);if(s.objects.length||s.terrain.vertices)fail('Se requiere terreno rectangular vacío');
  const l=measure(lengthM),w=measure(widthM),h=measure(heightM);
+ if(!['flat','shed','gable'].includes(roofType)||!Number.isFinite(slopeDeg)||slopeDeg<0||slopeDeg>45||(roofType==='flat'?slopeDeg!==0:slopeDeg<1))fail('Pendiente inválida: horizontal 0°, inclinada 1–45°');
+ const angle=slopeDeg*Math.PI/180,grade=Math.tan(angle),rise=(roofType==='gable'?w/2:w)*grade;
+ const heightAt=y=>roofType==='gable'?h+Math.min(y,w-y)*grade:h+y*grade;
+ const spans=roofType==='gable'?[{start:0,end:w/2,angle},{start:w/2,end:w,angle:-angle}]:[{start:0,end:w,angle}];
  if(!Number.isInteger(bays)||bays<1||bays>100)fail('Número de vanos inválido');
  const post=profile(materials?.post),beam=profile(materials?.beam),members=[],extras=[];
  const plate=materials.plate,roof=materials.roof;
@@ -25,13 +29,20 @@ export function planRectangularFrame(scene,materials,{lengthM,widthM,heightM,bay
  for(let i=0;i<=bays;i++){
   const x=x0+i*l/bays;
   for(const [j,y] of [y0,y0+w].entries()){
-   member('post-'+i+'-'+j,post,h,{x,y,z:base+h/2},{x:0,y:-90,z:0});
+   const postHeight=heightAt(j*w);
+   member('post-'+i+'-'+j,post,postHeight,{x,y,z:base+postHeight/2},{x:0,y:-90,z:0});
    if(plate)extras.push(objectFromMaterial(plate,'plate-'+i+'-'+j,{x,y,z:pd.heightM/2}));
   }
-  member('cross-'+i,beam,w,{x,y:y0+w/2,z:base+h},{x:0,y:0,z:90});
-  if(i<bays)for(const [j,y] of [y0,y0+w].entries())member('rail-'+i+'-'+j,beam,l/bays,{x:x+l/(2*bays),y,z:base+h},{x:0,y:0,z:0});
+  for(const [j,span] of spans.entries()){
+   const middle=(span.start+span.end)/2;
+   member(j===0?'cross-'+i:'cross-'+i+'-'+j,beam,(span.end-span.start)/Math.cos(span.angle),{x,y:y0+middle,z:base+heightAt(middle)},{x:0,y:-span.angle*180/Math.PI,z:90});
+  }
+  if(i<bays){
+   const rails=roofType==='gable'?[0,w,w/2]:[0,w];
+   for(const [j,y] of rails.entries())member('rail-'+i+'-'+j,beam,l/bays,{x:x+l/(2*bays),y:y0+y,z:base+heightAt(y)},{x:0,y:0,z:0});
+  }
  }
- if(roof){
+ if(roof&&roofType==='flat'){
   const rd=roof.dimensions,nx=Math.ceil(l/rd.lengthM),ny=Math.ceil(w/rd.widthM);
   if(!Number.isSafeInteger(nx*ny)||nx*ny+members.length+extras.length>MAX_OBJECTS)fail('Cubierta supera el límite de piezas');
   // Equal trimmed panels, edge to edge, with no assumed overlap or weather seal.
@@ -42,15 +53,32 @@ export function planRectangularFrame(scene,materials,{lengthM,widthM,heightM,bay
    extras.push({...o,dimensions:{...o.dimensions,lengthM:dx,widthM:dy}});
   }
  }
+ if(roof&&roofType!=='flat'){
+  // Local X follows the slope; local Y runs along the length of the building.
+  // The sheet's lower face rests on the conceptual upper plane of the rafters.
+  const rd=roof.dimensions,nx=Math.ceil(l/rd.widthM),normalOffset=(beam.dimensions.heightM+rd.heightM)/2;
+  for(const [side,span] of spans.entries()){
+   const run=span.end-span.start,sloped=run/Math.cos(span.angle),ny=Math.ceil(sloped/rd.lengthM),count=nx*ny;
+   if(!Number.isSafeInteger(count)||count+members.length+extras.length>MAX_OBJECTS)fail('Cubierta supera el límite de piezas');
+   const sheetL=sloped/ny,sheetW=l/nx;
+   if(sheetL<.001||sheetW<.001)fail('Pieza de cubierta demasiado pequeña');
+   for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
+    const y=span.start+(j+.5)*run/ny;
+    const o=objectFromMaterial(roof,'roof-'+side+'-'+i+'-'+j,{x:x0+(i+.5)*sheetW,y:y0+y-normalOffset*Math.sin(span.angle),z:base+heightAt(y)+normalOffset*Math.cos(span.angle)});
+    extras.push({...o,dimensions:{...o.dimensions,lengthM:sheetL,widthM:sheetW},rotation:{x:0,y:-span.angle*180/Math.PI,z:90}});
+   }
+  }
+ }
  const groups=new Map();
  for(const o of members){
   const r=o.materialRef,k=r.id+'@'+r.revision,m=o.id.startsWith('post-')?post:beam;
   if(!groups.has(k))groups.set(k,{material:m,pieces:[]});
-  groups.get(k).pieces.push({id:o.id,lengthM:o.dimensions.lengthM});
+  // Round cut requirements UP to whole millimetres; geometry stays exact.
+  groups.get(k).pieces.push({id:o.id,lengthM:Math.ceil(o.dimensions.lengthM*1000-1e-8)/1000});
  }
  const cuts=[...groups.values()].map(({material,pieces})=>({materialRef:{id:material.id,revision:material.revision},...planCuts({stockLengthM:material.dimensions.lengthM,kerfM,trimM,pieces})}));
  const candidate=validateScene({...s,objects:[...members,...extras]});
- return {scene:candidate,cuts,memberCount:candidate.objects.length,profileCount:members.length,plateCount:extras.filter(o=>o.id.startsWith('plate-')).length,roofCount:extras.filter(o=>o.id.startsWith('roof-')).length,technicalApproval:false,structuralAnalysis:false,warning:'Modelo de ejes preliminar: uniones, cimentación, arriostramiento, viento y cargas no calculados'+(roof?'; cubierta sin solapes, fijaciones, pendiente ni estanqueidad calculada':'')};
+ return {scene:candidate,cuts,memberCount:candidate.objects.length,profileCount:members.length,plateCount:extras.filter(o=>o.id.startsWith('plate-')).length,roofCount:extras.filter(o=>o.id.startsWith('roof-')).length,roofType,slopeDeg,riseM:rise,roofAreaM2:roof?l*w/Math.cos(angle):0,technicalApproval:false,structuralAnalysis:false,warning:'Modelo de ejes preliminar: uniones, cimentación, arriostramiento, viento y cargas no calculados; cortes redondeados hacia arriba al mm'+(roof?'; cubierta sin solapes, cumbrera, correas adicionales, fijaciones ni estanqueidad calculada':'')};
 }
 export function applyRectangularFrame(scene,materials,options,ids){
  const p=planRectangularFrame(scene,materials,options);
