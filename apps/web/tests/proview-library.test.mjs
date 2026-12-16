@@ -604,7 +604,7 @@ test('measured material visual detail keeps geometry and inventory identity',asy
  const m={...starter.materials[3],appearance:{...starter.materials[3].appearance,detail:{style:'pv',frameWidthM:.025,cellRows:6,cellColumns:10}}};
  const lib=createMaterialLibrary(schema);lib.import(JSON.stringify({...starter,materials:[m]}));
  const o=objectFromMaterial(m,'pv-detail',{x:2,y:3,z:4}),s=addObject(createScene('detail-test',12,8),o),before=JSON.stringify(s);
- const faces=visualSurfaces(o,m);assert.equal(faces.length,69);
+ const faces=visualSurfaces(o,m);assert.equal(faces.length,70);
  assert.ok(faces.every(f=>f.polygon.length===4&&f.polygon.every(p=>[p.x,p.y,p.z].every(Number.isFinite))));
  assert.ok(projectAxonometric(s,{library:lib}).faces.length>3);
  assert.equal(JSON.stringify(s),before);
@@ -836,4 +836,484 @@ test('route links survive project export and flag moved or deleted equipment ins
  const deleted=removeObject(scene,'destination');assert.equal(inspectElectricalLinks(deleted,lib)[0].status,'incomplete');
  assert.throws(()=>associateElectricalRoute(scene,lib,{...link,id:'duplicate'}),/Tramo repetido/);
  assert.equal(removeElectricalLink(scene,'link').objects.length,4);assert.equal(removeElectricalLink(scene,'link').electricalRoutes,undefined);
+});
+
+test('container models use fixed-pitch corrugations and keep exact object envelope, color and material reference',async()=>{
+ const {corrugationBays,CONTAINER_SIZES}=await import('../src/lib/proview/parametric-container.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {buildGpuMesh}=await import('../src/lib/proview/gpu-viewport.js');
+ const {createScene,addObject,objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/contenedores.evp-materials.json',import.meta.url),'utf8'));
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
+ assert.equal(lib.list().length,2);
+ const [normal,fuel]=pack.materials;
+ const lengths=[.9144,2.991,5,12,12.192],counts=[];
+ for(const lengthM of lengths){
+  const bays=corrugationBays(lengthM,.28);
+  assert.ok(bays.every((b,i)=>b.end-b.start<=.28+1e-9&&(!i||Math.abs(b.start-bays[i-1].end)<1e-9)));
+  assert.equal(bays.at(-1).end,lengthM);
+  const o={...objectFromMaterial(normal,'container',{x:0,y:0,z:0}),dimensions:{lengthM,widthM:2,heightM:2.5},color:'#b64942'};
+  const faces=visualSurfaces(o,normal);counts.push(faces.length);
+  assert.ok(faces.length>6&&faces.some(f=>f.color===o.color));
+  assert.ok(faces.every(f=>f.polygon.every(p=>Math.abs(p.x)<=lengthM/2+1e-8&&Math.abs(p.y)<=1+1e-8&&Math.abs(p.z)<=1.25+1e-8)));
+  assert.equal(o.materialRef.id,normal.id);
+ }
+ assert.ok(counts[3]>counts[2]&&counts[2]>counts[1]&&counts[1]>counts[0]);
+ assert.ok(CONTAINER_SIZES.some(p=>p.lengthM===12&&p.widthM===2&&p.heightM===2.5));
+ const short=objectFromMaterial(fuel,'fuel',{x:0,y:0,z:0}),long={...short,dimensions:{...short.dimensions,lengthM:12}};
+ const dispenserWidth=o=>{const ps=visualSurfaces(o,fuel).filter(f=>f.color==='#e3e7e5').flatMap(f=>f.polygon);assert.ok(ps.length>0);return Math.max(...ps.map(p=>p.x))-Math.min(...ps.map(p=>p.x))};
+ assert.ok(Math.abs(dispenserWidth(short)-dispenserWidth(long))<1e-9);
+ const mesh=buildGpuMesh(addObject(createScene('container-test',20,12),long),lib);
+ assert.deepEqual(mesh.ids,['','fuel']);assert.ok(mesh.vertices.every(Number.isFinite));
+ const pv=starter.materials[3],o=objectFromMaterial(pv,'pv',{x:0,y:0,z:0});
+ assert.equal(visualSurfaces(o,pv).length,70);
+ assert.ok(visualSurfaces({...o,color:'#2967a3'},pv).some(f=>f.color==='#2967a3'));
+ assert.throws(()=>createMaterialLibrary(schema).import(JSON.stringify({...pack,materials:[{...fuel,dimensions:{lengthM:.9,widthM:2,heightM:2.5}}]})));
+});
+
+test('PV rack consists of real stock members and preserves panel rotation, identity and original scene',async()=>{
+ const {buildPvMount}=await import('../src/lib/proview/pv-mount.js');
+ const {createScene,addObject,objectFromMaterial,objectVertices}=await import('../src/lib/proview/geometry.js');
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify(starter));
+ const panel={...objectFromMaterial(starter.materials[3],'pv-rack',{x:5,y:4,z:.1}),rotation:{x:12,y:15,z:28}},stock=starter.materials[1],s=addObject(createScene('rack-test',20,12),panel),before=JSON.stringify(s),ids=Array.from({length:6},(_,i)=>'rack-'+i);
+ const result=buildPvMount(s,panel.id,stock,ids,{baseZ:0,clearanceM:.8});
+ assert.equal(result.parts.length,6);assert.equal(result.scene.objects.length,7);
+ assert.equal(JSON.stringify(s),before);
+ const p=result.scene.objects[0];assert.deepEqual(p.rotation,panel.rotation);assert.deepEqual(p.materialRef,panel.materialRef);assert.equal(p.position.x,panel.position.x);
+ assert.ok(Math.abs(Math.min(...objectVertices(p).map(v=>v.z))-.8)<1e-8);
+ for(const part of result.parts){assert.deepEqual(part.materialRef,{id:stock.id,revision:stock.revision});assert.ok(part.dimensions.lengthM<=stock.dimensions.lengthM)}
+ assert.ok(result.parts.filter(v=>v.rotation.y===-90).length===4);
+ assert.equal(result.technicalApproval,false);
+ const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');const report=inspectSceneMaterials(result.scene,lib);assert.equal(report.cuts.length,6);assert.equal(report.nominalPvW,starter.materials[3].pv.stcPowerW);
+ assert.throws(()=>buildPvMount(s,panel.id,starter.materials[0],ids));
+ assert.throws(()=>buildPvMount({...s,objects:[{...panel,locked:true}]},panel.id,stock,ids));
+});
+
+test('planar gizmo solves both axes and never moves the excluded axis',async()=>{
+ const {planarDragDelta,transformSelection}=await import('../src/lib/proview/spatial-tools.js');
+ const {createScene,addObject,objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const s=addObject(createScene('plane-test',20,12),objectFromMaterial(starter.materials[0],'piece',{x:5,y:5,z:5}));
+ for(const plane of ['xy','xz','yz']){
+  const basis=[{x:20,y:8},{x:-12,y:24}],dx=20*1.2-12*(-.7),dy=8*1.2+24*(-.7),delta=planarDragDelta(plane,basis,dx,dy,.1);
+  assert.ok(Math.abs(delta[plane[0]]-1.2)<1e-9);assert.ok(Math.abs(delta[plane[1]]+.7)<1e-9);
+  const fixed=['x','y','z'].find(k=>!plane.includes(k));assert.equal(delta[fixed],0);
+  const next=transformSelection(s,['piece'],{delta});assert.equal(next.objects[0].position[fixed],s.objects[0].position[fixed]);assert.deepEqual(next.objects[0].dimensions,s.objects[0].dimensions);
+ }
+ assert.throws(()=>planarDragDelta('xy',[{x:10,y:0},{x:20,y:.01}],5,3));
+ assert.throws(()=>planarDragDelta('xx',[{x:1,y:0},{x:0,y:1}],5,3));
+});
+
+test('projected measurements support angles, concave area, perimeter and invalid contours',async()=>{
+ const {projectedMeasurement}=await import('../src/lib/proview/spatial-tools.js');
+ const pts=arr=>arr.map(([u,v])=>({u,v}));
+ assert.equal(projectedMeasurement('distance',pts([[0,0],[3,4]])).distanceM,5);
+ assert.equal(projectedMeasurement('angle',pts([[3,0],[0,0],[0,2]])).degrees,90);
+ const p=projectedMeasurement('area',pts([[0,0],[10,0],[10,4],[4,4],[4,10],[0,10]]));
+ assert.equal(p.areaM2,64);assert.equal(p.perimeterM,40);
+ assert.throws(()=>projectedMeasurement('area',pts([[0,0],[3,3],[0,3],[3,0]])));
+ assert.throws(()=>projectedMeasurement('angle',pts([[0,0],[0,0],[2,0]])));
+});
+
+test('per-object finishes and part colors survive project export and do not change material inventory',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject,encodeScene,decodeScene}=await import('../src/lib/proview/geometry.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/contenedores.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);
+ lib.import(JSON.stringify(starter));lib.import(JSON.stringify(pack));
+ const m=pack.materials[0],o=objectFromMaterial(m,'painted',{x:7,y:5,z:1.25}),s=addObject(createScene('appearance',20,12),o);
+ const next=editObject(s,o.id,{visual:{finish:'steel',parts:{roof:'#FFFF00',doors:'#0000FF',frame:'#990000'}}});
+ const q=next.objects[0],colors=new Set(visualSurfaces(q,m).map(f=>f.color));
+ for(const color of ['#ffff00','#0000ff','#990000'])assert.ok(colors.has(color),color);
+ assert.deepEqual(inspectSceneMaterials(s,lib),inspectSceneMaterials(next,lib));
+ assert.deepEqual(decodeScene(encodeScene(next)),next);
+ assert.deepEqual(decodeProject(encodeProject(next,lib),schema).scene,next);
+ assert.deepEqual(editObject(next,o.id,{visual:{finish:'original',parts:{}}}),s);
+ assert.throws(()=>editObject(s,o.id,{visual:{parts:{unknown:'#000000'}}}));
+ assert.throws(()=>editObject(s,o.id,{visual:{finish:'unknown'}}));
+ assert.throws(()=>editObject(s,o.id,{visual:{parts:{doors:'red'}}}));
+ const panel=objectFromMaterial(starter.materials[3],'pv',{x:0,y:0,z:1});
+ const pv={...panel,visual:{parts:{frame:'#ccddcc',cells:'#112288',backsheet:'#eeeeee'}}};
+ const pc=new Set(visualSurfaces(pv,starter.materials[3]).map(f=>f.color));
+ for(const c of ['#ccddcc','#112288','#eeeeee'])assert.ok(pc.has(c),c);
+});
+
+test('procedural finish coordinates remain local under rotation and preserve GPU picking data',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {buildGpuMesh,FINISH_PATTERN}=await import('../src/lib/proview/gpu-viewport.js');
+ const o=objectFromMaterial(starter.materials[0],'finish-object',{x:5,y:5,z:2});
+ const scene=addObject(createScene('finish-test',20,12),o);
+ const plain=buildGpuMesh(scene,null,new Set(),false);
+ const painted=editObject(scene,o.id,{visual:{finish:'wood'}});
+ const grain=buildGpuMesh(painted,null,new Set(),false);
+ const rotated=buildGpuMesh(editObject(painted,o.id,{position:{x:9,y:1,z:4},rotation:{x:35,y:20,z:66}}),null,new Set(),false);
+ assert.equal(plain.count,grain.count);
+ assert.equal(grain.surface.length,grain.count*4);
+ assert.deepEqual(grain.ids,plain.ids);
+ for(let i=0;i<grain.count;i++){
+  assert.equal(plain.surface[4*i+3],0);
+  assert.equal(grain.surface[4*i+3],FINISH_PATTERN.wood);
+  assert.deepEqual([...grain.vertices.slice(i*9+6,i*9+9)],[...plain.vertices.slice(i*9+6,i*9+9)]);
+  for(let k=0;k<3;k++)assert.ok(Math.abs(grain.surface[4*i+k]-rotated.surface[4*i+k])<1e-6);
+ }
+ assert.ok(grain.surface.every(Number.isFinite));
+});
+
+test('dispenser face and offset persist, remain within the envelope and preserve dispenser dimensions',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {dispenserLayout}=await import('../src/lib/proview/parametric-container.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/contenedores.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
+ const fuel=pack.materials[1],o=objectFromMaterial(fuel,'fuel-move',{x:0,y:0,z:0}),s=addObject(createScene('fuel-positions',20,12),o);
+ for(const face of ['front','left','right'])for(const offset of [0,.5,1]){
+  const pump={face,offset,openingM:1.5},next=editObject(s,o.id,{visual:{pump}}),q=next.objects[0],faces=visualSurfaces(q,fuel),L=q.dimensions.lengthM,W=q.dimensions.widthM,H=q.dimensions.heightM;
+  const pts=faces.filter(f=>f.color==='#e3e7e5').flatMap(f=>f.polygon),u=p=>face==='front'?-p.y:face==='right'?-p.x:p.x,v=p=>face==='front'?p.x+L/2:face==='right'?W/2-p.y:p.y+W/2;
+  assert.ok(pts.length);
+  assert.ok(Math.abs(Math.max(...pts.map(u))-Math.min(...pts.map(u))-.68)<1e-9);
+  assert.ok(Math.abs((Math.max(...pts.map(u))+Math.min(...pts.map(u)))/2-(dispenserLayout(q.dimensions,pump).start+dispenserLayout(q.dimensions,pump).end)/2)<1e-9);
+  assert.ok(pts.every(p=>v(p)>=.024&&v(p)<=.331));
+  assert.ok(faces.every(f=>f.polygon.every(p=>Math.abs(p.x)<=L/2+1e-8&&Math.abs(p.y)<=W/2+1e-8&&Math.abs(p.z)<=H/2+1e-8)));
+  assert.deepEqual(decodeProject(encodeProject(next,lib),schema).scene,next);
+ }
+ for(const pump of [{face:'back',offset:0,openingM:1.5},{face:'left',offset:1.1,openingM:1.5},{face:'left',offset:0,openingM:.2}])assert.throws(()=>editObject(s,o.id,{visual:{pump}}));
+ assert.throws(()=>editObject(s,o.id,{visual:{finish:['steel']}}));
+});
+test('structural pack roof repeats fixed waves, beam uses real profile and plate keeps four bolt heads',async()=>{
+ const {createScene,addObject,objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/estructuras-modulares.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
+ const [beam,plate,roof]=pack.materials;
+ const b=objectFromMaterial(beam,'beam',{x:0,y:0,z:0}),p=objectFromMaterial(plate,'plate',{x:0,y:0,z:0}),t=objectFromMaterial(roof,'tile',{x:0,y:0,z:0});
+ assert.equal(visualSurfaces(b,beam).length,16);
+ const bolts=o=>visualSurfaces(o,plate).filter(f=>f.color==='#a9b3ba'&&f.polygon.length===6);
+ assert.equal(bolts(p).length,4);assert.equal(bolts({...p,dimensions:{...p.dimensions,lengthM:.6,widthM:.5}}).length,4);
+ const wide={...t,dimensions:{...t.dimensions,widthM:2}},small=visualSurfaces(t,roof),large=visualSurfaces(wide,roof);
+ assert.ok(large.length>small.length);
+ assert.ok(large.every(f=>f.polygon.every(p=>Math.abs(p.x)<=1.5+1e-8&&Math.abs(p.y)<=1+1e-8&&Math.abs(p.z)<=.0225+1e-8)));
+ assert.ok(large.length<1000);
+ let s=createScene('structures',20,12);for(const o of [b,p,wide])s=addObject(s,o);
+ assert.deepEqual(decodeProject(encodeProject(s,lib),schema).scene,s);
+});
+
+test('electrical equipment retains detail after resizing; cabinet count is bounded and persists',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/equipos-electricos.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
+ let s=createScene('equipment',20,12);
+ for(const [i,m] of pack.materials.entries()){
+  const o=objectFromMaterial(m,'equipment-'+i,{x:0,y:0,z:0}),larger={...o,dimensions:{lengthM:o.dimensions.lengthM*1.5,widthM:o.dimensions.widthM*2,heightM:o.dimensions.heightM*1.2}};
+  const f=visualSurfaces(larger,m),{lengthM:L,widthM:W,heightM:H}=larger.dimensions;
+  assert.ok(f.length>6);assert.ok(f.every(q=>q.polygon.every(p=>Math.abs(p.x)<=L/2+1e-8&&Math.abs(p.y)<=W/2+1e-8&&Math.abs(p.z)<=H/2+1e-8)));
+  s=addObject(s,o);
+ }
+ const config={rows:3,perRow:8,count:19},next=editObject(s,'equipment-2',{visual:{breakers:config}});
+ assert.equal(visualSurfaces(next.objects[2],pack.materials[2]).filter(f=>f.color==='#e4e7e6').length,19*6);
+ assert.deepEqual(decodeProject(encodeProject(next,lib),schema).scene,next);
+ for(const breakers of [{rows:9,perRow:1,count:1},{rows:2,perRow:4,count:9},{rows:1,perRow:1,count:0}])assert.throws(()=>editObject(s,'equipment-2',{visual:{breakers}}));
+});
+test('equipment banks preserve separate inventory and follow the selected object rotation',async()=>{
+ const {createScene,addObject,objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const {buildEquipmentBank}=await import('../src/lib/proview/equipment-bank.js');
+ const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/equipos-electricos.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
+ for(const m of pack.materials.slice(0,2)){
+  const o={...objectFromMaterial(m,'base',{x:2,y:3,z:1}),rotation:{x:0,y:0,z:90}},s=addObject(createScene('bank',20,12),o),ids=Array.from({length:5},(_,i)=>'bank-'+i);
+  for(const layout of ['wall','floor']){
+   const result=buildEquipmentBank(s,o.id,m,{rows:2,columns:3,gapM:.1,layout},ids);
+   assert.equal(s.objects.length,1);assert.equal(result.scene.objects.length,6);
+   assert.equal(inspectSceneMaterials(result.scene,lib).groups[0].count,6);
+   assert.ok(Math.abs(result.scene.objects[1].position.y-(3+o.dimensions.lengthM+.1))<1e-8);
+   assert.equal(result.technicalApproval,false);
+  }
+  assert.throws(()=>buildEquipmentBank(s,o.id,m,{rows:101,columns:1,gapM:.1,layout:'floor'},ids));
+ }
+});
+
+
+test('rectangular frame optionally generates independent plates and roof sheets with traceable cuts',async()=>{
+ const {planRectangularFrame,applyRectangularFrame}=await import('../src/lib/proview/structures.js');
+ const {createScene,encodeScene}=await import('../src/lib/proview/geometry.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const [profile,plate,roof]=JSON.parse(readFileSync(new URL('../../../docs/proview/estructuras-modulares.evp-materials.json',import.meta.url),'utf8')).materials;
+ const s=createScene('covered-frame',12,8),opts={lengthM:6,widthM:4,heightM:3,bays:2},materials={post:profile,beam:profile,plate,roof},p=planRectangularFrame(s,materials,opts);
+ assert.equal(p.profileCount,13);assert.equal(p.plateCount,6);assert.equal(p.roofCount,8);assert.equal(p.memberCount,27);
+ assert.equal(p.technicalApproval,false);assert.equal(p.structuralAnalysis,false);
+ const posts=p.scene.objects.filter(o=>o.id.startsWith('post-')),plates=p.scene.objects.filter(o=>o.id.startsWith('plate-')),roofs=p.scene.objects.filter(o=>o.id.startsWith('roof-'));
+ for(const post of posts){
+  const base=plates.find(o=>o.position.x===post.position.x&&o.position.y===post.position.y);
+  assert.ok(base);assert.equal(base.position.z-base.dimensions.heightM/2,0);
+  assert.ok(Math.abs(post.position.z-post.dimensions.lengthM/2-.018)<1e-10);
+ }
+ assert.equal(roofs.reduce((a,o)=>a+o.dimensions.lengthM*o.dimensions.widthM,0),24);
+ for(const o of roofs){assert.ok(Math.abs(o.position.z-o.dimensions.heightM/2-(3+.018+.15))<1e-10);assert.deepEqual(o.materialRef,{id:roof.id,revision:roof.revision})}
+ const ids=Array.from({length:p.memberCount},(_,i)=>'complete-'+i),a=applyRectangularFrame(s,materials,opts,ids);
+ assert.deepEqual(a.scene.objects.map(o=>o.id),ids);
+ assert.deepEqual(a.cuts.flatMap(c=>c.bars.flatMap(b=>b.pieces.map(q=>q.id))).sort(),ids.slice(0,13).sort());
+ const h=createHistory(s);h.commit(a.scene);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),a.scene);
+ assert.deepEqual(JSON.parse(encodeScene(a.scene)),a.scene);
+ assert.throws(()=>planRectangularFrame(s,{...materials,post:plate},opts));
+ assert.throws(()=>planRectangularFrame(s,{...materials,plate:roof},opts));
+ assert.throws(()=>planRectangularFrame(s,{...materials,plate:{...plate,dimensions:{...plate.dimensions,lengthM:.1}}},opts));
+ assert.throws(()=>planRectangularFrame(s,materials,{...opts,lengthM:12}));
+ assert.throws(()=>planRectangularFrame(s,{...materials,roof:{...roof,dimensions:{...roof.dimensions,lengthM:.001,widthM:.001}}},opts));
+ assert.throws(()=>applyRectangularFrame(s,materials,opts,ids.map(()=>ids[0])));
+ assert.equal(s.objects.length,0);
+});
+
+
+test('plates can be added below several existing vertical columns, preserving unrelated objects and undo',async()=>{
+ const {addColumnPlates}=await import('../src/lib/proview/structures.js');
+ const {createScene,addObject,objectFromMaterial,editObject,encodeScene}=await import('../src/lib/proview/geometry.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const [profile,plate]=JSON.parse(readFileSync(new URL('../../../docs/proview/estructuras-modulares.evp-materials.json',import.meta.url),'utf8')).materials;
+ let s=createScene('free-plates',12,8);
+ for(const [id,x,z] of [['a',3,1.5],['b',6,1.7]]){s=addObject(s,objectFromMaterial(profile,id,{x,y:3,z}));s=editObject(s,id,{dimensions:{...profile.dimensions,lengthM:3},rotation:{x:0,y:-90,z:0}})}
+ s=addObject(s,objectFromMaterial(profile,'beam',{x:5,y:6,z:4}));
+ const columns=['a','b'].map(id=>({id,material:profile})),before=encodeScene(s);
+ assert.throws(()=>addColumnPlates(s,columns,plate,['p1','p2']));
+ const result=addColumnPlates(s,columns,plate,['p1','p2'],{lift:true});
+ assert.equal(result.liftedCount,1);assert.equal(result.scene.objects.length,5);
+ assert.ok(Math.abs(result.scene.objects[0].position.z-1.518)<1e-9);
+ assert.deepEqual(result.scene.objects[1],s.objects[1]);assert.deepEqual(result.scene.objects[2],s.objects[2]);
+ assert.ok(Math.abs(result.scene.objects[3].position.z-plate.dimensions.heightM/2)<1e-9);
+ assert.ok(Math.abs(result.scene.objects[4].position.z-(.2-.018+plate.dimensions.heightM/2))<1e-9);
+ assert.throws(()=>addColumnPlates(result.scene,columns,plate,['p3','p4'],{lift:true}));
+ assert.throws(()=>addColumnPlates(s,[{id:'beam',material:profile}],plate,['p3'],{lift:true}));
+ assert.throws(()=>addColumnPlates(editObject(s,'a',{locked:true}),columns,plate,['p3','p4'],{lift:true}));
+ assert.equal(encodeScene(s),before);
+ const h=createHistory(s);h.commit(result.scene);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),result.scene);
+});
+test('roof wave overrides preserve material identity, regenerate surfaces and survive scene roundtrip',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject,encodeScene,decodeScene}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const roof=JSON.parse(readFileSync(new URL('../../../docs/proview/estructuras-modulares.evp-materials.json',import.meta.url),'utf8')).materials[2];
+ const s=addObject(createScene('waves',10,10),objectFromMaterial(roof,'roof',{x:3,y:3,z:2})),o=s.objects[0],original=visualSurfaces(o,roof);
+ const wave={pitchM:.1,ribHeightM:.02},next=editObject(s,'roof',{visual:{roofWave:wave}}),q=next.objects[0],faces=visualSurfaces(q,roof);
+ assert.ok(faces.length>original.length);assert.deepEqual(q.materialRef,o.materialRef);assert.deepEqual(q.dimensions,o.dimensions);
+ assert.deepEqual(decodeScene(encodeScene(next)),next);assert.equal(roof.appearance.detail.pitchM,.22);
+ const top=Math.max(...faces.flatMap(f=>f.polygon.map(p=>p.z)));
+ assert.ok(Math.abs(top-(2-roof.dimensions.heightM/2+roof.dimensions.thicknessM+.02))<1e-9);
+ for(const roofWave of [{pitchM:0,ribHeightM:.02},{pitchM:.1,ribHeightM:NaN},{pitchM:6,ribHeightM:.02},{pitchM:.1,ribHeightM:.02,extra:1}])assert.throws(()=>editObject(s,'roof',{visual:{roofWave}}));
+ assert.deepEqual(editObject(next,'roof',{visual:{}}),s);
+});
+
+
+test('six additional steel profiles retain pinned sections, editable length and nominal material quantities',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {profileBetween,editProfileEndpoints,profileEndpoints}=await import('../src/lib/proview/spatial-tools.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {profileArea}=await import('../src/lib/proview/profile-surfaces.js');
+ const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/perfiles-acero.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);
+ lib.import(JSON.stringify(pack));assert.equal(lib.list().length,6);
+ let s=createScene('steel-profiles',20,12);
+ for(const [i,m] of pack.materials.entries()){
+  const a={x:2,y:i+1,z:2},b={x:5,y:i+1,z:2},o=profileBetween(m,'profile-'+i,a,b),faces=visualSurfaces(o,m),d=o.dimensions;
+  assert.ok(faces.length>=16);assert.ok(faces.every(f=>f.polygon.length===4&&f.polygon.every(p=>Object.values(p).every(Number.isFinite))));
+  const vertices=faces.flatMap(f=>f.polygon);
+  assert.ok(vertices.every(p=>Math.abs(p.y-o.position.y)<=d.widthM/2+1e-9&&Math.abs(p.z-o.position.z)<=d.heightM/2+1e-9));
+  // Sum planar cap areas; round profile is deliberately approximated by 24 segments.
+  const caps=faces.filter(f=>f.polygon.every(p=>Math.abs(p.x-b.x)<1e-9));
+  const renderedArea=caps.reduce((sum,f)=>sum+Math.abs(f.polygon.reduce((v,p,j)=>{const q=f.polygon[(j+1)%f.polygon.length];return v+(p.y-o.position.y)*(q.z-o.position.z)-(q.y-o.position.y)*(p.z-o.position.z)},0))/2,0);
+  const expected=m.appearance.detail?profileArea(m.appearance.detail.style,d):d.widthM*d.heightM-(d.widthM-2*d.thicknessM)*(d.heightM-2*d.thicknessM);
+  assert.ok(Math.abs(renderedArea/expected-(m.appearance.detail?.style==='profileRound'?24*Math.sin(2*Math.PI/24)/(2*Math.PI):1))<1e-9,m.id);
+  s=addObject(s,o);
+  s=editProfileEndpoints(s,o.id,m,a,{x:a.x,y:a.y,z:5});
+  assert.ok(Math.abs(profileEndpoints(s.objects.at(-1)).b.z-5)<1e-9);
+  assert.equal(s.objects.at(-1).dimensions.lengthM,3);
+  const row=inspectSceneMaterials(s,lib).groups.find(g=>g.materialRef.id===m.id);
+  assert.equal(row.nominalLengthM,3);assert.ok(Math.abs(row.nominalVolumeM3-3*expected)<1e-10);
+  assert.equal(row.unknownMassCount,1);
+ }
+ assert.deepEqual(decodeProject(encodeProject(s,lib),schema).scene,s);
+ const bad=structuredClone(pack);bad.materials=[{...bad.materials[1],category:'wood'}];assert.throws(()=>lib.preview(JSON.stringify(bad)));
+});
+
+
+test('beam between existing column tops respects support levels and commercial stock',async()=>{
+ const {addBeamBetweenColumns}=await import('../src/lib/proview/structures.js');
+ const {createScene,addObject,editObject}=await import('../src/lib/proview/geometry.js');
+ const {profileBetween,profileEndpoints}=await import('../src/lib/proview/spatial-tools.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const profile=JSON.parse(readFileSync(new URL('../../../docs/proview/estructuras-modulares.evp-materials.json',import.meta.url),'utf8')).materials[0];
+ let s=createScene('join-columns',12,8);
+ for(const [id,x,y] of [['a',2,2],['b',5,6]])s=addObject(s,profileBetween(profile,id,{x,y,z:0},{x,y,z:3}));
+ const cols=['a','b'].map(id=>({id,material:profile}));
+ const result=addBeamBetweenColumns(s,cols,profile,'beam'),o=result.scene.objects.at(-1),p=profileEndpoints(o);
+ assert.deepEqual(result.scene.objects.slice(0,2),s.objects);assert.equal(o.dimensions.lengthM,5);
+ for(const [q,x,y] of [[p.a,2,2],[p.b,5,6]]){assert.ok(Math.abs(q.x-x)<1e-9&&Math.abs(q.y-y)<1e-9&&Math.abs(q.z-(3+profile.dimensions.heightM/2))<1e-9)}
+ assert.throws(()=>addBeamBetweenColumns(result.scene,cols,profile,'duplicate'));
+ assert.throws(()=>addBeamBetweenColumns(editObject(s,'a',{position:{x:2,y:2,z:2}}),cols,profile,'uneven'));
+ assert.throws(()=>addBeamBetweenColumns(editObject(s,'b',{locked:true}),cols,profile,'locked'));
+ assert.throws(()=>addBeamBetweenColumns(s,cols,{...profile,dimensions:{...profile.dimensions,lengthM:4}},'short'));
+ const h=createHistory(s);h.commit(result.scene);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),result.scene);
+});
+
+
+test('shed and gable frames generate sloping rafters, correct sheet planes and conservative millimetre cuts',async()=>{
+ const {planRectangularFrame,applyRectangularFrame}=await import('../src/lib/proview/structures.js');
+ const {createScene,encodeScene}=await import('../src/lib/proview/geometry.js');
+ const {profileEndpoints,localAxis}=await import('../src/lib/proview/spatial-tools.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const [profile,plate,roof]=JSON.parse(readFileSync(new URL('../../../docs/proview/estructuras-modulares.evp-materials.json',import.meta.url),'utf8')).materials;
+ const s=createScene('pitched-frame',12,8),materials={post:profile,beam:profile,plate,roof},opts={lengthM:6,widthM:4,heightM:3,bays:2,slopeDeg:15};
+ const angle=15*Math.PI/180,base=.018,near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,a+' != '+b);
+ for(const roofType of ['shed','gable']){
+  const p=planRectangularFrame(s,materials,{...opts,roofType}),gable=roofType==='gable';
+  near(p.riseM,(gable?2:4)*Math.tan(angle));near(p.roofAreaM2,24/Math.cos(angle));
+  assert.equal(p.profileCount,gable?18:13);assert.equal(p.plateCount,6);assert.equal(p.roofCount,12);
+  const posts=p.scene.objects.filter(o=>o.id.startsWith('post-')),rafters=p.scene.objects.filter(o=>o.id.startsWith('cross-')),sheets=p.scene.objects.filter(o=>o.id.startsWith('roof-'));
+  const height=y=>3+(gable?Math.min(y-2,6-y):y-2)*Math.tan(angle)+base;
+  for(const o of posts)near(o.position.z+o.dimensions.lengthM/2,height(o.position.y));
+  for(const o of rafters){const e=profileEndpoints(o);near(e.a.z,height(e.a.y));near(e.b.z,height(e.b.y))}
+  for(const o of sheets){
+   const n=localAxis(o.rotation,'z'),distance=(profile.dimensions.heightM+roof.dimensions.heightM)/2;
+   near(o.position.z-n.z*distance,height(o.position.y-n.y*distance));
+   assert.ok(o.dimensions.lengthM<=roof.dimensions.lengthM+1e-10&&o.dimensions.widthM<=roof.dimensions.widthM+1e-10);
+   near(Math.abs(o.rotation.y),15);
+  }
+  near(sheets.reduce((sum,o)=>sum+o.dimensions.lengthM*o.dimensions.widthM,0),p.roofAreaM2);
+  const cuts=new Map(p.cuts.flatMap(c=>c.bars.flatMap(b=>b.pieces.map(q=>[q.id,q.lengthM]))));
+  for(const o of [...posts,...rafters]){assert.ok(cuts.get(o.id)+1e-10>=o.dimensions.lengthM);assert.ok(cuts.get(o.id)-o.dimensions.lengthM<.00100001)}
+  const ids=Array.from({length:p.memberCount},(_,i)=>roofType+'-'+i),result=applyRectangularFrame(s,materials,{...opts,roofType},ids);
+  assert.deepEqual(result.scene.objects.map(o=>o.id),ids);
+  const history=createHistory(s);history.commit(result.scene);assert.equal(history.undo(),true);assert.deepEqual(history.read(),s);assert.equal(history.redo(),true);assert.deepEqual(history.read(),result.scene);
+ }
+ const flat=planRectangularFrame(s,materials,{...opts,roofType:'flat',slopeDeg:0});assert.equal(flat.memberCount,27);assert.equal(flat.riseM,0);assert.equal(flat.roofAreaM2,24);
+ for(const bad of [{roofType:'shed',slopeDeg:0},{roofType:'gable',slopeDeg:46},{roofType:'flat',slopeDeg:15},{roofType:'unknown',slopeDeg:15},{roofType:'shed',slopeDeg:45}])assert.throws(()=>planRectangularFrame(s,materials,{...opts,...bad}));
+ assert.equal(encodeScene(s),encodeScene(createScene('pitched-frame',12,8)));
+});
+
+
+test('facade presets and instance patterns generate bounded panels and preserve pinned references',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject,encodeScene,decodeScene}=await import('../src/lib/proview/geometry.js');
+ const {facadeDefaults,facadeTiles}=await import('../src/lib/proview/facade-surfaces.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/fachadas.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);
+ lib.import(JSON.stringify(pack));assert.equal(lib.list().length,4);
+ let s=createScene('facade-patterns',20,12);
+ for(const [i,m] of pack.materials.entries()){
+  const o=objectFromMaterial(m,'facade-'+i,{x:3+i*4,y:4,z:2}),style=m.appearance.detail.style,tiles=facadeTiles(o,style),faces=visualSurfaces(o,m);
+  assert.ok(tiles.length>1&&tiles.length<=512);assert.equal(faces.length,6+5*tiles.length);
+  assert.ok(faces.flatMap(f=>f.polygon).every(p=>Math.abs(p.x-o.position.x)<=1.5+1e-9&&Math.abs(p.y-o.position.y)<=.06+1e-9&&Math.abs(p.z-o.position.z)<=1.35+1e-9));
+  s=addObject(s,o);
+ }
+ const old=s.objects[0],style=pack.materials[0].appearance.detail.style,facade={...facadeDefaults(style),pattern:'brick',pitchXM:.5,pitchZM:.2,gapM:.01,depthM:.03},h=createHistory(s);
+ const next=editObject(s,old.id,{visual:{facade,parts:{body:'#aa4433',infill:'#eeeeee'}}}),q=next.objects[0],tiles=facadeTiles(q,style),faces=visualSurfaces(q,pack.materials[0]);
+ assert.deepEqual(q.materialRef,old.materialRef);assert.deepEqual(q.dimensions,old.dimensions);
+ assert.ok(tiles.length>facadeTiles(old,style).length);
+ assert.ok(tiles.some(t=>Math.abs(t[0]-(-1.5+.25))<1e-9));
+ assert.deepEqual(new Set(faces.map(f=>f.color)),new Set(['#aa4433','#eeeeee']));
+ assert.equal(facadeTiles(q,style,{...facade,pitchXM:.03,pitchZM:.03}),null);
+ assert.equal(facadeTiles(q,style,{...facade,depthM:.2}),null);
+ assert.throws(()=>editObject(s,old.id,{visual:{facade:{...facade,gapM:.5}}}));
+ assert.throws(()=>editObject(s,old.id,{visual:{facade:{...facade,pattern:'other'}}}));
+ h.commit(next);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),next);
+ assert.deepEqual(decodeScene(encodeScene(next)),next);
+ assert.deepEqual(decodeProject(encodeProject(next,lib),schema).scene,next);
+ const bad=structuredClone(pack);bad.materials=[{...bad.materials[0],category:'steel'}];assert.throws(()=>lib.preview(JSON.stringify(bad)));
+});
+
+
+test('urban catalog road markings, curb dimensions and parking parameters remain bounded and persist',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject,encodeScene,decodeScene}=await import('../src/lib/proview/geometry.js');
+ const {roadDefaults,roadLayout}=await import('../src/lib/proview/road-surfaces.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/urbanizacion.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));assert.equal(lib.list().length,10);
+ const m=pack.materials[1],style=m.appearance.detail.style,o=objectFromMaterial(m,'road',{x:10,y:8,z:.075}),s=addObject(createScene('urban',30,20),o);
+ const road={...roadDefaults(style),lanes:3,divider:'solid',curbM:.2,arrows:true};
+ const next=editObject(s,'road',{visual:{road,parts:{body:'#333333',infill:'#ffffff',frame:'#999999'}}}),q=next.objects[0],layout=roadLayout(q,style);
+ assert.equal(layout.curbs.length,2);assert.equal(layout.marks.length,7);
+ assert.deepEqual(q.materialRef,o.materialRef);assert.deepEqual(q.dimensions,o.dimensions);
+ const faces=visualSurfaces(q,m);assert.ok(faces.length>6);assert.ok(faces.flatMap(f=>f.polygon).every(p=>Math.abs(p.x-10)<=6+1e-9&&Math.abs(p.y-8)<=3.5+1e-9&&p.z>=-1e-9&&p.z<=.15+1e-9));
+ assert.equal(roadLayout(q,style,{...road,lanes:13}),null);
+ assert.equal(roadLayout(q,style,{...road,curbM:3,lanes:12}),null);
+ assert.equal(roadLayout({...q,dimensions:{...q.dimensions,lengthM:1000}},style,{...road,divider:'dashed',dashM:.1,gapM:.1}),null);
+ assert.throws(()=>editObject(s,'road',{visual:{road:{...road,lanes:0}}}));
+ assert.deepEqual(decodeScene(encodeScene(next)),next);
+ const h=createHistory(s);h.commit(next);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),next);
+ const parking=pack.materials.find(m=>m.appearance.detail?.style==='roadParking'),p=objectFromMaterial(parking,'parking',{x:0,y:0,z:0});
+ assert.equal(roadLayout(p,'roadParking',{...roadDefaults('roadParking'),stalls:5}).marks.length,7);
+ const crossing=pack.materials.find(m=>m.appearance.detail?.style==='roadCrossing'),c=objectFromMaterial(crossing,'crossing',{x:0,y:0,z:0});
+ assert.ok(roadLayout(c,'roadCrossing').marks.length>1);
+});
+
+
+test('portable exterior catalog renders lightweight independent objects in editable envelopes',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {appearanceParts}=await import('../src/lib/proview/object-appearance.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/exteriores.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));assert.equal(lib.list().length,7);
+ let s=createScene('exteriors',40,20);
+ for(const [i,m] of pack.materials.entries()){
+  const o=objectFromMaterial(m,'exterior-'+i,{x:3+i*4,y:5,z:m.dimensions.heightM/2}),faces=visualSurfaces(o,m);
+  assert.ok(faces.length>6&&faces.length<100);
+  assert.ok(faces.flatMap(f=>f.polygon).every(p=>Math.abs(p.x-o.position.x)<=o.dimensions.lengthM/2+1e-9&&Math.abs(p.y-o.position.y)<=o.dimensions.widthM/2+1e-9&&Math.abs(p.z-o.position.z)<=o.dimensions.heightM/2+1e-9),m.id);
+  assert.ok(appearanceParts(o,m).includes('body'));
+  s=addObject(s,o);
+  const dimensions={...o.dimensions,lengthM:o.dimensions.lengthM*1.2,heightM:o.dimensions.heightM*.9};
+  s=editObject(s,o.id,{dimensions,rotation:{x:0,y:0,z:90},visual:{parts:{body:'#ee4433'}}});
+  const q=s.objects.at(-1),f=visualSurfaces(q,m);
+  assert.deepEqual(q.materialRef,o.materialRef);assert.equal(f.length,faces.length);assert.ok(f.some(face=>face.color==='#ee4433'));
+  assert.ok(f.flatMap(face=>face.polygon).every(p=>Math.abs(p.x-q.position.x)<=dimensions.widthM/2+1e-9&&Math.abs(p.y-q.position.y)<=dimensions.lengthM/2+1e-9&&Math.abs(p.z-q.position.z)<=dimensions.heightM/2+1e-9));
+ }
+ assert.deepEqual(decodeProject(encodeProject(s,lib),schema).scene,s);
+ const bad=structuredClone(pack);bad.materials=[{...bad.materials[0],category:'steel'}];assert.throws(()=>lib.preview(JSON.stringify(bad)));
+});
+
+
+test('landscape catalog is deterministic, bounded and portable with editable density and seed',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {landscapeDefaults}=await import('../src/lib/proview/landscape-surfaces.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/paisajismo.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));assert.equal(lib.list().length,7);
+ let s=createScene('landscape',40,20);
+ for(const [i,m] of pack.materials.entries()){
+  const o=objectFromMaterial(m,'landscape-'+i,{x:3+i*4,y:5,z:m.dimensions.heightM/2}),style=m.appearance.detail.style,faces=visualSurfaces(o,m);
+  assert.ok(faces.length>6&&faces.length<300);
+  assert.deepEqual(visualSurfaces(o,m),faces);
+  assert.ok(faces.flatMap(f=>f.polygon).every(p=>Math.abs(p.x-o.position.x)<=o.dimensions.lengthM/2+1e-9&&Math.abs(p.y-o.position.y)<=o.dimensions.widthM/2+1e-9&&Math.abs(p.z-o.position.z)<=o.dimensions.heightM/2+1e-9),m.id);
+  s=addObject(s,o);
+  const landscape={...landscapeDefaults(style),seed:100};
+  const next=editObject(s,o.id,{visual:{landscape}}),q=next.objects.at(-1);
+  if(style!=='stone')assert.notDeepEqual(visualSurfaces(q,m),faces);
+  assert.deepEqual(q.materialRef,o.materialRef);s=next;
+  assert.ok(visualSurfaces({...q,visual:{landscape:{density:48,seed:65535}}},m).length<300);
+ }
+ assert.deepEqual(decodeProject(encodeProject(s,lib),schema).scene,s);
+ const h=createHistory(s),q=editObject(s,s.objects[0].id,{visual:{landscape:{density:6,seed:42}}});h.commit(q);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),q);
+ assert.throws(()=>editObject(s,s.objects[0].id,{visual:{landscape:{density:49,seed:42}}}));
+ assert.throws(()=>editObject(s,s.objects[0].id,{visual:{landscape:{density:4,seed:-1}}}));
+});
+
+
+test('ambient presentation presets preserve scene data, picking IDs and lamp-only emission flags',async()=>{
+ const {ambientSettings,ambientColor}=await import('../src/lib/proview/ambient-view.js');
+ const {createScene,objectFromMaterial,addObject,encodeScene}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces,projectAxonometric}=await import('../src/lib/proview/view3d.js');
+ const {buildGpuMesh}=await import('../src/lib/proview/gpu-viewport.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/exteriores.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));
+ const m=pack.materials.find(m=>m.appearance.detail.style==='streetLight'),o=objectFromMaterial(m,'lamp',{x:3,y:3,z:3}),s=addObject(createScene('ambient',12,8),o),before=encodeScene(s);
+ assert.equal(ambientColor('#887766',ambientSettings('normal')),'#887766');
+ assert.notEqual(ambientColor('#887766',ambientSettings('sunny')),ambientColor('#887766',ambientSettings('cloudy')));
+ assert.equal(ambientColor('#ffffff',ambientSettings('night')),'#38476b');
+ assert.equal(ambientColor('#ffffff',ambientSettings('night'),true),'#ffffff');
+ assert.equal(ambientColor('#ffffff',ambientSettings('night',false),true),'#38476b');
+ assert.throws(()=>ambientSettings('rain'));assert.throws(()=>ambientSettings('night',1));
+ const faces=visualSurfaces(o,m);assert.equal(faces.filter(f=>f.emissive).length,6);
+ const projected=projectAxonometric(s,{library:lib});assert.ok(projected.faces.some(f=>f.emissive));
+ const mesh=buildGpuMesh(s,lib);assert.deepEqual(mesh.ids,['','lamp']);
+ const flags=Array.from(mesh.surface).filter((_,i)=>i%4===3);
+ assert.equal(flags.filter(x=>x===8).length,36);assert.ok(flags.includes(0));
+ assert.equal(encodeScene(s),before);
 });

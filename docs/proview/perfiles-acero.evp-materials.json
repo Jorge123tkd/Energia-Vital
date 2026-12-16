@@ -1,0 +1,145 @@
+{
+  "format": "ev-proview-materials",
+  "schemaVersion": 1,
+  "packageId": "ev.proview.starter.steel-profiles",
+  "revision": 1,
+  "title": "Perfiles de acero conceptuales",
+  "license": "CC0-1.0",
+  "materials": [
+    {
+      "id": "ev.proview.civil.perfil.cuadrado",
+      "revision": 1,
+      "name": "Tubo cuadrado · conceptual",
+      "category": "steel",
+      "discipline": "civil",
+      "geometry": "hollowRect",
+      "unit": "m",
+      "dimensions": {
+        "lengthM": 6,
+        "widthM": 0.1,
+        "heightM": 0.1,
+        "thicknessM": 0.004
+      },
+      "appearance": {
+        "color": "#87949d"
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, espesor uniforme y medidas de referencia; sin especificación comercial, resistencia ni cálculo de sección certificado."
+    },
+    {
+      "id": "ev.proview.civil.perfil.circular",
+      "revision": 1,
+      "name": "Tubo circular · conceptual",
+      "category": "steel",
+      "discipline": "civil",
+      "geometry": "hollowRect",
+      "unit": "m",
+      "dimensions": {
+        "lengthM": 6,
+        "widthM": 0.114,
+        "heightM": 0.114,
+        "thicknessM": 0.004
+      },
+      "appearance": {
+        "color": "#87949d",
+        "detail": {
+          "style": "profileRound"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, espesor uniforme y medidas de referencia; sin especificación comercial, resistencia ni cálculo de sección certificado."
+    },
+    {
+      "id": "ev.proview.civil.perfil.angular-l",
+      "revision": 1,
+      "name": "Perfil angular L · conceptual",
+      "category": "steel",
+      "discipline": "civil",
+      "geometry": "hollowRect",
+      "unit": "m",
+      "dimensions": {
+        "lengthM": 6,
+        "widthM": 0.075,
+        "heightM": 0.075,
+        "thicknessM": 0.006
+      },
+      "appearance": {
+        "color": "#87949d",
+        "detail": {
+          "style": "profileL"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, espesor uniforme y medidas de referencia; sin especificación comercial, resistencia ni cálculo de sección certificado."
+    },
+    {
+      "id": "ev.proview.civil.perfil.canal-u",
+      "revision": 1,
+      "name": "Perfil canal U · conceptual",
+      "category": "steel",
+      "discipline": "civil",
+      "geometry": "hollowRect",
+      "unit": "m",
+      "dimensions": {
+        "lengthM": 6,
+        "widthM": 0.065,
+        "heightM": 0.14,
+        "thicknessM": 0.006
+      },
+      "appearance": {
+        "color": "#87949d",
+        "detail": {
+          "style": "profileU"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, espesor uniforme y medidas de referencia; sin especificación comercial, resistencia ni cálculo de sección certificado."
+    },
+    {
+      "id": "ev.proview.civil.perfil.doble-i",
+      "revision": 1,
+      "name": "Perfil I · conceptual",
+      "category": "steel",
+      "discipline": "civil",
+      "geometry": "hollowRect",
+      "unit": "m",
+      "dimensions": {
+        "lengthM": 6,
+        "widthM": 0.1,
+        "heightM": 0.2,
+        "thicknessM": 0.006
+      },
+      "appearance": {
+        "color": "#87949d",
+        "detail": {
+          "style": "profileI"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, espesor uniforme y medidas de referencia; sin especificación comercial, resistencia ni cálculo de sección certificado."
+    },
+    {
+      "id": "ev.proview.civil.perfil.doble-h",
+      "revision": 1,
+      "name": "Perfil H · conceptual",
+      "category": "steel",
+      "discipline": "civil",
+      "geometry": "hollowRect",
+      "unit": "m",
+      "dimensions": {
+        "lengthM": 6,
+        "widthM": 0.2,
+        "heightM": 0.2,
+        "thicknessM": 0.008
+      },
+      "appearance": {
+        "color": "#87949d",
+        "detail": {
+          "style": "profileH"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Geometría conceptual propia, espesor uniforme y medidas de referencia; sin especificación comercial, resistencia ni cálculo de sección certificado."
+    }
+  ]
+}

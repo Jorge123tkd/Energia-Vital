@@ -1,5 +1,5 @@
 // World-space snapping, with explicit axis or screen-plane constraints.
-import {objectVertices,validateScene,objectFromMaterial,validateObject} from './geometry.js';
+import {objectVertices,validateScene,objectFromMaterial,validateObject,terrainMetrics} from './geometry.js';
 const axes=['x','y','z'];
 const dot=(a,b)=>axes.reduce((n,k)=>n+a[k]*b[k],0);
 const sub=(a,b)=>Object.fromEntries(axes.map(k=>[k,a[k]-b[k]]));
@@ -38,6 +38,27 @@ export function resizeAlongLocalAxis(object,axis,delta){
  if(!key||!Number.isFinite(delta))throw Error('Escala inválida');
  const minimum=object.geometry==='hollowRect'&&axis!=='x'?2*object.dimensions.thicknessM+.001:.001;
  return {...object.dimensions,[key]:Math.max(minimum,object.dimensions[key]+2*delta)};
+}
+
+// Anchored envelope editing. No shear, taper, arbitrary mesh or material mutation.
+export function canEditEnvelope(o,m){
+ return !!o&&!!m&&!o.locked&&o.materialRef.id===m.id&&o.materialRef.revision===m.revision&&o.geometry===m.geometry&&['box','sheet'].includes(o.geometry)&&!isLinearStock(m)&&!isElectricalLinear(m)&&!m.appearance?.detail&&!m.pv&&!m.coverage&&m.discipline!=='electrical';
+}
+export function envelopeCorners(object){
+ const o=validateObject(object),keys=['lengthM','widthM','heightM'];
+ return Array.from({length:8},(_,i)=>{
+  const signs=axes.map((_,j)=>i&(4>>j)?1:-1);
+  const point=axes.reduce((p,k,j)=>add(p,scale(localAxis(o.rotation,k),signs[j]*o.dimensions[keys[j]]/2)),{...o.position});
+  return {index:i,signs,point};
+ });
+}
+export function resizeEnvelopeCorner(scene,id,material,corner,axis,delta){
+ const s=validateScene(scene),o=s.objects.find(x=>x.id===id),idx=axes.indexOf(axis),keys=['lengthM','widthM','heightM'];
+ if(!canEditEnvelope(o,material)||!Number.isInteger(corner)||corner<0||corner>7||idx<0||!Number.isFinite(delta)||o.geometry==='sheet'&&axis==='z')throw Error('Edición de esquina no disponible');
+ const sign=corner&(4>>idx)?1:-1,key=keys[idx],next=o.dimensions[key]+sign*delta;
+ if(next<.001||next>100000)throw Error('Dimensión de esquina fuera de rango');
+ const dimensions={...o.dimensions,[key]:next},position=add(o.position,scale(localAxis(o.rotation,axis),delta/2));
+ return validateScene({...s,objects:s.objects.map(v=>v.id===id?validateObject({...o,dimensions,position}):v)});
 }
 
 export function rotateWorld(rotation,axis,degrees){
@@ -115,6 +136,37 @@ export function calibrateReference(reference,a,b,realDistance){
 export function isLinearStock(m){
  return !!m&&['wood','steel'].includes(m.category)&&['box','hollowRect'].includes(m.geometry)&&m.unit==='m'&&m.discipline!=='electrical';
 }
+// Editable centerline endpoints of an existing profile, in world metres.
+// Keep the same material revision, cross section, cosmetic overrides and ID.
+export function profileEndpoints(object){
+ const o=validateObject(object),half=scale(localAxis(o.rotation,'x'),o.dimensions.lengthM/2);
+ return {a:sub(o.position,half),b:add(o.position,half)};
+}
+export function editProfileEndpoints(scene,id,material,a,b){
+ const s=validateScene(scene),o=s.objects.find(x=>x.id===id);
+ if(!o||o.locked||!isLinearStock(material)||o.materialRef.id!==material.id||o.materialRef.revision!==material.revision||o.geometry!==material.geometry)throw Error('Selecciona un perfil lineal desbloqueado con su ficha original');
+ for(const p of [a,b])if(!p||!axes.every(k=>Number.isFinite(p[k])&&Math.abs(p[k])<=100000))throw Error('Extremos inválidos');
+ const d=sub(b,a),len=length(d),stock=material.dimensions.lengthM;
+ if(len<.001-1e-10||len>stock+1e-8)throw Error('Longitud fuera del rango comercial del perfil (mínimo 1 mm)');
+ const horizontal=Math.hypot(d.x,d.y);
+ const rotation={x:o.rotation.x,y:-Math.atan2(d.z,horizontal)*180/Math.PI,z:horizontal<1e-12?o.rotation.z:Math.atan2(d.y,d.x)*180/Math.PI};
+ const updated=validateObject({...o,position:scale(add(a,b),.5),rotation,dimensions:{...o.dimensions,lengthM:Math.min(stock,Math.max(.001,len))}});
+ return validateScene({...s,objects:s.objects.map(x=>x.id===id?updated:x)});
+}
+
+// Snap a moving centerline endpoint to an actual visible profile endpoint.
+// True 3D distance avoids false connections between screen-overlapping objects.
+export function snapProfileEndpoint(point,targets,tolerance){
+ if(!point||!axes.every(k=>Number.isFinite(point[k]))||!Array.isArray(targets)||!Number.isFinite(tolerance)||tolerance<0||tolerance>5)throw Error('Imán de extremos inválido');
+ let best=null;
+ for(const target of targets){
+  for(const [end,p] of Object.entries(profileEndpoints(target))){
+   const distance=length(sub(p,point));
+   if(distance<=tolerance&&(!best||distance<best.distance))best={point:p,objectId:target.id,end,distance};
+  }
+ }
+ return best??{point:{...point},objectId:null,end:null,distance:null};
+}
 // Endpoints describe the centerline, not exterior faces. No automatic splices.
 export function profileBetween(material,id,a,b){
  if(!isLinearStock(material))throw Error('Selecciona un perfil lineal de acero o madera en metros');
@@ -141,4 +193,34 @@ export function buildElectricalRoute(scene,material,points,ids){
  const lengthM=objects.reduce((sum,o)=>sum+o.dimensions.lengthM,0);
  if(lengthM>material.dimensions.lengthM+1e-8)throw Error('El recorrido supera la longitud comercial disponible');
  return {scene:validateScene({...s,objects:[...s.objects,...objects]}),lengthM,segmentCount:objects.length,technicalApproval:false};
+}
+
+// Invert the screen projection of a world-axis plane. The third world axis
+// remains exactly zero, even if the view is oblique. Reject edge-on planes.
+export function planarDragDelta(plane,basis,dx,dy,step=0){
+ if(!['xy','xz','yz'].includes(plane)||!Array.isArray(basis)||basis.length!==2||!basis.every(v=>Number.isFinite(v.x)&&Number.isFinite(v.y))||![dx,dy,step].every(Number.isFinite)||step<0)throw Error('Desplazamiento por plano inválido');
+ const [a,b]=basis,det=a.x*b.y-a.y*b.x,scale=Math.hypot(a.x,a.y)*Math.hypot(b.x,b.y);
+ if(scale<1e-8||Math.abs(det)/scale<.08)throw Error('Plano de canto: cambia la orientación de cámara');
+ const snap=v=>step?Math.round(v/step)*step:v;
+ const delta={x:0,y:0,z:0};
+ delta[plane[0]]=snap((dx*b.y-dy*b.x)/det);
+ delta[plane[1]]=snap((a.x*dy-a.y*dx)/det);
+ return delta;
+}
+
+// Measurements are in the active orthographic projection, never inferred
+// distances through depth. Area uses the same simple-polygon checks as terrain.
+export function projectedMeasurement(kind,points){
+ if(!Array.isArray(points)||points.length>256||!points.every(p=>Number.isFinite(p.u)&&Number.isFinite(p.v)))throw Error('Puntos de medición inválidos');
+ if(kind==='distance'&&points.length===2)return {distanceM:Math.hypot(points[1].u-points[0].u,points[1].v-points[0].v)};
+ if(kind==='angle'&&points.length===3){
+  const [a,b,c]=points,ux=a.u-b.u,uy=a.v-b.v,vx=c.u-b.u,vy=c.v-b.v,n=Math.hypot(ux,uy)*Math.hypot(vx,vy);
+  if(n<1e-12)throw Error('Los lados del ángulo deben tener longitud');
+  return {degrees:Math.acos(Math.max(-1,Math.min(1,(ux*vx+uy*vy)/n)))*180/Math.PI};
+ }
+ if(kind==='area'&&points.length>=3){
+  const o=points[0],vertices=points.map(p=>({x:Math.round((p.u-o.u)*1000)/1000,y:Math.round((p.v-o.v)*1000)/1000}));
+  const {areaM2,perimeterM}=terrainMetrics({vertices});return {areaM2,perimeterM};
+ }
+ throw Error('Completa los puntos de la medición');
 }

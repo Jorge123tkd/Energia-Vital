@@ -1,0 +1,58 @@
+{
+  "format": "ev-proview-materials",
+  "schemaVersion": 1,
+  "packageId": "ev.proview.starter.containers",
+  "revision": 1,
+  "title": "Contenedores conceptuales paramétricos",
+  "license": "CC0-1.0",
+  "materials": [
+    {
+      "revision": 1,
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "id": "ev.proview.civil.contenedor.modular",
+      "name": "Contenedor modular paramétrico",
+      "dimensions": {
+        "lengthM": 12,
+        "widthM": 2,
+        "heightM": 2.5
+      },
+      "appearance": {
+        "color": "#607c8b",
+        "detail": {
+          "style": "container",
+          "pitchM": 0.28,
+          "ribHeightM": 0.035
+        }
+      },
+      "source": "Modelo conceptual propio. Medidas personalizadas 12 × 2 × 2.5 m; referencias ISO según Hapag-Lloyd Container Specification y ELA Offshore 10 ft. Sin certificación."
+    },
+    {
+      "revision": 1,
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "id": "ev.proview.civil.contenedor.combustible",
+      "name": "Estación de combustible containerizada",
+      "dimensions": {
+        "lengthM": 6.058,
+        "widthM": 2.438,
+        "heightM": 2.591
+      },
+      "appearance": {
+        "color": "#54788a",
+        "detail": {
+          "style": "fuelContainer",
+          "pitchM": 0.28,
+          "ribHeightM": 0.035
+        }
+      },
+      "source": "Envolvente visual conceptual inspirada en estaciones integradas de catálogo Emiliana Serbatoi: https://www.emilianaserbatoi.com/en-ww/oil-fuel-container-v1.aspx. Sin volumen, especificación de tanque, certificación ni ingeniería de combustible."
+    }
+  ]
+}

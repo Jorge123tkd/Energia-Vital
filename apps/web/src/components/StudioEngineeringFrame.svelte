@@ -691,7 +691,7 @@
  {/if}<button class="ev-inspection-exit" type="button" onclick={()=>requestClose('exit')}>{inspection.production?'Volver a expedientes':'Salir de inspección'}</button></div>{/if}
  {#if proviewEmbedded&&proviewExclusive}
  <section class="ev-proview-embedded" aria-label={proviewLabel("ProView integrado")}><header><strong>ProView · instalación {proviewSite}</strong><button type="button" onclick={closeEmbeddedProview}>Cerrar editor</button></header>
- <iframe inert={!proviewInitialized||!embeddedCurrent()||!!proviewPreview||proviewSaving||proviewSavePending} bind:this={proviewFrame} onload={initializeProviewFrame} title={proviewLabel("ProView")} src={proviewEmbedded.url} referrerpolicy="no-referrer"></iframe></section>
+ <iframe inert={!proviewInitialized||!embeddedCurrent()||!!proviewPreview||proviewSaving||proviewSavePending} bind:this={proviewFrame} onload={initializeProviewFrame} title={proviewLabel("ProView")} src={proviewEmbedded.url} referrerpolicy="no-referrer" allow="fullscreen" allowfullscreen={true}></iframe></section>
  {/if}
  <div class="ev-workspace-body" class:ev-proview-suspended={proviewExclusive&&!!proviewEmbedded}>
  {#if directoryOpen}

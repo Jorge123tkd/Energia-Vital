@@ -1,3 +1,8 @@
+import {isLandscapeStyle} from './landscape-surfaces.js';
+import {isExteriorStyle} from './exterior-surfaces.js';
+import {isRoadStyle} from './road-surfaces.js';
+import {isFacadeStyle} from './facade-surfaces.js';
+import {isProfileStyle} from './profile-surfaces.js';
 // ProView P2: strict local library. No network, dependencies, or executable imports.
 // The bundled schema is trusted application code, never supplied by a material package.
 export const MAX_PACKAGE_BYTES=1024*1024;
@@ -11,6 +16,7 @@ const key=(id,revision)=>id+'@'+revision;
 // Only plain JSON text allowed; no permissive comments, trailing commas or nonfinite numbers.
 // Separate bounded profiles: importing materials never inherits the larger design allowance.
 import {MAX_DESIGN_BYTES,MAX_SCOPED_DESIGN_BYTES} from './design-capacity.js';
+import {containerDimensionsValid} from './parametric-container.js';
 export {MAX_DESIGN_BYTES,MAX_SCOPED_DESIGN_BYTES};
 export function parsePackageJSON(input){return strictJSON(input,MAX_PACKAGE_BYTES,100000,'Paquete supera 1 MiB')}
 export function parseDesignJSON(input,{scoped=false}={}){
@@ -118,13 +124,24 @@ function semantic(m){
  if(detail){
   const style=detail.style,pv=style==='pv',opening=style==='door'||style==='window',roof=style==='corrugated';
   if(pv&&m.geometry!=='pvModule'||opening&&(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud')||roof&&(m.category!=='roof'||m.geometry!=='sheet'))fail(m.id+': detalle incompatible con material');
+  if(['container','fuelContainer'].includes(style)){
+   if(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||!(detail.pitchM>=.1&&detail.pitchM<=1)||!(detail.ribHeightM>=.01&&detail.ribHeightM<=.08)||!containerDimensionsValid(d,style)||['frameWidthM','cellRows','cellColumns','frameColor','infillColor'].some(k=>detail[k]!==undefined))fail(m.id+': envolvente de contenedor inválida');
+  }
+  if(style==='waveRoof'&&(m.category!=='roof'||m.geometry!=='sheet'||!(d.thicknessM>0)||detail.ribHeightM+d.thicknessM>d.heightM))fail(m.id+': teja ondulada inválida');
+  if(['inverter','battery','breakerCabinet'].includes(style)&&(m.category!==(style==='battery'?'storage':'electrical')||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='electrical'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': equipo visual inválido');
+  if(isProfileStyle(style)&&(m.category!=='steel'||m.geometry!=='hollowRect'||m.unit!=='m'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')||!(d.thicknessM>0)))fail(m.id+': sección de acero inválida');
+  if(isFacadeStyle(style)&&(m.category!=='architecture'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||d.widthM<=.02||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': revestimiento inválido');
+  if(isRoadStyle(style)&&(m.category!=='terrain'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': elemento vial inválido');
+  if(isExteriorStyle(style)&&(m.category!=='obstacle'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': objeto exterior inválido');
+  if(isLandscapeStyle(style)&&(!['terrain','obstacle'].includes(m.category)||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': elemento de paisaje inválido');
+  if(style==='basePlate'&&(m.category!=='steel'||m.geometry!=='box'||m.unit!=='ud'||m.discipline!=='civil'||Object.keys(detail).some(k=>k!=='style')))fail(m.id+': placa base inválida');
   if(pv||opening){
    if(!(detail.frameWidthM>0)||detail.frameWidthM*2>=Math.min(d.lengthM,pv?d.widthM:d.heightM))fail(m.id+': ancho de marco inválido');
    if(detail.pitchM!==undefined||detail.ribHeightM!==undefined)fail(m.id+': detalle de cubierta no aplicable');
    if(pv&&(!Number.isInteger(detail.cellRows)||!Number.isInteger(detail.cellColumns)||detail.cellRows*detail.cellColumns>256))fail(m.id+': distribución de células inválida');
    if(opening&&(detail.cellRows!==undefined||detail.cellColumns!==undefined))fail(m.id+': células no aplicables');
   }
-  if(roof&&(!(detail.pitchM>0)||!(detail.ribHeightM>0)||detail.ribHeightM>d.heightM||detail.pitchM>d.widthM||d.widthM/detail.pitchM>128||['frameWidthM','cellRows','cellColumns','frameColor','infillColor'].some(k=>detail[k]!==undefined)))fail(m.id+': perfil de cubierta inválido');
+  if((roof||style==='waveRoof')&&(!(detail.pitchM>0)||!(detail.ribHeightM>0)||detail.ribHeightM>d.heightM||detail.pitchM>d.widthM||d.widthM/detail.pitchM>128||['frameWidthM','cellRows','cellColumns','frameColor','infillColor'].some(k=>detail[k]!==undefined)))fail(m.id+': perfil de cubierta inválido');
  }
  if(m.massKg!=null&&m.densityKgM3!=null)w.push('Contrastar masa y densidad con geometría real');
  if(m.technicalStatus==='illustrative'||m.technicalStatus==='preliminary')w.push('Material sin aprobación técnica');

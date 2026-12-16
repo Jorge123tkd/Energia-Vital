@@ -1,0 +1,125 @@
+// Display-only procedural envelopes. Metres; no tank design, capacity, fire
+// certification, structural calculations or manufacturer geometry implied.
+export const CONTAINER_SIZES=Object.freeze([
+ {label:'3 pies · compacto personalizado',lengthM:.9144,widthM:2,heightM:2.5},
+ {label:'10 pies · referencia ISO',lengthM:2.991,widthM:2.438,heightM:2.591},
+ {label:'5 m · personalizado',lengthM:5,widthM:2,heightM:2.5},
+ {label:'20 pies · referencia ISO',lengthM:6.058,widthM:2.438,heightM:2.591},
+ {label:'12 × 2 × 2.5 m · personalizado',lengthM:12,widthM:2,heightM:2.5},
+ {label:'40 pies · referencia ISO',lengthM:12.192,widthM:2.438,heightM:2.591}
+]);
+export const isContainerStyle=s=>s==='container'||s==='fuelContainer';
+export function containerDimensionsValid(d,style){const {lengthM:L,widthM:W,heightM:H}=d,fuel=style==='fuelContainer';return [L,W,H].every(Number.isFinite)&&L>=(fuel?2.991:.7)&&L<=60&&W>=(fuel?1.4:.7)&&W<=8&&H>=(fuel?1.8:.7)&&H<=8;}
+// A fixed pitch, never stretch the repeated bays. The last bay is clipped.
+export function corrugationBays(length,pitch=.28){
+ if(!Number.isFinite(length)||length<=0||length>60||!Number.isFinite(pitch)||pitch<.1||pitch>1)throw Error('Longitud de chapa fuera de rango visual');
+ const out=[];for(let x=0;x<length-1e-9;x+=pitch)out.push({start:x,end:Math.min(length,x+pitch)});
+ return out;
+}
+// Offset is measured from the exterior viewer's left to right.
+export function dispenserLayout(dimensions,pump={face:'left',offset:0,openingM:1.5}){
+ const {lengthM:L,widthM:W}=dimensions,post=Math.min(.115,L*.14,W*.14);
+ const span=(pump.face==='front'?W:L)-2*post;
+ const width=Math.min(pump.openingM,span),start=-span/2+(span-width)*pump.offset;
+ return {face:pump.face,start,end:start+width,width,depth:Math.min(.85,(pump.face==='front'?L:W)-2*post)};
+}
+export function containerSurfaces(dimensions,style,color,detail,world,parts={},pump){
+ const {lengthM:L,widthM:W,heightM:H}=dimensions,fuel=style==='fuelContainer';
+ if(!containerDimensionsValid(dimensions,style))return null;
+ const pitch=detail.pitchM??.28,rib=detail.ribHeightM??.035;
+ if(!(pitch>=.1&&pitch<=1&&rib>=.01&&rib<=.08))return null;
+ const out=[],add=(p,c=color)=>out.push({polygon:p.map(world),color:c});
+ const tone=(c,f)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(c.slice(i,i+2),16)*f))).toString(16).padStart(2,'0')).join('');
+ const body=parts.body??color,roof=parts.roof??tone(body,1.12),doors=parts.doors??body,rail=parts.frame??tone(body,.78),shadow=tone(body,.66),metal=parts.hardware??'#899399',dark='#262c30';
+ function box(x0,x1,y0,y1,z0,z1,c){if(x1<=x0||y1<=y0||z1<=z0)return;
+  const v=[[x0,y0,z0],[x0,y0,z1],[x0,y1,z0],[x0,y1,z1],[x1,y0,z0],[x1,y0,z1],[x1,y1,z0],[x1,y1,z1]];
+  for(const ids of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])add(ids.map(i=>v[i]),c);
+ }
+ const x0=-L/2,x1=L/2,y0=-W/2,y1=W/2,z0=-H/2,z1=H/2;
+ const post=Math.min(.115,L*.14,W*.14),r=Math.min(.13,H*.13),skin=Math.min(.055,W*.09),d=Math.min(rib,skin*.8);
+ // Fixed-depth end frame and continuous rails.
+ box(x0,x1,y0,y1,z0,z0+r,rail);
+ for(const y of [y0,y1-post])box(x0,x1,y,y+post,z1-r,z1,rail);
+ for(const x of [x0,x1-post])box(x,x+post,y0+post,y1-post,z1-r,z1,rail);
+ for(const x of [x0,x1-post])for(const y of [y0,y1-post])box(x,x+post,y,y+post,z0,z1,rail);
+ const bodyA=x0+post,bodyB=x1-post,low=z0+r,high=z1-r;
+ const bayEnd=fuel?bodyA+1.5:bodyA;
+ const layout=fuel&&pump?dispenserLayout(dimensions,pump):null;
+ const cut=layout&&layout.face!=='front'?(layout.face==='left'?[layout.start,layout.end]:[-layout.end,-layout.start]):null;
+ // Side wall surface: repeated trapezoidal ribs with fixed dimensions and end clipping.
+ for(const side of [-1,1]){
+  const start=fuel&&!layout&&side===-1?bayEnd:bodyA;
+  const y=side<0?y0:y1,opening=cut&&((side===-1&&layout.face==='left')||(side===1&&layout.face==='right'))?cut:null;
+  for(const b of corrugationBays(bodyB-start,pitch)){
+   const points=[0,.2,.4,.8,1].map((t,i)=>[Math.min(b.end,b.start+t*pitch),i===2||i===3?0:d]);
+   for(let i=0;i<points.length-1;i++){
+    const [a,da]=points[i],[c,dc]=points[i+1];if(c-a<1e-9)continue;
+    const from=start+a,to=start+c,segments=opening?[[from,Math.min(to,opening[0])],[Math.max(from,opening[1]),to]]:[[from,to]];
+    for(const [lo,hi] of segments){if(hi-lo<1e-9)continue;
+     const inset=x=>da+(dc-da)*(x-from)/(to-from);
+     let poly=[[lo,y-side*inset(lo),low],[hi,y-side*inset(hi),low],[hi,y-side*inset(hi),high],[lo,y-side*inset(lo),high]];
+     if(side>0)poly.reverse();add(poly,i===1||i===3?shadow:body);
+    }
+   }
+  }
+ }
+ for(const b of corrugationBays(bodyB-bodyA,pitch)){
+  const points=[0,.2,.4,.8,1].map((t,i)=>[Math.min(b.end,b.start+t*pitch),i===2||i===3?0:d]);
+  for(let i=0;i<points.length-1;i++){const [a,da]=points[i],[c,dc]=points[i+1];if(c-a<1e-9)continue;add([[bodyA+a,y0+post,z1-.02-da],[bodyA+c,y0+post,z1-.02-dc],[bodyA+c,y1-post,z1-.02-dc],[bodyA+a,y1-post,z1-.02-da]],i===1||i===3?tone(roof,.74):roof)}
+ }
+ // Rear end and double door leaves; hardware does not stretch with length.
+ box(x1-post,x1,y0+post,y1-post,low,high,body);
+ if(layout?.face==='front'){
+  box(x0,x0+skin,y0+post,-layout.end,low,high,doors);
+  box(x0,x0+skin,-layout.start,y1-post,low,high,doors);
+ }else for(const [a,b] of [[y0+post,-.012],[.012,y1-post]]){
+  box(x0,x0+skin,a,b,low,high,doors);
+  const mid=(a+b)/2;box(x0,x0+.014,mid-.014,mid+.014,low+.06,high-.06,metal);
+  for(const z of [low+.18,high-.22])box(x0,x0+.035,a,a+Math.min(.11,(b-a)/3),z,z+.065,metal);
+ }
+ if(layout){
+  const {face,start,end,depth}=layout;
+  const local=(u,v,z)=>face==='front'?[x0+v,-u,z]:face==='right'?[-u,y1-v,z]:[u,y0+v,z];
+  function nicheBox(u0,u1,v0,v1,zlo,zhi,c){
+   if(u1<=u0||v1<=v0||zhi<=zlo)return;
+   const pts=[[u0,v0,zlo],[u0,v0,zhi],[u0,v1,zlo],[u0,v1,zhi],[u1,v0,zlo],[u1,v0,zhi],[u1,v1,zlo],[u1,v1,zhi]];
+   for(const ids of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])add(ids.map(i=>local(...pts[i])),c);
+  }
+  const jamb=.045,cx=(start+end)/2,half=.34,base=low+.08,top=Math.min(high-.08,base+1.45);
+  nicheBox(start,end,depth-skin,depth,low,high,dark);
+  for(const u of [start,end-jamb])nicheBox(u,u+jamb,0,depth,low,high,rail);
+  nicheBox(start,end,0,depth,high-.08,high,rail);
+  nicheBox(cx-half,cx+half,.025,.33,base,top,parts.dispenser??'#e3e7e5');
+  nicheBox(cx-half*.8,cx+half*.8,.018,.026,top-.43,top-.13,'#243a42');
+  nicheBox(cx-half*.7,cx+half*.7,.014,.018,top-.34,top-.24,'#9bc9ae');
+  nicheBox(cx-half-.025,cx+half+.025,.025,.36,low+.015,base,rail);
+ }else if(fuel){
+  // One integrated dispenser bay, generic visible silhouette only.
+  // Open visual alcove rather than a solid dark block around the dispenser.
+  // Decorative parts only; not a fuel system design or manufacturer drawing.
+  box(bodyA,bayEnd,y1-skin,y1,low,high,dark);
+  box(bodyA,bodyA+skin,y0+skin,y1-skin,low,high,rail);
+  box(bodyA,bayEnd,y0+skin,y1-skin,high-.08,high,rail);
+  const cx=(bodyA+bayEnd)/2,half=Math.min(.34,(bayEnd-bodyA)*.3),base=low+.08,top=Math.min(high-.08,base+1.45);
+  box(cx-half,cx+half,y0+.025,y0+.33,base,top,parts.dispenser??'#e3e7e5');
+  box(cx-half*.8,cx+half*.8,y0+.018,y0+.026,top-.43,top-.13,'#243a42');
+  box(cx-half*.7,cx+half*.7,y0+.014,y0+.018,top-.34,top-.24,'#9bc9ae');
+  box(bayEnd-.055,bayEnd,y0,y1,low,high,rail);
+  // Visible screen surround and base plinth, contained within the existing envelope.
+  box(cx-half-.025,cx+half+.025,y0+.025,y0+.36,low+.015,base,rail);
+  // A generic contrasting service panel near the fixed bay boundary, with
+  // short decorative louvres. No functional dimensions or capacity supplied.
+  const panelX=bayEnd+.12,panelW=Math.min(.68,bodyB-panelX-.08),panelY=y0+.002;
+  if(panelW>.18&&high-low>.8){
+   const panelTop=high-.12,panelBottom=Math.max(low+.12,panelTop-.72);
+   box(panelX,panelX+panelW,panelY,panelY+.035,panelBottom,panelTop,rail);
+   for(let i=0;i<5;i++){
+    const z=panelBottom+.09+i*(panelTop-panelBottom-.18)/4;
+    box(panelX+.06,panelX+panelW-.06,y0,y0+.008,z,z+.018,dark);
+   }
+  }
+  // The integrated storage compartment is closed. No simulated fuel volume or
+  // fabricated plumbing. A longer body only changes the enclosure.
+ }
+ return out;
+}

@@ -45,3 +45,67 @@
 .ev-original-project-grid .ev-original-detail{margin:3px 0 8px}
 .ev-original-project-grid .ev-original-record>button.bg-teal-800{width:100%;order:9;margin-top:auto}
 .ev-original-project-grid .ev-original-record>button:not(.bg-teal-800){font-size:12px;min-height:32px}
+
+/* V2 directory detail and library: reuse the original Studio cards, panel rhythm
+   and teal hierarchy. Scope to the production presentation, not the QA harness. */
+.ev-studio-v2-production .ev-v2-content{width:100%;padding:clamp(16px,2.6vw,32px);max-width:1540px}
+.ev-studio-v2-production .ev-v2-detail-hero{background:linear-gradient(115deg,#123b40,#196357);color:#fff;border:0;border-radius:16px;padding:24px 26px;box-shadow:0 8px 24px #12353d13}
+.ev-studio-v2-production .ev-v2-detail-hero p{color:#d5ebe7;letter-spacing:.04em}
+.ev-studio-v2-production .ev-v2-detail-hero h1{font-size:clamp(24px,3vw,36px);margin:5px 0 8px}
+.ev-studio-v2-production .ev-business-title p:last-child{font-size:13px;letter-spacing:0;font-weight:400;line-height:1.6;margin-top:8px}
+.ev-studio-v2-production .ev-v2-network{display:flex;gap:7px;align-items:center;color:var(--ev-muted);font-size:12px}
+.ev-studio-v2-production .ev-v2-network::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:#18936f}
+.ev-studio-v2-production .ev-v2-offline::before{background:#cc8624}
+.ev-studio-v2-production .ev-v2-detail-actions,.ev-studio-v2-production .ev-v2-management-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ev-studio-v2-production .ev-v2-detail-actions{padding:12px 16px;border:1px solid var(--ev-line);background:#fff;border-radius:13px}
+.ev-studio-v2-production .ev-v2-detail-actions>span{color:var(--ev-muted);font-size:12px;overflow-wrap:anywhere;margin-left:auto;max-width:100%}
+.ev-studio-v2-production .ev-v2-panel{padding:clamp(14px,2vw,22px);border:1px solid var(--ev-line);background:#fff;box-shadow:0 4px 14px #12353d0b}
+.ev-studio-v2-production .ev-v2-panel>h2,.ev-studio-v2-production .ev-v2-panel-heading{border-bottom:1px solid var(--ev-line);padding-bottom:12px;margin-bottom:15px}
+.ev-studio-v2-production .ev-v2-panel h2,.ev-studio-v2-production .ev-v2-catalog h2{font-size:18px;line-height:1.35}
+.ev-studio-v2-production .ev-v2-contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px 22px;align-items:start}
+.ev-studio-v2-production .ev-v2-contact-field{min-width:0;padding:8px 0 12px;border-bottom:1px solid #e8efed}
+.ev-studio-v2-production .ev-v2-contact-field small{display:block;color:var(--ev-muted);font-size:11px;font-weight:650}
+.ev-studio-v2-production .ev-v2-contact-field p{font-size:14px;font-weight:600;margin:4px 0 0;overflow-wrap:anywhere}
+.ev-studio-v2-production .ev-v2-contact-list{display:grid;gap:8px}
+.ev-studio-v2-production .ev-v2-contact-list>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:12px;border:1px solid var(--ev-line);border-radius:8px;background:#f8fbfa;padding:10px 12px;overflow-wrap:anywhere}
+.ev-studio-v2-production .ev-v2-contact-list small{color:var(--ev-muted)}
+.ev-studio-v2-production .ev-v2-project-heading{border-top:1px solid var(--ev-line);padding-top:20px;margin-top:20px}
+.ev-studio-v2-production .ev-v2-selection{color:var(--ev-muted);padding:8px 0}
+.ev-studio-v2-production .ev-v2-project-card{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:10px;background:#fff}
+.ev-studio-v2-production .ev-v2-project-card>label{align-items:flex-start}
+.ev-studio-v2-production .ev-v2-project-name{display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+.ev-studio-v2-production .ev-v2-project-name small{display:inline-block;background:#e8f4ef;color:#296a58;border-radius:30px;font-size:11px;font-weight:650;padding:3px 8px}
+.ev-studio-v2-production .ev-v2-project-actions{margin-top:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ev-studio-v2-production .ev-v2-project-actions button{min-height:36px;font-size:12px}
+.ev-studio-v2-production .ev-v2-project-actions .bg-teal-800{grid-column:1/-1;grid-row:1;min-height:40px;font-size:13px}
+.ev-studio-v2-production .ev-v2-selection-footer{border-top:1px solid var(--ev-line);padding-top:12px;color:var(--ev-muted)}
+.ev-studio-v2-production .ev-v2-content button:not(.bg-teal-800):not(.bg-red-700):not(:disabled){border-color:#ceddda}
+.ev-studio-v2-production .ev-v2-content button:not(.bg-teal-800):not(.bg-red-700):not(:disabled):hover{background:#edf6f3}
+.ev-studio-v2-production .ev-v2-content button:disabled{opacity:.5;cursor:not-allowed}
+.ev-studio-v2-production .ev-v2-catalog{border:0;background:transparent;padding:0;box-shadow:none}
+.ev-studio-v2-production .ev-v2-catalog-heading,.ev-studio-v2-production .ev-v2-catalog-toolbar,.ev-studio-v2-production .ev-v2-catalog-form,.ev-studio-v2-production .ev-v2-catalog-footer{border:1px solid var(--ev-line);background:#fff;padding:14px 16px;border-radius:13px}
+.ev-studio-v2-production .ev-v2-catalog-heading p{color:var(--ev-muted);margin-top:5px;max-width:72ch}
+.ev-studio-v2-production .ev-v2-catalog-tabs{gap:8px;align-items:center}
+.ev-studio-v2-production .ev-v2-catalog-tabs button[aria-pressed=true]{background:#17695b!important;color:#fff;border-color:#17695b!important}
+.ev-studio-v2-production .ev-v2-catalog-tabs button:last-child{margin-left:auto}
+.ev-studio-v2-production .ev-v2-catalog-count{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--ev-muted)}
+.ev-studio-v2-production .ev-v2-catalog-count small{font-size:11px;overflow-wrap:anywhere}
+.ev-studio-v2-production .ev-v2-catalog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px;align-items:stretch}
+.ev-studio-v2-production .ev-v2-catalog-grid .ev-original-record{align-items:stretch;justify-content:flex-start;background:#fff}
+.ev-studio-v2-production .ev-v2-reference-title{font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.ev-studio-v2-production .ev-v2-reference-actions{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ev-studio-v2-production .ev-v2-reference-actions button:first-child{background:#e6f3ee;color:#205c4b;font-weight:650}
+.ev-studio-v2-production .ev-v2-reference-actions button:last-child{color:#963c3c}
+.ev-studio-v2-production .ev-v2-empty{grid-column:1/-1;background:#fff;border:1px dashed var(--ev-line);border-radius:12px;padding:24px;text-align:center;color:var(--ev-muted)}
+.ev-v2-management-dialog{--ev-line:#d9e5e4;--ev-ink:#18323a;color:var(--ev-ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;width:min(94vw,760px);max-height:90dvh;padding:24px;border:1px solid var(--ev-line);border-radius:16px}
+.ev-v2-management-dialog h2{border-bottom:1px solid var(--ev-line);padding-bottom:12px}
+.ev-v2-management-dialog :is(input:not([type=checkbox]),textarea,select){margin-top:5px;background:#fff;min-height:40px}
+.ev-v2-management-dialog fieldset{border:1px solid var(--ev-line);border-radius:10px;background:#f8fbfa;padding:14px}
+@media(max-width:650px){
+ .ev-studio-v2-production .ev-v2-detail-hero{padding:18px}
+ .ev-studio-v2-production .ev-v2-detail-actions>span{margin-left:0;flex-basis:100%}
+ .ev-studio-v2-production .ev-v2-contact-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+ .ev-studio-v2-production .ev-v2-contact-list>div{grid-template-columns:minmax(0,1fr)}
+ .ev-studio-v2-production .ev-v2-catalog-tabs button:last-child{margin-left:0}
+ .ev-v2-management-dialog{padding:15px}
+}

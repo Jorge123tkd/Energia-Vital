@@ -1,0 +1,66 @@
+// Bounded original low-poly landscape geometry. Local Z is up, ground at -H/2.
+// Deterministic, no external assets or biological/thermal claims.
+export const LANDSCAPE_STYLES=Object.freeze(['treeBroadleaf','treePalm','shrub','grassPatch','stone','rockCluster','planter']);
+export const isLandscapeStyle=s=>LANDSCAPE_STYLES.includes(s);
+export function landscapeDefaults(style){
+ return {density:style==='grassPatch'?24:style==='treePalm'?8:style==='rockCluster'?5:3,seed:17};
+}
+export function validLandscapeOptions(v){
+ return !!v&&Number.isInteger(v.density)&&v.density>=1&&v.density<=48&&Number.isInteger(v.seed)&&v.seed>=0&&v.seed<=65535;
+}
+export function landscapeSurfaces(o,style,world,color,parts={}){
+ if(!isLandscapeStyle(style))return null;
+ const opt=o.visual?.landscape??landscapeDefaults(style);
+ if(!validLandscapeOptions(opt))return null;
+ const {lengthM:L,widthM:W,heightM:H}=o.dimensions,out=[];
+ const foliage=parts.body??color,trunk=parts.frame??'#796348',soil=parts.infill??'#70644a',rim=parts.hardware??'#a8a69b';
+ const scale=([x,y,z])=>[x*L,y*W,z*H],face=(p,c)=>out.push({polygon:p.map(scale).map(world),color:c});
+ let seed=opt.seed+1;
+ const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ const ring=(x,y,z,rx,ry,n,phase=0)=>Array.from({length:n},(_,i)=>[x+rx*Math.cos(phase+i*2*Math.PI/n),y+ry*Math.sin(phase+i*2*Math.PI/n),z]);
+ function tube(x,y,z0,z1,rx,ry,tx,ty,c,n=8){
+  const a=ring(x,y,z0,rx,ry,n),b=ring(x,y,z1,tx,ty,n);
+  face([...a].reverse(),c);face(b,c);
+  for(let i=0;i<n;i++){const j=(i+1)%n;face([a[i],a[j],b[j],b[i]],c)}
+ }
+ function poly(x,y,z,rx,ry,rz,c,n=7){
+  const a=ring(x,y,z-rz*.22,rx,ry,n),top=[x,y,z+rz],bottom=[x,y,z-rz];
+  for(let i=0;i<n;i++){const j=(i+1)%n;face([a[i],a[j],top],c);face([a[j],a[i],bottom],c)}
+ }
+ const box=(x0,x1,y0,y1,z0,z1,c)=>{const v=[[x0,y0,z0],[x0,y0,z1],[x0,y1,z0],[x0,y1,z1],[x1,y0,z0],[x1,y0,z1],[x1,y1,z0],[x1,y1,z1]];for(const ids of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])face(ids.map(i=>v[i]),c)};
+ const phase=random()*2*Math.PI;
+ const count=Math.min(opt.density,style==='grassPatch'?48:style==='treePalm'?16:style==='rockCluster'?16:12);
+ if(style==='treeBroadleaf'){
+  tube(0,0,-.5,.12,.075,.075,.045,.045,trunk);
+  poly(0,0,.22,.36,.36,.28,foliage,8);
+  for(let i=0;i<count;i++){const a=phase+i*2*Math.PI/count;poly(.25*Math.cos(a),.25*Math.sin(a),.17+random()*.08,.24,.24,.20,foliage)}
+ }else if(style==='treePalm'){
+  tube(0,0,-.5,.32,.055,.055,.035,.035,trunk);
+  for(let i=0;i<count;i++){
+   const a=phase+i*2*Math.PI/count+random()*.12,c=Math.cos(a),s=Math.sin(a),p=(r,w,z)=>[c*r-s*w,s*r+c*w,z],w=.055;
+   const p0=p(.02,0,.31),mid=p(.25,0,.46),tip=p(.49,0,.19),left=p(.25,w,.38),right=p(.25,-w,.38);
+   for(const f of [[p0,left,mid],[p0,mid,right],[mid,left,tip],[mid,tip,right]]){face(f,foliage);face([...f].reverse(),foliage)}
+  }
+ }else if(style==='shrub'){
+  poly(0,0,-.02,.42,.42,.48,foliage,8);
+  for(let i=0;i<count;i++){const a=phase+i*2*Math.PI/count;poly(.23*Math.cos(a),.23*Math.sin(a),-.08,.25,.25,.36,foliage)}
+ }else if(style==='grassPatch'){
+  box(-.5,.5,-.5,.5,-.5,-.36,soil);
+  box(-.5,.5,-.5,.5,-.36,-.28,foliage);
+  for(let i=0;i<count;i++){
+   const x=(random()-.5)*.9,y=(random()-.5)*.9,z=.05+random()*.43,w=.015+random()*.02;
+   for(const f of [[[x-w,y,-.28],[x+w,y,-.28],[x,y,z]],[[x,y-w,-.28],[x,y+w,-.28],[x,y,z]]]){face(f,foliage);face([...f].reverse(),foliage)}
+  }
+ }else if(style==='stone'){
+  poly(0,0,0,.49,.48,.5,foliage,8);
+ }else if(style==='rockCluster'){
+  poly(0,0,.02,.26,.26,.48,foliage,7);
+  for(let i=0;i<count;i++){const a=phase+i*2*Math.PI/count,r=.16+random()*.10,rz=.15+random()*.20;poly(r*Math.cos(a),r*Math.sin(a),-.5+rz,.23,.23,rz,foliage,6)}
+ }else if(style==='planter'){
+  box(-.5,.5,-.5,.5,-.5,-.08,rim);
+  box(-.43,.43,-.43,.43,-.08,-.065,soil);
+  poly(0,0,.20,.38,.38,.29,foliage,8);
+  for(let i=0;i<count;i++){const a=phase+i*2*Math.PI/count;poly(.25*Math.cos(a),.25*Math.sin(a),.09,.18,.18,.15,foliage)}
+ }
+ return out;
+}

@@ -63,3 +63,90 @@ test('projected measurements and zero coordinates are canonical',()=>{
  assert.throws(()=>distanceInView({u:NaN,v:0},{u:1,v:1}));
  for(const v of VIEWS){const p=projectPoint({x:-0,y:0,z:0},v);assert.deepEqual(p,{u:0,v:0,depth:0})}
 });
+
+
+import {profileEndpoints,editProfileEndpoints,snapProfileEndpoint,profileBetween,canEditEnvelope,envelopeCorners,resizeEnvelopeCorner} from '../src/lib/proview/spatial-tools.js';
+const profileMaterial={...m,id:'demo.profile',category:'steel',unit:'m',geometry:'hollowRect',dimensions:{lengthM:6,widthM:.18,heightM:.3,thicknessM:.006}};
+const closePoint=(actual,expected)=>{for(const k of ['x','y','z'])assert.ok(Math.abs(actual[k]-expected[k])<1e-9,k+': '+actual[k]+' != '+expected[k])};
+test('profile endpoint edit preserves the other end, section, material, appearance and undo history',()=>{
+ let s=addObject(fixture(),objectFromMaterial(profileMaterial,'beam',{x:5,y:3,z:2}));
+ s=editObject(s,'beam',{rotation:{x:25,y:0,z:0},color:'#abcdef',visual:{parts:{body:'#112233'}}});
+ const before=s.objects.at(-1),{a}=profileEndpoints(before),b={x:a.x+3,y:a.y+2,z:a.z+2},h=createHistory(s);
+ const next=editProfileEndpoints(s,'beam',profileMaterial,a,b),after=next.objects.at(-1);
+ closePoint(profileEndpoints(after).a,a);closePoint(profileEndpoints(after).b,b);
+ assert.deepEqual(next.objects.slice(0,-1),s.objects.slice(0,-1));
+ assert.equal(after.dimensions.lengthM,Math.hypot(3,2,2));
+ for(const k of ['widthM','heightM','thicknessM'])assert.equal(after.dimensions[k],before.dimensions[k]);
+ for(const k of ['id','name','materialRef','geometry','layer','color','visual'])assert.deepEqual(after[k],before[k]);
+ assert.equal(after.rotation.x,25);
+ h.commit(next);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),next);
+ assert.deepEqual(JSON.parse(encodeScene(next)),next);
+});
+test('profile endpoints support vertical and reversed direction without changing section',()=>{
+ const s=addObject(fixture(),objectFromMaterial(profileMaterial,'beam',{x:5,y:3,z:2}));
+ for(const [a,b] of [[{x:2,y:2,z:0},{x:2,y:2,z:4}],[{x:2,y:2,z:4},{x:2,y:2,z:0}],[{x:5,y:3,z:2},{x:1,y:3,z:2}]]){
+  const after=editProfileEndpoints(s,'beam',profileMaterial,a,b).objects.at(-1);
+  closePoint(profileEndpoints(after).a,a);closePoint(profileEndpoints(after).b,b);
+  assert.equal(after.dimensions.lengthM,4);
+ }
+});
+test('profile endpoints reject invalid coordinates, commercial overlength, locked objects and foreign revisions atomically',()=>{
+ const s=addObject(fixture(),objectFromMaterial(profileMaterial,'beam',{x:5,y:3,z:2})),before=encodeScene(s),a={x:0,y:0,z:0},b={x:2,y:0,z:0};
+ for(const bad of [a,{x:.0001,y:0,z:0},{x:7,y:0,z:0},{x:NaN,y:0,z:0},{x:100001,y:0,z:0},null])assert.throws(()=>editProfileEndpoints(s,'beam',profileMaterial,a,bad));
+ assert.throws(()=>editProfileEndpoints(editObject(s,'beam',{locked:true}),'beam',profileMaterial,a,b));
+ assert.throws(()=>editProfileEndpoints(s,'beam',{...profileMaterial,revision:2},a,b));
+ assert.throws(()=>editProfileEndpoints(s,'beam',{...profileMaterial,unit:'ud'},a,b));
+ assert.throws(()=>editProfileEndpoints(s,'missing',profileMaterial,a,b));
+ assert.equal(encodeScene(s),before);
+});
+
+test('endpoint magnet uses true 3D distance, nearest candidate and unchanged target objects',()=>{
+ const a={x:2,y:3,z:1},b={x:5,y:3,z:1},c={x:5,y:3,z:4};
+ const first=profileBetween(profileMaterial,'target1',a,b),second=profileBetween(profileMaterial,'target2',c,{x:8,y:3,z:4});
+ const point={x:5.03,y:3.02,z:1.01};
+ const hit=snapProfileEndpoint(point,[first,second],.1);
+ assert.equal(hit.objectId,'target1');assert.equal(hit.end,'b');closePoint(hit.point,b);
+ assert.equal(snapProfileEndpoint({x:5,y:3,z:2.5},[first,second],.1).objectId,null);
+ assert.equal(snapProfileEndpoint(point,[],.1).objectId,null);
+ assert.throws(()=>snapProfileEndpoint(point,[first],6));
+ const moving=profileBetween(profileMaterial,'moving',{x:5,y:0,z:1},{x:5,y:2.9,z:1});
+ let s=createScene('magnet',20,12);for(const o of [moving,first,second])s=addObject(s,o);
+ const fixed=profileEndpoints(moving).a,next=editProfileEndpoints(s,moving.id,profileMaterial,fixed,hit.point);
+ closePoint(profileEndpoints(next.objects[0]).a,fixed);closePoint(profileEndpoints(next.objects[0]).b,b);
+ assert.deepEqual(next.objects.slice(1),s.objects.slice(1));
+});
+
+test('anchored corner resizing preserves opposite corner for rotated box and sheet',()=>{
+ const box={...m,category:'terrain',unit:'ud'},sheet={...box,id:'demo.sheet',geometry:'sheet',dimensions:{lengthM:3,widthM:2,heightM:.02,thicknessM:.002}};
+ for(const material of [box,sheet]){
+  let scene=addObject(createScene('corners',20,12),objectFromMaterial(material,'piece',{x:5,y:5,z:3}));
+  scene=editObject(scene,'piece',{rotation:{x:15,y:25,z:35}});
+  const original=scene.objects[0],corners=envelopeCorners(original);
+  assert.equal(canEditEnvelope(original,material),true);
+  for(const corner of [0,3,7])for(const axis of material.geometry==='sheet'?['x','y']:['x','y','z']){
+   const idx=['x','y','z'].indexOf(axis),key=['lengthM','widthM','heightM'][idx],delta=corners[corner].signs[idx]*.2,next=resizeEnvelopeCorner(scene,'piece',material,corner,axis,delta),o=next.objects[0];
+   assert.ok(Math.abs(o.dimensions[key]-original.dimensions[key]-.2)<1e-9);
+   closePoint(envelopeCorners(o)[7-corner].point,corners[7-corner].point);
+   assert.deepEqual(o.rotation,original.rotation);assert.deepEqual(o.materialRef,original.materialRef);
+   for(const k of Object.keys(original.dimensions).filter(k=>k!==key))assert.equal(o.dimensions[k],original.dimensions[k]);
+   const h=createHistory(scene);h.commit(next);assert.equal(h.undo(),true);assert.deepEqual(h.read(),scene);assert.equal(h.redo(),true);assert.deepEqual(h.read(),next);
+  }
+  assert.throws(()=>resizeEnvelopeCorner(scene,'piece',material,7,'x',-100));
+  assert.throws(()=>resizeEnvelopeCorner(editObject(scene,'piece',{locked:true}),'piece',material,7,'x',.2));
+  assert.throws(()=>resizeEnvelopeCorner(scene,'piece',{...material,appearance:{...material.appearance,detail:{style:'container'}}},7,'x',.2));
+  if(material.geometry==='sheet')assert.throws(()=>resizeEnvelopeCorner(scene,'piece',material,7,'z',.2));
+ }
+});
+
+test('crosspieces join arbitrary profile-axis anchors without modifying supports',async()=>{
+ const {addProfileCrosspiece}=await import('../src/lib/proview/structures.js');
+ const first=profileBetween(profileMaterial,'first',{x:2,y:2,z:0},{x:2,y:2,z:3}),second=profileBetween(profileMaterial,'second',{x:6,y:2,z:0},{x:6,y:2,z:3});
+ let scene=createScene('braces',20,12);for(const o of [first,second])scene=addObject(scene,o);
+ const supports=[{id:first.id,material:profileMaterial,fraction:0},{id:second.id,material:profileMaterial,fraction:1}];
+ const result=addProfileCrosspiece(scene,supports,profileMaterial,'brace');
+ assert.equal(result.lengthM,5);assert.deepEqual(result.scene.objects.slice(0,2),scene.objects);
+ const ends=profileEndpoints(result.scene.objects[2]);closePoint(ends.a,{x:2,y:2,z:0});closePoint(ends.b,{x:6,y:2,z:3});
+ assert.throws(()=>addProfileCrosspiece(result.scene,supports,profileMaterial,'duplicate'));
+ assert.throws(()=>addProfileCrosspiece(scene,[{...supports[0],fraction:-1},supports[1]],profileMaterial,'bad'));
+ const h=createHistory(scene);h.commit(result.scene);assert.equal(h.undo(),true);assert.deepEqual(h.read(),scene);assert.equal(h.redo(),true);assert.deepEqual(h.read(),result.scene);
+});

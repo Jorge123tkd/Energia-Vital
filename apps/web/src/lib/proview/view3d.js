@@ -1,4 +1,13 @@
 import {validateScene,terrainVertices,objectVertices} from './geometry.js';
+import {containerSurfaces,isContainerStyle} from './parametric-container.js';
+import {isEquipmentStyle,equipmentSurfaces} from './equipment-surfaces.js';
+import {isStructuralStyle,structuralSurfaces} from './structural-surfaces.js';
+import {isProfileStyle,profileSurfaces} from './profile-surfaces.js';
+import {isFacadeStyle,facadeSurfaces} from './facade-surfaces.js';
+import {isRoadStyle,roadSurfaces} from './road-surfaces.js';
+import {isExteriorStyle,exteriorSurfaces} from './exterior-surfaces.js';
+import {isLandscapeStyle,landscapeSurfaces} from './landscape-surfaces.js';
+import {finishColor,partColor} from './object-appearance.js';
 const rad=x=>x*Math.PI/180;
 // Physical cross-section for rectangular hollow stock. Coordinates use the
 // same X/Y/Z Euler convention as geometry.js. No invented wall thickness.
@@ -24,13 +33,22 @@ export function materialSurfaces(o){
 // Display-only detailed surfaces. The original material identity, dimensions
 // and inventory remain unchanged. No inferred manufacturer data.
 export function visualSurfaces(o,material){
- const base=materialSurfaces(o).map(polygon=>({polygon,color:o.color}));
- const d=material?.appearance?.detail;
- if(!d||o.geometry!==material.geometry||Object.keys(o.dimensions).some(k=>o.dimensions[k]!==material.dimensions[k]))return base;
+ const color=finishColor(o),parts=o.visual?.parts??{},base=materialSurfaces(o).map(polygon=>({polygon,color:partColor(o,'body',color)}));
+ const d=material?.appearance?.detail??(material?.geometry==='pvModule'?{style:'pv',frameWidthM:.025,cellRows:6,cellColumns:10}:null);
+ if(!d||o.geometry!==material.geometry)return base;
+ if(!isContainerStyle(d.style)&&!isStructuralStyle(d.style)&&!isProfileStyle(d.style)&&!isFacadeStyle(d.style)&&!isRoadStyle(d.style)&&!isExteriorStyle(d.style)&&!isLandscapeStyle(d.style)&&!isEquipmentStyle(d.style)&&!['pv','door','window'].includes(d.style)&&Object.keys(o.dimensions).some(k=>o.dimensions[k]!==material.dimensions[k]))return base;
  const {lengthM:L,widthM:W,heightM:H}=o.dimensions;
  const a=rad(o.rotation.x),b=rad(o.rotation.y),c=rad(o.rotation.z);
  const world=([x,y,z])=>{const y1=y*Math.cos(a)-z*Math.sin(a),z1=y*Math.sin(a)+z*Math.cos(a),x2=x*Math.cos(b)+z1*Math.sin(b),z2=-x*Math.sin(b)+z1*Math.cos(b);return {x:x2*Math.cos(c)-y1*Math.sin(c)+o.position.x,y:x2*Math.sin(c)+y1*Math.cos(c)+o.position.y,z:z2+o.position.z}};
- const out=[],add=(p,color=o.color)=>out.push({polygon:p.map(world),color});
+ if(isContainerStyle(d.style))return containerSurfaces(o.dimensions,d.style,color,d,world,parts,o.visual?.pump)??base;
+ if(isEquipmentStyle(d.style))return equipmentSurfaces(o,d,world,color,parts)??base;
+ if(isLandscapeStyle(d.style))return landscapeSurfaces(o,d.style,world,color,parts)??base;
+ if(isExteriorStyle(d.style))return exteriorSurfaces(o,d.style,world,color,parts)??base;
+ if(isRoadStyle(d.style))return roadSurfaces(o,d.style,world,color,parts)??base;
+ if(isFacadeStyle(d.style))return facadeSurfaces(o,d.style,world,color,parts)??base;
+ if(isProfileStyle(d.style))return profileSurfaces(o,d.style,world,partColor(o,'body',color))??base;
+ if(isStructuralStyle(d.style))return structuralSurfaces(o,d,world,color,parts)??base;
+ const out=[],add=(p,color=partColor(o,'body',finishColor(o)))=>out.push({polygon:p.map(world),color});
  if(d.style==='corrugated'){
   const pitch=d.pitchM,h=d.ribHeightM;if(!(pitch>0&&h>0&&h<=H&&pitch<=W&&W/pitch<=128))return base;
   const ys=[-W/2,W/2];for(let y=-W/2;y<W/2;y+=pitch){if(y>-W/2)ys.push(y);if(y+pitch/2<W/2)ys.push(y+pitch/2)}
@@ -48,9 +66,9 @@ export function visualSurfaces(o,material){
  }
  const pv=d.style==='pv',opening=['door','window'].includes(d.style),f=d.frameWidthM,B=pv?W:H;
  if(!(pv||opening)||!(f>0&&2*f<Math.min(L,B)))return base;
- const frame=d.frameColor??'#9daab0',infill=d.infillColor??o.color;
+ const frame=partColor(o,'frame',d.frameColor??'#b7c2ca'),infill=partColor(o,pv?'cells':'infill',o.visual?.finish?color:o.color!==material.appearance.color?o.color:(d.infillColor??o.color));
  // Replace the original visible face rather than layering coplanar polygons.
- out.push(...base.filter((_,i)=>pv?i!==5:i!==2&&i!==3));
+ out.push(...base.map((face,i)=>pv?{...face,color:i===4?partColor(o,'backsheet','#697981'):frame}:face).filter((_,i)=>pv?i!==5:i!==2&&i!==3));
  const rect=(x,y,w,h,color)=>{
   if(pv)add([[x,y,H/2],[x+w,y,H/2],[x+w,y+h,H/2],[x,y+h,H/2]],color);
   else{add([[x,-W/2,y],[x+w,-W/2,y],[x+w,-W/2,y+h],[x,-W/2,y+h]],color);add([[x,W/2,y],[x,W/2,y+h],[x+w,W/2,y+h],[x+w,W/2,y]],color)}
@@ -60,7 +78,13 @@ export function visualSurfaces(o,material){
  const rows=pv?d.cellRows:1,cols=pv?d.cellColumns:1;
  if(!Number.isInteger(rows)||!Number.isInteger(cols)||rows<1||cols<1||rows*cols>256)return base;
  const w=(L-2*f)/cols,h=(B-2*f)/rows;
- for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)rect(-L/2+f+i*w,-B/2+f+j*h,w,h,infill);
+ if(pv){
+  // Glass/backplane and separated cell faces. A tiny inset gives both GPU and
+  // SVG a distinct grid without painting lines or changing technical data.
+  const gap=Math.min(.003,w*.06,h*.06),z=H/2-Math.min(.0002,H*.01);
+  add([[-L/2+f,-B/2+f,z],[L/2-f,-B/2+f,z],[L/2-f,B/2-f,z],[-L/2+f,B/2-f,z]],'#172732');
+  for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)rect(-L/2+f+i*w+gap,-B/2+f+j*h+gap,w-2*gap,h-2*gap,infill);
+ }else rect(-L/2+f,-B/2+f,L-2*f,B-2*f,infill);
  return out;
 }
 export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35,library}={}){
@@ -78,7 +102,7 @@ export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35,library
    const signed=(q.u-p.u)*(r.v-p.v)-(q.v-p.v)*(r.u-p.u);
    // Right-handed camera: outward near faces have positive signed area.
    if(signed<=1e-10)continue;
-   faces.push({objectId:o.id,face:i,color:surfaces[i].color,polygon,depth:polygon.reduce((n,p)=>n+p.depth,0)/4});
+   faces.push({objectId:o.id,face:i,color:surfaces[i].color,emissive:surfaces[i].emissive===true,polygon,depth:polygon.reduce((n,p)=>n+p.depth,0)/polygon.length});
   }
  }
  faces.sort((a,b)=>a.depth-b.depth||a.objectId.localeCompare(b.objectId)||a.face-b.face);

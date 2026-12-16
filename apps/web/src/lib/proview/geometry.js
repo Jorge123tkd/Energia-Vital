@@ -1,3 +1,4 @@
+import {validateObjectAppearance} from './object-appearance.js';
 // EV ProView P1: pure geometry shared by all views; no DOM, network or dependencies.
 // Local ENU metres. Object position = centre of its bounding volume.
 // Euler rotations (degrees): apply X, then Y, then Z. Orthographic screen v points up.
@@ -27,12 +28,13 @@ function dimensions(d,shape){
  return result;
 }
 export function validateObject(o){
- fields(o,['id','name','materialRef','geometry','layer','dimensions','position','rotation','color','locked']);
+ fields(o,['id','name','materialRef','geometry','layer','dimensions','position','rotation','color','locked'],['visual']);
  if(!GEOMETRIES.includes(o.geometry)||!LAYERS.includes(o.layer))fail('Forma o capa inválida');
  fields(o.materialRef,['id','revision']);
  if(!Number.isSafeInteger(o.materialRef.revision)||o.materialRef.revision<1||o.materialRef.revision>2147483647)fail('Revisión inválida');
  if(typeof o.color!=='string'||!/^#[0-9a-f]{6}$/i.test(o.color)||typeof o.locked!=='boolean')fail('Apariencia o bloqueo inválido');
- return {id:identifier(o.id),name:name(o.name),materialRef:{id:identifier(o.materialRef.id),revision:o.materialRef.revision},geometry:o.geometry,layer:o.layer,dimensions:dimensions(o.dimensions,o.geometry),position:vector(o.position),rotation:vector(o.rotation,360),color:o.color.toLowerCase(),locked:o.locked};
+ const visual=o.visual===undefined?{}:validateObjectAppearance(o.visual);
+ return {id:identifier(o.id),name:name(o.name),materialRef:{id:identifier(o.materialRef.id),revision:o.materialRef.revision},geometry:o.geometry,layer:o.layer,dimensions:dimensions(o.dimensions,o.geometry),position:vector(o.position),rotation:vector(o.rotation,360),color:o.color.toLowerCase(),locked:o.locked,...(Object.keys(visual).length?{visual}:{})};
 }
 // P1 accepts selected geometry fields from the illustrative library.
 // Full package validation and electrical/mechanical overrides belong to P2.
@@ -142,7 +144,7 @@ export function addObject(scene,object){
 }
 export function editObject(scene,id,patch){
  const s=validateScene(scene);identifier(id);
- fields(patch,[],['name','dimensions','position','rotation','color','locked']);
+ fields(patch,[],['name','dimensions','position','rotation','color','locked','visual']);
  const index=s.objects.findIndex(o=>o.id===id);if(index<0)fail('Objeto no encontrado');
  const original=s.objects[index];
  if(original.locked&&(Object.keys(patch).length!==1||patch.locked!==false))fail('Objeto bloqueado');

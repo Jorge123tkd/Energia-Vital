@@ -4,10 +4,12 @@ import {readFile,mkdir} from 'node:fs/promises';
 const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).href);
 const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader']});
 try{
+ if(process.env.EV_VISUAL_EVIDENCE)await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});
  const page=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  let accept=true;page.on('dialog',d=>accept?d.accept():d.dismiss());
  await page.goto('http://127.0.0.1:5173/proview/index.html');
+ await page.locator('#leftContextTabs [data-context="all"]').click();await page.locator('#rightContextTabs [data-context="all"]').click();
  await page.locator('#material option').nth(3).waitFor({state:'attached'});
  assert.equal(await page.locator('[data-view="axon"]').getAttribute('aria-pressed'),'true');
  await page.keyboard.press('Numpad1');assert.equal(await page.locator('[data-view="front"]').getAttribute('aria-pressed'),'true');
@@ -15,6 +17,510 @@ try{
  assert.equal(await page.locator('#magnet').isEnabled(),true);await page.keyboard.press('Numpad0');
  await page.keyboard.press('s');assert.equal(await page.locator('#transformScale').getAttribute('aria-pressed'),'true');
  await page.keyboard.press('g');assert.equal(await page.locator('#transformMove').getAttribute('aria-pressed'),'true');
+
+ {
+ // Full structural assembly uses the same frame planner and isolated scene history.
+ const framePage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const frameErrors=[];framePage.on('pageerror',e=>frameErrors.push(e.message));framePage.on('dialog',d=>d.accept());
+ await framePage.goto('http://127.0.0.1:5173/proview/index.html');
+ // Object mode exposes the real 'Todas' tab, including planner and export.
+ await framePage.locator('#rightContextTabs [data-context="all"]').click();
+ await framePage.getByText('Generador de estructura rectangular',{exact:true}).click();
+ await framePage.locator('#framePost').selectOption('ev.proview.civil.viga.rectangular@1');
+ await framePage.locator('#frameBeam').selectOption('ev.proview.civil.viga.rectangular@1');
+ await framePage.locator('#framePlate').selectOption('ev.proview.civil.placa.base4@1');
+ await framePage.locator('#frameRoof').selectOption('ev.proview.civil.teja.onda@1');
+ await framePage.locator('#framePlanning').getByRole('button',{name:'Previsualizar estructura'}).click();
+ assert.match(await framePage.locator('#frameOutput').innerText(),/27 elementos \(13 perfiles, 6 placas, 8 tejas\)/);
+ await framePage.locator('#applyFrame').click();
+ assert.equal(await framePage.locator('#objects option').count(),28);
+ await framePage.locator('#undo').click();assert.equal(await framePage.locator('#objects option').count(),1);
+ await framePage.locator('#redo').click();assert.equal(await framePage.locator('#objects option').count(),28);
+ const frameDownloadPending=framePage.waitForEvent('download');await framePage.locator('#saveProject').click();
+ const frameDesign=JSON.parse(await readFile(await (await frameDownloadPending).path(),'utf8'));
+ assert.equal(frameDesign.scene.objects.length,27);
+ assert.equal(frameDesign.scene.objects.filter(o=>o.materialRef.id==='ev.proview.civil.placa.base4').length,6);
+ assert.equal(frameDesign.scene.objects.filter(o=>o.materialRef.id==='ev.proview.civil.teja.onda').length,8);
+ await framePage.locator('#undo').click();
+ await framePage.locator('#frameRoofType').selectOption('gable');
+ await framePage.locator('#frameSlope').fill('15');
+ await framePage.locator('#framePlanning').getByRole('button',{name:'Previsualizar estructura'}).click();
+ assert.match(await framePage.locator('#frameOutput').innerText(),/Dos aguas · 15°/);
+ assert.match(await framePage.locator('#frameOutput').innerText(),/36 elementos \(18 perfiles, 6 placas, 12 tejas\)/);
+ await framePage.locator('#applyFrame').click();
+ assert.equal(await framePage.locator('#objects option').count(),37);
+ if(process.env.EV_VISUAL_EVIDENCE)await framePage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/frame-gable.png'});
+ await framePage.locator('#undo').click();assert.equal(await framePage.locator('#objects option').count(),1);
+ await framePage.locator('#frameRoofType').selectOption('shed');
+ await framePage.locator('#framePlanning').getByRole('button',{name:'Previsualizar estructura'}).click();
+ assert.match(await framePage.locator('#frameOutput').innerText(),/31 elementos \(13 perfiles, 6 placas, 12 tejas\)/);
+ await framePage.locator('#applyFrame').click();
+ assert.equal(await framePage.locator('#objects option').count(),32);
+ assert.deepEqual(frameErrors,[]);
+ await framePage.close();
+ console.log('PASS modular rectangular assembly with base plates and roof');
+ }
+ {
+ // Independent catalog fixture: dispenser moves on all faces; new pieces render and export.
+ const materialsPage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const materialErrors=[];materialsPage.on('pageerror',e=>materialErrors.push(e.message));materialsPage.on('dialog',d=>d.accept());
+ await materialsPage.goto('http://127.0.0.1:5173/proview/index.html');
+ await materialsPage.locator('#material').selectOption('ev.proview.civil.contenedor.combustible@1');
+ await materialsPage.locator('#add').click();
+ await materialsPage.locator('#workspaceMode').selectOption('edit');
+ await materialsPage.locator('#rightContextTabs [data-context="appearance"]').click();
+ await materialsPage.locator('#visualCustomization summary').click();
+ for(const [face,offset] of [['front','50'],['right','100'],['left','0']]){
+  await materialsPage.locator('#pumpFace').selectOption(face);
+  await materialsPage.locator('#pumpOffset').fill(offset);
+  await materialsPage.locator('#pumpOpening').fill('1.5');
+  await materialsPage.locator('#applyPump').click();
+  assert.equal(await materialsPage.locator('#pumpFace').inputValue(),face);
+  assert.equal(await materialsPage.locator('#pumpOffset').inputValue(),offset);
+ }
+ await materialsPage.locator('#undo').click();
+ assert.equal(await materialsPage.locator('#pumpFace').inputValue(),'right');
+ await materialsPage.locator('#redo').click();
+ assert.equal(await materialsPage.locator('#pumpFace').inputValue(),'left');
+ await materialsPage.locator('#pumpFace').selectOption('front');
+ await materialsPage.locator('#pumpOffset').fill('50');
+ await materialsPage.locator('#applyPump').click();
+ await materialsPage.locator('#cameraAz').evaluate(el=>{el.value='300';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await materialsPage.locator('#cameraEl').evaluate(el=>{el.value='20';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await materialsPage.locator('#fitSelection').click();
+ if(process.env.EV_VISUAL_EVIDENCE)await materialsPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/fuel-front-configurable.png'});
+ await materialsPage.locator('#rightContextTabs [data-context="geometry"]').click();
+ for(const id of ['ev.proview.civil.viga.rectangular','ev.proview.civil.placa.base4','ev.proview.civil.teja.onda']){
+  await materialsPage.locator('#material').selectOption(id+'@1');
+  await materialsPage.locator('#add').click();
+  assert.match(await materialsPage.locator('#materialRef').innerText(),new RegExp(id.replaceAll('.','\\.')));
+  if(id==='ev.proview.civil.viga.rectangular'){
+   await materialsPage.locator('#profileEndpoints summary').click();
+   const a=await Promise.all(['X','Y','Z'].map(async k=>Number(await materialsPage.locator('#profileA'+k).inputValue())));
+   for(const [i,k] of ['X','Y','Z'].entries())await materialsPage.locator('#profileB'+k).fill(String(a[i]+(k==='Z'?4:0)));
+   await materialsPage.locator('#applyProfileEndpoints').click();
+   assert.equal(Number(await materialsPage.locator('#edit [name="lengthM"]').inputValue()),4);
+   assert.equal(Number(await materialsPage.locator('#edit [name="ry"]').inputValue()),-90);
+   await materialsPage.locator('#undo').click();
+   assert.equal(Number(await materialsPage.locator('#edit [name="lengthM"]').inputValue()),6);
+   await materialsPage.locator('#redo').click();
+   assert.equal(Number(await materialsPage.locator('#edit [name="lengthM"]').inputValue()),4);
+   for(const [i,k] of ['X','Y','Z'].entries())assert.ok(Math.abs(Number(await materialsPage.locator('#profileA'+k).inputValue())-a[i])<1e-9);
+  }
+ }
+ assert.equal(await materialsPage.locator('#objects option').count(),5);
+ await materialsPage.locator('#edit input[name="widthM"]').fill('2');
+ await materialsPage.locator('#edit button.primary').click();
+ if(process.env.EV_VISUAL_EVIDENCE){
+  await materialsPage.locator('#rightContextTabs [data-context="layers"]').click();
+  await materialsPage.locator('#isolateSelected').click();
+  await materialsPage.locator('#cameraAz').evaluate(el=>{el.value='135';el.dispatchEvent(new Event('input',{bubbles:true}))});
+  await materialsPage.locator('#cameraEl').evaluate(el=>{el.value='35';el.dispatchEvent(new Event('input',{bubbles:true}))});
+  await materialsPage.locator('#fitSelection').click();
+  await materialsPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/wave-roof-wide.png'});
+  await materialsPage.locator('#exitIsolation').click();
+  await materialsPage.locator('#rightContextTabs [data-context="geometry"]').click();
+ }
+ const structuralDownloadPending=materialsPage.waitForEvent('download');await materialsPage.locator('#saveProject').click();const structuralDownload=await structuralDownloadPending;
+ const structuralDesign=JSON.parse(await readFile(await structuralDownload.path(),'utf8'));
+ assert.deepEqual(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.contenedor.combustible').visual.pump,{face:'front',offset:.5,openingM:1.5});
+ assert.equal(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.teja.onda').dimensions.widthM,2);
+ assert.equal(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.viga.rectangular').dimensions.lengthM,4);
+ assert.equal(structuralDesign.packages.length,4);
+ const beamId=structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.viga.rectangular').id;
+ await materialsPage.locator('#objects').selectOption(beamId);
+ await materialsPage.locator('#fitSelection').click();
+ await materialsPage.locator('#profileEndpoints').evaluate(el=>el.open=true);
+ await materialsPage.locator('#profileDragMode').check();await materialsPage.locator('#profileDragAxis').selectOption('z');
+ if(process.env.EV_VISUAL_EVIDENCE)await materialsPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/profile-endpoints.png'});
+ const fixed=await Promise.all(['X','Y','Z'].map(k=>materialsPage.locator('#profileA'+k).inputValue()));
+ const original=Number(await materialsPage.locator('#profileBZ').inputValue());
+ const dragEnd=async(cancel=false)=>{
+  const box=await materialsPage.locator('[data-profile-end="b"]').boundingBox();
+  assert.ok(box);
+  const pixels=await materialsPage.locator('#drawing').evaluate(el=>Math.abs(el.getScreenCTM().a));
+  const elev=Number(await materialsPage.locator('#cameraEl').inputValue())*Math.PI/180;
+  const x=box.x+box.width/2,y=box.y+box.height/2;
+  await materialsPage.mouse.move(x,y);await materialsPage.mouse.down();await materialsPage.mouse.move(x,y+.5*pixels*Math.cos(elev),{steps:5});
+  if(cancel)await materialsPage.keyboard.press('Escape');
+  await materialsPage.mouse.up();
+ };
+ await dragEnd(true);assert.equal(Number(await materialsPage.locator('#profileBZ').inputValue()),original);
+ await dragEnd();assert.ok(Math.abs(Number(await materialsPage.locator('#profileBZ').inputValue())-(original-.5))<.011,'Endpoint B after drag: '+await materialsPage.locator('#profileBZ').inputValue()+'; expected '+(original-.5));
+ for(const [i,k] of ['X','Y','Z'].entries())assert.ok(Math.abs(Number(await materialsPage.locator('#profileA'+k).inputValue())-Number(fixed[i]))<1e-8);
+ await materialsPage.locator('#undo').click();assert.equal(Number(await materialsPage.locator('#profileBZ').inputValue()),original);
+ await materialsPage.locator('#redo').click();assert.ok(Math.abs(Number(await materialsPage.locator('#profileBZ').inputValue())-(original-.5))<.011);
+ assert.deepEqual(materialErrors,[]);
+ await materialsPage.close();
+ console.log('PASS configurable fuel face, undo/redo, new structural pieces and portable structuralDesign');
+ }
+
+ {
+ const facadePage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const facadeErrors=[];facadePage.on('pageerror',e=>facadeErrors.push(e.message));facadePage.on('dialog',d=>d.accept());
+ await facadePage.goto('http://127.0.0.1:5173/proview/index.html');
+ await facadePage.locator('#material').selectOption('ev.proview.civil.fachada.vertical@1');await facadePage.locator('#add').click();
+ await facadePage.locator('#workspaceMode').selectOption('edit');
+ await facadePage.locator('#rightContextTabs [data-context="appearance"]').click();
+ await facadePage.locator('#visualCustomization summary').click();
+ await facadePage.locator('#facadePattern').selectOption('brick');
+ await facadePage.locator('#facadePitchX').fill('.5');await facadePage.locator('#facadePitchZ').fill('.2');
+ await facadePage.locator('#facadeGap').fill('.01');await facadePage.locator('#facadeDepth').fill('.03');
+ await facadePage.locator('#applyFacade').click();
+ assert.equal(await facadePage.locator('#facadePattern').inputValue(),'brick');
+ await facadePage.locator('#undo').click();assert.equal(await facadePage.locator('#facadePattern').inputValue(),'vertical');
+ await facadePage.locator('#redo').click();assert.equal(await facadePage.locator('#facadePattern').inputValue(),'brick');
+ await facadePage.locator('#fitSelection').click();
+ if(process.env.EV_VISUAL_EVIDENCE)await facadePage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/facade-brick.png'});
+ const pending=facadePage.waitForEvent('download');await facadePage.locator('#saveProject').click();
+ const design=JSON.parse(await readFile(await (await pending).path(),'utf8'));
+ assert.deepEqual(design.scene.objects[0].visual.facade,{pattern:'brick',pitchXM:.5,pitchZM:.2,gapM:.01,depthM:.03});
+ assert.equal(design.scene.objects[0].materialRef.id,'ev.proview.civil.fachada.vertical');
+ await facadePage.locator('#resetFacade').click();assert.equal(await facadePage.locator('#facadePattern').inputValue(),'vertical');
+ assert.deepEqual(facadeErrors,[]);await facadePage.close();
+ console.log('PASS configurable facade pattern, undo/redo and portable design');
+ }
+ {
+ const urban=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const urbanErrors=[];urban.on('pageerror',e=>urbanErrors.push(e.message));urban.on('dialog',d=>d.accept());
+ await urban.goto('http://127.0.0.1:5173/proview/index.html');
+ await urban.locator('#material').selectOption('ev.proview.civil.urbano.calle.2@1');await urban.locator('#add').click();
+ await urban.locator('#workspaceMode').selectOption('edit');
+ await urban.locator('#rightContextTabs [data-context="appearance"]').click();
+ await urban.locator('#visualCustomization summary').click();
+ await urban.locator('#roadLanes').fill('3');await urban.locator('#roadDivider').selectOption('solid');
+ await urban.locator('#roadCurb').fill('.2');await urban.locator('#roadArrows').check();
+ await urban.locator('#applyRoad').click();
+ assert.match(await urban.locator('#roadMetrics').innerText(),/2.20 m/);
+ await urban.locator('#undo').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'2');
+ await urban.locator('#redo').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'3');
+ if(process.env.EV_VISUAL_EVIDENCE){await urban.locator('#fitSelection').click();await urban.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/road-three-lanes.png'});}
+ const download=urban.waitForEvent('download');await urban.locator('#saveProject').click();
+ const design=JSON.parse(await readFile(await (await download).path(),'utf8'));
+ assert.equal(design.scene.objects[0].visual.road.lanes,3);assert.equal(design.scene.objects[0].visual.road.curbM,.2);
+ await urban.locator('#resetRoad').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'2');
+ assert.deepEqual(urbanErrors,[]);await urban.close();
+ console.log('PASS editable urban road settings, undo and portable export');
+ }
+ {
+ const ambient=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const ambientErrors=[];ambient.on('pageerror',e=>ambientErrors.push(e.message));ambient.on('dialog',d=>d.accept());
+ await ambient.goto('http://127.0.0.1:5173/proview/index.html');
+ await ambient.locator('#material').selectOption('ev.proview.civil.exterior.poste@1');await ambient.locator('#add').click();
+ const sun=await ambient.locator('#sunAzimuth').inputValue();
+ const elevation=await ambient.locator('#sunElevation').inputValue();
+ for(const mode of ['sunny','cloudy','night']){
+  await ambient.locator('#ambientMode').selectOption(mode);
+  assert.notEqual(await ambient.locator('#viewportSurface').evaluate(el=>el.style.background),'');
+  assert.equal(await ambient.locator('#sunAzimuth').inputValue(),sun);
+  assert.equal(await ambient.locator('#sunElevation').inputValue(),elevation);
+  if(process.env.EV_VISUAL_EVIDENCE)await ambient.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/ambient-'+mode+'.png'});
+ }
+ assert.equal(await ambient.locator('#ambientLamps').isEnabled(),true);
+ await ambient.locator('#ambientLamps').uncheck();
+ await ambient.locator('#ambientMode').selectOption('normal');
+ assert.equal(await ambient.locator('#viewportSurface').evaluate(el=>el.style.background),'');
+ assert.equal(await ambient.locator('#ambientLamps').isEnabled(),false);
+ if(await ambient.locator('#gpuMode').getAttribute('aria-pressed')==='true'){
+  const metrics=ambient.locator('#gpuMetrics'),before=await metrics.getAttribute('title');
+  await ambient.locator('#ambientMode').selectOption('night');
+  assert.equal(await metrics.getAttribute('title'),before);
+  await ambient.locator('#gpuQuality').selectOption('low');
+  assert.match(await metrics.innerText(),/MiB de datos de vértices/);
+  await ambient.locator('#gpuQuality').selectOption('auto');
+  await ambient.locator('#gpuQuality').selectOption('detail');
+ }
+ assert.deepEqual(ambientErrors,[]);await ambient.close();
+ console.log('PASS 3D ambient modes preserve solar controls');
+ }
+ {
+ const cornerPage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const cornerErrors=[];cornerPage.on('pageerror',e=>cornerErrors.push(e.message));cornerPage.on('dialog',d=>d.accept());
+ await cornerPage.goto('http://127.0.0.1:5173/proview/index.html');
+ await cornerPage.locator('#material').selectOption('ev.proview.civil.urbano.asfalto@1');await cornerPage.locator('#add').click();
+ await cornerPage.locator('#workspaceMode').selectOption('edit');
+ await cornerPage.locator('#rightContextTabs [data-context="geometry"]').click();
+ await cornerPage.locator('#cornerOptions summary').click();await cornerPage.locator('#cornerMode').check();await cornerPage.locator('#cornerAxis').selectOption('x');
+ await cornerPage.locator('#cameraAz').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await cornerPage.locator('#fitSelection').click();
+ if(process.env.EV_VISUAL_EVIDENCE)await cornerPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/corner-handles.png'});
+ const field=k=>cornerPage.locator('#edit [name="'+k+'"]');
+ const oldLength=Number(await field('lengthM').inputValue()),oldX=Number(await field('x').inputValue());
+ const drag=async(cancel=false)=>{
+  const bounds=await cornerPage.locator('[data-envelope-corner="7"]').boundingBox();assert.ok(bounds);
+  const pixels=await cornerPage.locator('#drawing').evaluate(el=>Math.abs(el.getScreenCTM().a));
+  const x=bounds.x+bounds.width/2,y=bounds.y+bounds.height/2;
+  await cornerPage.mouse.move(x,y);await cornerPage.mouse.down();await cornerPage.mouse.move(x+.5*pixels,y,{steps:5});
+  if(cancel)await cornerPage.keyboard.press('Escape');await cornerPage.mouse.up();
+ };
+ await drag(true);assert.equal(Number(await field('lengthM').inputValue()),oldLength);
+ await drag();assert.ok(Math.abs(Number(await field('lengthM').inputValue())-oldLength-.5)<.011);
+ assert.ok(Math.abs(Number(await field('x').inputValue())-oldX-.25)<.006);
+ await cornerPage.locator('#undo').click();assert.equal(Number(await field('lengthM').inputValue()),oldLength);
+ await cornerPage.locator('#redo').click();assert.ok(Math.abs(Number(await field('lengthM').inputValue())-oldLength-.5)<.011);
+ assert.deepEqual(cornerErrors,[]);await cornerPage.close();
+ console.log('PASS anchored 3D corner resizing, cancellation and undo');
+ }
+ {
+ const eq=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const eqErrors=[];eq.on('pageerror',e=>eqErrors.push(e.message));eq.on('dialog',d=>d.accept());
+ await eq.goto('http://127.0.0.1:5173/proview/index.html');
+ await eq.locator('#material').selectOption('ev.proview.electrical.inversor.verde@1');await eq.locator('#add').click();
+ await eq.locator('#workspaceMode').selectOption('edit');
+ await eq.locator('#rightContextTabs [data-context="appearance"]').click();
+ await eq.locator('#visualCustomization summary').click();
+ await eq.locator('#bankRows').fill('2');await eq.locator('#bankColumns').fill('3');
+ await eq.locator('#applyBank').click();
+ assert.equal(await eq.locator('#objects option').count(),7);
+ await eq.locator('#undo').click();assert.equal(await eq.locator('#objects option').count(),2);
+ await eq.locator('#redo').click();assert.equal(await eq.locator('#objects option').count(),7);
+ if(process.env.EV_VISUAL_EVIDENCE){
+  await eq.locator('#selectAllVisible').click();
+  await eq.locator('#cameraAz').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}))});
+  await eq.locator('#cameraEl').evaluate(el=>{el.value='15';el.dispatchEvent(new Event('input',{bubbles:true}))});
+  await eq.locator('#fitSelection').click();
+  await eq.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/inverter-bank.png'});
+ }
+ await eq.locator('#material').selectOption('ev.proview.electrical.bateria.individual@1');await eq.locator('#add').click();
+ if(!await eq.locator('#visualCustomization').evaluate(e=>e.open))await eq.locator('#visualCustomization summary').click();
+ await eq.locator('#bankRows').fill('2');await eq.locator('#bankColumns').fill('2');await eq.locator('#bankLayout').selectOption('floor');await eq.locator('#applyBank').click();
+ assert.equal(await eq.locator('#objects option').count(),11);
+ await eq.locator('#material').selectOption('ev.proview.electrical.brequera.modular@1');await eq.locator('#add').click();
+ if(!await eq.locator('#visualCustomization').evaluate(e=>e.open))await eq.locator('#visualCustomization summary').click();
+ await eq.locator('#breakerRows').fill('3');await eq.locator('#breakerPerRow').fill('8');await eq.locator('#breakerCount').fill('19');await eq.locator('#applyBreakers').click();
+ assert.equal(await eq.locator('#breakerCount').inputValue(),'19');
+ await eq.locator('#rightContextTabs [data-context="layers"]').click();await eq.locator('#isolateSelected').click();
+ await eq.locator('#cameraAz').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await eq.locator('#cameraEl').evaluate(el=>{el.value='15';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await eq.locator('#fitSelection').click();
+ if(process.env.EV_VISUAL_EVIDENCE)await eq.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/breaker-cabinet-19.png'});
+ await eq.locator('#exitIsolation').click();
+ const dl=eq.waitForEvent('download');await eq.locator('#saveProject').click();
+ const design=JSON.parse(await readFile(await (await dl).path(),'utf8'));
+ assert.equal(design.scene.objects.length,11);
+ assert.deepEqual(design.scene.objects.find(o=>o.materialRef.id==='ev.proview.electrical.brequera.modular').visual.breakers,{rows:3,perRow:8,count:19});
+ assert.deepEqual(eqErrors,[]);await eq.close();
+ console.log('PASS independent battery and inverter banks, breaker configuration, history and portable design');
+ }
+ // Independent session for fullscreen and universal transform: do not alter original regression fixtures.
+ const universal=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const universalErrors=[];universal.on('pageerror',e=>universalErrors.push(e.message));universal.on('dialog',d=>d.accept());
+ await universal.goto('http://127.0.0.1:5173/proview/index.html');
+ await universal.locator('#material option').nth(3).waitFor({state:'attached'});
+ await universal.locator('#fullscreenToggle').click();
+ await universal.waitForFunction(()=>document.fullscreenElement===document.documentElement);
+ assert.equal(await universal.locator('#fullscreenToggle').getAttribute('aria-pressed'),'true');
+ await universal.locator('#fullscreenToggle').click();
+ await universal.waitForFunction(()=>!document.fullscreenElement);
+ assert.equal(await universal.locator('#fullscreenToggle').getAttribute('aria-pressed'),'false');
+ const tools=universal.locator('.viewport-tools');
+ assert.deepEqual(await tools.locator('button[id^="transform"]').evaluateAll(buttons=>buttons.map(b=>b.id)),['transformMove','transformRotate','transformScale','transformUniversal']);
+ assert.equal(await universal.locator('#camera3d button[id^="transform"],[data-proxy^="transform"]').count(),0,'No duplicated transform controls outside the viewport');
+ for(const id of ['boxSelect','fit'])assert.equal(await tools.locator('#'+id).count(),1);
+ assert.equal(await universal.locator('[data-proxy="fit"],#exit3d').count(),0);
+ await universal.locator('#workspaceView').click();
+ assert.equal(await universal.locator('#workspaceViewMenu #panLeft').isVisible(),true);
+ assert.equal(await universal.locator('#workspaceViewMenu #planMode').isVisible(),true);
+ await universal.locator('.view-menu-help summary').click();
+ assert.equal(await universal.locator('.view-menu-help p').first().isVisible(),true);
+ await universal.locator('#workspaceView').click();
+ assert.equal(await tools.getByRole('button',{name:'Transformar',exact:true}).isVisible(),true);
+ await universal.locator('#add').click();
+ await tools.getByRole('button',{name:'Transformar',exact:true}).click();
+ assert.equal(await universal.locator('#transformUniversal').getAttribute('aria-pressed'),'true');
+ await universal.keyboard.press('g');
+ assert.equal(await universal.locator('#transformMove').getAttribute('aria-pressed'),'true');
+ await universal.keyboard.press('u');
+ assert.equal(await universal.locator('#transformUniversal').getAttribute('aria-pressed'),'true');
+ assert.equal(await universal.locator('[data-gizmo-mode="universal"]').count(),1);
+ for(const mode of ['move','rotate','scale'])for(const axis of ['x','y','z'])assert.equal(await universal.locator('[data-transform-mode="'+mode+'"][data-transform-axis="'+axis+'"]').count(),1);
+ async function dragUniversal(mode){
+  const coords=await universal.locator('#drawing').evaluate((svg,mode)=>{
+   const center=svg.querySelector('[data-transform-gizmo]>circle:last-child'),m=svg.getScreenCTM(),screen=(x,y)=>{const p=new DOMPoint(x,y).matrixTransform(m);return {x:p.x,y:p.y}};
+   const c=screen(+center.getAttribute('cx'),+center.getAttribute('cy'));
+   for(const el of svg.querySelectorAll('[data-transform-mode="'+mode+'"]')){
+    if(mode==='rotate'){
+     const pts=el.points;for(let i=0;i<pts.numberOfItems-8;i++){
+      const a=screen(pts.getItem(i).x,pts.getItem(i).y),b=screen(pts.getItem(i+8).x,pts.getItem(i+8).y);
+      if(document.elementFromPoint(a.x,a.y)===el&&Math.hypot(b.x-a.x,b.y-a.y)>5)return {a,b,axis:el.dataset.transformAxis};
+     }
+    }else{
+     const box=el.getBBox(),a=screen(box.x+box.width/2,box.y+box.height/2),dx=a.x-c.x,dy=a.y-c.y,len=Math.hypot(dx,dy);
+     if(len>10&&document.elementFromPoint(a.x,a.y)===el)return {a,b:{x:a.x+dx/len*22,y:a.y+dy/len*22},axis:el.dataset.transformAxis};
+    }
+   }
+   return null;
+  },mode);
+  assert.ok(coords,'Reachable '+mode+' handle');
+  await universal.mouse.move(coords.a.x,coords.a.y);await universal.mouse.down();await universal.mouse.move(coords.b.x,coords.b.y,{steps:8});await universal.mouse.up();
+  assert.equal(await universal.locator('#transformUniversal').getAttribute('aria-pressed'),'true');
+  return coords.axis;
+ }
+ const readFields=names=>Promise.all(names.map(name=>universal.locator('#edit input[name='+name+']').inputValue()));
+ const startPos=await readFields(['x','y','z']);
+ await dragUniversal('move');assert.notDeepEqual(await readFields(['x','y','z']),startPos);
+ const startRot=await readFields(['rx','ry','rz']);
+ await dragUniversal('rotate');assert.notDeepEqual(await readFields(['rx','ry','rz']),startRot);
+ const startDim=await readFields(['lengthM','widthM','heightM']);
+ await dragUniversal('scale');assert.notDeepEqual(await readFields(['lengthM','widthM','heightM']),startDim);
+ await universal.locator('#undo').click();assert.deepEqual(await readFields(['lengthM','widthM','heightM']),startDim);
+ await universal.locator('#redo').click();assert.notDeepEqual(await readFields(['lengthM','widthM','heightM']),startDim);
+ const planeCoords=await universal.locator('#drawing').evaluate(svg=>{
+  const m=svg.getScreenCTM(),screen=(x,y)=>{const p=new DOMPoint(x,y).matrixTransform(m);return {x:p.x,y:p.y}};
+  for(const el of svg.querySelectorAll('[data-transform-mode="plane"]')){
+   const p=el.points,verts=Array.from({length:p.numberOfItems},(_,i)=>screen(p.getItem(i).x,p.getItem(i).y));
+   const c={x:verts.reduce((n,v)=>n+v.x,0)/4,y:verts.reduce((n,v)=>n+v.y,0)/4};
+   for(const v of [c,...verts.map(v=>({x:c.x*.65+v.x*.35,y:c.y*.65+v.y*.35}))]){
+    if(document.elementFromPoint(v.x,v.y)===el)return {start:v,end:{x:v.x+23,y:v.y+19},plane:el.dataset.transformAxis};
+   }
+  }
+  return null;
+ });
+ assert.ok(planeCoords,'A projected plane handle must be reachable');
+ const beforePlane=(await readFields(['x','y','z'])).map(Number);
+ await universal.mouse.move(planeCoords.start.x,planeCoords.start.y);await universal.mouse.down();await universal.mouse.move(planeCoords.end.x,planeCoords.end.y,{steps:8});await universal.mouse.up();
+ const afterPlane=(await readFields(['x','y','z'])).map(Number),fixed=['x','y','z'].findIndex(k=>!planeCoords.plane.includes(k));
+ assert.equal(afterPlane[fixed],beforePlane[fixed]);
+ assert.notDeepEqual(afterPlane,beforePlane);
+ await universal.locator('#undo').click();assert.deepEqual((await readFields(['x','y','z'])).map(Number),beforePlane);
+ await universal.locator('#redo').click();assert.deepEqual((await readFields(['x','y','z'])).map(Number),afterPlane);
+ console.log('PASS planar gizmo drag, fixed third axis and undo/redo');
+ if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await universal.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/universal-transform.png'})}
+ assert.deepEqual(universalErrors,[]);await universal.close();
+ console.log('PASS native fullscreen, universal move/rotate/scale without switching tools, undo and redo');
+ const detailPage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const detailErrors=[];detailPage.on('pageerror',e=>detailErrors.push(e.message));detailPage.on('dialog',d=>d.accept());
+ await detailPage.goto('http://127.0.0.1:5173/proview/index.html');
+ assert.equal(await detailPage.locator('#leftContextTabs [data-context="library"]').getAttribute('aria-pressed'),'true');assert.equal(await detailPage.locator('#materialEditor').isVisible(),false);assert.equal(await detailPage.locator('[data-right-section="engineering"]').isVisible(),false);
+ await detailPage.locator('#material').selectOption('ev.proview.civil.contenedor.modular@1');
+ await detailPage.locator('#add').click();
+ assert.equal(await detailPage.locator('#edit input[name="lengthM"]').inputValue(),'12');
+ await detailPage.locator('#workspaceMode').selectOption('edit');
+ assert.equal(await detailPage.locator('#leftContextTabs').isVisible(),true);
+ assert.equal(await detailPage.locator('#rightContextTabs').isVisible(),true);
+ assert.equal(await detailPage.locator('[data-left-section="reference"]').isVisible(),false);
+ assert.equal(await detailPage.locator('[data-right-section="engineering"]').isVisible(),false);
+ await detailPage.locator('#containerPreset').selectOption('2');
+ await detailPage.locator('#edit button.primary').click();
+ assert.equal(await detailPage.locator('#edit input[name="lengthM"]').inputValue(),'5');
+ await detailPage.locator('#rightContextTabs button[data-context="appearance"]').click();
+ assert.equal(await detailPage.locator('#objectGeometry').isVisible(),false);
+ assert.equal(await detailPage.locator('#objectAppearance').isVisible(),true);
+ await detailPage.getByRole('button',{name:'Color Rojo',exact:true}).click();
+ await detailPage.locator('#edit button.primary').click();
+ assert.equal(await detailPage.locator('#edit input[name="color"]').inputValue(),'#b64942');
+
+
+ await detailPage.locator('#leftContextTabs button[data-context="reference"]').click();
+ assert.equal(await detailPage.locator('#terrainReference').isVisible(),true);
+ assert.equal(await detailPage.locator('#material').isVisible(),false);
+ await detailPage.locator('#leftContextTabs button[data-context="library"]').click();
+ assert.equal(await detailPage.locator('#material').isVisible(),true);
+ await detailPage.locator('#rightContextTabs button[data-context="geometry"]').click();
+ assert.equal(await detailPage.locator('#objectGeometry').isVisible(),true);
+ await detailPage.locator('#undo').click();
+ assert.equal(await detailPage.locator('#edit input[name="color"]').inputValue(),'#607c8b');
+ await detailPage.locator('#redo').click();
+ await detailPage.locator('#rightContextTabs [data-context="appearance"]').click();
+ await detailPage.locator('#visualCustomization summary').click();
+ await detailPage.locator('#visualPart').selectOption('doors');
+ await detailPage.locator('#visualPartColor').fill('#ffffff');
+ await detailPage.locator('#applyPartColor').click();
+ assert.match(await detailPage.locator('#visualPartState').innerText(),/#ffffff/);
+ await detailPage.locator('#visualFinish').selectOption('steel');
+ await detailPage.locator('#applyFinish').click();
+ assert.equal(await detailPage.locator('#visualFinish').inputValue(),'steel');
+ await detailPage.locator('#undo').click();
+ assert.equal(await detailPage.locator('#visualFinish').inputValue(),'original');
+ await detailPage.locator('#redo').click();
+ assert.equal(await detailPage.locator('#visualFinish').inputValue(),'steel');
+ if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/container-custom-parts.png'});
+ // Render the same painted instance with and without procedural detail.
+ await detailPage.locator('#visualFinish').selectOption('wood');
+ await detailPage.locator('#applyFinish').click();
+ await detailPage.locator('#fitSelection').click();
+ if(await detailPage.locator('#gpuDrawing').isVisible()){
+  const canvas=detailPage.locator('#gpuDrawing');
+  const textured=await canvas.evaluate(el=>el.toDataURL());
+  await detailPage.locator('#finishTextures').uncheck();
+  const flat=await canvas.evaluate(el=>el.toDataURL());
+  assert.notEqual(textured,flat,'Texture shader must change actual rendered pixels');
+  await detailPage.locator('#finishTextures').check();
+  assert.equal(await canvas.evaluate(el=>el.toDataURL()),textured,'Restoring display detail must restore the same pixels');
+  if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/procedural-wood-finish.png'});
+  console.log('PASS procedural material texture changes pixels and can be disabled');
+ }
+ await detailPage.locator('#fit').click();
+ await detailPage.locator('#resetVisual').click();
+ assert.equal(await detailPage.locator('#visualFinish').inputValue(),'original');
+ assert.match(await detailPage.locator('#visualPartState').innerText(),/heredado/);
+ console.log('PASS per-part color and visual finish, undo/redo and reset');
+ await detailPage.locator('#rightContextTabs [data-context="geometry"]').click();
+ await detailPage.locator('#material').selectOption('ev.proview.civil.contenedor.combustible@1');
+ await detailPage.locator('#add').click();
+ assert.match(await detailPage.locator('#materialRef').innerText(),/ev\.proview\.civil\.contenedor\.combustible/);
+ assert.equal(await detailPage.locator('#containerPreset option[value="0"]').evaluate(el=>el.disabled),true);
+ assert.equal(await detailPage.locator('#containerPreset option[value="1"]').evaluate(el=>el.disabled),false);
+ await detailPage.locator('#edit input[name="x"]').fill('3');
+ await detailPage.locator('#edit input[name="y"]').fill('2');
+ await detailPage.locator('#edit button.primary').click();
+ // Isolate fuel station and focus the side where its dispenser is located.
+ await detailPage.locator('#rightContextTabs [data-context="layers"]').click();
+ await detailPage.locator('#isolateSelected').click();
+ await detailPage.locator('#cameraAz').evaluate(el=>{el.value='345';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await detailPage.locator('#cameraEl').evaluate(el=>{el.value='20';el.dispatchEvent(new Event('input',{bubbles:true}))});
+ await detailPage.locator('#fitSelection').click();
+ if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/fuel-station-dispenser-detail.png'});
+ await detailPage.locator('#exitIsolation').click();
+ await detailPage.locator('#fit').click();
+ await detailPage.locator('#rightContextTabs [data-context="geometry"]').click();
+ await detailPage.locator('#material').selectOption('ev.proview.solar.fv.320.demo@1');
+ await detailPage.locator('#add').click();
+ await detailPage.locator('#edit input[name="x"]').fill('14');
+ await detailPage.locator('#edit input[name="y"]').fill('9');
+ await detailPage.locator('#edit button.primary').click();
+ await detailPage.locator('#leftContextTabs [data-context="construction"]').click();
+ await detailPage.locator('#material').selectOption('ev.proview.civil.perfil.rectangular@1');
+ await detailPage.locator('#pvMount summary').click();
+ assert.equal(await detailPage.locator('#mountApply').isEnabled(),true);
+ await detailPage.locator('#mountApply').click();
+ assert.match(await detailPage.locator('#mountResult').innerText(),/6 piezas de acero/);
+ assert.equal(await detailPage.locator('#objects option').count(),10);
+ await detailPage.locator('#undo').click();assert.equal(await detailPage.locator('#objects option').count(),4);
+ await detailPage.locator('#redo').click();assert.equal(await detailPage.locator('#objects option').count(),10);
+ const sceneWidth=await detailPage.locator('#drawing').evaluate(el=>el.viewBox.baseVal.width);
+ await detailPage.locator('#fitSelection').click();
+ assert.ok(await detailPage.locator('#drawing').evaluate(el=>el.viewBox.baseVal.width)<sceneWidth);
+ if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/pv-mounted-focus.png'});
+ await detailPage.locator('#fit').click();
+ // Proportional scale changes dimensions, not identity or color, and is undoable.
+ const originalDims=await detailPage.locator('#edit').evaluate(f=>['lengthM','widthM','heightM'].map(k=>f.elements[k].valueAsNumber));
+ await detailPage.locator('#uniformScalePercent').fill('125');
+ await detailPage.locator('#uniformScale').click();
+ const scaled=await detailPage.locator('#edit').evaluate(f=>['lengthM','widthM','heightM'].map(k=>f.elements[k].valueAsNumber));
+ assert.ok(scaled.every((v,i)=>Math.abs(v-originalDims[i]*1.25)<1e-8));
+ await detailPage.locator('#undo').click();
+ assert.deepEqual(await detailPage.locator('#edit').evaluate(f=>['lengthM','widthM','heightM'].map(k=>f.elements[k].valueAsNumber)),originalDims);
+ await detailPage.locator('#rightContextTabs [data-context="layers"]').click();
+ await detailPage.locator('#isolateSelected').click();
+ assert.match(await detailPage.locator('#visibilitySummary').innerText(),/aislamiento activo/);
+ // Selector remains in the properties category even while hidden.
+ assert.equal(await detailPage.locator('#objects option').count(),2);
+ await detailPage.locator('#exitIsolation').click();
+ assert.equal(await detailPage.locator('#objects option').count(),10);
+ await detailPage.locator('#hideSelected').click();
+ assert.match(await detailPage.locator('#visibilitySummary').innerText(),/1 objetos ocultos/);
+ assert.equal(await detailPage.locator('#objects option').count(),9);
+ assert.match(await detailPage.locator('#inventorySummary').innerText(),/9 piezas instaladas/);
+ await detailPage.locator('#showAllObjects').click();
+ assert.equal(await detailPage.locator('#objects option').count(),10);
+ await detailPage.locator('#rightContextTabs [data-context="geometry"]').click();
+ if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/containers-contextual-edit.png'});
+ const modelExport=detailPage.waitForEvent('download');await detailPage.locator('#saveProject').click();const modelFile=await modelExport;
+ assert.ok((await readFile(await modelFile.path())).length>1000);
+ assert.deepEqual(detailErrors,[]);
+ await detailPage.close();
+ console.log('PASS container presets, object palette, independent mode panels, PV and project export');
  await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  await page.getByRole('button',{name:'Añadir elemento'}).click();
  await page.getByLabel('Alto (m)',{exact:true}).fill('2');
@@ -94,7 +600,7 @@ try{
  await page.getByRole('button',{name:'Acercar',exact:true}).click();
  assert.ok(Math.abs(await drawing.evaluate(el=>el.viewBox.baseVal.width)-base/1.25)<1e-5);
  const x0=await drawing.evaluate(el=>el.viewBox.baseVal.x);
- await page.getByRole('button',{name:'Desplazar vista derecha'}).click();
+ await page.locator('#workspaceView').click();await page.getByRole('button',{name:'Desplazar vista derecha'}).click();await page.locator('#workspaceView').click();
  assert.ok(await drawing.evaluate(el=>el.viewBox.baseVal.x)>x0);
  await page.locator('#fit').click();
  assert.ok(Math.abs(await drawing.evaluate(el=>el.viewBox.baseVal.width)-base)<1e-5);
@@ -108,7 +614,24 @@ try{
  const value=Number(measured.match(/([\d.]+) m/)[1]);assert.ok(Math.abs(value-3)<.05);
  await page.getByRole('button',{name:'Medir',exact:true}).click();
  assert.equal(await page.locator('#measurement').innerText(),'');
+ await page.getByRole('button',{name:'Medir',exact:true}).click();
+ await page.locator('#measureKind').selectOption('angle');
+ const measureAt=async pts=>{
+  const coords=await drawing.evaluate((el,pts)=>{const b=el.viewBox.baseVal,m=el.getScreenCTM();return pts.map(([x,y])=>{const p=new DOMPoint(b.x+b.width*.4+x,b.y+b.height*.35+y).matrixTransform(m);return {x:p.x,y:p.y}})},pts);
+  for(const p of coords)await page.mouse.click(p.x,p.y);
+ };
+ await measureAt([[2,0],[0,0],[0,2]]);
+ assert.match(await page.locator('#measurement').innerText(),/Ángulo proyectado: 90\.00°/);
+ await page.locator('#measureKind').selectOption('area');
+ await measureAt([[0,0],[3,0],[3,2],[0,2]]);
+ await page.locator('#finishMeasure').click();
+ const area=await page.locator('#measurement').innerText();
+ assert.match(area,/Área proyectada:/);assert.ok(Math.abs(Number(area.match(/([\d.]+) m²/)[1])-6)<.05);
+ await page.locator('#clearMeasure').click();assert.match(await page.locator('#measurement').innerText(),/0 puntos/);
+ await page.getByRole('button',{name:'Medir',exact:true}).click();
+ await page.locator('#measureKind').evaluate(el=>{el.value='distance';el.dispatchEvent(new Event('change',{bubbles:true}))});
  // Import a synthetic material from the established format; preview must not mutate the library.
+ const catalogCount=await page.locator('#material option').count();
  const starter=JSON.parse(await readFile(new URL('../../../docs/proview/biblioteca-inicial.evp-materials.json',import.meta.url),'utf8'));
  const material={...starter.materials[0],id:'ev.proview.test.browser.material',name:'Madera nueva QA',dimensions:{lengthM:4,widthM:.12,heightM:.06}};
  const inputPack={...starter,packageId:'ev.proview.test.browser',materials:[material]},buffer=Buffer.from(JSON.stringify(inputPack));
@@ -116,14 +639,14 @@ try{
  await file.setInputFiles({name:'nuevo.evp-materials.json',mimeType:'application/json',buffer});
  await page.locator('#libraryPreview').waitFor();
  assert.match(await page.locator('#packageRows').innerText(),/Nuevo/);
- assert.equal(await page.locator('#material option').count(),4);
+ assert.equal(await page.locator('#material option').count(),catalogCount);
  await page.getByRole('button',{name:'Confirmar importación'}).click();
- assert.equal(await page.locator('#material option').count(),5);
+ assert.equal(await page.locator('#material option').count(),catalogCount+1);
  await file.setInputFiles({name:'nuevo.evp-materials.json',mimeType:'application/json',buffer});
  await page.locator('#libraryPreview').waitFor();
  assert.match(await page.locator('#packageRows').innerText(),/Ya existente/);
  await page.getByRole('button',{name:'Confirmar importación'}).click();
- assert.equal(await page.locator('#material option').count(),5);
+ assert.equal(await page.locator('#material option').count(),catalogCount+1);
  await file.setInputFiles({name:'conflicto.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...inputPack,materials:[{...material,name:'Distinto'}]}))});
  await page.locator('#libraryPreview').waitFor();
  assert.equal(await page.getByRole('button',{name:'Confirmar importación'}).isDisabled(),true);
@@ -146,13 +669,13 @@ try{
  await page.getByRole('button',{name:'Revisar cambios',exact:true}).click();
  await page.locator('#saveMaterialDraft').click();
  assert.match(await page.locator('#libraryDetail').innerText(),/Madera revisada QA · r2 · 6/);
- assert.match(await page.locator('#libraryCount').innerText(),/5 materiales · 6 revisiones/);
+ assert.match(await page.locator('#libraryCount').innerText(),new RegExp((catalogCount+1)+' materiales · '+(catalogCount+2)+' revisiones'));
  await page.locator('#variantMaterial').click();
  await page.locator('#materialEditor input[name="name"]').fill('Variante QA');
  await page.getByRole('button',{name:'Revisar cambios',exact:true}).click();
  await page.locator('#saveMaterialDraft').click();
  assert.match(await page.locator('#libraryDetail').innerText(),/Variante QA · r1/);
- assert.match(await page.locator('#libraryCount').innerText(),/6 materiales · 7 revisiones/);
+ assert.match(await page.locator('#libraryCount').innerText(),new RegExp((catalogCount+2)+' materiales · '+(catalogCount+3)+' revisiones'));
  await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
  await page.locator('#editMaterial').click();
  await page.locator('#materialEditor input[name="pv.vocV"]').fill('1');
@@ -167,6 +690,7 @@ try{
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-mobile.png',fullPage:true});
  // Fresh rectangular scene: preview, invalidation, atomic placement and undo.
  await page.reload();
+ await page.locator('#leftContextTabs [data-context="all"]').click();await page.locator('#rightContextTabs [data-context="all"]').click();
  await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
  await page.locator('summary').filter({hasText:'Distribución fotovoltaica'}).click();
@@ -193,6 +717,7 @@ try{
  assert.match(await page.locator('#overlapOutput').innerText(),/0 posibles interferencias/);
  // Exercise recently added tools in the actual browser, not merely the geometry unit tests.
  await page.reload();
+ await page.locator('#leftContextTabs [data-context="all"]').click();await page.locator('#rightContextTabs [data-context="all"]').click();
  await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
  await page.locator('#add').click();
@@ -220,7 +745,7 @@ try{
   await page.mouse.click(center.x,center.y);assert.notEqual(await page.locator('#objects').inputValue(),'');
   await page.locator('#gpuMode').click();assert.equal(await page.locator('#gpuDrawing').isVisible(),false);
  }else{assert.equal(await page.locator('#gpuMode').getAttribute('aria-pressed'),'false');assert.equal(await page.locator('#gpuDrawing').isVisible(),false)}
- await page.locator('#exit3d').click();
+ await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  assert.equal(await page.locator('#drawing polygon[data-id]').count(),1);
  await page.locator('summary').filter({hasText:'Simulación solar y energética'}).click();
  await page.locator('#sunMode').selectOption('utc');
@@ -256,6 +781,7 @@ try{
  },scope);
  const child=parent.frameLocator('#qa-child');
  await child.locator('#material option').nth(3).waitFor({state:'attached'});
+ await child.locator('#leftContextTabs [data-context="all"]').click();await child.locator('#rightContextTabs [data-context="all"]').click();
  await child.locator('#studioReview').click();
  assert.match(await child.locator('#status').innerText(),/espera la conexión/);
  await parent.evaluate(()=>document.querySelector('#qa-child').contentWindow.postMessage({type:'proview-initialize',nonce:'invalid-init',raw:'not-json'},location.origin));
@@ -310,6 +836,7 @@ try{
  assert.equal(inventory.items.find(i=>i.materialRef.id===pv.id).quantity,6);
  const whole=await browser.newPage({viewport:{width:1440,height:900}});whole.on('pageerror',e=>errors.push(e.message));whole.on('dialog',d=>d.accept());
  await whole.goto('http://127.0.0.1:5173/proview/index.html');
+ await whole.locator('#leftContextTabs [data-context="all"]').click();await whole.locator('#rightContextTabs [data-context="all"]').click();
  await whole.locator('#material option').nth(3).waitFor({state:'attached'});
  await whole.locator('#projectFile').setInputFiles({name:'building.json',mimeType:'application/json',buffer:Buffer.from(encodeProject(model,lib))});
  await whole.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
@@ -333,6 +860,7 @@ try{
  const refs=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
  refs.on('pageerror',e=>errors.push(e.message));refs.on('dialog',d=>d.accept());
  await refs.goto('http://127.0.0.1:5173/proview/index.html');
+ await refs.locator('#leftContextTabs [data-context="all"]').click();await refs.locator('#rightContextTabs [data-context="all"]').click();
  await refs.locator('#material option').nth(3).waitFor({state:'attached'});
  const pictures=await refs.evaluate(()=>['#005599','#cc6633'].map(color=>{const c=document.createElement('canvas');c.width=96;c.height=64;const ctx=c.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,96,64);return c.toDataURL('image/png').split(',')[1]}));
  await refs.locator('#terrainReference summary').click();

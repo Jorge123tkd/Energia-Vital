@@ -1,0 +1,128 @@
+name: ProView - entrega aislada del editor actualizado
+on:
+  push:
+    branches: [feat/proview-universal-transform]
+    paths: ['.github/workflows/proview-editor-delivery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: principal
+            integrated: 'true'
+          - variant: contingencia
+            integrated: 'false'
+    env:
+      CANDIDATE: 'db80125d8bf1e5d3868e20c9f2e149e351dc479c'
+      VITE_API_URL: 'https://energia-vital-api.astrustrus.workers.dev'
+      VITE_QA_MODE: 'false'
+      VITE_STUDIO_V2_QA_ENABLED: 'false'
+      VITE_STUDIO_UI_ENABLED: 'true'
+      VITE_STUDIO_V2_PRODUCTION_ENABLED: 'true'
+      VITE_PROVIEW_PRODUCTION_ENABLED: ${{ matrix.integrated }}
+      PACKAGE_VARIANT: ${{ matrix.variant }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'db80125d8bf1e5d3868e20c9f2e149e351dc479c'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Exact source and production bundle
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          npm ci --no-audit --no-fund
+          npm run build --workspace=apps/web
+          node apps/web/tests/pages-build-output.mjs
+          if [ "$VITE_PROVIEW_PRODUCTION_ENABLED" = true ]; then
+            node apps/web/tests/proview-release-output.mjs
+          else
+            test ! -e apps/web/dist/proview/index.html
+          fi
+      - name: Prepare isolated Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/evpro-browser" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/evpro-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify actual production bundle and preserve design references
+        run: |
+          if [ "$PACKAGE_VARIANT" = contingencia ]; then
+            node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {applyScopedEdits,prepareProjectWrite,attachmentRefs} from './apps/web/src/lib/studio-v2-editor.js';
+          import {proviewCapability} from './apps/web/src/lib/proview/release-policy.js';
+          assert.deepEqual(proviewCapability({env:{...process.env,DEV:false,MODE:'production'},origin:'https://bnergiv.com',inspection:{project:'p',projectEdits:true,production:true},role:'admin'}),{read:false,write:false,production:false});
+          const h='a'.repeat(64),p={id:'p',companyId:'d',sites:[{id:'s',work:5,proview:{__evAsset:h}}]};
+          const edited=applyScopedEdits(p,[{site:'s',key:'work',value:8}]);
+          let n=0;const write=prepareProjectWrite(edited,'d','r1',()=> 'synthetic-'+ ++n);
+          assert.deepEqual(write.project.sites[0].proview,{__evAsset:h});
+          assert.deepEqual(attachmentRefs(write.project),[h]);
+          assert.throws(()=>applyScopedEdits(p,[{site:'s',key:'proview',value:null}]));
+          const source=readFileSync('apps/web/tests/studio-production-navigation-browser.mjs','utf8');
+          const start=source.indexOf(` await legacy.locator('[aria-controls="discipline-nav-civil"]').click();`);
+          const end=source.indexOf(" await page.getByRole('button',{name:'Volver a expedientes',exact:true}).click();",start);
+          assert.ok(start>0&&end>start);
+          const replacement=` await legacy.locator('[aria-controls="discipline-nav-civil"]').click();
+           const button=legacy.locator('#discipline-nav-civil').getByRole('button',{name:'EV ProView · Diseño 2D/3D'});
+           if(await button.isVisible())await button.click();
+           assert.equal(await page.locator('iframe[title="ProView"]').count(),0);
+           assert.equal(await page.locator('iframe[title="EV Pro Ingeniería original"]').count(),1);
+           assert.equal(calls.filter(x=>x.p.includes('/engineering/assets/')).length,0);
+           assert.equal(calls.filter(x=>['PUT','POST','PATCH','DELETE'].includes(x.m)).length,0);
+           assert.deepEqual(errors,[]);
+           console.log('PASS containment blocks visual editor and retains original Studio');
+          `;
+          let test=source.slice(0,start)+replacement+source.slice(end);
+          assert.ok(test.includes('sites:[{id:site,'));
+          test=test.replace('sites:[{id:site,',"sites:[{id:site,proview:{__evAsset:'a'.repeat(64)},");
+          const marker='assert.equal(mutations.length,1);';
+          assert.ok(test.includes(marker));
+          test=test.replace(marker,marker+"assert.deepEqual(dossierSnapshot.projects.find(p=>p.id===projectId).sites[0].proview,{__evAsset:'a'.repeat(64)});");
+          writeFileSync('apps/web/tests/proview-containment-generated.mjs',test);
+          JS
+            TEST=apps/web/tests/proview-containment-generated.mjs
+          else
+            TEST=apps/web/tests/studio-production-navigation-browser.mjs
+          fi
+          EV_VISUAL_EVIDENCE="$RUNNER_TEMP/visual" EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/evpro-browser/node_modules/playwright/index.mjs" node "$TEST"
+      - name: Stage immutable package without deployment
+        run: |
+          mkdir -p "$RUNNER_TEMP/delivery/compiled"
+          cd apps/web
+          ../../node_modules/.bin/wrangler pages functions build functions --outfile "$RUNNER_TEMP/delivery/compiled/functions.js" --output-routes-path "$RUNNER_TEMP/delivery/compiled/routes.json"
+          cp -a dist functions lib wrangler.toml "$RUNNER_TEMP/delivery/"
+          cd ../..
+          node --input-type=module <<'JS'
+          import {verifySourceRoutes} from './apps/web/tests/pages-package-preflight.mjs';
+          import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
+          import {join,relative} from 'node:path';
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const root=join(process.env.RUNNER_TEMP,'delivery'),files={};
+          verifySourceRoutes(JSON.parse(readFileSync(join(root,'dist/_routes.json'),'utf8')));
+          function walk(dir){for(const e of readdirSync(dir,{withFileTypes:true})){const p=join(dir,e.name);assert.ok(!e.isSymbolicLink());if(e.isDirectory())walk(p);else if(e.isFile()){const b=readFileSync(p);files[relative(root,p)]={bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')}}}}
+          walk(root);
+          writeFileSync(join(root,'manifest.json'),JSON.stringify({schema:1,status:'PREPARED_NOT_PUBLISHED',candidate:process.env.CANDIDATE,variant:process.env.PACKAGE_VARIANT,studioV2:true,proviewIntegrated:process.env.VITE_PROVIEW_PRODUCTION_ENABLED==='true',files,productionChanged:false,productionApproved:false,workerDeployed:false,d1Migrated:false},null,2)+'\n',{flag:'wx'});
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proview-editor-${{ matrix.variant }}-db80125
+          path: ${{ runner.temp }}/delivery/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proview-editor-visual-${{ matrix.variant }}
+          path: ${{ runner.temp }}/visual/
+          if-no-files-found: warn
+          retention-days: 14
