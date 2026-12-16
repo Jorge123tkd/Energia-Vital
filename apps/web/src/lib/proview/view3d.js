@@ -1,5 +1,6 @@
 import {validateScene,terrainVertices,objectVertices} from './geometry.js';
 import {containerSurfaces,isContainerStyle} from './parametric-container.js';
+import {isStructuralStyle,structuralSurfaces} from './structural-surfaces.js';
 import {finishColor,partColor} from './object-appearance.js';
 const rad=x=>x*Math.PI/180;
 // Physical cross-section for rectangular hollow stock. Coordinates use the
@@ -29,11 +30,12 @@ export function visualSurfaces(o,material){
  const color=finishColor(o),parts=o.visual?.parts??{},base=materialSurfaces(o).map(polygon=>({polygon,color:partColor(o,'body',color)}));
  const d=material?.appearance?.detail??(material?.geometry==='pvModule'?{style:'pv',frameWidthM:.025,cellRows:6,cellColumns:10}:null);
  if(!d||o.geometry!==material.geometry)return base;
- if(!isContainerStyle(d.style)&&!['pv','door','window'].includes(d.style)&&Object.keys(o.dimensions).some(k=>o.dimensions[k]!==material.dimensions[k]))return base;
+ if(!isContainerStyle(d.style)&&!isStructuralStyle(d.style)&&!['pv','door','window'].includes(d.style)&&Object.keys(o.dimensions).some(k=>o.dimensions[k]!==material.dimensions[k]))return base;
  const {lengthM:L,widthM:W,heightM:H}=o.dimensions;
  const a=rad(o.rotation.x),b=rad(o.rotation.y),c=rad(o.rotation.z);
  const world=([x,y,z])=>{const y1=y*Math.cos(a)-z*Math.sin(a),z1=y*Math.sin(a)+z*Math.cos(a),x2=x*Math.cos(b)+z1*Math.sin(b),z2=-x*Math.sin(b)+z1*Math.cos(b);return {x:x2*Math.cos(c)-y1*Math.sin(c)+o.position.x,y:x2*Math.sin(c)+y1*Math.cos(c)+o.position.y,z:z2+o.position.z}};
  if(isContainerStyle(d.style))return containerSurfaces(o.dimensions,d.style,color,d,world,parts,o.visual?.pump)??base;
+ if(isStructuralStyle(d.style))return structuralSurfaces(o,d,world,color,parts)??base;
  const out=[],add=(p,color=partColor(o,'body',finishColor(o)))=>out.push({polygon:p.map(world),color});
  if(d.style==='corrugated'){
   const pitch=d.pitchM,h=d.ribHeightM;if(!(pitch>0&&h>0&&h<=H&&pitch<=W&&W/pitch<=128))return base;
