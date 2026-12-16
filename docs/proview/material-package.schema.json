@@ -353,7 +353,14 @@
                     "vehicleTruck",
                     "streetLight",
                     "outdoorBench",
-                    "bollard"
+                    "bollard",
+                    "treeBroadleaf",
+                    "treePalm",
+                    "shrub",
+                    "grassPatch",
+                    "stone",
+                    "rockCluster",
+                    "planter"
                   ]
                 },
                 "frameWidthM": {
