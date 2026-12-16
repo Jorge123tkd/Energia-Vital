@@ -118,6 +118,27 @@ try{
  assert.equal(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.teja.onda').dimensions.widthM,2);
  assert.equal(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.viga.rectangular').dimensions.lengthM,4);
  assert.equal(structuralDesign.packages.length,4);
+ const beamId=structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.viga.rectangular').id;
+ await materialsPage.locator('#objects').selectOption(beamId);
+ await materialsPage.locator('#profileEndpoints').evaluate(el=>el.open=true);
+ await materialsPage.locator('#profileDragMode').check();await materialsPage.locator('#profileDragAxis').selectOption('z');
+ const fixed=await Promise.all(['X','Y','Z'].map(k=>materialsPage.locator('#profileA'+k).inputValue()));
+ const original=Number(await materialsPage.locator('#profileBZ').inputValue());
+ const dragEnd=async(cancel=false)=>{
+  const box=await materialsPage.locator('[data-profile-end="b"]').boundingBox();
+  assert.ok(box);
+  const pixels=await materialsPage.locator('#drawing').evaluate(el=>Math.abs(el.getScreenCTM().a));
+  const elev=Number(await materialsPage.locator('#cameraEl').inputValue())*Math.PI/180;
+  const x=box.x+box.width/2,y=box.y+box.height/2;
+  await materialsPage.mouse.move(x,y);await materialsPage.mouse.down();await materialsPage.mouse.move(x,y+.5*pixels*Math.cos(elev),{steps:5});
+  if(cancel)await materialsPage.keyboard.press('Escape');
+  await materialsPage.mouse.up();
+ };
+ await dragEnd(true);assert.equal(Number(await materialsPage.locator('#profileBZ').inputValue()),original);
+ await dragEnd();assert.ok(Math.abs(Number(await materialsPage.locator('#profileBZ').inputValue())-(original-.5))<.011);
+ assert.deepEqual(await Promise.all(['X','Y','Z'].map(k=>materialsPage.locator('#profileA'+k).inputValue())),fixed);
+ await materialsPage.locator('#undo').click();assert.equal(Number(await materialsPage.locator('#profileBZ').inputValue()),original);
+ await materialsPage.locator('#redo').click();assert.ok(Math.abs(Number(await materialsPage.locator('#profileBZ').inputValue())-(original-.5))<.011);
  assert.deepEqual(materialErrors,[]);
  await materialsPage.close();
  console.log('PASS configurable fuel face, undo/redo, new structural pieces and portable structuralDesign');
