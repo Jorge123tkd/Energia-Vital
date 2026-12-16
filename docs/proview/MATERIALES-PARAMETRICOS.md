@@ -30,8 +30,14 @@
 - Longitud mínima 1 mm y máxima largo comercial de la ficha. Los extremos corresponden al eje central, no a las esquinas. No permite deformar arbitrariamente la sección ni calcula resistencia. El arrastre directo de vértices y el ensamblaje automático siguen pendientes.
 - Una operación de historial por aplicación; validación de bloqueo, coordenadas, referencia y longitud; pruebas unitarias y de Chromium añadidas, resultado de ejecución pendiente. No se modifica el formato persistido.
 
+## Ensamblaje rectangular con placas y cubierta (desarrollo)
+- Se amplía el generador existente en Ingeniería. Perfiles lineales de acero/madera medidos en metros; opcionalmente placa base de cuatro pernos y teja ondulada por unidad. Se conserva el modo anterior sin accesorios.
+- Sobre terreno rectangular vacío: genera columnas, vigas longitudinales y transversales, una placa bajo cada columna (la columna empieza en la cara superior de la placa, no en la cabeza de los pernos), y cubierta horizontal de tejas recortadas en una cuadrícula. Valida dimensiones, espacio para las placas y límite de objetos antes de aplicar.
+- Ejemplo 6 × 4 m, altura de columna 3 m, 2 vanos, teja 3 × 1 m: 13 perfiles, 6 placas, 8 tejas. Las 27 piezas tienen ID y referencia individual; despiece comercial solo de perfiles. Inventario por unidad para placas y tejas; undo/redo único para la inserción.
+- No es cálculo estructural: los encuentros de vigas siguen siendo de ejes, no uniones diseñadas. Cubierta sin solapes, pendiente, fijaciones ni estanqueidad calculada. No hay ensamblaje automático en una escena ocupada ni actualización asociativa al modificar una pieza después. Pruebas unitarias y de Chromium incorporadas, ejecución pendiente de confirmación.
+
 ## Próximos lotes solicitados (pendientes)
-1. Edición por coordenadas XYZ de ambos extremos implementada en el panel de geometría; validación CI pendiente. Restan arrastre directo de extremos/vértices controlados, ensamblaje de viga/base/cubierta, parámetros de onda por instancia y variantes de perfiles.
+1. Edición por coordenadas XYZ de ambos extremos implementada en el panel de geometría; validación CI pendiente. Generador rectangular con placas y cubierta incorporado. Restan arrastre directo de extremos/vértices controlados, ensamblaje libre en escenas ocupadas, parámetros de onda por instancia y variantes de perfiles.
 2. Ampliar variantes de equipos eléctricos, racks físicos, montaje, y conexiones visuales verificables; mantener la separación de inventario y datos técnicos.
 3. Fachadas con patrones y líneas; viales de uno, dos o tres carriles o cantidad configurable, marcas y bordes. Vehículos portátiles como objetos del catálogo; postes de luz, vegetación, piedras y rocas ligeras.
 4. Vista energética soleada/nublada: recuperar y reutilizar controles existentes, separar representación de clima de simulación energética; no atribuir producción al aspecto visual.
