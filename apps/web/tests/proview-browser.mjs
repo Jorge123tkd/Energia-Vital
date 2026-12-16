@@ -147,6 +147,27 @@ try{
  console.log('PASS configurable facade pattern, undo/redo and portable design');
  }
  {
+ const urban=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const urbanErrors=[];urban.on('pageerror',e=>urbanErrors.push(e.message));urban.on('dialog',d=>d.accept());
+ await urban.goto('http://127.0.0.1:5173/proview/index.html');
+ await urban.locator('#material').selectOption('ev.proview.civil.urbano.calle.2@1');await urban.locator('#add').click();
+ await urban.locator('#workspaceMode').selectOption('edit');
+ await urban.locator('#rightContextTabs [data-context="appearance"]').click();
+ await urban.locator('#visualCustomization summary').click();
+ await urban.locator('#roadLanes').fill('3');await urban.locator('#roadDivider').selectOption('solid');
+ await urban.locator('#roadCurb').fill('.2');await urban.locator('#roadArrows').check();
+ await urban.locator('#applyRoad').click();
+ assert.match(await urban.locator('#roadMetrics').innerText(),/2.20 m/);
+ await urban.locator('#undo').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'2');
+ await urban.locator('#redo').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'3');
+ const download=urban.waitForEvent('download');await urban.locator('#saveProject').click();
+ const design=JSON.parse(await readFile(await (await download).path(),'utf8'));
+ assert.equal(design.scene.objects[0].visual.road.lanes,3);assert.equal(design.scene.objects[0].visual.road.curbM,.2);
+ await urban.locator('#resetRoad').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'2');
+ assert.deepEqual(urbanErrors,[]);await urban.close();
+ console.log('PASS editable urban road settings, undo and portable export');
+ }
+ {
  const eq=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const eqErrors=[];eq.on('pageerror',e=>eqErrors.push(e.message));eq.on('dialog',d=>d.accept());
  await eq.goto('http://127.0.0.1:5173/proview/index.html');
