@@ -1,0 +1,84 @@
+name: ProView - compatibilidad de reversión del candidato integrado
+on:
+  push:
+    branches: [feat/proview-parametric-materials]
+    paths: ['.github/workflows/proview-integrated-compatibility.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '26006a2366a3cbb7d021a180a8963033ed4f3eb6'
+          path: production-baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 'db80125d8bf1e5d3868e20c9f2e149e351dc479c'
+          path: previous-editor
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e'
+          path: integrated
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare exact readers using synthetic projects
+        run: |
+          test "$(git -C production-baseline rev-parse HEAD)" = "26006a2366a3cbb7d021a180a8963033ed4f3eb6"
+          test "$(git -C previous-editor rev-parse HEAD)" = "db80125d8bf1e5d3868e20c9f2e149e351dc479c"
+          test "$(git -C integrated rev-parse HEAD)" = "8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {resolve} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          async function load(root){
+            const lib=resolve(root,'apps/web/src/lib/proview'),module=name=>import(pathToFileURL(resolve(lib,name)).href);
+            const g=await module('geometry.js'),pkg=await module('project-package.js'),{createMaterialLibrary}=await module('material-library.js');
+            const schema=JSON.parse(readFileSync(resolve(root,'docs/proview/material-package.schema.json'),'utf8'));
+            const starter=JSON.parse(readFileSync(resolve(root,'docs/proview/biblioteca-inicial.evp-materials.json'),'utf8'));
+            const library=createMaterialLibrary(schema);library.import(JSON.stringify(starter));
+            return {g,pkg,schema,library,starter};
+          }
+          const base=await load('production-baseline'),previous=await load('previous-editor'),next=await load('integrated');
+          const rows=[];
+          for(const [reader,old] of [['production-baseline',base],['previous-editor',previous]]){
+            let scene=old.g.createScene('legacy',20,12);
+            for(const [i,m] of old.starter.materials.entries())scene=old.g.addObject(scene,old.g.objectFromMaterial(m,'legacy-'+i,{x:2+i*4,y:3,z:m.dimensions.heightM/2}));
+            const restored=next.pkg.decodeProject(old.pkg.encodeProject(scene,old.library),next.schema);
+            assert.deepEqual(restored.scene,scene);
+            assert.deepEqual(old.pkg.decodeProject(next.pkg.encodeProject(restored.scene,restored.library),old.schema).scene,scene);
+            rows.push({reader,case:'legacy unchanged',result:'LOSSLESS_ROUNDTRIP'});
+          }
+          for(const file of ['contenedores','equipos-electricos','estructuras-modulares','perfiles-acero','fachadas','urbanizacion','exteriores','paisajismo']){
+            const pack=JSON.parse(readFileSync('integrated/docs/proview/'+file+'.evp-materials.json','utf8'));
+            next.library.import(JSON.stringify(pack));
+            for(const m of pack.materials){
+              const scene=next.g.addObject(next.g.createScene('new-material',20,12),next.g.objectFromMaterial(m,'piece',{x:5,y:5,z:m.dimensions.heightM/2}));
+              const raw=next.pkg.encodeProject(scene,next.library);
+              assert.deepEqual(next.pkg.decodeProject(raw,next.schema).scene,scene);
+              for(const [reader,old] of [['production-baseline',base],['previous-editor',previous]]){
+                let result,reason;
+                try{const p=old.pkg.decodeProject(raw,old.schema);result=JSON.stringify(p.scene)===JSON.stringify(scene)?'READS_SAME_SCENE':'DIFFERENT_SCENE';}
+                catch(e){result='REJECTS_NEW_DATA';reason=e.message;}
+                rows.push({reader,case:m.id,result,...(reason?{reason}:{})});
+              }
+            }
+          }
+          const result={schema:1,candidate:'8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e',scope:'synthetic portable readers; not remote storage or real customer data',legacyRoundtrip:true,automaticRollbackApproved:false,productionChanged:false,rows};
+          console.log(JSON.stringify({cases:rows.length,rejections:rows.filter(r=>r.result==='REJECTS_NEW_DATA').length,different:rows.filter(r=>r.result==='DIFFERENT_SCENE').length}));
+          writeFileSync(process.env.RUNNER_TEMP+'/integrated-compatibility.json',JSON.stringify(result,null,2)+'\n');
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integrated-compatibility-8f7cffd
+          path: ${{ runner.temp }}/integrated-compatibility.json
+          if-no-files-found: error
+          retention-days: 14
