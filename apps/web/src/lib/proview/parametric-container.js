@@ -16,7 +16,14 @@ export function corrugationBays(length,pitch=.28){
  const out=[];for(let x=0;x<length-1e-9;x+=pitch)out.push({start:x,end:Math.min(length,x+pitch)});
  return out;
 }
-export function containerSurfaces(dimensions,style,color,detail,world,parts={}){
+// Offset is measured from the exterior viewer's left to right.
+export function dispenserLayout(dimensions,pump={face:'left',offset:0,openingM:1.5}){
+ const {lengthM:L,widthM:W}=dimensions,post=Math.min(.115,L*.14,W*.14);
+ const span=(pump.face==='front'?W:L)-2*post;
+ const width=Math.min(pump.openingM,span),start=-span/2+(span-width)*pump.offset;
+ return {face:pump.face,start,end:start+width,width,depth:Math.min(.85,(pump.face==='front'?L:W)-2*post)};
+}
+export function containerSurfaces(dimensions,style,color,detail,world,parts={},pump){
  const {lengthM:L,widthM:W,heightM:H}=dimensions,fuel=style==='fuelContainer';
  if(!containerDimensionsValid(dimensions,style))return null;
  const pitch=detail.pitchM??.28,rib=detail.ribHeightM??.035;
@@ -37,16 +44,22 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={}){
  for(const x of [x0,x1-post])for(const y of [y0,y1-post])box(x,x+post,y,y+post,z0,z1,rail);
  const bodyA=x0+post,bodyB=x1-post,low=z0+r,high=z1-r;
  const bayEnd=fuel?bodyA+1.5:bodyA;
+ const layout=fuel&&pump?dispenserLayout(dimensions,pump):null;
+ const cut=layout&&layout.face!=='front'?(layout.face==='left'?[layout.start,layout.end]:[-layout.end,-layout.start]):null;
  // Side wall surface: repeated trapezoidal ribs with fixed dimensions and end clipping.
  for(const side of [-1,1]){
-  const start=fuel&&side===-1?bayEnd:bodyA;
-  const y=side<0?y0:y1;
+  const start=fuel&&!layout&&side===-1?bayEnd:bodyA;
+  const y=side<0?y0:y1,opening=cut&&((side===-1&&layout.face==='left')||(side===1&&layout.face==='right'))?cut:null;
   for(const b of corrugationBays(bodyB-start,pitch)){
    const points=[0,.2,.4,.8,1].map((t,i)=>[Math.min(b.end,b.start+t*pitch),i===2||i===3?0:d]);
    for(let i=0;i<points.length-1;i++){
     const [a,da]=points[i],[c,dc]=points[i+1];if(c-a<1e-9)continue;
-    let poly=[[start+a,y-side*da,low],[start+c,y-side*dc,low],[start+c,y-side*dc,high],[start+a,y-side*da,high]];
-    if(side>0)poly.reverse();add(poly,i===1||i===3?shadow:body);
+    const from=start+a,to=start+c,segments=opening?[[from,Math.min(to,opening[0])],[Math.max(from,opening[1]),to]]:[[from,to]];
+    for(const [lo,hi] of segments){if(hi-lo<1e-9)continue;
+     const inset=x=>da+(dc-da)*(x-from)/(to-from);
+     let poly=[[lo,y-side*inset(lo),low],[hi,y-side*inset(hi),low],[hi,y-side*inset(hi),high],[lo,y-side*inset(lo),high]];
+     if(side>0)poly.reverse();add(poly,i===1||i===3?shadow:body);
+    }
    }
   }
  }
@@ -56,12 +69,31 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={}){
  }
  // Rear end and double door leaves; hardware does not stretch with length.
  box(x1-post,x1,y0+post,y1-post,low,high,body);
- for(const [a,b] of [[y0+post,-.012],[.012,y1-post]]){
+ if(layout?.face==='front'){
+  box(x0,x0+skin,y0+post,-layout.end,low,high,doors);
+  box(x0,x0+skin,-layout.start,y1-post,low,high,doors);
+ }else for(const [a,b] of [[y0+post,-.012],[.012,y1-post]]){
   box(x0,x0+skin,a,b,low,high,doors);
   const mid=(a+b)/2;box(x0,x0+.014,mid-.014,mid+.014,low+.06,high-.06,metal);
   for(const z of [low+.18,high-.22])box(x0,x0+.035,a,a+Math.min(.11,(b-a)/3),z,z+.065,metal);
  }
- if(fuel){
+ if(layout){
+  const {face,start,end,depth}=layout;
+  const local=(u,v,z)=>face==='front'?[x0+v,-u,z]:face==='right'?[-u,y1-v,z]:[u,y0+v,z];
+  function nicheBox(u0,u1,v0,v1,zlo,zhi,c){
+   if(u1<=u0||v1<=v0||zhi<=zlo)return;
+   const pts=[[u0,v0,zlo],[u0,v0,zhi],[u0,v1,zlo],[u0,v1,zhi],[u1,v0,zlo],[u1,v0,zhi],[u1,v1,zlo],[u1,v1,zhi]];
+   for(const ids of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])add(ids.map(i=>local(...pts[i])),c);
+  }
+  const jamb=.045,cx=(start+end)/2,half=.34,base=low+.08,top=Math.min(high-.08,base+1.45);
+  nicheBox(start,end,depth-skin,depth,low,high,dark);
+  for(const u of [start,end-jamb])nicheBox(u,u+jamb,0,depth,low,high,rail);
+  nicheBox(start,end,0,depth,high-.08,high,rail);
+  nicheBox(cx-half,cx+half,.025,.33,base,top,parts.dispenser??'#e3e7e5');
+  nicheBox(cx-half*.8,cx+half*.8,.018,.026,top-.43,top-.13,'#243a42');
+  nicheBox(cx-half*.7,cx+half*.7,.014,.018,top-.34,top-.24,'#9bc9ae');
+  nicheBox(cx-half-.025,cx+half+.025,.025,.36,low+.015,base,rail);
+ }else if(fuel){
   // One integrated dispenser bay, generic visible silhouette only.
   // Open visual alcove rather than a solid dark block around the dispenser.
   // Decorative parts only; not a fuel system design or manufacturer drawing.
