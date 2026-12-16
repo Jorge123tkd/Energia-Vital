@@ -102,7 +102,7 @@ export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35,library
    const signed=(q.u-p.u)*(r.v-p.v)-(q.v-p.v)*(r.u-p.u);
    // Right-handed camera: outward near faces have positive signed area.
    if(signed<=1e-10)continue;
-   faces.push({objectId:o.id,face:i,color:surfaces[i].color,polygon,depth:polygon.reduce((n,p)=>n+p.depth,0)/polygon.length});
+   faces.push({objectId:o.id,face:i,color:surfaces[i].color,emissive:surfaces[i].emissive===true,polygon,depth:polygon.reduce((n,p)=>n+p.depth,0)/polygon.length});
   }
  }
  faces.sort((a,b)=>a.depth-b.depth||a.objectId.localeCompare(b.objectId)||a.face-b.face);
