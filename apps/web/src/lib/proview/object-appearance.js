@@ -5,7 +5,7 @@ export const FINISHES=Object.freeze({original:null,steel:'#87949d',aluminum:'#c1
 export const PART_LABELS=Object.freeze({body:'Cuerpo',roof:'Techo',doors:'Puertas',frame:'Marco y postes',hardware:'Herrajes',dispenser:'Dispensador',cells:'Células',backsheet:'Cara posterior',infill:'Relleno'});
 const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 export function validateObjectAppearance(value){
- if(!record(value)||Object.keys(value).some(k=>!['parts','finish','pump','breakers'].includes(k)))throw Error('Apariencia visual inválida');
+ if(!record(value)||Object.keys(value).some(k=>!['parts','finish','pump','breakers','roofWave'].includes(k)))throw Error('Apariencia visual inválida');
  const out={};
  if(value.finish!==undefined){if(typeof value.finish!=='string'||!Object.hasOwn(FINISHES,value.finish))throw Error('Acabado inválido');if(value.finish!=='original')out.finish=value.finish}
  if(value.parts!==undefined){
@@ -17,6 +17,11 @@ export function validateObjectAppearance(value){
   const p=value.pump;
   if(!record(p)||Object.keys(p).some(k=>!['face','offset','openingM'].includes(k))||!['front','left','right'].includes(p.face)||!Number.isFinite(p.offset)||p.offset<0||p.offset>1||!Number.isFinite(p.openingM)||p.openingM<1||p.openingM>2.4)throw Error('Posición de dispensador inválida');
   out.pump={face:p.face,offset:p.offset,openingM:p.openingM};
+ }
+ if(value.roofWave!==undefined){
+  const w=value.roofWave;
+  if(!record(w)||Object.keys(w).some(k=>!['pitchM','ribHeightM'].includes(k))||!Number.isFinite(w.pitchM)||w.pitchM<.01||w.pitchM>5||!Number.isFinite(w.ribHeightM)||w.ribHeightM<.001||w.ribHeightM>1)throw Error('Dimensiones de onda inválidas');
+  out.roofWave={pitchM:w.pitchM,ribHeightM:w.ribHeightM};
  }
  if(value.breakers!==undefined){
   const b=value.breakers;
