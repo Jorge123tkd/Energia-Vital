@@ -1,0 +1,164 @@
+{
+  "format": "ev-proview-materials",
+  "schemaVersion": 1,
+  "packageId": "ev.proview.starter.exterior",
+  "revision": 1,
+  "title": "Vehículos y mobiliario exterior conceptual",
+  "license": "CC0-1.0",
+  "materials": [
+    {
+      "id": "ev.proview.civil.exterior.auto",
+      "revision": 1,
+      "name": "Automóvil sedán · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 4.5,
+        "widthM": 1.8,
+        "heightM": 1.5
+      },
+      "appearance": {
+        "color": "#3979aa",
+        "detail": {
+          "style": "vehicleCar"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico propio, dimensiones de referencia editables. No representa un fabricante, no incluye datos de fotometría ni certificación."
+    },
+    {
+      "id": "ev.proview.civil.exterior.suv",
+      "revision": 1,
+      "name": "Vehículo SUV · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 4.7,
+        "widthM": 1.9,
+        "heightM": 1.75
+      },
+      "appearance": {
+        "color": "#c6c8c9",
+        "detail": {
+          "style": "vehicleSuv"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico propio, dimensiones de referencia editables. No representa un fabricante, no incluye datos de fotometría ni certificación."
+    },
+    {
+      "id": "ev.proview.civil.exterior.moto",
+      "revision": 1,
+      "name": "Motocicleta · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 2.1,
+        "widthM": 0.8,
+        "heightM": 1.2
+      },
+      "appearance": {
+        "color": "#ac4543",
+        "detail": {
+          "style": "vehicleMotorcycle"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico propio, dimensiones de referencia editables. No representa un fabricante, no incluye datos de fotometría ni certificación."
+    },
+    {
+      "id": "ev.proview.civil.exterior.camion",
+      "revision": 1,
+      "name": "Camión de caja · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 7.5,
+        "widthM": 2.45,
+        "heightM": 3.4
+      },
+      "appearance": {
+        "color": "#d5d8d5",
+        "detail": {
+          "style": "vehicleTruck"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico propio, dimensiones de referencia editables. No representa un fabricante, no incluye datos de fotometría ni certificación."
+    },
+    {
+      "id": "ev.proview.civil.exterior.poste",
+      "revision": 1,
+      "name": "Poste de iluminación · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 1.7,
+        "widthM": 0.35,
+        "heightM": 6
+      },
+      "appearance": {
+        "color": "#777f85",
+        "detail": {
+          "style": "streetLight"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico propio, dimensiones de referencia editables. No representa un fabricante, no incluye datos de fotometría ni certificación."
+    },
+    {
+      "id": "ev.proview.civil.exterior.banco",
+      "revision": 1,
+      "name": "Banco exterior · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 1.8,
+        "widthM": 0.65,
+        "heightM": 0.9
+      },
+      "appearance": {
+        "color": "#a68054",
+        "detail": {
+          "style": "outdoorBench"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico propio, dimensiones de referencia editables. No representa un fabricante, no incluye datos de fotometría ni certificación."
+    },
+    {
+      "id": "ev.proview.civil.exterior.bolardo",
+      "revision": 1,
+      "name": "Bolardo de protección · conceptual",
+      "category": "obstacle",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 0.25,
+        "widthM": 0.25,
+        "heightM": 0.85
+      },
+      "appearance": {
+        "color": "#d5af36",
+        "detail": {
+          "style": "bollard"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo geométrico propio, dimensiones de referencia editables. No representa un fabricante, no incluye datos de fotometría ni certificación."
+    }
+  ]
+}
