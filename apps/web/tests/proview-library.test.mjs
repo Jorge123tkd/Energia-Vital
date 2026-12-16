@@ -1219,3 +1219,28 @@ test('facade presets and instance patterns generate bounded panels and preserve 
  assert.deepEqual(decodeProject(encodeProject(next,lib),schema).scene,next);
  const bad=structuredClone(pack);bad.materials=[{...bad.materials[0],category:'steel'}];assert.throws(()=>lib.preview(JSON.stringify(bad)));
 });
+
+
+test('urban catalog road markings, curb dimensions and parking parameters remain bounded and persist',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject,encodeScene,decodeScene}=await import('../src/lib/proview/geometry.js');
+ const {roadDefaults,roadLayout}=await import('../src/lib/proview/road-surfaces.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/urbanizacion.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));assert.equal(lib.list().length,10);
+ const m=pack.materials[1],style=m.appearance.detail.style,o=objectFromMaterial(m,'road',{x:10,y:8,z:.075}),s=addObject(createScene('urban',30,20),o);
+ const road={...roadDefaults(style),lanes:3,divider:'solid',curbM:.2,arrows:true};
+ const next=editObject(s,'road',{visual:{road,parts:{body:'#333333',infill:'#ffffff',frame:'#999999'}}}),q=next.objects[0],layout=roadLayout(q,style);
+ assert.equal(layout.curbs.length,2);assert.equal(layout.marks.length,7);
+ assert.deepEqual(q.materialRef,o.materialRef);assert.deepEqual(q.dimensions,o.dimensions);
+ const faces=visualSurfaces(q,m);assert.ok(faces.length>6);assert.ok(faces.flatMap(f=>f.polygon).every(p=>Math.abs(p.x-10)<=6+1e-9&&Math.abs(p.y-8)<=3.5+1e-9&&p.z>=-1e-9&&p.z<=.15+1e-9));
+ assert.equal(roadLayout(q,style,{...road,lanes:13}),null);
+ assert.equal(roadLayout(q,style,{...road,curbM:3,lanes:12}),null);
+ assert.equal(roadLayout({...q,dimensions:{...q.dimensions,lengthM:1000}},style,{...road,divider:'dashed',dashM:.1,gapM:.1}),null);
+ assert.throws(()=>editObject(s,'road',{visual:{road:{...road,lanes:0}}}));
+ assert.deepEqual(decodeScene(encodeScene(next)),next);
+ const h=createHistory(s);h.commit(next);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),next);
+ const parking=pack.materials.find(m=>m.appearance.detail?.style==='roadParking'),p=objectFromMaterial(parking,'parking',{x:0,y:0,z:0});
+ assert.equal(roadLayout(p,'roadParking',{...roadDefaults('roadParking'),stalls:5}).marks.length,7);
+ const crossing=pack.materials.find(m=>m.appearance.detail?.style==='roadCrossing'),c=objectFromMaterial(crossing,'crossing',{x:0,y:0,z:0});
+ assert.ok(roadLayout(c,'roadCrossing').marks.length>1);
+});
