@@ -5,7 +5,7 @@ export const FINISHES=Object.freeze({original:null,steel:'#87949d',aluminum:'#c1
 export const PART_LABELS=Object.freeze({body:'Cuerpo',roof:'Techo',doors:'Puertas',frame:'Marco y postes',hardware:'Herrajes',dispenser:'Dispensador',cells:'Células',backsheet:'Cara posterior',infill:'Relleno'});
 const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 export function validateObjectAppearance(value){
- if(!record(value)||Object.keys(value).some(k=>!['parts','finish','pump'].includes(k)))throw Error('Apariencia visual inválida');
+ if(!record(value)||Object.keys(value).some(k=>!['parts','finish','pump','breakers'].includes(k)))throw Error('Apariencia visual inválida');
  const out={};
  if(value.finish!==undefined){if(typeof value.finish!=='string'||!Object.hasOwn(FINISHES,value.finish))throw Error('Acabado inválido');if(value.finish!=='original')out.finish=value.finish}
  if(value.parts!==undefined){
@@ -18,11 +18,17 @@ export function validateObjectAppearance(value){
   if(!record(p)||Object.keys(p).some(k=>!['face','offset','openingM'].includes(k))||!['front','left','right'].includes(p.face)||!Number.isFinite(p.offset)||p.offset<0||p.offset>1||!Number.isFinite(p.openingM)||p.openingM<1||p.openingM>2.4)throw Error('Posición de dispensador inválida');
   out.pump={face:p.face,offset:p.offset,openingM:p.openingM};
  }
+ if(value.breakers!==undefined){
+  const b=value.breakers;
+  if(!record(b)||Object.keys(b).some(k=>!['rows','perRow','count'].includes(k))||![b.rows,b.perRow,b.count].every(Number.isSafeInteger)||b.rows<1||b.rows>8||b.perRow<1||b.perRow>18||b.count<1||b.count>b.rows*b.perRow)throw Error('Distribución de breakers inválida');
+  out.breakers={rows:b.rows,perRow:b.perRow,count:b.count};
+ }
  return out;
 }
 export function appearanceParts(o,m){
  const style=m?.appearance?.detail?.style;
  if(style==='container'||style==='fuelContainer')return ['body','roof','doors','frame','hardware',...(style==='fuelContainer'?['dispenser']:[])];
+ if(['inverter','battery','breakerCabinet'].includes(style))return ['body','frame','infill','hardware'];
  if(style==='waveRoof')return ['body','roof'];
  if(style==='basePlate')return ['body','hardware'];
  if(o.geometry==='pvModule')return ['frame','cells','backsheet'];
