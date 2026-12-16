@@ -1,3 +1,4 @@
+import {isRoadStyle,validRoadOptions} from './road-surfaces.js';
 import {FACADE_PATTERNS,isFacadeStyle} from './facade-surfaces.js';
 // Cosmetic overrides local to a scene object; not engineering material data.
 // Closed keys and enumerations keep persisted objects bounded and deterministic.
@@ -6,7 +7,7 @@ export const FINISHES=Object.freeze({original:null,steel:'#87949d',aluminum:'#c1
 export const PART_LABELS=Object.freeze({body:'Cuerpo',roof:'Techo',doors:'Puertas',frame:'Marco y postes',hardware:'Herrajes',dispenser:'Dispensador',cells:'Células',backsheet:'Cara posterior',infill:'Relleno'});
 const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 export function validateObjectAppearance(value){
- if(!record(value)||Object.keys(value).some(k=>!['parts','finish','pump','breakers','roofWave','facade'].includes(k)))throw Error('Apariencia visual inválida');
+ if(!record(value)||Object.keys(value).some(k=>!['parts','finish','pump','breakers','roofWave','facade','road'].includes(k)))throw Error('Apariencia visual inválida');
  const out={};
  if(value.finish!==undefined){if(typeof value.finish!=='string'||!Object.hasOwn(FINISHES,value.finish))throw Error('Acabado inválido');if(value.finish!=='original')out.finish=value.finish}
  if(value.parts!==undefined){
@@ -18,6 +19,11 @@ export function validateObjectAppearance(value){
   const p=value.pump;
   if(!record(p)||Object.keys(p).some(k=>!['face','offset','openingM'].includes(k))||!['front','left','right'].includes(p.face)||!Number.isFinite(p.offset)||p.offset<0||p.offset>1||!Number.isFinite(p.openingM)||p.openingM<1||p.openingM>2.4)throw Error('Posición de dispensador inválida');
   out.pump={face:p.face,offset:p.offset,openingM:p.openingM};
+ }
+ if(value.road!==undefined){
+  const v=value.road,keys=['lanes','divider','edges','curbM','lineM','dashM','gapM','stalls','arrows'];
+  if(!record(v)||Object.keys(v).some(k=>!keys.includes(k))||!validRoadOptions(v))throw Error('Configuración vial inválida');
+  out.road=Object.fromEntries(keys.map(k=>[k,v[k]]));
  }
  if(value.facade!==undefined){
   const f=value.facade;
@@ -40,6 +46,7 @@ export function appearanceParts(o,m){
  const style=m?.appearance?.detail?.style;
  if(style==='container'||style==='fuelContainer')return ['body','roof','doors','frame','hardware',...(style==='fuelContainer'?['dispenser']:[])];
  if(['inverter','battery','breakerCabinet'].includes(style))return ['body','frame','infill','hardware'];
+ if(isRoadStyle(style))return ['body','infill','frame'];
  if(isFacadeStyle(style))return ['body','infill'];
  if(style==='waveRoof')return ['body','roof'];
  if(style==='basePlate')return ['body','hardware'];
