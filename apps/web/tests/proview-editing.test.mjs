@@ -63,3 +63,39 @@ test('projected measurements and zero coordinates are canonical',()=>{
  assert.throws(()=>distanceInView({u:NaN,v:0},{u:1,v:1}));
  for(const v of VIEWS){const p=projectPoint({x:-0,y:0,z:0},v);assert.deepEqual(p,{u:0,v:0,depth:0})}
 });
+
+
+import {profileEndpoints,editProfileEndpoints} from '../src/lib/proview/spatial-tools.js';
+const profileMaterial={...m,id:'demo.profile',category:'steel',unit:'m',geometry:'hollowRect',dimensions:{lengthM:6,widthM:.18,heightM:.3,thicknessM:.006}};
+const closePoint=(actual,expected)=>{for(const k of ['x','y','z'])assert.ok(Math.abs(actual[k]-expected[k])<1e-9,k+': '+actual[k]+' != '+expected[k])};
+test('profile endpoint edit preserves the other end, section, material, appearance and undo history',()=>{
+ let s=addObject(fixture(),objectFromMaterial(profileMaterial,'beam',{x:5,y:3,z:2}));
+ s=editObject(s,'beam',{rotation:{x:25,y:0,z:0},color:'#abcdef',visual:{parts:{body:'#112233'}}});
+ const before=s.objects.at(-1),{a}=profileEndpoints(before),b={x:a.x+3,y:a.y+2,z:a.z+2},h=createHistory(s);
+ const next=editProfileEndpoints(s,'beam',profileMaterial,a,b),after=next.objects.at(-1);
+ closePoint(profileEndpoints(after).a,a);closePoint(profileEndpoints(after).b,b);
+ assert.deepEqual(next.objects.slice(0,-1),s.objects.slice(0,-1));
+ assert.equal(after.dimensions.lengthM,Math.hypot(3,2,2));
+ for(const k of ['widthM','heightM','thicknessM'])assert.equal(after.dimensions[k],before.dimensions[k]);
+ for(const k of ['id','name','materialRef','geometry','layer','color','visual'])assert.deepEqual(after[k],before[k]);
+ assert.equal(after.rotation.x,25);
+ h.commit(next);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),next);
+ assert.deepEqual(JSON.parse(encodeScene(next)),next);
+});
+test('profile endpoints support vertical and reversed direction without changing section',()=>{
+ const s=addObject(fixture(),objectFromMaterial(profileMaterial,'beam',{x:5,y:3,z:2}));
+ for(const [a,b] of [[{x:2,y:2,z:0},{x:2,y:2,z:4}],[{x:2,y:2,z:4},{x:2,y:2,z:0}],[{x:5,y:3,z:2},{x:1,y:3,z:2}]]){
+  const after=editProfileEndpoints(s,'beam',profileMaterial,a,b).objects.at(-1);
+  closePoint(profileEndpoints(after).a,a);closePoint(profileEndpoints(after).b,b);
+  assert.equal(after.dimensions.lengthM,4);
+ }
+});
+test('profile endpoints reject invalid coordinates, commercial overlength, locked objects and foreign revisions atomically',()=>{
+ const s=addObject(fixture(),objectFromMaterial(profileMaterial,'beam',{x:5,y:3,z:2})),before=encodeScene(s),a={x:0,y:0,z:0},b={x:2,y:0,z:0};
+ for(const bad of [a,{x:.0001,y:0,z:0},{x:7,y:0,z:0},{x:NaN,y:0,z:0},{x:100001,y:0,z:0},null])assert.throws(()=>editProfileEndpoints(s,'beam',profileMaterial,a,bad));
+ assert.throws(()=>editProfileEndpoints(editObject(s,'beam',{locked:true}),'beam',profileMaterial,a,b));
+ assert.throws(()=>editProfileEndpoints(s,'beam',{...profileMaterial,revision:2},a,b));
+ assert.throws(()=>editProfileEndpoints(s,'beam',{...profileMaterial,unit:'ud'},a,b));
+ assert.throws(()=>editProfileEndpoints(s,'missing',profileMaterial,a,b));
+ assert.equal(encodeScene(s),before);
+});
