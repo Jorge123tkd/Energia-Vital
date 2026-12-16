@@ -23,6 +23,8 @@ export function validateObjectAppearance(value){
 export function appearanceParts(o,m){
  const style=m?.appearance?.detail?.style;
  if(style==='container'||style==='fuelContainer')return ['body','roof','doors','frame','hardware',...(style==='fuelContainer'?['dispenser']:[])];
+ if(style==='waveRoof')return ['body','roof'];
+ if(style==='basePlate')return ['body','hardware'];
  if(o.geometry==='pvModule')return ['frame','cells','backsheet'];
  if(['door','window'].includes(style))return ['frame','infill'];
  return ['body'];
