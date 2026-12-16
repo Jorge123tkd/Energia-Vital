@@ -69,10 +69,15 @@
 - Dimensiones, orientación y colores por instancia editables con herramientas existentes. Ruedas de 12 segmentos; carrocerías, cristales, luces y estructuras conceptuales. No son modelos de fabricante, ni simulan conducción, fotometría, anclajes o seguridad. La geometría se simplifica según el presupuesto del visor.
 - Pruebas unitarias de envolvente, color, rotación, referencia y exportación añadidas. La ejecución 49715476904 anterior al bloque exterior aprobó geometría, integración Studio y guardas de publicación, pero falló Chromium por buscar la pestaña Todas en modo edición. Se corrigió el recorrido de prueba a modo objeto y se inicializa la carpeta de evidencias. Falta confirmar la nueva ejecución completa.
 
+## Paisajismo (desarrollo)
+- Paquete paisajismo.evp-materials.json: árbol de copa ancha, palmera, arbusto, césped, piedra, conjunto de rocas y jardinera. Geometría conceptual CC0 de baja complejidad, dimensiones y colores independientes.
+- Apariencia > Variación de paisaje: semilla determinista de 0 a 65535; densidad máxima de 48 para césped, 16 para palmera/rocas y 12 para otras formas repetidas. Piedra simple sin controles de variación. La semilla modifica disposición de detalles y se conserva al guardar. Colores de copa, tronco, tierra y maceta según pieza. No requiere archivos externos.
+- Pruebas unitarias de envolventes, determinismo, límites, undo/redo y exportación añadidas; todavía no confirmadas en CI. No son modelos botánicos ni cálculo de sombra exacta, crecimiento o vegetación real. Lectores anteriores pueden rechazar visual.landscape y los nuevos estilos. No publicación.
+
 ## Próximos lotes solicitados (pendientes)
 1. Edición por coordenadas XYZ de ambos extremos implementada en el panel de geometría; validación CI pendiente. Generador rectangular con placas y cubierta incorporado. Restan arrastre directo de extremos/vértices controlados, ensamblaje libre de placas y ondas por instancia incorporados; perfiles adicionales y vigas horizontales entre columnas incorporados; cubiertas inclinadas incorporadas; restan arrastre de extremos y conexiones adicionales.
 2. Ampliar variantes de equipos eléctricos, racks físicos, montaje, y conexiones visuales verificables; mantener la separación de inventario y datos técnicos.
-3. Fachadas con patrones y líneas, viales configurables, marcas, bordes y estacionamientos incorporados. Vehículos portátiles, postes de luz, banco y bolardo incorporados. Pendientes vegetación, piedras y rocas ligeras.
+3. Fachadas con patrones y líneas, viales configurables, marcas, bordes y estacionamientos incorporados. Vehículos portátiles, postes de luz, banco y bolardo incorporados. Vegetación, piedras y rocas ligeras incorporadas.
 4. Vista energética soleada/nublada: recuperar y reutilizar controles existentes, separar representación de clima de simulación energética; no atribuir producción al aspecto visual.
 5. Pruebas de escenas completas y rendimiento; documentación por familia y compatibilidad de lectura antes de una entrega nueva.
 
