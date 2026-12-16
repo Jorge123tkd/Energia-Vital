@@ -1099,3 +1099,36 @@ test('roof wave overrides preserve material identity, regenerate surfaces and su
  for(const roofWave of [{pitchM:0,ribHeightM:.02},{pitchM:.1,ribHeightM:NaN},{pitchM:6,ribHeightM:.02},{pitchM:.1,ribHeightM:.02,extra:1}])assert.throws(()=>editObject(s,'roof',{visual:{roofWave}}));
  assert.deepEqual(editObject(next,'roof',{visual:{}}),s);
 });
+
+
+test('six additional steel profiles retain pinned sections, editable length and nominal material quantities',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {profileBetween,editProfileEndpoints,profileEndpoints}=await import('../src/lib/proview/spatial-tools.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {profileArea}=await import('../src/lib/proview/profile-surfaces.js');
+ const {inspectSceneMaterials}=await import('../src/lib/proview/scene-materials.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/perfiles-acero.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);
+ lib.import(JSON.stringify(pack));assert.equal(lib.list().length,6);
+ let s=createScene('steel-profiles',20,12);
+ for(const [i,m] of pack.materials.entries()){
+  const a={x:2,y:i+1,z:2},b={x:5,y:i+1,z:2},o=profileBetween(m,'profile-'+i,a,b),faces=visualSurfaces(o,m),d=o.dimensions;
+  assert.ok(faces.length>=16);assert.ok(faces.every(f=>f.polygon.length===4&&f.polygon.every(p=>Object.values(p).every(Number.isFinite))));
+  const vertices=faces.flatMap(f=>f.polygon);
+  assert.ok(vertices.every(p=>Math.abs(p.y-o.position.y)<=d.widthM/2+1e-9&&Math.abs(p.z-o.position.z)<=d.heightM/2+1e-9));
+  // Sum planar cap areas; round profile is deliberately approximated by 24 segments.
+  const caps=faces.filter(f=>f.polygon.every(p=>Math.abs(p.x-b.x)<1e-9));
+  const renderedArea=caps.reduce((sum,f)=>sum+Math.abs(f.polygon.reduce((v,p,j)=>{const q=f.polygon[(j+1)%f.polygon.length];return v+(p.y-o.position.y)*(q.z-o.position.z)-(q.y-o.position.y)*(p.z-o.position.z)},0))/2,0);
+  const expected=m.appearance.detail?profileArea(m.appearance.detail.style,d):d.widthM*d.heightM-(d.widthM-2*d.thicknessM)*(d.heightM-2*d.thicknessM);
+  assert.ok(Math.abs(renderedArea/expected-(m.appearance.detail?.style==='profileRound'?24*Math.sin(2*Math.PI/24)/(2*Math.PI):1))<1e-9,m.id);
+  s=addObject(s,o);
+  s=editProfileEndpoints(s,o.id,m,a,{x:a.x,y:a.y,z:5});
+  assert.ok(Math.abs(profileEndpoints(s.objects.at(-1)).b.z-5)<1e-9);
+  assert.equal(s.objects.at(-1).dimensions.lengthM,3);
+  const row=inspectSceneMaterials(s,lib).groups.find(g=>g.materialRef.id===m.id);
+  assert.equal(row.nominalLengthM,3);assert.ok(Math.abs(row.nominalVolumeM3-3*expected)<1e-10);
+  assert.equal(row.unknownMassCount,1);
+ }
+ assert.deepEqual(decodeProject(encodeProject(s,lib),schema).scene,s);
+ const bad=structuredClone(pack);bad.materials=[{...bad.materials[1],category:'wood'}];assert.throws(()=>lib.preview(JSON.stringify(bad)));
+});
