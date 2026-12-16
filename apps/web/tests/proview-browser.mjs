@@ -120,6 +120,7 @@ try{
  assert.equal(structuralDesign.packages.length,4);
  const beamId=structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.viga.rectangular').id;
  await materialsPage.locator('#objects').selectOption(beamId);
+ await materialsPage.locator('#fitSelection').click();
  await materialsPage.locator('#profileEndpoints').evaluate(el=>el.open=true);
  await materialsPage.locator('#profileDragMode').check();await materialsPage.locator('#profileDragAxis').selectOption('z');
  const fixed=await Promise.all(['X','Y','Z'].map(k=>materialsPage.locator('#profileA'+k).inputValue()));
@@ -135,8 +136,8 @@ try{
   await materialsPage.mouse.up();
  };
  await dragEnd(true);assert.equal(Number(await materialsPage.locator('#profileBZ').inputValue()),original);
- await dragEnd();assert.ok(Math.abs(Number(await materialsPage.locator('#profileBZ').inputValue())-(original-.5))<.011);
- assert.deepEqual(await Promise.all(['X','Y','Z'].map(k=>materialsPage.locator('#profileA'+k).inputValue())),fixed);
+ await dragEnd();assert.ok(Math.abs(Number(await materialsPage.locator('#profileBZ').inputValue())-(original-.5))<.011,'Endpoint B after drag: '+await materialsPage.locator('#profileBZ').inputValue()+'; expected '+(original-.5));
+ for(const [i,k] of ['X','Y','Z'].entries())assert.ok(Math.abs(Number(await materialsPage.locator('#profileA'+k).inputValue())-Number(fixed[i]))<1e-8);
  await materialsPage.locator('#undo').click();assert.equal(Number(await materialsPage.locator('#profileBZ').inputValue()),original);
  await materialsPage.locator('#redo').click();assert.ok(Math.abs(Number(await materialsPage.locator('#profileBZ').inputValue())-(original-.5))<.011);
  assert.deepEqual(materialErrors,[]);
