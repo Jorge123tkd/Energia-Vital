@@ -65,7 +65,7 @@ test('projected measurements and zero coordinates are canonical',()=>{
 });
 
 
-import {profileEndpoints,editProfileEndpoints,snapProfileEndpoint,profileBetween} from '../src/lib/proview/spatial-tools.js';
+import {profileEndpoints,editProfileEndpoints,snapProfileEndpoint,profileBetween,canEditEnvelope,envelopeCorners,resizeEnvelopeCorner} from '../src/lib/proview/spatial-tools.js';
 const profileMaterial={...m,id:'demo.profile',category:'steel',unit:'m',geometry:'hollowRect',dimensions:{lengthM:6,widthM:.18,heightM:.3,thicknessM:.006}};
 const closePoint=(actual,expected)=>{for(const k of ['x','y','z'])assert.ok(Math.abs(actual[k]-expected[k])<1e-9,k+': '+actual[k]+' != '+expected[k])};
 test('profile endpoint edit preserves the other end, section, material, appearance and undo history',()=>{
@@ -114,4 +114,26 @@ test('endpoint magnet uses true 3D distance, nearest candidate and unchanged tar
  const fixed=profileEndpoints(moving).a,next=editProfileEndpoints(s,moving.id,profileMaterial,fixed,hit.point);
  closePoint(profileEndpoints(next.objects[0]).a,fixed);closePoint(profileEndpoints(next.objects[0]).b,b);
  assert.deepEqual(next.objects.slice(1),s.objects.slice(1));
+});
+
+test('anchored corner resizing preserves opposite corner for rotated box and sheet',()=>{
+ const box={...m,category:'terrain',unit:'ud'},sheet={...box,id:'demo.sheet',geometry:'sheet',dimensions:{lengthM:3,widthM:2,heightM:.02,thicknessM:.002}};
+ for(const material of [box,sheet]){
+  let scene=addObject(createScene('corners',20,12),objectFromMaterial(material,'piece',{x:5,y:5,z:3}));
+  scene=editObject(scene,'piece',{rotation:{x:15,y:25,z:35}});
+  const original=scene.objects[0],corners=envelopeCorners(original);
+  assert.equal(canEditEnvelope(original,material),true);
+  for(const corner of [0,3,7])for(const axis of material.geometry==='sheet'?['x','y']:['x','y','z']){
+   const idx=['x','y','z'].indexOf(axis),key=['lengthM','widthM','heightM'][idx],delta=corners[corner].signs[idx]*.2,next=resizeEnvelopeCorner(scene,'piece',material,corner,axis,delta),o=next.objects[0];
+   assert.ok(Math.abs(o.dimensions[key]-original.dimensions[key]-.2)<1e-9);
+   closePoint(envelopeCorners(o)[7-corner].point,corners[7-corner].point);
+   assert.deepEqual(o.rotation,original.rotation);assert.deepEqual(o.materialRef,original.materialRef);
+   for(const k of Object.keys(original.dimensions).filter(k=>k!==key))assert.equal(o.dimensions[k],original.dimensions[k]);
+   const h=createHistory(scene);h.commit(next);assert.equal(h.undo(),true);assert.deepEqual(h.read(),scene);assert.equal(h.redo(),true);assert.deepEqual(h.read(),next);
+  }
+  assert.throws(()=>resizeEnvelopeCorner(scene,'piece',material,7,'x',-100));
+  assert.throws(()=>resizeEnvelopeCorner(editObject(scene,'piece',{locked:true}),'piece',material,7,'x',.2));
+  assert.throws(()=>resizeEnvelopeCorner(scene,'piece',{...material,appearance:{...material.appearance,detail:{style:'container'}}},7,'x',.2));
+  if(material.geometry==='sheet')assert.throws(()=>resizeEnvelopeCorner(scene,'piece',material,7,'z',.2));
+ }
 });
