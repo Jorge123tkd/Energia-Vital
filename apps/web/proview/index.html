@@ -163,6 +163,7 @@ import {cameraProjection,gpuBounds,createGpuViewport} from '../src/lib/proview/g
 import {proposeInventory,compareInventoryProposals} from '../src/lib/proview/inventory-proposal.js';
 import {createHistory} from '../src/lib/proview/history.js';
 import starter from '../../../docs/proview/biblioteca-inicial.evp-materials.json';
+import structurePack from '../../../docs/proview/estructuras-modulares.evp-materials.json';
 import containerPack from '../../../docs/proview/contenedores.evp-materials.json';
 import {CONTAINER_SIZES,isContainerStyle,containerDimensionsValid} from '../src/lib/proview/parametric-container.js';
 import materialSchema from '../../../docs/proview/material-package.schema.json';
@@ -178,7 +179,7 @@ function terrainMode(){const polygon=$('terrain').elements.mode.value==='polygon
 $('terrain').elements.mode.addEventListener('change',terrainMode);
 function parseVertices(raw){if(typeof raw!=='string'||raw.length>16000)throw Error('Contorno demasiado grande');return raw.trim().split(/\r?\n/).map(line=>{const values=line.split(',').map(v=>v.trim());if(values.length!==2||values.some(v=>!/^[-+]?\d+(?:\.\d{1,3})?$/.test(v)))throw Error('Introduce X, Y con punto decimal, un vértice por línea');return {x:Number(values[0]),y:Number(values[1])}})}
 const select=(id,value,text)=>{const o=document.createElement('option');o.value=value;o.textContent=text;$(id).append(o)};
-let library=createMaterialLibrary(materialSchema);library.import(JSON.stringify(starter));library.import(JSON.stringify(containerPack));let pendingPack=null,importRead=0;
+let library=createMaterialLibrary(materialSchema);library.import(JSON.stringify(starter));library.import(JSON.stringify(containerPack));library.import(JSON.stringify(structurePack));let pendingPack=null,importRead=0;
 function scopedHistory(scene,lib=library){
  return createHistory(scene,localScope?{validateCommit:next=>encodeScopedLocalProject(next,lib,localScope)}:{});
 }
@@ -234,7 +235,7 @@ function openMaterialEditor(variant,source=null,newKind=null){
  field('appearance.color','Color','color',m.appearance.color);
  const detail=m.appearance.detail;
  if(detail){
-  if(detail.style==='corrugated'||isContainerStyle(detail.style)){field('appearance.detail.pitchM','Paso de pliegue (m)','number',detail.pitchM,!isContainerStyle(detail.style));field('appearance.detail.ribHeightM','Altura de pliegue (m)','number',detail.ribHeightM,!isContainerStyle(detail.style));}
+  if(['corrugated','waveRoof'].includes(detail.style)||isContainerStyle(detail.style)){field('appearance.detail.pitchM','Paso de pliegue (m)','number',detail.pitchM,!isContainerStyle(detail.style));field('appearance.detail.ribHeightM','Altura de pliegue (m)','number',detail.ribHeightM,!isContainerStyle(detail.style));}
   else {field('appearance.detail.frameWidthM','Ancho del marco (m)','number',detail.frameWidthM,true);if(detail.style==='pv'){field('appearance.detail.cellRows','Filas de células','number',detail.cellRows,true);field('appearance.detail.cellColumns','Columnas de células','number',detail.cellColumns,true);}}
  }
  field('massKg','Masa (kg)','number',m.massKg,true);field('densityKgM3','Densidad (kg/m³)','number',m.densityKgM3,true);
@@ -426,7 +427,7 @@ $('saveProject').addEventListener('click',()=>{try{if(drag||draftForms.size||mat
 function restoreLocalDesign(p){
  stopTrace();
  cancelPackage();closeMaterialEditor();$('materialHistory').hidden=true;historyId=null;// Recover exact project revisions first; fill absent starter references without replacing any project material.
- for(const pack of [starter,containerPack])for(const m of pack.materials)if(!p.library.get(m.id,m.revision))p.library.import(JSON.stringify({...pack,materials:[m]}));
+ for(const pack of [starter,containerPack,structurePack])for(const m of pack.materials)if(!p.library.get(m.id,m.revision))p.library.import(JSON.stringify({...pack,materials:[m]}));
  const nextHistory=scopedHistory(p.scene,p.library);library=p.library;history=nextHistory;hiddenObjects.clear();isolation=null;draftForms.clear();selection.clear();selected='';zoom=1;panU=panV=0;measureMode=false;measurePoints=[];measureClosed=false;$('materialSearch').value='';refreshLibrary();render();status('Proyecto completo recuperado');
 }
 let projectRead=0;
