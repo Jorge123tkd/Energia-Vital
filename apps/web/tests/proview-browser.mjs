@@ -208,6 +208,15 @@ try{
  await ambient.locator('#ambientMode').selectOption('normal');
  assert.equal(await ambient.locator('#viewportSurface').evaluate(el=>el.style.background),'');
  assert.equal(await ambient.locator('#ambientLamps').isEnabled(),false);
+ if(await ambient.locator('#gpuMode').getAttribute('aria-pressed')==='true'){
+  const metrics=ambient.locator('#gpuMetrics'),before=await metrics.getAttribute('title');
+  await ambient.locator('#ambientMode').selectOption('night');
+  assert.equal(await metrics.getAttribute('title'),before);
+  await ambient.locator('#gpuQuality').selectOption('low');
+  assert.match(await metrics.innerText(),/MiB de datos de vértices/);
+  await ambient.locator('#gpuQuality').selectOption('auto');
+  await ambient.locator('#gpuQuality').selectOption('detail');
+ }
  assert.deepEqual(ambientErrors,[]);await ambient.close();
  console.log('PASS 3D ambient modes preserve solar controls');
  }
