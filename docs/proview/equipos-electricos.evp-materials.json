@@ -1,0 +1,76 @@
+{
+  "format": "ev-proview-materials",
+  "schemaVersion": 1,
+  "packageId": "ev.proview.starter.equipment",
+  "revision": 1,
+  "title": "Equipos eléctricos conceptuales",
+  "license": "CC0-1.0",
+  "materials": [
+    {
+      "id": "ev.proview.electrical.inversor.verde",
+      "revision": 1,
+      "name": "Inversor verde · modelo conceptual",
+      "category": "electrical",
+      "discipline": "electrical",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 0.52,
+        "widthM": 0.22,
+        "heightM": 0.82
+      },
+      "appearance": {
+        "color": "#39764f",
+        "detail": {
+          "style": "inverter"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo visual propio, sin fabricante, potencia, capacidad, calibre ni certificación asignados."
+    },
+    {
+      "id": "ev.proview.electrical.bateria.individual",
+      "revision": 1,
+      "name": "Batería individual · modelo conceptual",
+      "category": "storage",
+      "discipline": "electrical",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 0.48,
+        "widthM": 0.38,
+        "heightM": 0.22
+      },
+      "appearance": {
+        "color": "#64747d",
+        "detail": {
+          "style": "battery"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo visual propio, sin fabricante, potencia, capacidad, calibre ni certificación asignados."
+    },
+    {
+      "id": "ev.proview.electrical.brequera.modular",
+      "revision": 1,
+      "name": "Brequera modular · gabinete abierto",
+      "category": "electrical",
+      "discipline": "electrical",
+      "geometry": "box",
+      "unit": "ud",
+      "dimensions": {
+        "lengthM": 0.55,
+        "widthM": 0.16,
+        "heightM": 0.68
+      },
+      "appearance": {
+        "color": "#b0b9be",
+        "detail": {
+          "style": "breakerCabinet"
+        }
+      },
+      "technicalStatus": "illustrative",
+      "source": "Modelo visual propio, sin fabricante, potencia, capacidad, calibre ni certificación asignados."
+    }
+  ]
+}
