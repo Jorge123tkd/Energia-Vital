@@ -34,7 +34,7 @@ export function exteriorSurfaces(o,style,world,color,parts={}){
   box(-.26,.27,-.15,.15,z+.02,.02,metal);box(-.06,.23,-.27,.27,.02,.22,body);box(-.30,-.06,-.22,.22,.12,.22,rubber);
   box(.24,.32,-.08,.08,z+.02,.38,metal);box(.20,.34,-.48,.48,.37,.41,metal);box(.32,.39,-.19,.19,.24,.34,lamp);
  }else if(style==='streetLight'){
-  box(-.18,.18,-.40,.40,-.5,-.46,metal);
+  box(-.47,-.20,-.40,.40,-.5,-.46,metal);
   box(-.39,-.28,-.12,.12,-.46,.45,body);
   box(-.39,.39,-.12,.12,.41,.47,body);
   box(.16,.50,-.35,.35,.39,.5,metal);box(.21,.48,-.28,.28,.38,.39,lamp);
