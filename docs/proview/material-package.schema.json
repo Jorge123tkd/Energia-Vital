@@ -335,7 +335,11 @@
                     "profileL",
                     "profileU",
                     "profileI",
-                    "profileH"
+                    "profileH",
+                    "facadeVertical",
+                    "facadeHorizontal",
+                    "facadeGrid",
+                    "facadeBrick"
                   ]
                 },
                 "frameWidthM": {
