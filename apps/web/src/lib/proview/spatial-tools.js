@@ -115,6 +115,24 @@ export function calibrateReference(reference,a,b,realDistance){
 export function isLinearStock(m){
  return !!m&&['wood','steel'].includes(m.category)&&['box','hollowRect'].includes(m.geometry)&&m.unit==='m'&&m.discipline!=='electrical';
 }
+// Editable centerline endpoints of an existing profile, in world metres.
+// Keep the same material revision, cross section, cosmetic overrides and ID.
+export function profileEndpoints(object){
+ const o=validateObject(object),half=scale(localAxis(o.rotation,'x'),o.dimensions.lengthM/2);
+ return {a:sub(o.position,half),b:add(o.position,half)};
+}
+export function editProfileEndpoints(scene,id,material,a,b){
+ const s=validateScene(scene),o=s.objects.find(x=>x.id===id);
+ if(!o||o.locked||!isLinearStock(material)||o.materialRef.id!==material.id||o.materialRef.revision!==material.revision||o.geometry!==material.geometry)throw Error('Selecciona un perfil lineal desbloqueado con su ficha original');
+ for(const p of [a,b])if(!p||!axes.every(k=>Number.isFinite(p[k])&&Math.abs(p[k])<=100000))throw Error('Extremos inválidos');
+ const d=sub(b,a),len=length(d),stock=material.dimensions.lengthM;
+ if(len<.001-1e-10||len>stock+1e-8)throw Error('Longitud fuera del rango comercial del perfil (mínimo 1 mm)');
+ const horizontal=Math.hypot(d.x,d.y);
+ const rotation={x:o.rotation.x,y:-Math.atan2(d.z,horizontal)*180/Math.PI,z:horizontal<1e-12?o.rotation.z:Math.atan2(d.y,d.x)*180/Math.PI};
+ const updated=validateObject({...o,position:scale(add(a,b),.5),rotation,dimensions:{...o.dimensions,lengthM:Math.min(stock,Math.max(.001,len))}});
+ return validateScene({...s,objects:s.objects.map(x=>x.id===id?updated:x)});
+}
+
 // Endpoints describe the centerline, not exterior faces. No automatic splices.
 export function profileBetween(material,id,a,b){
  if(!isLinearStock(material))throw Error('Selecciona un perfil lineal de acero o madera en metros');
