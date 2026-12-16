@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "status": "APROBADO",
+  "status": "BLOQUEADO",
   "candidate": {
-    "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+    "web": "77d518c366bfbf034fbd9e9913c96af4cf5cd1fc",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
   },
   "validated": {
@@ -17,72 +17,48 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "scope": "web",
-      "approved": true,
-      "candidate": {
-        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
-        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
-      },
-      "evidence": "PASS CI 49700135758 and exact package production synthetic navigation 49701051303; actual authenticated smoke remains after cutover."
+      "approved": false,
+      "blocker": "New material candidate, not covered by frozen db80125 authorization."
     },
     {
       "id": "scale",
       "description": "Volumen web, adjuntos y red lenta",
       "scope": "web",
-      "approved": true,
-      "candidate": {
-        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
-        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
-      },
-      "evidence": "PASS current synthetic 1000 objects, 368822 bytes, 257 ms and conflict rejection; prior slow-network/10000 object capacity evidence retained for unchanged storage protocol, not a real-network benchmark."
+      "approved": false,
+      "blocker": "New material candidate, not covered by frozen db80125 authorization."
     },
     {
       "id": "visual",
       "description": "Aprobación visual y funcional web",
       "scope": "web",
-      "approved": true,
-      "candidate": {
-        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
-        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
-      },
-      "evidence": "PASS inspected focused texture/fuel captures 16955276699 and exact production bundle synthetic browser checks; operator production acceptance pending."
+      "approved": false,
+      "blocker": "New material candidate, not covered by frozen db80125 authorization."
     },
     {
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "scope": "web",
-      "approved": true,
-      "candidate": {
-        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
-        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
-      },
-      "evidence": "Historical verified D1 exports and R2 inventory/restoration evidence; prior accepted same-physical-disk exception, contextual assent to Pages-only cutover retaining those conditions. No fresh or independent physical backup claimed; no storage modification or automatic restore authorized. Local confirmation required."
+      "approved": false,
+      "blocker": "New material candidate, not covered by frozen db80125 authorization."
     },
     {
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "scope": "web",
-      "approved": true,
-      "candidate": {
-        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
-        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
-      },
-      "evidence": "PASS matching contingency 16955785248 and exact local publisher 4/4 with original dependencies; live baseline verified; no automatic old-reader rollback after new writes; no database restore."
+      "approved": false,
+      "blocker": "New material candidate, not covered by frozen db80125 authorization."
     },
     {
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "scope": "web",
-      "approved": true,
-      "candidate": {
-        "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
-        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
-      },
-      "evidence": "Actual operator reply 'ya' to exact db80125 authorization request; contextual assent only, explicit local token and confirmation of session closure still required before execution. Confirmed live baseline 26006a2 / b7ff87f8; prior authorization not reused."
+      "approved": false,
+      "blocker": "New material candidate, not covered by frozen db80125 authorization."
     }
   ],
   "review": {
     "date": "2026-12-11",
-    "decision": "GO_CONTROLLED_PAGES_ONLY_CONDITIONAL_ON_LOCAL_OPERATOR_CONFIRMATION",
+    "decision": "NO_GO_NEW_PARAMETRIC_MATERIALS_DEVELOPMENT",
     "scale": {
       "job": 145694075544,
       "dossiers": 300000,
@@ -1814,6 +1790,16 @@
         "scope": "Historical recovery evidence; no new backup or proof of current snapshot. Reuse the accepted storage risk, do not claim a fresh backup."
       },
       "decision": "GO_CONTROLLED_PAGES_ONLY_CONDITIONAL_ON_LOCAL_CONFIRMATION"
+    },
+    "frozenRelease": {
+      "branch": "feat/proview-universal-transform",
+      "candidate": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+      "publicationStatus": "Local attempt stopped before deploy; authorization applies only to frozen branch."
+    },
+    "parametricMaterials": {
+      "publicationAuthorized": false,
+      "productionApproved": false,
+      "productionChanged": false
     }
   },
   "scope": "web"
