@@ -32,3 +32,22 @@ test('geometry scale is separate from bounded portable project storage',()=>{
  }
  console.log('PROVIEW_SCALE '+JSON.stringify(metrics));
 });
+
+test('GPU detail plan and bounded surface cache preserve picking IDs and ignore reference image changes',async()=>{
+ const {gpuDetailPlan,gpuMeshKey,buildGpuMesh}=await import('../src/lib/proview/gpu-viewport.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/paisajismo.evp-materials.json',import.meta.url),'utf8')),library=createMaterialLibrary(schema);library.import(JSON.stringify(pack));
+ const m=pack.materials.find(m=>m.appearance.detail.style==='grassPatch');
+ const s=validateScene({...createScene('gpu-scale',200,200),objects:Array.from({length:100},(_,i)=>objectFromMaterial(m,'grass-'+i,{x:i%10*5,y:Math.floor(i/10)*5,z:.06}))});
+ const selection=new Set(),full=gpuDetailPlan(s,'detail',2),auto=gpuDetailPlan(s,'auto',2),low=gpuDetailPlan(s,'low',10),cache=new Map();
+ assert.equal(full.simplified.size,0);assert.equal(auto.simplified.size,100);assert.equal(low.simplified.size,100);
+ const detailed=buildGpuMesh(s,library,selection,true,{plan:full,cache});
+ const reused=buildGpuMesh(s,library,selection,true,{plan:full,cache});
+ assert.equal(reused.stats.cacheHits,100);assert.deepEqual(reused.vertices,detailed.vertices);assert.deepEqual(reused.surface,detailed.surface);
+ assert.ok(reused.stats.cacheFaces<=30000);
+ const simplified=buildGpuMesh(s,library,selection,true,{plan:auto,cache});
+ assert.deepEqual(simplified.ids,detailed.ids);assert.ok(simplified.count<detailed.count);assert.equal(simplified.stats.simplifiedCount,100);
+ assert.equal(gpuMeshKey(s,library,selection,true,full),gpuMeshKey({...s,references:{top:{data:'large-image'}}},library,selection,true,full));
+ assert.notEqual(gpuMeshKey(s,library,selection,true,full),gpuMeshKey(s,library,selection,true,auto));
+ assert.notEqual(gpuMeshKey(s,library,selection,true,full),gpuMeshKey(s,library,new Set(['grass-0']),true,full));
+ console.log('PROVIEW_GPU_SCALE '+JSON.stringify({objects:s.objects.length,detailVertices:detailed.count,autoVertices:simplified.count,detailBufferBytes:detailed.vertices.byteLength+detailed.surface.byteLength,autoBufferBytes:simplified.vertices.byteLength+simplified.surface.byteLength,cacheHits:reused.stats.cacheHits}));
+});
