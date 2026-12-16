@@ -1268,3 +1268,30 @@ test('portable exterior catalog renders lightweight independent objects in edita
  assert.deepEqual(decodeProject(encodeProject(s,lib),schema).scene,s);
  const bad=structuredClone(pack);bad.materials=[{...bad.materials[0],category:'steel'}];assert.throws(()=>lib.preview(JSON.stringify(bad)));
 });
+
+
+test('landscape catalog is deterministic, bounded and portable with editable density and seed',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {landscapeDefaults}=await import('../src/lib/proview/landscape-surfaces.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const {createHistory}=await import('../src/lib/proview/history.js');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/paisajismo.evp-materials.json',import.meta.url),'utf8')),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(pack));assert.equal(lib.list().length,7);
+ let s=createScene('landscape',40,20);
+ for(const [i,m] of pack.materials.entries()){
+  const o=objectFromMaterial(m,'landscape-'+i,{x:3+i*4,y:5,z:m.dimensions.heightM/2}),style=m.appearance.detail.style,faces=visualSurfaces(o,m);
+  assert.ok(faces.length>6&&faces.length<300);
+  assert.deepEqual(visualSurfaces(o,m),faces);
+  assert.ok(faces.flatMap(f=>f.polygon).every(p=>Math.abs(p.x-o.position.x)<=o.dimensions.lengthM/2+1e-9&&Math.abs(p.y-o.position.y)<=o.dimensions.widthM/2+1e-9&&Math.abs(p.z-o.position.z)<=o.dimensions.heightM/2+1e-9),m.id);
+  s=addObject(s,o);
+  const landscape={...landscapeDefaults(style),seed:100};
+  const next=editObject(s,o.id,{visual:{landscape}}),q=next.objects.at(-1);
+  if(style!=='stone')assert.notDeepEqual(visualSurfaces(q,m),faces);
+  assert.deepEqual(q.materialRef,o.materialRef);s=next;
+  assert.ok(visualSurfaces({...q,visual:{landscape:{density:48,seed:65535}}},m).length<300);
+ }
+ assert.deepEqual(decodeProject(encodeProject(s,lib),schema).scene,s);
+ const h=createHistory(s),q=editObject(s,s.objects[0].id,{visual:{landscape:{density:6,seed:42}}});h.commit(q);assert.equal(h.undo(),true);assert.deepEqual(h.read(),s);assert.equal(h.redo(),true);assert.deepEqual(h.read(),q);
+ assert.throws(()=>editObject(s,s.objects[0].id,{visual:{landscape:{density:49,seed:42}}}));
+ assert.throws(()=>editObject(s,s.objects[0].id,{visual:{landscape:{density:4,seed:-1}}}));
+});
