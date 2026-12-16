@@ -937,3 +937,24 @@ test('per-object finishes and part colors survive project export and do not chan
  const pc=new Set(visualSurfaces(pv,starter.materials[3]).map(f=>f.color));
  for(const c of ['#ccddcc','#112288','#eeeeee'])assert.ok(pc.has(c),c);
 });
+
+test('procedural finish coordinates remain local under rotation and preserve GPU picking data',async()=>{
+ const {createScene,addObject,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {buildGpuMesh,FINISH_PATTERN}=await import('../src/lib/proview/gpu-viewport.js');
+ const o=objectFromMaterial(starter.materials[0],'finish-object',{x:5,y:5,z:2});
+ const scene=addObject(createScene('finish-test',20,12),o);
+ const plain=buildGpuMesh(scene,null,new Set(),false);
+ const painted=editObject(scene,o.id,{visual:{finish:'wood'}});
+ const grain=buildGpuMesh(painted,null,new Set(),false);
+ const rotated=buildGpuMesh(editObject(painted,o.id,{position:{x:9,y:1,z:4},rotation:{x:35,y:20,z:66}}),null,new Set(),false);
+ assert.equal(plain.count,grain.count);
+ assert.equal(grain.surface.length,grain.count*4);
+ assert.deepEqual(grain.ids,plain.ids);
+ for(let i=0;i<grain.count;i++){
+  assert.equal(plain.surface[4*i+3],0);
+  assert.equal(grain.surface[4*i+3],FINISH_PATTERN.wood);
+  assert.deepEqual([...grain.vertices.slice(i*9+6,i*9+9)],[...plain.vertices.slice(i*9+6,i*9+9)]);
+  for(let k=0;k<3;k++)assert.ok(Math.abs(grain.surface[4*i+k]-rotated.surface[4*i+k])<1e-6);
+ }
+ assert.ok(grain.surface.every(Number.isFinite));
+});
