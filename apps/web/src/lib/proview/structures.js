@@ -140,3 +140,23 @@ export function addBeamBetweenColumns(scene,columns,beam,id){
  }
  return {scene:validateScene({...s,objects:[...s.objects,o]}),id:o.id,technicalApproval:false};
 }
+
+// Independent brace or crosspiece between explicitly chosen points on two
+// existing profile axes. Fractions follow local X, from A (0) to B (1).
+export function addProfileCrosspiece(scene,supports,material,id){
+ const s=validateScene(scene);
+ if(!Array.isArray(supports)||supports.length!==2||supports[0]?.id===supports[1]?.id||!isLinearStock(material))fail('Selecciona dos perfiles distintos y una ficha lineal');
+ const [a,b]=supports.map(v=>{
+  const o=s.objects.find(x=>x.id===v?.id),m=v?.material,t=v?.fraction;
+  if(!o||!isLinearStock(m)||o.materialRef.id!==m.id||o.materialRef.revision!==m.revision||o.geometry!==m.geometry||!Number.isFinite(t)||t<0||t>1)fail('Apoyo o punto del eje inválido');
+  const e=profileEndpoints(o);
+  return Object.fromEntries(['x','y','z'].map(k=>[k,e.a[k]+t*(e.b[k]-e.a[k])]));
+ });
+ const piece=profileBetween(material,id,a,b),near=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)<1e-6;
+ for(const o of s.objects){
+  if(!['box','hollowRect'].includes(o.geometry))continue;
+  const e=profileEndpoints(o);
+  if(near(a,e.a)&&near(b,e.b)||near(a,e.b)&&near(b,e.a))fail('Ya existe una pieza sobre ese mismo eje');
+ }
+ return {scene:validateScene({...s,objects:[...s.objects,piece]}),id:piece.id,lengthM:piece.dimensions.lengthM,technicalApproval:false};
+}
