@@ -395,6 +395,7 @@ try{
  await page.getByRole('button',{name:'Medir',exact:true}).click();
  await page.locator('#measureKind').evaluate(el=>{el.value='distance';el.dispatchEvent(new Event('change',{bubbles:true}))});
  // Import a synthetic material from the established format; preview must not mutate the library.
+ const catalogCount=await page.locator('#material option').count();
  const starter=JSON.parse(await readFile(new URL('../../../docs/proview/biblioteca-inicial.evp-materials.json',import.meta.url),'utf8'));
  const material={...starter.materials[0],id:'ev.proview.test.browser.material',name:'Madera nueva QA',dimensions:{lengthM:4,widthM:.12,heightM:.06}};
  const inputPack={...starter,packageId:'ev.proview.test.browser',materials:[material]},buffer=Buffer.from(JSON.stringify(inputPack));
@@ -402,14 +403,14 @@ try{
  await file.setInputFiles({name:'nuevo.evp-materials.json',mimeType:'application/json',buffer});
  await page.locator('#libraryPreview').waitFor();
  assert.match(await page.locator('#packageRows').innerText(),/Nuevo/);
- assert.equal(await page.locator('#material option').count(),6);
+ assert.equal(await page.locator('#material option').count(),catalogCount);
  await page.getByRole('button',{name:'Confirmar importación'}).click();
- assert.equal(await page.locator('#material option').count(),7);
+ assert.equal(await page.locator('#material option').count(),catalogCount+1);
  await file.setInputFiles({name:'nuevo.evp-materials.json',mimeType:'application/json',buffer});
  await page.locator('#libraryPreview').waitFor();
  assert.match(await page.locator('#packageRows').innerText(),/Ya existente/);
  await page.getByRole('button',{name:'Confirmar importación'}).click();
- assert.equal(await page.locator('#material option').count(),7);
+ assert.equal(await page.locator('#material option').count(),catalogCount+1);
  await file.setInputFiles({name:'conflicto.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...inputPack,materials:[{...material,name:'Distinto'}]}))});
  await page.locator('#libraryPreview').waitFor();
  assert.equal(await page.getByRole('button',{name:'Confirmar importación'}).isDisabled(),true);
@@ -432,13 +433,13 @@ try{
  await page.getByRole('button',{name:'Revisar cambios',exact:true}).click();
  await page.locator('#saveMaterialDraft').click();
  assert.match(await page.locator('#libraryDetail').innerText(),/Madera revisada QA · r2 · 6/);
- assert.match(await page.locator('#libraryCount').innerText(),/7 materiales · 8 revisiones/);
+ assert.match(await page.locator('#libraryCount').innerText(),new RegExp((catalogCount+1)+' materiales · '+(catalogCount+2)+' revisiones'));
  await page.locator('#variantMaterial').click();
  await page.locator('#materialEditor input[name="name"]').fill('Variante QA');
  await page.getByRole('button',{name:'Revisar cambios',exact:true}).click();
  await page.locator('#saveMaterialDraft').click();
  assert.match(await page.locator('#libraryDetail').innerText(),/Variante QA · r1/);
- assert.match(await page.locator('#libraryCount').innerText(),/8 materiales · 9 revisiones/);
+ assert.match(await page.locator('#libraryCount').innerText(),new RegExp((catalogCount+2)+' materiales · '+(catalogCount+3)+' revisiones'));
  await page.locator('#material').selectOption(starter.materials[3].id+'@'+starter.materials[3].revision);
  await page.locator('#editMaterial').click();
  await page.locator('#materialEditor input[name="pv.vocV"]').fill('1');
