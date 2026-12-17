@@ -1,5 +1,11 @@
 ## ProView · 16 de diciembre de 2026
 
+Se entregó en la carpeta de la Biblioteca del proyecto Bonaire-Publicar-Web-0455925.zip, SHA-256 c23e8c989e058189f9e49612b02c6e946695df62d0f98482f1d1b0641e946f2e. El ZIP contiene los dos paquetes exactos de la ejecución 49976773474 y el lanzador local sin credenciales. Origen esperado 8f7cffd. Destino 0455925ad789912dcf7371da5a1d163fb3fb7f97. No usar el lanzador anterior. Se verificó la integridad del ZIP final tras extraerlo, se repitieron 11/11 pruebas Node en una ruta con espacios, con simulación de envío único, desconexión, cambios concurrentes y versión ya activa. No se ejecutó el comando real de Wrangler en Windows. La comprobación de acceso a Cloudflare y la confirmación local siguen pendientes. Las copias conocidas son históricas. No se ha creado un nuevo respaldo ni se han modificado los servicios, datos o Windows.
+
+En el PC habitual, mantener cerrada la edición, extraer el ZIP exterior aparte, abrir INICIAR.cmd y confirmar PUBLICAR con las condiciones indicadas. Se registran el despliegue previo y las comprobaciones en el perfil local. Comprobar la salida PUBLICACION VERIFICADA, con ID nuevo y 24 archivos HTML, JS y CSS cotejados. Si el envío queda sin confirmar, consultar el despliegue activo antes de repetir o volver atrás. Pendiente probar un expediente con sesión real y la cámara en Safari del iPad antes de reabrir la edición. Registrar entonces el resultado real. El código de la web sigue fijado a 0455925.
+
+## ProView · 16 de diciembre de 2026
+
 La [preparación 49976773474](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/49976773474) terminó satisfactoriamente. Web 0455925, principal 17079484652 (48 archivos) y contingencia 17081190932 (41 archivos) coinciden con los SHA-256 de Actions y con cada entrada de los manifiestos. Se revisó la captura de ProView integrado del artefacto 17081555141. Portada y /proview/ de bnergiv.com coincidieron con 8f7cffd. El flujo de GitHub omitió la comprobación autenticada de Cloudflare por falta de credenciales. El navegador disponible requiere inicio de sesión. No hay despliegue. Próximo paso, preparar la publicación local con Wrangler, comprobación remota y registro de retorno, limitada a Pages.
 
 ## ProView · 16 de diciembre de 2026
