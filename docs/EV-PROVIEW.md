@@ -59,3 +59,7 @@ Aplicar docs/proview/PLAN-TECNICO-Y-CALIDAD.md como guía de evaluación técnic
 
 ## 12. Reglas permanentes y primer núcleo ejecutable
 El usuario autoriza iniciar la implementación y exige reglas reutilizables para futuras ampliaciones y materiales. REGLAS-PERMANENTES.md define convenciones, presupuesto adicional objetivo cero, recetas de paquetes y mejoras. P1-MOTOR-GEOMETRICO.md registra el contrato/API del primer núcleo puro y el laboratorio local. Mantener un producto integrado; rama temporal solo para no interferir con publicación. No confundir el laboratorio de envolventes con editor profesional terminado ni con simulación validada. No contratar recursos.
+
+## Navegación táctil y de escritorio · 16 de diciembre de 2026
+
+En 3D, arrastrar con un dedo orbita. Usar dos dedos para desplazar y variar la escala, o elegir Desplazar para un dedo y Editar objeto para manipular piezas. Con ratón, rueda pulsada o Alt y arrastre para orbitar, Mayús y arrastre para desplazar. Doble toque, doble clic o Mayús + F para enfocar la selección. F vuelve a encuadrar la escena. Escala y enfoque se mantienen al cambiar de orientación y no se exportan.

@@ -150,3 +150,25 @@ test('crosspieces join arbitrary profile-axis anchors without modifying supports
  assert.throws(()=>addProfileCrosspiece(scene,[{...supports[0],fraction:-1},supports[1]],profileMaterial,'bad'));
  const h=createHistory(scene);h.commit(result.scene);assert.equal(h.undo(),true);assert.deepEqual(h.read(),scene);assert.equal(h.redo(),true);assert.deepEqual(h.read(),result.scene);
 });
+
+test('camera preserves actual magnification and focus through all orientations, pan, pinch and zoom limits',async()=>{
+ const {cameraProjection}=await import('../src/lib/proview/gpu-viewport.js');
+ const {fitFrame,focusFrame,navigateFrame,cameraBox,atDepth}=await import('../src/lib/proview/navigation.js');
+ const c=cameraProjection(135,35),w=1024,h=680;
+ const initial=fitFrame(c,{minU:-10,maxU:12,minV:-2,maxV:8,minD:-5,maxD:9},w,h);
+ const f=focusFrame(initial,[{x:17,y:-2,z:7},{x:17.2,y:-1.8,z:7.2}],w,h);
+ assert.ok(f.zoom>16);
+ const near=(x,y)=>assert.ok(Math.abs(x-y)<1e-8);
+ for(const [a,e] of [[90,0],[270,0],[180,0],[0,0],[0,90],[0,-90],[327,74]]){
+  const cam=cameraProjection(a,e),b=cameraBox(f,cam,w,h),p=cam.project(f.target);
+  near(b[0]+b[2]/2,p.u);near(b[1]+b[3]/2,-p.v);near(w/b[2],f.scale*f.zoom);
+  const deep=atDepth(f,cam,{x:-1,y:2,z:5});
+  near(cam.project(deep.target).u,p.u);near(cam.project(deep.target).v,p.v);
+  for(const ratio of [.0001,1,1.2,1000]){
+   const n=navigateFrame(f,cam,{x:70,y:32},{x:50,y:80},ratio),q=cam.project(n.target);
+   assert.ok(n.zoom>=.125&&n.zoom<=128);
+   near(q.u+50/(n.scale*n.zoom),p.u+70/(f.scale*f.zoom));
+   near(q.v-80/(n.scale*n.zoom),p.v-32/(f.scale*f.zoom));
+  }
+ }
+});

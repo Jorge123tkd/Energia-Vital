@@ -1,3 +1,11 @@
+# ProView · cámara táctil y encuadre · 16 de diciembre de 2026
+
+Rama feat/proview-touch-compact desde 6c77dc0. Se corrigió el reinicio de zoom al orientar la cámara y el cambio de escala por recalcular los límites. Un dedo gira en 3D, dos desplazan y acercan. La rueda sigue el cursor y el doble toque encuadra la pieza. Las vistas comparten un centro XYZ y píxeles por metro. Los gestos quedan fuera del historial. Se conserva la herramienta Editar objeto. Archivo agrupa las descargas y la revisión en Studio.
+
+Evidencia local en fuentes de la rama, Node 24, 105/105 pruebas proview-*.test.mjs. Prueba de gestos añadida a Chromium en el flujo aislado de la rama, aún sin resultado. Pendientes comprobación física en iPad, simplificación adicional, formularios inmediatos, diálogos, sombras y detalles de objetos. No se ha publicado ni modificado producción.
+
+---
+
 # REVISIÓN VISUAL STUDIO Y CONTROLES PROVIEW — 15-12-2026
 
 Solicitud posterior: recuperar CSS de expediente abierto, proyectos y biblioteca; eliminar duplicados del visor y revisar controles. Implementación en rama aislada [feat/proview-universal-transform](https://github.com/Jorge123tkd/Energia-Vital/tree/feat/proview-universal-transform), [auditoría completa](https://github.com/Jorge123tkd/Energia-Vital/blob/feat/proview-universal-transform/docs/proview/AUDITORIA-CONTROLES-2026-12-15.md), [continuidad detallada](https://github.com/Jorge123tkd/Energia-Vital/blob/feat/proview-universal-transform/docs/CONTINUIDAD-STUDIO-V2-2026-12-08.md). Transformador universal previo CI 49463048068 PASS; nueva revisión b9583d4 + CSS diálogo 8771193: CI 49464760276 y 49464897435 en curso al registrar. No repetir comprobaciones de infraestructura ni confundir nueva rama con paquete autorizado 26006a2. No se ha confirmado por consola el despliegue anterior. Próxima acción: comprobar nuevas pruebas y capturas; preparar paquete exacto nuevo si procede.

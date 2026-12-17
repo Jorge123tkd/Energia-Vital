@@ -82,3 +82,7 @@ Validación posterior P2.1: run 49018820340 geometry SUCCESS (24 casos), browser
 - Entrada canónica: apps/web/proview/index.html. La certificación usa exactamente este editor, no una copia de laboratorio. El harness sintético proview-studio.html solo puede formar parte de dist-proview-qa; nunca de dist productivo. La compilación normal todavía excluye ProView mientras no se apruebe su integración productiva.
 - Siguiente: preparar entrada productiva bajo la puerta de publicación existente y probar el candidato exacto con el Worker aislado D1/R2 local, concurrencia, permisos, copia/restauración, presupuesto, rendimiento y revisión visual. Antes de publicar, verificar recursos existentes y compatibilidad mediante comprobaciones de solo lectura. No modificar aprobación de Studio ni sustituir evidencia remota pendiente por PASS de una API simulada. Cualquier cambio al criterio de certificación existente requiere justificación y aprobación explícita.
 - Publicación única de versión definitiva después de cerrar los criterios de aceptación; verificación no destructiva posterior y reversión compatible. Windows después de web estable. Estado: NO-GO, producción intacta. No hay autorización de publicación inferida de esta instrucción.
+
+## Cámara · 16 de diciembre de 2026
+
+Rama feat/proview-touch-compact. Verificar escala en píxeles por metro, centro de selección al girar, continuidad entre proyecciones, pinza con desplazamiento y edición táctil separada. Prueba física en iPad pendiente.

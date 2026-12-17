@@ -20,6 +20,32 @@ try{
  await touch.locator('#touchCameraMode').selectOption('pan');
  const az=await touch.locator('#cameraAz').inputValue(),box=await touch.locator('#drawing').getAttribute('viewBox');
  await swipe();assert.equal(await touch.locator('#cameraAz').inputValue(),az);assert.notEqual(await touch.locator('#drawing').getAttribute('viewBox'),box);
+ const scale=()=>touch.locator('#drawing').evaluate(el=>el.getScreenCTM().a);
+ const pair=async(type,d,dx=0)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:x-d+dx,y,id:1},{x:x+d+dx,y,id:2}]});
+ await touch.locator('#touchCameraMode').selectOption('orbit');
+ const firstScale=await scale();
+ await pair('touchStart',40);await pair('touchMove',80,20);await pair('touchEnd');
+ const zoomed=await scale();
+ assert.ok(Math.abs(zoomed/firstScale-2)<.01);
+ assert.equal(await touch.locator('#cameraAz').inputValue(),az);
+ const beforePan=await touch.locator('#drawing').getAttribute('viewBox');
+ await pair('touchStart',60);await pair('touchMove',60,30);await pair('touchEnd');
+ assert.notEqual(await touch.locator('#drawing').getAttribute('viewBox'),beforePan);
+ await swipe();
+ assert.notEqual(await touch.locator('#cameraAz').inputValue(),az);
+ for(const key of ['Numpad1','Numpad7','Numpad3','Numpad0']){
+  await touch.keyboard.press(key);
+  assert.ok(Math.abs((await scale())/zoomed-1)<.001,key+' lost zoom');
+ }
+ await touch.mouse.move(x+71,y+32);
+ const underPointer=()=>touch.locator('#drawing').evaluate((el,p)=>{const t=new DOMPoint(...p).matrixTransform(el.getScreenCTM().inverse());return [t.x,t.y]},[x+71,y+32]);
+ const beforeZoom=await underPointer();
+ await touch.mouse.wheel(0,-350);await touch.waitForFunction(s=>document.getElementById('drawing').getScreenCTM().a>s,zoomed*1.4);
+ const afterZoom=await underPointer();
+ assert.ok(Math.hypot(...afterZoom.map((v,i)=>v-beforeZoom[i]))<.001);
+ const mouseScale=await scale();
+ await touch.mouse.down({button:'middle'});await touch.mouse.move(x-10,y-15,{steps:5});await touch.mouse.up({button:'middle'});
+ assert.ok(Math.abs((await scale())/mouseScale-1)<.001);
  assert.equal(await touch.locator('#undo').isDisabled(),true);
  assert.deepEqual(touchErrors,[]);await touch.close();
  }
@@ -567,7 +593,7 @@ try{
  await page.getByRole('button',{name:'Aplicar terreno'}).click();
  assert.match(await page.locator('#terrainMetrics').innerText(),/64 m².*40 m/);
  await page.locator('#workspaceView').click();await page.locator('[data-view="top"]').click();
- const dlPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Descargar JSON'}).click();
+ const dlPromise=page.waitForEvent('download');await page.locator('#workspaceFile').click();await page.getByRole('button',{name:'Descargar JSON'}).click();
  const dl=await dlPromise,raw=await readFile(await dl.path()),scene=JSON.parse(raw);
  assert.equal(scene.terrain.vertices.length,6);assert.equal(scene.objects.length,1);assert.equal(scene.objects[0].position.x,11);
  await page.locator('#file').setInputFiles({name:'scene.json',mimeType:'application/json',buffer:raw});
