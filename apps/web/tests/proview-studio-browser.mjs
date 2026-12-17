@@ -111,7 +111,7 @@ try{
  await child.locator('#visualPart').selectOption('dispenser');
  await child.locator('#visualPartColor').fill('#2967a3');await child.locator('#applyPartColor').click();
 
- await child.locator('#studioReview').click();
+ await child.locator('#workspaceFile').click();await child.locator('#studioReview').click();
  await page.getByRole('button',{name:'Guardar diseño y nuevas partidas QA'}).click();
  const retry=page.getByRole('button',{name:'Reintentar guardado QA'});
  await retry.waitFor();assert.equal(writes,1);assert.equal(assets.size,1);
@@ -188,7 +188,7 @@ try{
  await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
  assert.equal(await child.locator('#drawing polygon[data-id]').count(),1000);
  const renderMs=performance.now()-start;
- await child.locator('#studioReview').click();
+ await child.locator('#workspaceFile').click();await child.locator('#studioReview').click();
  await page.getByRole('button',{name:'Guardar diseño QA',exact:true}).waitFor();
  // Another operator advances the revision before this save.
  state={...state,revision:'concurrent-r2'};
