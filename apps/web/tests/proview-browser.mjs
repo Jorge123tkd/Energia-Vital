@@ -36,7 +36,7 @@ try{
  assert.equal(await framePage.locator('#objects option').count(),28);
  await framePage.locator('#undo').click();assert.equal(await framePage.locator('#objects option').count(),1);
  await framePage.locator('#redo').click();assert.equal(await framePage.locator('#objects option').count(),28);
- const frameDownloadPending=framePage.waitForEvent('download');await framePage.locator('#saveProject').click();
+ const frameDownloadPending=framePage.waitForEvent('download');await framePage.locator('#workspaceFile').click();await framePage.locator('#saveProject').click();
  const frameDesign=JSON.parse(await readFile(await (await frameDownloadPending).path(),'utf8'));
  assert.equal(frameDesign.scene.objects.length,27);
  assert.equal(frameDesign.scene.objects.filter(o=>o.materialRef.id==='ev.proview.civil.placa.base4').length,6);
@@ -121,7 +121,7 @@ try{
   await materialsPage.locator('#exitIsolation').click();
   await materialsPage.locator('#rightContextTabs [data-context="geometry"]').click();
  }
- const structuralDownloadPending=materialsPage.waitForEvent('download');await materialsPage.locator('#saveProject').click();const structuralDownload=await structuralDownloadPending;
+ const structuralDownloadPending=materialsPage.waitForEvent('download');await materialsPage.locator('#workspaceFile').click();await materialsPage.locator('#saveProject').click();const structuralDownload=await structuralDownloadPending;
  const structuralDesign=JSON.parse(await readFile(await structuralDownload.path(),'utf8'));
  assert.deepEqual(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.contenedor.combustible').visual.pump,{face:'front',offset:.5,openingM:1.5});
  assert.equal(structuralDesign.scene.objects.find(o=>o.materialRef.id==='ev.proview.civil.teja.onda').dimensions.widthM,2);
@@ -172,7 +172,7 @@ try{
  await facadePage.locator('#redo').click();assert.equal(await facadePage.locator('#facadePattern').inputValue(),'brick');
  await facadePage.locator('#fitSelection').click();
  if(process.env.EV_VISUAL_EVIDENCE)await facadePage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/facade-brick.png'});
- const pending=facadePage.waitForEvent('download');await facadePage.locator('#saveProject').click();
+ const pending=facadePage.waitForEvent('download');await facadePage.locator('#workspaceFile').click();await facadePage.locator('#saveProject').click();
  const design=JSON.parse(await readFile(await (await pending).path(),'utf8'));
  assert.deepEqual(design.scene.objects[0].visual.facade,{pattern:'brick',pitchXM:.5,pitchZM:.2,gapM:.01,depthM:.03});
  assert.equal(design.scene.objects[0].materialRef.id,'ev.proview.civil.fachada.vertical');
@@ -195,7 +195,7 @@ try{
  await urban.locator('#undo').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'2');
  await urban.locator('#redo').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'3');
  if(process.env.EV_VISUAL_EVIDENCE){await urban.locator('#fitSelection').click();await urban.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/road-three-lanes.png'});}
- const download=urban.waitForEvent('download');await urban.locator('#saveProject').click();
+ const download=urban.waitForEvent('download');await urban.locator('#workspaceFile').click();await urban.locator('#saveProject').click();
  const design=JSON.parse(await readFile(await (await download).path(),'utf8'));
  assert.equal(design.scene.objects[0].visual.road.lanes,3);assert.equal(design.scene.objects[0].visual.road.curbM,.2);
  await urban.locator('#resetRoad').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'2');
@@ -295,7 +295,7 @@ try{
  await eq.locator('#fitSelection').click();
  if(process.env.EV_VISUAL_EVIDENCE)await eq.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/breaker-cabinet-19.png'});
  await eq.locator('#exitIsolation').click();
- const dl=eq.waitForEvent('download');await eq.locator('#saveProject').click();
+ const dl=eq.waitForEvent('download');await eq.locator('#workspaceFile').click();await eq.locator('#saveProject').click();
  const design=JSON.parse(await readFile(await (await dl).path(),'utf8'));
  assert.equal(design.scene.objects.length,11);
  assert.deepEqual(design.scene.objects.find(o=>o.materialRef.id==='ev.proview.electrical.brequera.modular').visual.breakers,{rows:3,perRow:8,count:19});
@@ -516,7 +516,7 @@ try{
  assert.equal(await detailPage.locator('#objects option').count(),10);
  await detailPage.locator('#rightContextTabs [data-context="geometry"]').click();
  if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/containers-contextual-edit.png'});
- const modelExport=detailPage.waitForEvent('download');await detailPage.locator('#saveProject').click();const modelFile=await modelExport;
+ const modelExport=detailPage.waitForEvent('download');await detailPage.locator('#workspaceFile').click();await detailPage.locator('#saveProject').click();const modelFile=await modelExport;
  assert.ok((await readFile(await modelFile.path())).length>1000);
  assert.deepEqual(detailErrors,[]);
  await detailPage.close();
@@ -761,7 +761,7 @@ try{
  await page.locator('#proposeInventory').click();
  assert.match(await page.locator('#proposalSummary').innerText(),/1 partidas/);
  const portableDownload=page.waitForEvent('download');
- await page.locator('#saveProject').click();
+ await page.locator('#workspaceFile').click();await page.locator('#saveProject').click();
  const portable=await readFile(await (await portableDownload).path());
  assert.ok(portable.length<=1024*1024);
  assert.equal(JSON.parse(portable).scene.objects.length,1);
@@ -782,11 +782,11 @@ try{
  const child=parent.frameLocator('#qa-child');
  await child.locator('#material option').nth(3).waitFor({state:'attached'});
  await child.locator('#leftContextTabs [data-context="all"]').click();await child.locator('#rightContextTabs [data-context="all"]').click();
- await child.locator('#studioReview').click();
+ await child.locator('#workspaceFile').click();await child.locator('#studioReview').click();
  assert.match(await child.locator('#status').innerText(),/espera la conexión/);
  await parent.evaluate(()=>document.querySelector('#qa-child').contentWindow.postMessage({type:'proview-initialize',nonce:'invalid-init',raw:'not-json'},location.origin));
  await parent.waitForFunction(()=>window.received.some(m=>m.type==='proview-init-error'&&m.nonce==='invalid-init'));
- await child.locator('#studioReview').click();
+ await child.locator('#workspaceFile').click();await child.locator('#studioReview').click();
  assert.match(await child.locator('#status').innerText(),/espera la conexión/);
  assert.equal(await parent.evaluate(()=>window.received.some(m=>m.type==='proview-review')),false);
  await parent.evaluate(raw=>document.querySelector('#qa-child').contentWindow.postMessage({type:'proview-initialize',nonce:'valid-init',raw},location.origin),envelope);
@@ -794,7 +794,7 @@ try{
  await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
  await child.locator('#workspaceView').click();await child.locator('#planMode').click();
  assert.equal(await child.locator('#drawing polygon[data-id]').count(),1);
- await child.locator('#studioReview').click();
+ await child.locator('#workspaceFile').click();await child.locator('#studioReview').click();
  await parent.waitForFunction(()=>window.received.some(m=>m.type==='proview-review'));
  const message=await parent.evaluate(()=>window.received.find(m=>m.type==='proview-review'));
  assert.deepEqual(JSON.parse(message.raw).scope,scope);
@@ -897,7 +897,7 @@ try{
  await refs.mouse.click(anchors[0].x,anchors[0].y);await refs.mouse.click(anchors[1].x,anchors[1].y);
  await refs.locator('#status').filter({hasText:'Imagen calibrada con dos puntos'}).waitFor();
  assert.ok(Math.abs(Number(await refs.locator('#referenceWidth').inputValue())-40)<.1);
- const dlRefs=refs.waitForEvent('download');await refs.locator('#saveProject').click();
+ const dlRefs=refs.waitForEvent('download');await refs.locator('#workspaceFile').click();await refs.locator('#saveProject').click();
  const refBytes=await readFile(await (await dlRefs).path()),refScene=JSON.parse(refBytes).scene;
  assert.equal(refScene.references.front.data,frontData);
  assert.equal(Object.keys(refScene.references).length,6);
@@ -932,10 +932,10 @@ try{
  assert.match(await refs.locator('#selectionInfo').innerText(),/2 elementos seleccionados/);
  assert.equal(await refs.locator('[data-transform-gizmo]').count(),1);
  assert.equal(await refs.locator('#transformScale').isDisabled(),true);
- const beforeGroup=refs.waitForEvent('download');await refs.locator('#saveProject').click();const groupA=JSON.parse(await readFile(await (await beforeGroup).path(),'utf8')).scene.objects;
+ const beforeGroup=refs.waitForEvent('download');await refs.locator('#workspaceFile').click();await refs.locator('#saveProject').click();const groupA=JSON.parse(await readFile(await (await beforeGroup).path(),'utf8')).scene.objects;
  const handle=await refs.locator('line[data-transform-axis="x"][data-transform-mode="move"]').evaluate(el=>{const m=el.getScreenCTM(),p=new DOMPoint(Number(el.getAttribute('x2')),Number(el.getAttribute('y2'))).matrixTransform(m),q=new DOMPoint(Number(el.getAttribute('x2'))+1,Number(el.getAttribute('y2'))).matrixTransform(m);return {p:{x:p.x,y:p.y},q:{x:q.x,y:q.y}}});
  await refs.mouse.move(handle.p.x,handle.p.y);await refs.mouse.down();await refs.mouse.move(handle.q.x,handle.q.y,{steps:8});await refs.mouse.up();
- const afterGroup=refs.waitForEvent('download');await refs.locator('#saveProject').click();const groupB=JSON.parse(await readFile(await (await afterGroup).path(),'utf8')).scene.objects;
+ const afterGroup=refs.waitForEvent('download');await refs.locator('#workspaceFile').click();await refs.locator('#saveProject').click();const groupB=JSON.parse(await readFile(await (await afterGroup).path(),'utf8')).scene.objects;
  for(let i=0;i<2;i++){assert.ok(Math.abs(groupB[i].position.x-groupA[i].position.x-1)<.11);assert.deepEqual(groupA[i].dimensions,groupB[i].dimensions)}
  await refs.locator('#clearSelection').click();
  await refs.locator('#boxSelect').click();
@@ -955,7 +955,7 @@ try{
  assert.equal(Number(await refs.locator('#edit input[name=z]').inputValue()),3);
  await refs.locator('#traceProfile').click();await refs.keyboard.press('Escape');
  assert.equal(await refs.locator('#traceProfile').getAttribute('aria-pressed'),'false');
- const tracedFile=refs.waitForEvent('download');await refs.locator('#saveProject').click();
+ const tracedFile=refs.waitForEvent('download');await refs.locator('#workspaceFile').click();await refs.locator('#saveProject').click();
  const traced=JSON.parse(await readFile(await (await tracedFile).path(),'utf8')).scene;
  assert.equal(traced.objects.length,3);assert.equal(traced.objects[2].materialRef.id,initial.materials[1].id);
  // Load the previously validated architecture material, then trace a new wall.
@@ -980,7 +980,7 @@ try{
  const layoutText=await refs.locator('#roofResult').innerText();const count=Number(layoutText.match(/^(\d+) paneles/)?.[1]);
  assert.ok(count>0);assert.match(layoutText,/0 posiciones con interferencias/);
  await refs.locator('#roofApply').click();await refs.locator('#status').filter({hasText:'Paneles incorporados sobre cubierta'}).waitFor();
- const roofFile=refs.waitForEvent('download');await refs.locator('#saveProject').click();const roofSaved=JSON.parse(await readFile(await (await roofFile).path(),'utf8')).scene;
+ const roofFile=refs.waitForEvent('download');await refs.locator('#workspaceFile').click();await refs.locator('#saveProject').click();const roofSaved=JSON.parse(await readFile(await (await roofFile).path(),'utf8')).scene;
  assert.equal(roofSaved.objects.length,count+1);assert.ok(roofSaved.objects.slice(1).every(o=>o.materialRef.id===pv.id));
  await refs.locator('#objects').selectOption('roof-array');await refs.locator('#roofPreview').click();
  assert.match(await refs.locator('#roofResult').innerText(),/^0 paneles/);assert.equal(await refs.locator('#roofApply').isDisabled(),true);
