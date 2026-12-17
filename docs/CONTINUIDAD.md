@@ -1,5 +1,9 @@
 ## ProView · 16 de diciembre de 2026
 
+El usuario autorizó publicar la web con todos los cambios de ProView. Se fija 0455925 (ejecución 49975399114) para compilar y probar principal y contingencia, sin cambios en Workers, D1, R2 o Windows. El editor ahora pregunta dentro de la página al cerrarse, se adapta el guion de navegación al diálogo. Pendientes comparación con la versión activa y verificación de archivos y de la vía de publicación. No se ha desplegado.
+
+## ProView · 16 de diciembre de 2026
+
 Resultado en feat/proview-touch-compact. [Código verificado 0455925](https://github.com/Jorge123tkd/Energia-Vital/commit/0455925ad789912dcf7371da5a1d163fb3fb7f97) y [validación 49975399114](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/49975399114), cuatro trabajos satisfactorios. Se revisaron las capturas touch-motorcycle y proview-studio-mobile del artefacto 17080336568. Barra en una fila a 1180 px y plano visible a 390 px. Node local 105/105 y comprobación matemática de escala y centro en 21 960 combinaciones de orientación y tamaño de pantalla. Chromium con punteros táctiles simulados verificó zoom y movimiento con dos dedos, giro con uno, enfoque de una moto descentrada y ratón. También se comprobaron sombras, ajuste de propiedades, diálogo en pantalla completa, integración, guardado y reapertura sobre API sintética, incluida importación de 1000 objetos y rechazo de escritura concurrente.
 
 Siguiente comprobación sugerida en Safari de iPad físico con una pieza descentrada, usando los gestos documentados en docs/EV-PROVIEW.md. No se verificó un dispositivo físico ni una sesión real de producción. El trabajo está en la rama de desarrollo, sin modificar el paquete de publicación, Cloudflare, datos de clientes ni Windows.
