@@ -1,5 +1,9 @@
 ## ProView · 16 de diciembre de 2026
 
+La [preparación 49976773474](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/49976773474) terminó satisfactoriamente. Web 0455925, principal 17079484652 (48 archivos) y contingencia 17081190932 (41 archivos) coinciden con los SHA-256 de Actions y con cada entrada de los manifiestos. Se revisó la captura de ProView integrado del artefacto 17081555141. Portada y /proview/ de bnergiv.com coincidieron con 8f7cffd. El flujo de GitHub omitió la comprobación autenticada de Cloudflare por falta de credenciales. El navegador disponible requiere inicio de sesión. No hay despliegue. Próximo paso, preparar la publicación local con Wrangler, comprobación remota y registro de retorno, limitada a Pages.
+
+## ProView · 16 de diciembre de 2026
+
 El usuario autorizó publicar la web con todos los cambios de ProView. Se fija 0455925 (ejecución 49975399114) para compilar y probar principal y contingencia, sin cambios en Workers, D1, R2 o Windows. El editor ahora pregunta dentro de la página al cerrarse, se adapta el guion de navegación al diálogo. Pendientes comparación con la versión activa y verificación de archivos y de la vía de publicación. No se ha desplegado.
 
 ## ProView · 16 de diciembre de 2026
