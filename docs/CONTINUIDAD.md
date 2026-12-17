@@ -1,3 +1,7 @@
+## ProView · 17 de diciembre de 2026
+
+Nueva solicitud de edición avanzada, capas creadas por el usuario, acciones contextuales, parámetros en vivo, contenedores y zonas, sombras sobre piezas, módulos por potencia e inventario de instalación. Partimos de 7800003 en feat/proview-touch-compact. Ya existe transferencia con revisión y control de conflictos en Studio. Se reutilizará para evitar doble contabilización. El paquete 0455925 permanece aparte. No consta confirmación de despliegue.
+
 ## ProView · 16 de diciembre de 2026
 
 Se entregó en la carpeta de la Biblioteca del proyecto Bonaire-Publicar-Web-0455925.zip, SHA-256 c23e8c989e058189f9e49612b02c6e946695df62d0f98482f1d1b0641e946f2e. El ZIP contiene los dos paquetes exactos de la ejecución 49976773474 y el lanzador local sin credenciales. Origen esperado 8f7cffd. Destino 0455925ad789912dcf7371da5a1d163fb3fb7f97. No usar el lanzador anterior. Se verificó la integridad del ZIP final tras extraerlo, se repitieron 11/11 pruebas Node en una ruta con espacios, con simulación de envío único, desconexión, cambios concurrentes y versión ya activa. No se ejecutó el comando real de Wrangler en Windows. La comprobación de acceso a Cloudflare y la confirmación local siguen pendientes. Las copias conocidas son históricas. No se ha creado un nuevo respaldo ni se han modificado los servicios, datos o Windows.
