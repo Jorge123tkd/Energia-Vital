@@ -47,6 +47,33 @@ try{
  await touch.mouse.down({button:'middle'});await touch.mouse.move(x-10,y-15,{steps:5});await touch.mouse.up({button:'middle'});
  assert.ok(Math.abs((await scale())/mouseScale-1)<.001);
  assert.equal(await touch.locator('#undo').isDisabled(),true);
+ // Inspect an offset object from all sides. Selection and camera motion never move it.
+ await touch.locator('#material').selectOption('ev.proview.civil.exterior.moto@1');
+ await touch.locator('#add').click();
+ await touch.locator('#edit [name=x]').fill('15');await touch.locator('#edit [name=x]').blur();
+ await touch.locator('#fitSelection').click();
+ const centered=async()=>{
+  const error=await touch.locator('#drawing').evaluate(svg=>{
+   const point=svg.querySelector('[data-transform-gizmo]>circle:last-child');
+   const p=new DOMPoint(+point.getAttribute('cx'),+point.getAttribute('cy')).matrixTransform(svg.getScreenCTM()),r=svg.getBoundingClientRect();
+   return Math.hypot(p.x-r.left-r.width/2,p.y-r.top-r.height/2);
+  });
+  assert.ok(error<.15,'off-center target by '+error+'px');
+ };
+ const closeScale=await scale();
+ await centered();await swipe();await centered();
+ for(const view of ['top','front','right','back','left','bottom','axon']){
+  await touch.locator('#workspaceView').click();await touch.locator('[data-view="'+view+'"]').click();
+  await centered();assert.ok(Math.abs((await scale())/closeScale-1)<.001);
+ }
+ assert.equal(await touch.locator('#edit [name=x]').inputValue(),'15');
+ await touch.locator('#workspaceSelect').click();await touch.locator('#clearSelection').click();
+ if(process.env.EV_VISUAL_EVIDENCE)await touch.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/touch-motorcycle.png'});
+ await touch.touchscreen.tap(x,y);
+ assert.notEqual(await touch.locator('#objects').inputValue(),'');
+ await touch.locator('#undo').click();
+ assert.equal(await touch.locator('#edit [name=x]').inputValue(),'10');
+ console.log('PASS touch orbit, two-finger zoom/pan, tap, wheel anchoring and world focus across all presets');
  assert.deepEqual(touchErrors,[]);await touch.close();
  }
  const page=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
@@ -560,7 +587,7 @@ try{
  assert.equal(await detailPage.locator('#mountApply').isEnabled(),true);
  await detailPage.locator('#mountApply').click();
  await detailPage.locator('dialog[data-proview-decision] [type=submit]').click();
- assert.match(await detailPage.locator('#mountResult').innerText(),/6 piezas de acero/);
+ await detailPage.locator('#mountResult').filter({hasText:'6 piezas de acero'}).waitFor();
  assert.equal(await detailPage.locator('#objects option').count(),10);
  await detailPage.locator('#undo').click();assert.equal(await detailPage.locator('#objects option').count(),4);
  await detailPage.locator('#redo').click();assert.equal(await detailPage.locator('#objects option').count(),10);
@@ -601,6 +628,12 @@ try{
  await page.getByRole('button',{name:'Añadir elemento'}).click();
  await page.getByLabel('Alto (m)',{exact:true}).fill('2');
  await page.getByLabel('Alto (m)',{exact:true}).blur();
+ const live=page.locator('#edit [name=lengthM]');
+ await live.fill('4.5');
+ assert.equal(await page.locator('#drawing polygon[data-id]').evaluate(p=>p.getBBox().width),4.5);
+ await live.press('Escape');assert.equal(await live.inputValue(),'3');
+ await live.fill('0');await live.blur();assert.equal(await live.inputValue(),'3');
+
  await page.getByRole('button',{name:'Aumentar alto (m)'}).click();
  assert.equal(Number(await page.getByLabel('Alto (m)',{exact:true}).inputValue()),2.1);
  await page.locator('#undo').click();

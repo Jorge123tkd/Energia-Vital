@@ -30,20 +30,41 @@ export function landscapeSurfaces(o,style,world,color,parts={}){
  const box=(x0,x1,y0,y1,z0,z1,c)=>{const v=[[x0,y0,z0],[x0,y0,z1],[x0,y1,z0],[x0,y1,z1],[x1,y0,z0],[x1,y0,z1],[x1,y1,z0],[x1,y1,z1]];for(const ids of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])face(ids.map(i=>v[i]),c)};
  const phase=random()*2*Math.PI;
  const count=Math.min(opt.density,style==='grassPatch'?48:style==='treePalm'?16:style==='rockCluster'?16:12);
+ // Seeded contour variations keep adjacent crowns from looking identical.
+ function crown(x,y,z,rx,ry,rz,n=6){
+  const angle=random()*Math.PI;
+  const layer=(h,k)=>ring(x,y,z+h*rz,k*rx,k*ry,n,angle).map(([u,v,w])=>[u,v,w+rz*(random()-.5)*.15]);
+  const a=layer(-.37,.88),b=layer(.38,.96);
+  for(let i=0;i<n;i++){
+   const j=(i+1)%n;
+   face([a[j],a[i],[x,y,z-rz]],foliage);
+   face([a[i],a[j],b[j],b[i]],foliage);
+   face([b[i],b[j],[x,y,z+rz]],foliage);
+  }
+ }
  if(style==='treeBroadleaf'){
   tube(0,0,-.5,.12,.075,.075,.045,.045,trunk);
-  poly(0,0,.22,.36,.36,.28,foliage,8);
-  for(let i=0;i<count;i++){const a=phase+i*2*Math.PI/count;poly(.25*Math.cos(a),.25*Math.sin(a),.17+random()*.08,.24,.24,.20,foliage)}
+  crown(0,0,.22,.36,.36,.28,8);
+  for(let i=0;i<4;i++){
+   const angle=phase+i*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle);
+   const a=ring(0,0,-.19+i*.03,.036,.036,5),b=ring(.24*c,.24*s,.13,.021,.021,5);
+   for(let k=0;k<5;k++){const j=(k+1)%5;face([a[k],a[j],b[j],b[k]],trunk)}
+  }
+  for(let i=0;i<count;i++){const a=phase+i*2*Math.PI/count;crown(.25*Math.cos(a),.25*Math.sin(a),.12+random()*.13,.24,.24,.16+.08*random())}
  }else if(style==='treePalm'){
   tube(0,0,-.5,.32,.055,.055,.035,.035,trunk);
   for(let i=0;i<count;i++){
    const a=phase+i*2*Math.PI/count+random()*.12,c=Math.cos(a),s=Math.sin(a),p=(r,w,z)=>[c*r-s*w,s*r+c*w,z],w=.055;
-   const p0=p(.02,0,.31),mid=p(.25,0,.46),tip=p(.49,0,.19),left=p(.25,w,.38),right=p(.25,-w,.38);
-   for(const f of [[p0,left,mid],[p0,mid,right],[mid,left,tip],[mid,tip,right]]){face(f,foliage);face([...f].reverse(),foliage)}
+   const spread=.38+random()*.105,fall=.14+random()*.17;
+   const mid=p(.206,0,.405+random()*.086),tip=p(spread,0,fall);
+   for(const sign of [-1,1]){
+    const base=p(.016,0,.31),edge=p(.18,w*sign,.394),outer=p(.36,w*sign*.72,.316);
+    for(const f of [[base,edge,mid],[mid,edge,outer],[mid,outer,tip]]){face(f,foliage);face([...f].reverse(),foliage)}
+   }
   }
  }else if(style==='shrub'){
-  poly(0,0,-.02,.42,.42,.48,foliage,8);
-  for(let i=0;i<count;i++){const a=phase+i*2*Math.PI/count;poly(.23*Math.cos(a),.23*Math.sin(a),-.08,.25,.25,.36,foliage)}
+  crown(0,0,-.02,.42,.42,.48,8);
+  for(let i=0;i<count;i++){const a=phase+i*2*Math.PI/count;crown(.23*Math.cos(a),.23*Math.sin(a),-.08,.25,.25,.28+random()*.114)}
  }else if(style==='grassPatch'){
   box(-.5,.5,-.5,.5,-.5,-.36,soil);
   box(-.5,.5,-.5,.5,-.36,-.28,foliage);

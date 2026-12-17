@@ -22,12 +22,14 @@ export function askEditor(message,{choices=null,initial='',input=false,accept='C
  dialog.addEventListener('keydown',e=>e.stopPropagation());
  const previous=document.activeElement;
  return new Promise(resolve=>{
-  dialog.addEventListener('close',()=>{
-   const answer=dialog.returnValue==='accept'?(control?control.value:true):null;
-   dialog.remove();previous?.focus?.({preventScroll:true});resolve(answer);
-  },{once:true});
-  cancel.onclick=()=>dialog.close('cancel');
-  form.onsubmit=e=>{e.preventDefault();if(!input||control.value.trim())dialog.close('accept')};
+  function finish(accepted){
+   if(!dialog.isConnected)return;
+   const answer=accepted?(control?control.value:true):null;
+   dialog.close();dialog.remove();previous?.focus?.({preventScroll:true});resolve(answer);
+  }
+  dialog.addEventListener('close',()=>finish(false),{once:true});
+  cancel.onclick=()=>finish(false);
+  form.onsubmit=e=>{e.preventDefault();if(!input||control.value.trim())finish(true)};
   document.body.append(dialog);dialog.showModal();(control??cancel).focus();
  });
 }
