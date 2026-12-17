@@ -1,5 +1,9 @@
 ## ProView · 17 de diciembre de 2026
 
+El usuario solicitó publicar la versión de Edición libre. Se fijó el empaquetado en 1e41e77008b27d9c0a5b75d90cbea20222b7364b, con 111 pruebas y los cuatro trabajos de 50070354929 superados. Se inicia preparación de Pages principal y contingencia, lectura de versión pública y comprobación de la sesión disponible. No se ha confirmado escritura en producción. Alcance de la solicitud limitado a la web, sin cambios de Workers, datos ni Windows.
+
+## ProView · 17 de diciembre de 2026
+
 Código de la entrega en `1e41e77008b27d9c0a5b75d90cbea20222b7364b` de `feat/proview-touch-compact`. Las 111 pruebas locales y los cuatro trabajos de [50070354929](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50070354929) pasaron. También se comprobó en local la inmovilidad de puntos ajenos a cada arrastre en 2400 casos girados y la reapertura tras modificar una cara. Visuales de GitHub Actions en el artefacto 17124647365. El ensayo de Studio validó recuperación tras pérdida de confirmación y revisión de inventario con un servidor simulado. No hay cambios en producción, Windows, D1 ni R2.
 
 Se entregó `ProView-Edicion-Libre.html` generado por `node apps/web/tests/proview-portable.mjs ProView-Edicion-Libre.html`, 596647 bytes, SHA-256 `1abb648bc2efe884a9fb16107968bd2e2dfff67d2b0bd68a5455a028e04ea5c9`. Copia local de prueba sin red, con ejemplo opcional. El ZIP anterior 0455925 no incorpora este taller. El siguiente paso es probar la interacción en un iPad real y verificar con una instalación de prueba autenticada el guardado, el inventario y la recuperación antes de preparar una publicación de esta revisión. Conservar los originales para versiones anteriores.
