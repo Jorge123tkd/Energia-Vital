@@ -42,7 +42,7 @@
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "scope": "web",
       "approved": false,
-      "blocker": "Authenticated read-only production baseline PASS; recoverable backup verification or documented current-candidate risk decision still pending. No fresh backup verified."
+      "blocker": "Historical D1 backup files and R2 manifest plus 149 object count verified locally by operator. No fresh snapshot or independent disk verified. Exact cutover risk acknowledgment pending."
     },
     {
       "id": "rollback",
@@ -1908,7 +1908,33 @@
         "previousEvidence": "Historical report of both D1 exports and 149 encrypted R2 objects; independent physical copy not verified.",
         "freshBackupVerified": false,
         "riskAcceptedForThisCandidate": false,
-        "automaticRestore": false
+        "automaticRestore": false,
+        "localAvailabilityVerified": true,
+        "source": "Operator PowerShell transcript 2026-12-16: Get-ChildItem and Get-FileHash; no new backup, decryption, or recovery rehearsal performed.",
+        "d1": {
+          "bonaire": {
+            "file": "bonaire.evbackup",
+            "bytes": 515188
+          },
+          "studio": {
+            "file": "studio.evbackup",
+            "bytes": 13275
+          },
+          "report": {
+            "file": "informe-d1.json",
+            "bytes": 1887
+          }
+        },
+        "r2": {
+          "manifestSha256": "2e78209fd10dd0324ed7697e0b8f3600789c75bea2e455fb7282fcb3d8a2624f",
+          "objects": 149,
+          "manifestMatched": true,
+          "objectCountMatched": true,
+          "allCiphertextReverified": false
+        },
+        "independentPhysicalCopyVerified": false,
+        "priorRiskAccepted": true,
+        "priorRiskScope": "Earlier V2 cutover only; do not treat as a fresh backup or independent disk verification."
       }
     }
   },
