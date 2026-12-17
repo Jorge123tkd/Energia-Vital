@@ -5,6 +5,24 @@ const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).hr
 const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader']});
 try{
  if(process.env.EV_VISUAL_EVIDENCE)await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});
+ // Real Chromium touch input: camera gestures must not edit scene history.
+ {
+ const touch=await browser.newPage({hasTouch:true,viewport:{width:1180,height:820}});
+ const touchErrors=[];touch.on('pageerror',e=>touchErrors.push(e.message));
+ await touch.goto('http://127.0.0.1:5173/proview/index.html');
+ await touch.locator('#touchCameraMode').waitFor({state:'visible'});
+ const cdp=await touch.context().newCDPSession(touch);
+ const b=await touch.locator('#drawing').boundingBox();
+ const x=Math.round(b.x+b.width*.5),y=Math.round(b.y+b.height*.5);
+ const before=await touch.locator('#cameraAz').inputValue();
+ const swipe=async()=>{await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+60,y:y+20}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})};
+ await swipe();assert.notEqual(await touch.locator('#cameraAz').inputValue(),before);
+ await touch.locator('#touchCameraMode').selectOption('pan');
+ const az=await touch.locator('#cameraAz').inputValue(),box=await touch.locator('#drawing').getAttribute('viewBox');
+ await swipe();assert.equal(await touch.locator('#cameraAz').inputValue(),az);assert.notEqual(await touch.locator('#drawing').getAttribute('viewBox'),box);
+ assert.equal(await touch.locator('#undo').isDisabled(),true);
+ assert.deepEqual(touchErrors,[]);await touch.close();
+ }
  const page=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  let accept=true;page.on('dialog',d=>accept?d.accept():d.dismiss());
