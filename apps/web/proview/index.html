@@ -136,19 +136,60 @@ dialog[data-proview-decision]::backdrop{background:#081420a8}
  #workspaceMode{max-width:94px}
 }
 @media(max-width:460px){.viewport-surface{min-height:340px}.workspace-bar{justify-content:space-between}}
+
+#quickObject{position:fixed;z-index:88;width:min(232px,92vw);padding:6px;border:1px solid #66737f;border-radius:9px;background:#232a33;box-shadow:0 12px 32px #0008;max-height:80dvh;overflow:auto;color:#f1f5fb}
+#quickObject strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:7px;color:#80e3ca;font-size:12px}
+#quickObject button{display:block;width:100%;text-align:left;min-height:32px;padding:7px 10px;background:none;border:0}
+#quickObject button:hover,#quickObject button:focus-visible{background:#33574f}
+#quickObject .separate{border-top:1px solid #546270;margin-top:4px}
+#layerStrip{position:absolute;bottom:7px;left:8px;right:8px;display:flex;align-items:center;gap:4px;z-index:6;overflow:auto;scrollbar-width:thin;pointer-events:none}
+#layerStrip button{flex:none;pointer-events:auto;background:#222d36ec;max-width:160px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:11px;padding:5px 9px}
+#layerStrip button[aria-pressed=true]{background:#235d51;border-color:#62dec6}
+#userLayers .layer-line{display:flex;gap:4px;align-items:center}
+#userLayers .layer-line label{display:flex;flex:1;gap:5px;align-items:center;overflow-wrap:anywhere;min-width:0}
+#userLayers input[type=checkbox]{width:auto}
+#userLayers button,#formTools button,#cabinTools button{font-size:12px;padding:6px}
+#userLayers .layer-line button{flex:none}
+#formTools,#cabinTools,#powerTools{background:#20272e;border:1px solid #455461;border-radius:6px;padding:9px;margin-block:5px}
+#formTools .row,#cabinTools .row,#userLayers .row{display:flex;gap:5px;flex-wrap:wrap}
+#formTools .row>* ,#cabinTools .row>*{flex:1}
+#formTools select,#powerTools input,#cabinTools select{width:100%}
+#formTools [data-widen]{white-space:nowrap}
+#formTools output,#powerReadout{font-size:12px;line-height:1.45;color:#8bdfcd}
+#formTools [aria-pressed=true]{background:#235d51}
+body.context-appearance #cabinTools,body.context-appearance #powerTools,body.context-appearance #formTools{display:none!important}
+body.context-shape #objectAppearance,body.context-shape #edit~*,body.context-shape #cornerOptions,body.context-shape #objectGeometry>label:not(:has(input[name=name])){display:none!important}
+#drawing [data-point]{touch-action:none}
+@media(pointer:coarse){#quickObject button{min-height:40px}}
 </style></head><body>
 <header><h1>EV ProView</h1><small id="scopeLabel">Laboratorio · modelo local · sin conexión a producción</small><button id="fullscreenToggle" class="fullscreen-toggle" type="button" aria-label="Pantalla completa" title="Pantalla completa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter-icon" d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><path class="exit-icon" d="M3 9h6V3m12 6h-6V3M9 21v-6H3m12 6v-6h6"/></svg></button></header>
 <div id="status" class="status" role="status" aria-live="polite">Escena de prueba</div>
 <nav class="mobile-nav" aria-label="Accesos del editor"><a href="#drawingPanel" data-panel="drawingPanel">Plano</a><a href="#libraryPanel" data-panel="libraryPanel">Materiales</a><a href="#propertiesPanel" data-panel="propertiesPanel">Propiedades</a></nav>
 <main>
-<section class="canvas" id="drawingPanel" aria-label="Plano de ingeniería"><div class="workspace-bar" aria-label="Menús del espacio de ingeniería"><label aria-label="Modo de trabajo"><select id="workspaceMode"><option value="object">Modo objeto</option><option value="edit">Modo edición</option><option value="measure">Modo medición</option><option value="view">Modo visualización</option><option value="reference">Referencias</option></select></label><button id="undo" type="button" aria-label="Deshacer" title="Deshacer">↶</button><button id="redo" type="button" aria-label="Rehacer" title="Rehacer">↷</button><div class="menu-anchor"><button id="workspaceFile" type="button" aria-expanded="false">Archivo ▾</button><div id="workspaceFileMenu" class="workspace-menu" hidden><button id="save" title="Exportar solo la geometría de la escena">Descargar JSON</button><button id="saveProject" type="button" title="Descargar diseño completo con sus fichas de materiales">Exportar proyecto completo</button><button id="studioReview" type="button" class="primary" title="Revisar diseño y partidas antes de confirmar el guardado en Studio" hidden>Revisar y guardar en Studio</button></div></div><div class="menu-anchor"><button id="workspaceView" type="button" aria-expanded="false">Vista ▾</button><div id="workspaceViewMenu" class="workspace-menu" hidden><div class="zoom-controls"><button id="zoomIn" type="button" aria-label="Acercar">+</button><output id="zoomScale" aria-label="Zoom"></output><button id="zoomOut" type="button" aria-label="Alejar">−</button></div><div class="toolbar" id="views" aria-label="Vistas del modelo"></div><div class="view-menu-pan" aria-label="Desplazar cámara"><span>Desplazar vista</span><button id="panLeft" type="button" aria-label="Desplazar vista izquierda">←</button><button id="panRight" type="button" aria-label="Desplazar vista derecha">→</button><button id="panUp" type="button" aria-label="Desplazar vista arriba">↑</button><button id="panDown" type="button" aria-label="Desplazar vista abajo">↓</button></div><details class="view-menu-help"><summary>Controles y atajos</summary><p>Gira al arrastrar el fondo. Sobre un objeto, usa la rueda pulsada o Alt + arrastrar. Desplaza con Mayús + arrastrar. Acerca con la rueda sobre el detalle. Doble clic o doble toque para encuadrar.</p><p>Arrastra con un dedo para girar en 3D. Con dos dedos, desplaza o acerca. Para mover piezas elige Editar objeto.</p><p>G mover · R rotar · S escalar · U transformar · B recuadro · F encuadrar.</p><p>T biblioteca · N propiedades · teclado numérico: orientar vista.</p></details></div></div><div class="menu-anchor"><button id="workspaceSelect" type="button" aria-expanded="false">Seleccionar ▾</button><div id="workspaceSelectMenu" class="workspace-menu" hidden><button data-proxy="boxSelect">Recuadro</button><label><input id="multi" type="checkbox"> Selección múltiple</label><button id="selectAllVisible" type="button">Seleccionar visibles</button><button id="clearSelection" type="button">Limpiar selección</button><label>Paso de ajuste<select id="snap"><option value="0">Libre</option><option value="0.01">1 cm</option><option value="0.1" selected>10 cm</option><option value="0.5">50 cm</option><option value="1">1 m</option></select></label><label><input id="magnet" type="checkbox"> Imán</label><button data-proxy="hideSelected">Ocultar selección</button><button data-proxy="isolateSelected">Aislar selección</button><button data-proxy="exitIsolation">Salir de aislamiento</button><button data-proxy="showAllObjects">Mostrar todos los objetos</button></div></div><div class="menu-anchor"><button id="workspaceAdd" type="button" aria-expanded="false">Agregar ▾</button><div id="workspaceAddMenu" class="workspace-menu" hidden><div id="workspaceFamilies"></div><button data-proxy="add">Agregar material seleccionado</button><button data-proxy="placePointer">Colocar con ratón</button><button data-proxy="newMaterial">Nuevo material</button></div></div><div class="menu-anchor"><button id="workspaceObject" type="button" aria-expanded="false">Objeto ▾</button><div id="workspaceObjectMenu" class="workspace-menu" hidden><button data-proxy="duplicate">Duplicar selección</button><button data-proxy="lock">Bloquear / desbloquear</button><button data-proxy="remove">Eliminar selección</button></div></div><div class="menu-anchor"><button id="workspaceSettings" type="button" aria-expanded="false" title="Ambiente, calidad y sombras" aria-label="Ajustes de vista">☀</button><div id="workspaceSettingsMenu" class="workspace-menu" hidden><div id="camera3d" class="tool-options" hidden><label>Giro 3D<input id="cameraAz" step="any" type="range" min="0" max="360" value="135"></label><label>Elevación 3D<input id="cameraEl" type="range" min="-90" max="90" step="any" value="35"></label><button id="gpuMode" type="button" aria-pressed="false">Activar GPU</button><label class="ambient-control">Ambiente 3D<select id="ambientMode"><option value="normal">Original</option><option value="sunny">Soleado</option><option value="cloudy">Nublado</option><option value="night">Nocturno</option></select></label><label class="ambient-control"><input id="ambientLamps" type="checkbox" checked disabled> Luminarias visibles</label><label class="ambient-control">Calidad 3D<select id="gpuQuality"><option value="detail">Alto detalle</option><option value="auto">Automática</option><option value="low">Bajo consumo</option></select></label><span id="gpuMetrics" class="caption" aria-live="off"></span></div><button id="showSolarTools" type="button">Simulación solar</button></div></div><button id="workspaceLibrary"  type="button" aria-label="Mostrar u ocultar biblioteca" title="Biblioteca">▤</button><button id="workspaceProperties" type="button" aria-label="Mostrar u ocultar propiedades" title="Propiedades">☷</button></div><div class="tool-options" id="planTools" hidden><label><input id="dimensions" type="checkbox" checked> Cotas</label><button id="measure" type="button" aria-pressed="false">Medir</button><label id="measureKindLabel" hidden>Medición<select id="measureKind"><option value="distance">Distancia</option><option value="angle">Ángulo</option><option value="area">Área y perímetro</option></select></label><button id="finishMeasure" type="button" hidden disabled>Cerrar contorno</button><button id="clearMeasure" type="button" hidden>Limpiar medición</button></div><div class="viewport-surface" id="viewportSurface"><div class="viewport-tools" aria-label="Herramientas de transformación"><button id="transformMove" type="button" title="Mover (G)" aria-label="Mover" aria-pressed="true">✥</button><button id="transformRotate" type="button" title="Rotar (R)" aria-label="Rotar" aria-pressed="false">⟳</button><button id="transformScale" type="button" title="Escalar (S)" aria-label="Escalar" aria-pressed="false">⤢</button><button id="transformUniversal" type="button" title="Transformar · mover, rotar y escalar (U)" aria-label="Transformar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M6 9l-3 3 3 3"/><path d="M7 18a7 7 0 0 0 10-10M17 8v4m0-4h-4"/><rect x="18" y="10" width="4" height="4" rx=".5"/><rect x="10" y="18" width="4" height="4" rx=".5"/></svg></button><button id="boxSelect" type="button" aria-pressed="false" title="Selección por recuadro (B) · izquierda a derecha: contenido; derecha a izquierda: cruzados" aria-label="Selección por recuadro">▧</button><button id="fit" type="button" title="Encuadrar escena (F)" aria-label="Encuadrar">⌖</button><button id="fitSelection" type="button" title="Encuadrar selección (Shift + F)" aria-label="Encuadrar selección" disabled>⊡</button></div><div class="touch-camera" aria-label="Control táctil"><label>Gestos <select id="touchCameraMode" aria-label="Modo táctil"><option value="orbit">Órbita</option><option value="pan">Desplazar</option><option value="object">Editar objeto</option></select></label></div><div id="solarDock" hidden><button type="button" id="solarPause" aria-label="Animar o pausar recorrido solar">▶</button><progress id="solarPosition" max="100" aria-label="Posición en el recorrido solar"></progress><button id="solarClose" type="button" aria-label="Ocultar sombras">×</button></div><div class="viewport-nav"  aria-label="Orientar cámara"><button data-camera-view="left" class="axis-x" title="Izquierda">−X</button><button data-camera-view="top" class="axis-z" title="Superior">Z</button><button data-camera-view="right" class="axis-x" title="Derecha">X</button><button data-camera-view="back" class="axis-y" title="Posterior">−Y</button><button data-camera-view="axon" title="Vista libre">3D</button><button data-camera-view="front" class="axis-y" title="Frontal">Y</button><span></span><button data-camera-view="bottom" class="axis-z" title="Inferior">−Z</button></div><svg id="referenceBackground" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;min-height:0;pointer-events:none"></svg><canvas id="gpuDrawing" hidden aria-hidden="true"></canvas><svg id="drawing" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Proyección del modelo"></svg></div><p id="info" class="caption"></p><p id="measurement" class="caption" aria-live="polite"></p></section>
+<section class="canvas" id="drawingPanel" aria-label="Plano de ingeniería"><div class="workspace-bar" aria-label="Menús del espacio de ingeniería"><label aria-label="Modo de trabajo"><select id="workspaceMode"><option value="object">Modo objeto</option><option value="edit">Modo edición</option><option value="shape">Edición libre</option><option value="measure">Modo medición</option><option value="view">Modo visualización</option><option value="reference">Referencias</option></select></label><button id="undo" type="button" aria-label="Deshacer" title="Deshacer">↶</button><button id="redo" type="button" aria-label="Rehacer" title="Rehacer">↷</button><div class="menu-anchor"><button id="workspaceFile" type="button" aria-expanded="false">Archivo ▾</button><div id="workspaceFileMenu" class="workspace-menu" hidden><button id="save" title="Exportar solo la geometría de la escena">Descargar JSON</button><button id="saveProject" type="button" title="Descargar diseño completo con sus fichas de materiales">Exportar proyecto completo</button><button id="studioReview" type="button" class="primary" title="Revisar diseño y partidas antes de confirmar el guardado en Studio" hidden>Revisar y guardar en Studio</button></div></div><div class="menu-anchor"><button id="workspaceView" type="button" aria-expanded="false">Vista ▾</button><div id="workspaceViewMenu" class="workspace-menu" hidden><div class="zoom-controls"><button id="zoomIn" type="button" aria-label="Acercar">+</button><output id="zoomScale" aria-label="Zoom"></output><button id="zoomOut" type="button" aria-label="Alejar">−</button></div><div class="toolbar" id="views" aria-label="Vistas del modelo"></div><div class="view-menu-pan" aria-label="Desplazar cámara"><span>Desplazar vista</span><button id="panLeft" type="button" aria-label="Desplazar vista izquierda">←</button><button id="panRight" type="button" aria-label="Desplazar vista derecha">→</button><button id="panUp" type="button" aria-label="Desplazar vista arriba">↑</button><button id="panDown" type="button" aria-label="Desplazar vista abajo">↓</button></div><details class="view-menu-help"><summary>Controles y atajos</summary><p>Gira al arrastrar el fondo. Sobre un objeto, usa la rueda pulsada o Alt + arrastrar. Desplaza con Mayús + arrastrar. Acerca con la rueda sobre el detalle. Doble clic o doble toque para encuadrar.</p><p>Arrastra con un dedo para girar en 3D. Con dos dedos, desplaza o acerca. Para mover piezas elige Editar objeto.</p><p>G mover · R rotar · S escalar · U transformar · B recuadro · F encuadrar.</p><p>T biblioteca · N propiedades · teclado numérico: orientar vista.</p></details></div></div><div class="menu-anchor"><button id="workspaceSelect" type="button" aria-expanded="false">Seleccionar ▾</button><div id="workspaceSelectMenu" class="workspace-menu" hidden><button data-proxy="boxSelect">Recuadro</button><label><input id="multi" type="checkbox"> Selección múltiple</label><button id="selectAllVisible" type="button">Seleccionar visibles</button><button id="clearSelection" type="button">Limpiar selección</button><label>Paso de ajuste<select id="snap"><option value="0">Libre</option><option value="0.01">1 cm</option><option value="0.1" selected>10 cm</option><option value="0.5">50 cm</option><option value="1">1 m</option></select></label><label><input id="magnet" type="checkbox"> Imán</label><button data-proxy="hideSelected">Ocultar selección</button><button data-proxy="isolateSelected">Aislar selección</button><button data-proxy="exitIsolation">Salir de aislamiento</button><button data-proxy="showAllObjects">Mostrar todos los objetos</button></div></div><div class="menu-anchor"><button id="workspaceAdd" type="button" aria-expanded="false">Agregar ▾</button><div id="workspaceAddMenu" class="workspace-menu" hidden><div id="workspaceFamilies"></div><button data-proxy="add">Agregar material seleccionado</button><button data-proxy="placePointer">Colocar con ratón</button><button data-proxy="newMaterial">Nuevo material</button></div></div><div class="menu-anchor"><button id="workspaceObject" type="button" aria-expanded="false">Objeto ▾</button><div id="workspaceObjectMenu" class="workspace-menu" hidden><button id="openActions">Acciones rápidas</button><button id="startShape">Edición libre</button><button data-proxy="createLayer">Crear capa con selección</button><button data-proxy="assignLayer">Añadir a capa</button><button data-proxy="duplicate">Duplicar selección</button><button data-proxy="lock">Bloquear / desbloquear</button><button data-proxy="remove">Eliminar selección</button></div></div><div class="menu-anchor"><button id="workspaceSettings" type="button" aria-expanded="false" title="Ambiente, calidad y sombras" aria-label="Ajustes de vista">☀</button><div id="workspaceSettingsMenu" class="workspace-menu" hidden><div id="camera3d" class="tool-options" hidden><label>Giro 3D<input id="cameraAz" step="any" type="range" min="0" max="360" value="135"></label><label>Elevación 3D<input id="cameraEl" type="range" min="-90" max="90" step="any" value="35"></label><button id="gpuMode" type="button" aria-pressed="false">Activar GPU</button><label class="ambient-control">Ambiente 3D<select id="ambientMode"><option value="normal">Original</option><option value="sunny">Soleado</option><option value="cloudy">Nublado</option><option value="night">Nocturno</option></select></label><label class="ambient-control"><input id="ambientLamps" type="checkbox" checked disabled> Luminarias visibles</label><label class="ambient-control">Calidad 3D<select id="gpuQuality"><option value="detail">Alto detalle</option><option value="auto">Automática</option><option value="low">Bajo consumo</option></select></label><span id="gpuMetrics" class="caption" aria-live="off"></span></div><button id="showSolarTools" type="button">Simulación solar</button></div></div><button id="workspaceLibrary"  type="button" aria-label="Mostrar u ocultar biblioteca" title="Biblioteca">▤</button><button id="workspaceProperties" type="button" aria-label="Mostrar u ocultar propiedades" title="Propiedades">☷</button></div><div class="tool-options" id="planTools" hidden><label><input id="dimensions" type="checkbox" checked> Cotas</label><button id="measure" type="button" aria-pressed="false">Medir</button><label id="measureKindLabel" hidden>Medición<select id="measureKind"><option value="distance">Distancia</option><option value="angle">Ángulo</option><option value="area">Área y perímetro</option></select></label><button id="finishMeasure" type="button" hidden disabled>Cerrar contorno</button><button id="clearMeasure" type="button" hidden>Limpiar medición</button></div><div class="viewport-surface" id="viewportSurface"><div id="layerStrip" hidden aria-label="Accesos a capas"></div><div class="viewport-tools" aria-label="Herramientas de transformación"><button type="button" id="quickButton" title="Acciones de selección" aria-label="Acciones de selección" disabled>•••</button><button id="transformMove" type="button" title="Mover (G)" aria-label="Mover" aria-pressed="true">✥</button><button id="transformRotate" type="button" title="Rotar (R)" aria-label="Rotar" aria-pressed="false">⟳</button><button id="transformScale" type="button" title="Escalar (S)" aria-label="Escalar" aria-pressed="false">⤢</button><button id="transformUniversal" type="button" title="Transformar · mover, rotar y escalar (U)" aria-label="Transformar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M6 9l-3 3 3 3"/><path d="M7 18a7 7 0 0 0 10-10M17 8v4m0-4h-4"/><rect x="18" y="10" width="4" height="4" rx=".5"/><rect x="10" y="18" width="4" height="4" rx=".5"/></svg></button><button id="boxSelect" type="button" aria-pressed="false" title="Selección por recuadro (B) · izquierda a derecha: contenido; derecha a izquierda: cruzados" aria-label="Selección por recuadro">▧</button><button id="fit" type="button" title="Encuadrar escena (F)" aria-label="Encuadrar">⌖</button><button id="fitSelection" type="button" title="Encuadrar selección (Shift + F)" aria-label="Encuadrar selección" disabled>⊡</button></div><div class="touch-camera" aria-label="Control táctil"><label>Gestos <select id="touchCameraMode" aria-label="Modo táctil"><option value="orbit">Órbita</option><option value="pan">Desplazar</option><option value="object">Editar objeto</option></select></label></div><div id="solarDock" hidden><button type="button" id="solarPause" aria-label="Animar o pausar recorrido solar">▶</button><progress id="solarPosition" max="100" aria-label="Posición en el recorrido solar"></progress><button id="solarClose" type="button" aria-label="Ocultar sombras">×</button></div><div class="viewport-nav"  aria-label="Orientar cámara"><button data-camera-view="left" class="axis-x" title="Izquierda">−X</button><button data-camera-view="top" class="axis-z" title="Superior">Z</button><button data-camera-view="right" class="axis-x" title="Derecha">X</button><button data-camera-view="back" class="axis-y" title="Posterior">−Y</button><button data-camera-view="axon" title="Vista libre">3D</button><button data-camera-view="front" class="axis-y" title="Frontal">Y</button><span></span><button data-camera-view="bottom" class="axis-z" title="Inferior">−Z</button></div><svg id="referenceBackground" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;min-height:0;pointer-events:none"></svg><canvas id="gpuDrawing" hidden aria-hidden="true"></canvas><svg id="drawing" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Proyección del modelo"></svg></div><p id="info" class="caption"></p><p id="measurement" class="caption" aria-live="polite"></p></section>
 <aside class="stack library-panel" id="libraryPanel" aria-label="Biblioteca de materiales"><nav id="leftContextTabs" class="context-tabs" aria-label="Herramientas del modo" hidden></nav><section class="stack" data-left-section="library">
 <h2>Biblioteca de materiales</h2><label>Familia<select id="materialFamily"><option value="all">Todas las familias</option></select></label><label>Buscar materiales<input id="materialSearch" type="search" placeholder="Nombre, marca o categoría"></label><label>Material<select id="material"></select></label><p id="libraryCount" class="caption"></p><p id="libraryDetail" class="caption"></p></section><section class="stack" data-left-section="placement"><button id="add" class="primary">Añadir elemento</button><button id="placePointer" type="button" aria-pressed="false">Colocar con ratón</button><label id="placementDepthLabel">Plano de colocación (m)<input id="placementDepth" type="number" step="any" value="0"></label><p id="placementHint" class="caption">Selecciona una vista ortográfica para colocar piezas sobre su referencia.</p></section><section class="stack" data-left-section="construction-tools"><button id="traceProfile" type="button" aria-pressed="false">Trazar perfil entre dos puntos</button><button id="traceElectrical" type="button" aria-pressed="false">Trazar recorrido eléctrico</button><button id="finishElectrical" type="button" disabled>Terminar recorrido</button><output id="routeLength" class="caption" aria-live="polite"></output><details id="electricalLinks"><summary>Vincular recorridos con equipos</summary><p class="caption">Selecciona los tramos de un recorrido en orden de creación. Las caras son referencias geométricas, no bornes eléctricos certificados.</p><label>Nombre del recorrido<input id="linkName" maxlength="160" value="Recorrido eléctrico"></label><label>Equipo origen<select id="linkFrom"></select></label><label>Cara local origen<select id="linkFromFace"><option>+x</option><option>-x</option><option>+y</option><option>-y</option><option>+z</option><option>-z</option></select></label><label>Equipo destino<select id="linkTo"></select></label><label>Cara local destino<select id="linkToFace"><option>-x</option><option>+x</option><option>+y</option><option>-y</option><option>+z</option><option>-z</option></select></label><button id="linkApply" type="button" disabled>Vincular selección</button><div id="linkRows" class="stack"></div></details><label>Giro de sección (°)<input id="traceRoll" type="number" min="-360" max="360" step="any" value="0"></label><p class="caption">El plano de colocación define la coordenada no visible. En Superior es la altura del eje del perfil al trazar.</p><details><summary>Colocar sobre elemento seleccionado</summary><div class="fields"><label>Desplazamiento X local (m)<input id="supportX" type="number" step="any" value="0"></label><label>Desplazamiento Y local (m)<input id="supportY" type="number" step="any" value="0"></label><label>Separación (m)<input id="supportGap" type="number" step="any" min="0" value="0"></label></div><button id="addOnSupport" type="button" disabled>Colocar sobre superficie</button><p class="caption">Alinea la pieza con la cara superior local del soporte. Comprueba salientes, fijaciones y posibles interferencias.</p></details><details><summary>Colocar placas bajo columnas</summary><p class="caption">Selecciona columnas verticales y una placa base en la biblioteca. Una placa por columna. No modifica vigas conectadas.</p><label><input id="plateLift" type="checkbox"> Permitir elevar las columnas si no cabe la placa</label><button id="addColumnPlates" type="button">Añadir placas bajo selección</button></details><details><summary>Unir dos columnas con viga</summary><p class="caption">Selecciona dos columnas verticales de igual cota superior y un perfil lineal en la biblioteca. Inserta una viga independiente sobre sus ejes.</p><button id="addBeamBetweenColumns" type="button" disabled>Colocar viga entre columnas</button></details><details><summary>Diagonal o travesaño entre perfiles</summary><p class="caption" id="crossSupportNames">Selecciona dos perfiles y el material del travesaño.</p><label>Posición sobre primer perfil (%)<input id="crossFractionA" type="number" min="0" max="100" step="1" value="0"></label><label>Posición sobre segundo perfil (%)<input id="crossFractionB" type="number" min="0" max="100" step="1" value="100"></label><p class="caption">0 = extremo A, 100 = extremo B. Unión de ejes, no cálculo de soldadura ni resistencia.</p><button id="addCrosspiece" type="button" disabled>Colocar travesaño o diagonal</button></details><details id="pvMount"><summary>Soporte de módulo fotovoltaico</summary><p class="caption">Selecciona un módulo FV desbloqueado en la escena y un perfil de acero en la biblioteca. Genera dos largueros y cuatro patas independientes. El módulo solo se eleva si no alcanza la altura libre indicada.</p><label>Plano de base Z (m)<input id="mountBaseZ" type="number" step="any" value="0"></label><label>Altura libre mínima (m)<input id="mountClearance" type="number" min=".1" max="10" step=".01" value=".8"></label><button id="mountApply" type="button" disabled>Generar soporte del panel</button><p id="mountResult" class="caption" aria-live="polite"></p><p class="caption">Modelo preliminar. No calcula cargas, anclajes, viento ni resistencia.</p></details><details id="roofPv"><summary>Distribuir paneles sobre cubierta</summary><p class="caption">Selecciona una superficie rectangular en el modelo y un panel en la biblioteca. La distribución sigue la inclinación de la cubierta.</p><div class="fields"><label>Margen perimetral (m)<input id="roofMargin" type="number" min="0" step=".001" value="0.2"></label><label>Separación entre paneles (m)<input id="roofGap" type="number" min="0" step=".001" value="0.02"></label><label>Separación sobre cubierta (m)<input id="roofClearance" type="number" min="0" step=".001" value="0.05"></label><label>Orientación<select id="roofOrientation"><option value="auto">Automática</option><option value="longitudinal">Longitudinal</option><option value="transversal">Transversal</option></select></label></div><button id="roofPreview" type="button">Calcular distribución</button><output id="roofResult" class="caption" aria-live="polite"></output><button id="roofApply" type="button" disabled>Incorporar paneles</button><p class="caption">Comprueba envolventes de objetos; no certifica estructura, anclajes, ventilación, sombras ni accesos reglamentarios.</p></details></section><section class="stack" data-left-section="catalog"><button id="newMaterial" type="button">Nuevo material</button><button id="historyMaterial" type="button">Historial de fichas</button><section id="materialHistory" class="stack" hidden><h2>Revisiones guardadas</h2><label>Revisión<select id="historyRevision"></select></label><p id="historyDetail" class="caption"></p><button id="restoreMaterial" type="button">Restaurar como nueva revisión</button><button id="exportHistorical" type="button">Exportar revisión seleccionada</button><button id="closeHistory" type="button">Cerrar historial</button></section><button id="editMaterial" type="button">Editar ficha</button><button id="variantMaterial" type="button">Crear variante</button><form id="materialEditor" class="stack" hidden><h2 id="materialEditorTitle">Ficha de material</h2><p class="caption" id="materialBase"></p><div id="materialFields" class="stack"></div><p class="notice">Los cambios crean una ficha preliminar. Los objetos existentes conservan su referencia.</p><button type="submit">Revisar cambios</button><p id="materialDraftPreview" aria-live="polite"></p><button id="saveMaterialDraft" type="button" class="primary" disabled>Confirmar ficha</button><button id="cancelMaterialDraft" type="button">Cancelar edición</button></form><details id="sharedLibrary" hidden><summary>Biblioteca compartida de Energía Vital</summary><p class="caption">Guarda fichas y conjuntos reutilizables para otros proyectos. No compartas nombres, fotos ni datos privados de clientes.</p><button id="sharedLoad" type="button">Consultar biblioteca web</button><button id="sharedMaterial" type="button">Compartir ficha seleccionada</button><button id="sharedAssembly" type="button">Compartir conjunto seleccionado</button><label>Referencia compartida<select id="sharedItems"></select></label><button id="sharedInsert" type="button">Incorporar referencia</button><button id="sharedRetry" type="button" hidden>Reintentar mismo guardado</button><button id="sharedReconcile" type="button" hidden>Consultar revisión actual</button><p id="sharedStatus" role="status" class="caption"></p></details><button id="exportMaterial">Exportar material</button><button id="exportLibrary">Exportar catálogo actual</button><label>Importar paquete de materiales<input id="materialFile" type="file" accept=".json,application/json"></label><section id="libraryPreview" hidden aria-label="Vista previa de importación"><h2>Vista previa</h2><p id="packageTitle" class="caption"></p><div id="packageRows" class="stack"></div><button id="confirmMaterialImport" class="primary">Confirmar importación</button><button id="cancelMaterialImport">Cancelar</button></section><p class="notice">Biblioteca local en memoria. Exporta tus materiales antes de salir. No modifica el catálogo comercial ni Cloudflare.</p>
 </section><section class="stack" data-left-section="construction"><details><summary>Arquitectura · construir pared</summary><form id="wallBuilder" class="stack"><p class="caption">Selecciona en la biblioteca un material de arquitectura u hormigón medido en m³. Los huecos no se contabilizan como material.</p><div class="fields"><label>Largo de pared (m)<input name="length" type="number" min=".001" step="any" value="5" required></label><label>Altura (m)<input name="height" type="number" min=".001" step="any" value="3" required></label><label>Grosor (m)<input name="thickness" type="number" min=".001" step="any" value=".15" required></label><label>Orientación (°)<input name="angle" type="number" min="-360" max="360" step="any" value="0" required></label><label>Inicio X (m)<input name="originX" type="number" step="any" value="0" required></label><label>Inicio Y (m)<input name="originY" type="number" step="any" value="0" required></label><label>Base Z (m)<input name="baseZ" type="number" step="any" value="0" required></label></div><label>Huecos: X, altura base, ancho, alto (m); uno por línea<textarea name="openings" rows="4" placeholder="1, 0, 0.9, 2.1&#10;3, 1, 1.2, 1"></textarea></label><button type="submit">Construir pared</button><button id="traceWall" type="button" aria-pressed="false">Trazar pared sobre el terreno</button><output id="wallResult" class="caption"></output><p class="notice">Modelo geométrico preliminar. No calcula resistencia, dinteles ni composición de mampostería.</p></form></details></section><section class="stack" data-left-section="reference"><h2>Terreno y referencias</h2><details id="terrainReference"><summary>Imágenes de referencia por vista</summary><div class="stack"><label>Vista de referencia<select id="referenceView"><option value="top">Superior · mapa aéreo</option><option value="bottom">Inferior</option><option value="front">Frontal</option><option value="back">Posterior</option><option value="right">Derecha</option><option value="left">Izquierda</option></select></label><label>Foto o mapa (JPEG/PNG)<input id="referenceFile" type="file" accept="image/jpeg,image/png"></label><div class="fields"><label>Origen horizontal (m)<input id="referenceX" type="number" step="any" value="0"></label><label>Origen vertical (m)<input id="referenceY" type="number" step="any" value="0"></label><label>Ancho real (m)<input id="referenceWidth" type="number" min=".001" step="any" value="20"></label><label>Alto real en esta vista (m)<input id="referenceHeight" type="number" min=".001" step="any" value="12"></label></div><label>Opacidad (%)<input id="referenceOpacity" type="number" min="0" max="100" step="1" value="100"></label><label>Rotación (°)<input id="referenceRotation" type="number" min="-360" max="360" step="any" value="0"></label><label><input id="referenceLocked" type="checkbox"> Bloquear referencia</label><button id="referenceApply" type="button">Ajustar referencia a escala</button><label>Distancia real entre dos puntos (m)<input id="referenceDistance" type="number" min=".001" step="any" value="10"></label><button id="referenceCalibrate" type="button" aria-pressed="false">Calibrar con dos puntos</button><button id="referenceRemove" type="button">Quitar imagen</button><p class="caption">Cada orientación conserva su propia imagen y escala. En Superior, utiliza una foto aérea; en las elevaciones, una foto de frente. No se calcula escala automáticamente.</p></div></details><form id="terrain" class="stack"><label>Tipo de contorno<select name="mode"><option value="rectangle">Rectangular</option><option value="polygon">Poligonal</option></select></label><div id="rectangleFields" class="stack"><label>Longitud (m)<input name="lengthM" type="number" min=".001" step="any" required></label><label>Anchura (m)<input name="widthM" type="number" min=".001" step="any" required></label></div><label id="polygonFields" hidden>Vértices X, Y en metros (uno por línea; hasta 3 decimales)<textarea name="vertices" rows="7" placeholder="0, 0&#10;10, 0&#10;10, 4&#10;4, 4&#10;4, 10&#10;0, 10"></textarea></label><button>Aplicar terreno</button></form><p class="caption" id="terrainMetrics"></p>
 </section><section class="stack" data-left-section="files"><label>Abrir proyecto completo<input id="projectFile" type="file" accept=".json,application/json"></label><label>Abrir escena local JSON<input id="file" type="file" accept=".json,application/json"></label>
 <div class="notice">Prototipo: envolventes geométricas, no cálculo estructural ni energético. No guarda expedientes reales.</div></section>
 </aside>
-<aside class="stack properties-panel" id="propertiesPanel" aria-label="Propiedades e inventario"><nav id="rightContextTabs" class="context-tabs" aria-label="Propiedades del modo" hidden></nav><section class="stack" data-right-section="layers"><h2>Escena del proyecto</h2><details open><summary>Capas y visibilidad</summary><div id="sceneLayers" class="stack"></div><button id="showAllLayers" type="button">Mostrar todas las capas</button><p id="visibilitySummary" class="caption" aria-live="polite"></p><button id="hideSelected" type="button" disabled>Ocultar selección</button><button id="isolateSelected" type="button" disabled>Aislar selección</button><button id="exitIsolation" type="button" disabled>Salir de aislamiento</button><button id="showAllObjects" type="button" disabled>Mostrar todos los objetos</button></details></section><section class="stack" data-right-section="properties"><h2>Propiedades</h2><label>Objeto<select id="objects"></select></label><form id="edit" class="stack" hidden>
+<aside class="stack properties-panel" id="propertiesPanel" aria-label="Propiedades e inventario"><nav id="rightContextTabs" class="context-tabs" aria-label="Propiedades del modo" hidden></nav><section class="stack" data-right-section="layers"><h2>Mis capas</h2>
+<div id="userLayers" class="stack"><div class="row"><button id="createLayer">+ Crear capa</button><button id="assignLayer">Añadir a capa</button><button id="detachLayer">Desvincular</button></div>
+<div class="stack" id="layerList"></div><button id="revealScene">Ver proyecto completo</button></div>
+<details open><summary>Familias y visibilidad</summary><div id="sceneLayers" class="stack"></div><button id="showAllLayers" type="button">Mostrar todas las capas</button><p id="visibilitySummary" class="caption" aria-live="polite"></p><button id="hideSelected" type="button" disabled>Ocultar selección</button><button id="isolateSelected" type="button" disabled>Aislar selección</button><button id="exitIsolation" type="button" disabled>Salir de aislamiento</button><button id="showAllObjects" type="button" disabled>Mostrar todos los objetos</button></details></section><section class="stack" data-right-section="properties"><h2>Propiedades</h2><label>Objeto<select id="objects"></select></label><div id="formTools" class="stack" hidden>
+<strong>Edición libre</strong>
+<label>Forma<select id="shapeKind"><option value="cage">Original · 8 vértices</option><option value="half">Semicírculo</option><option value="round">Cilindro</option><option value="cone">Cono</option></select></label>
+<div class="row"><label>Arrastrar<select id="pointGroup"><option value="point">Vértice</option><option value="level">Nivel</option></select></label>
+<label>Dirección<select id="pointAxis"><option value="screen">Vista</option><option value="x">Eje X</option><option value="y">Eje Y</option><option value="z">Eje Z</option></select></label></div>
+<div class="row"><button data-widen="0" data-ratio=".9">Base −</button><button data-widen="0" data-ratio="1.1">Base +</button><button data-widen="1" data-ratio=".9">Cima −</button><button data-widen="1" data-ratio="1.1">Cima +</button></div>
+<output id="pointReadout">Arrastra un punto · Esc cancela</output>
+<div class="row"><button id="resetForm">Restaurar forma</button><button id="endForm">Terminar</button></div></div>
+<div id="powerTools" class="stack" hidden><label>Potencia por panel (W)<input type="number" id="moduleWatts" list="pvExamples" min="10" max="1500" step="1"></label><datalist id="pvExamples"><option value="300"><option value="320"><option value="500"><option value="600"><option value="620"></datalist>
+<output id="powerReadout"></output><span class="caption">Al cambiar W se usa una ficha orientativa. Verifica medidas y datos eléctricos.</span></div>
+<div id="cabinTools" class="stack" hidden><label>Aberturas laterales<select id="cabinLayout"><option value="standard">Sin aberturas</option><option value="window">Ventana</option><option value="door">Puerta</option><option value="kiosk">Taquilla · ventanilla y repisa</option><option value="office">Puerta y ventana</option></select></label>
+<div class="row"><label>Lado<select id="cabinSide"><option value="left">Izquierdo</option><option value="right">Derecho</option></select></label><label>Posición<input type="range" id="cabinOffset" min="0" max="100"></label></div>
+<button id="openCabin">Ver interior</button><button id="insertInside">Colocar material dentro</button></div>
+<form id="edit" class="stack" hidden>
 <div class="stack" id="objectGeometry"><label>Nombre<input name="name" maxlength="160" required></label><label id="containerPresetLabel" hidden>Medidas de contenedor<select id="containerPreset"><option value="">Personalizado</option></select><small class="caption">Medidas conceptuales. La longitud modifica el número de pliegues, no estira puertas ni dispensador.</small></label>
 <div class="fields">
 <label>Largo (m)<input name="lengthM" type="number" step="any" min=".001" required></label>
@@ -161,14 +202,22 @@ dialog[data-proview-decision]::backdrop{background:#081420a8}
 <label>Giro X (°)<input name="rx" type="number" step="any" min="-360" max="360" required></label>
 <label>Giro Y (°)<input name="ry" type="number" step="any" min="-360" max="360" required></label>
 <label>Giro Z (°)<input name="rz" type="number" step="any" min="-360" max="360" required></label>
-</div><details id="profileEndpoints" class="stack" hidden><summary>Editar extremos de la viga</summary><label><input id="profileDragMode" type="checkbox" form="profileDragControl"> Editar extremos con el ratón en 3D</label><label>Restricción de arrastre<select id="profileDragAxis" form="profileDragControl"><option value="free">Plano de cámara</option><option value="x">Eje X global</option><option value="y">Eje Y global</option><option value="z">Eje Z global</option></select></label><p class="caption">Arrastra A o B. El otro extremo permanece fijo. Imán activo: aproxima a extremos de otros perfiles visibles en 3D. Escape cancela.</p><p class="caption">Coordenadas XYZ globales en metros. Cambia un extremo sin mover el otro; conserva sección y referencia comercial.</p><strong>Extremo A · coordenadas del eje</strong><div class="fields"><label>X (m)<input id="profileAX" form="visualControl" type="number" step="any" min="-100000" max="100000"></label><label>Y (m)<input id="profileAY" form="visualControl" type="number" step="any" min="-100000" max="100000"></label><label>Z (m)<input id="profileAZ" form="visualControl" type="number" step="any" min="-100000" max="100000"></label></div><strong>Extremo B · coordenadas del eje</strong><div class="fields"><label>X (m)<input id="profileBX" form="visualControl" type="number" step="any" min="-100000" max="100000"></label><label>Y (m)<input id="profileBY" form="visualControl" type="number" step="any" min="-100000" max="100000"></label><label>Z (m)<input id="profileBZ" form="visualControl" type="number" step="any" min="-100000" max="100000"></label></div><button id="applyProfileEndpoints" type="button">Aplicar extremos</button><button id="cancelProfileEndpoints" type="button">Restablecer coordenadas</button></details><details id="cornerOptions" hidden><summary>Editar esquinas de la pieza</summary><label><input id="cornerMode" form="cornerControl" type="checkbox"> Arrastrar esquinas en 3D</label><label>Eje local<select id="cornerAxis" form="cornerControl"><option value="x">X · largo</option><option value="y">Y · ancho</option><option value="z">Z · alto</option></select></label><p class="caption">Redimensiona una cara conservando fija la opuesta. Láminas: largo y ancho, sin alterar espesor. Escape cancela.</p></details><label>Escala proporcional (%)<input id="uniformScalePercent" type="number" min="1" max="10000" step="any" value="100" form="uniformScaleControl"></label></div><div id="objectAppearance" class="stack"><label>Color del objeto<input name="color" type="color"></label><div class="color-palette" id="objectPalette" aria-label="Colores predefinidos"></div><p class="caption">El color modifica la apariencia de esta pieza, no la ficha técnica.</p><details id="visualCustomization"><summary>Colores por partes y acabados</summary><p class="caption">Personalización visual de esta instancia. No cambia las propiedades técnicas.</p><label>Acabado visual<select id="visualFinish" form="visualControl"><option value="original">Original</option><option value="steel">Acero</option><option value="aluminum">Aluminio</option><option value="wood">Madera</option><option value="concrete">Hormigón</option><option value="glass">Vidrio</option><option value="paint">Pintura industrial</option></select></label><button id="applyFinish" type="button">Aplicar acabado</button><label><input id="finishTextures" type="checkbox" form="visualControl" checked> Mostrar texturas de acabados (3D)</label><p class="caption">Texturas procedurales locales en WebGL; SVG conserva el color. Vidrio decorativo opaco, no simulación óptica.</p><label>Parte del objeto<select id="visualPart" form="visualControl"></select></label><label>Color de la parte<input id="visualPartColor" type="color" form="visualControl"></label><p id="visualPartState" class="caption" aria-live="polite"></p><button id="applyPartColor" type="button">Pintar parte seleccionada</button><button id="resetPartColor" type="button">Restablecer parte</button><button id="resetVisual" type="button">Restablecer apariencia original</button><div id="pumpOptions" class="stack" hidden><strong>Dispensador</strong><label>Cara del contenedor<select id="pumpFace" form="visualControl"><option value="front">Frontal</option><option value="left">Lateral izquierdo</option><option value="right">Lateral derecho</option></select></label><label>Posición en la cara (%)<input id="pumpOffset" type="number" min="0" max="100" step="1" form="visualControl"></label><label>Ancho del nicho (m)<input id="pumpOpening" type="number" min="1" max="2.4" step=".05" form="visualControl"></label><p class="caption">0% izquierda, 50% centro, 100% derecha, mirando la cara desde fuera. El hueco se limita al espacio disponible; no se estira el dispensador.</p><button id="applyPump" type="button">Aplicar posición del dispensador</button><button id="resetPump" type="button">Restablecer posición inicial</button></div><div id="landscapeOptions" class="stack" hidden><strong>Variación de paisaje</strong><label>Densidad de detalle<input id="landscapeDensity" form="visualControl" type="number" min="1" max="48" step="1"></label><label>Variación de forma (semilla)<input id="landscapeSeed" form="visualControl" type="number" min="0" max="65535" step="1"></label><p id="landscapeHint" class="caption"></p><button id="applyLandscape" type="button">Aplicar variación</button><button id="resetLandscape" type="button">Restablecer variación</button></div><div id="roadOptions" class="stack" hidden><strong>Configuración vial</strong><div id="laneRoadOptions" class="stack"><label>Carriles<input id="roadLanes" form="visualControl" type="number" min="1" max="12" step="1"></label><label>Separación entre carriles<select id="roadDivider" form="visualControl"><option value="none">Sin líneas</option><option value="solid">Continua</option><option value="dashed">Discontinua</option></select></label><label><input id="roadEdges" form="visualControl" type="checkbox"> Líneas de borde</label><label><input id="roadArrows" form="visualControl" type="checkbox"> Flechas en sentido X local</label><label>Bordillo por lado (m)<input id="roadCurb" form="visualControl" type="number" min="0" max="3" step=".01"></label><label>Largo de segmento (m)<input id="roadDash" form="visualControl" type="number" min=".1" max="20" step=".1"></label><label>Separación de segmentos (m)<input id="roadGap" form="visualControl" type="number" min=".1" max="20" step=".1"></label></div><label id="roadStallsLabel">Plazas de estacionamiento<input id="roadStalls" form="visualControl" type="number" min="1" max="100" step="1"></label><label id="roadLineLabel">Ancho de línea / franja (m)<input id="roadLine" form="visualControl" type="number" min=".02" max=".5" step=".01"></label><p id="roadMetrics" class="caption"></p><p class="caption">Cuerpo = pavimento, Relleno = pintura, Marco = bordes. Geometría conceptual; no sustituye diseño vial normativo.</p><button id="applyRoad" type="button">Aplicar configuración vial</button><button id="resetRoad" type="button">Restablecer configuración de ficha</button></div><div id="facadeOptions" class="stack" hidden><strong>Patrón de fachada</strong><label>Distribución<select id="facadePattern" form="visualControl"><option value="vertical">Listones verticales</option><option value="horizontal">Listones horizontales</option><option value="grid">Paneles en cuadrícula</option><option value="brick">Ladrillo alternado</option></select></label><label>Paso horizontal (m)<input id="facadePitchX" form="visualControl" type="number" min=".03" max="10" step=".001"></label><label>Paso vertical (m)<input id="facadePitchZ" form="visualControl" type="number" min=".03" max="10" step=".001"></label><label>Separación entre piezas (m)<input id="facadeGap" form="visualControl" type="number" min="0" step=".001"></label><label>Relieve del revestimiento (m)<input id="facadeDepth" form="visualControl" type="number" min=".001" max="1" step=".001"></label><p class="caption">Una cara local frontal; máximo 512 módulos detallados. Cuerpo = revestimiento, Relleno = fondo de juntas.</p><button id="applyFacade" type="button">Aplicar patrón</button><button id="resetFacade" type="button">Restablecer patrón de ficha</button></div><div id="roofWaveOptions" class="stack" hidden><strong>Ondas de la teja</strong><label>Paso entre ondas (m)<input id="roofWavePitch" form="visualControl" type="number" min=".01" max="5" step=".001"></label><label>Altura de onda (m)<input id="roofWaveHeight" form="visualControl" type="number" min=".001" max="1" step=".001"></label><p class="caption">Apariencia de esta pieza, limitada por su altura y espesor. Máximo 128 ondas detalladas.</p><button id="applyRoofWave" type="button">Aplicar ondas</button><button id="resetRoofWave" type="button">Restablecer ondas de ficha</button></div><div id="breakerOptions" class="stack" hidden><strong>Distribución de breakers</strong><label>Filas<input id="breakerRows" type="number" min="1" max="8" step="1" form="visualControl"></label><label>Espacios por fila<input id="breakerPerRow" type="number" min="1" max="18" step="1" form="visualControl"></label><label>Breakers visibles<input id="breakerCount" type="number" min="1" max="144" step="1" form="visualControl"></label><p class="caption">Representación visual. No define calibres ni circuitos.</p><button id="applyBreakers" type="button">Aplicar distribución</button><button id="resetBreakers" type="button">Restablecer distribución</button></div><div id="equipmentBank" class="stack" hidden><strong>Crear banco de equipos</strong><label>Filas<input id="bankRows" type="number" min="1" max="100" value="2" form="visualControl"></label><label>Columnas<input id="bankColumns" type="number" min="1" max="100" value="3" form="visualControl"></label><label>Separación libre (m)<input id="bankGap" type="number" min="0" max="2" step=".01" value=".1" form="visualControl"></label><label>Distribución<select id="bankLayout" form="visualControl"><option value="wall">En pared / vertical</option><option value="floor">En suelo / horizontal</option></select></label><p class="caption">Incluye la unidad seleccionada. Máximo 100 equipos reales e independientes en inventario. No crea conexiones ni rack estructural.</p><button id="applyBank" type="button">Crear banco</button></div></details></div></form>
+</div><details id="profileEndpoints" class="stack" hidden><summary>Extremos de vigas y cables</summary><label><input id="profileDragMode" type="checkbox" form="profileDragControl"> Editar extremos con el ratón en 3D</label><label>Restricción de arrastre<select id="profileDragAxis" form="profileDragControl"><option value="free">Plano de cámara</option><option value="x">Eje X global</option><option value="y">Eje Y global</option><option value="z">Eje Z global</option></select></label><p class="caption">Arrastra A o B. El otro extremo permanece fijo. Imán activo: aproxima a extremos de otros perfiles visibles en 3D. Escape cancela.</p><p class="caption">Coordenadas XYZ globales en metros. Cambia un extremo sin mover el otro; conserva sección y referencia comercial.</p><strong>Extremo A · coordenadas del eje</strong><div class="fields"><label>X (m)<input id="profileAX" form="visualControl" type="number" step="any" min="-100000" max="100000"></label><label>Y (m)<input id="profileAY" form="visualControl" type="number" step="any" min="-100000" max="100000"></label><label>Z (m)<input id="profileAZ" form="visualControl" type="number" step="any" min="-100000" max="100000"></label></div><strong>Extremo B · coordenadas del eje</strong><div class="fields"><label>X (m)<input id="profileBX" form="visualControl" type="number" step="any" min="-100000" max="100000"></label><label>Y (m)<input id="profileBY" form="visualControl" type="number" step="any" min="-100000" max="100000"></label><label>Z (m)<input id="profileBZ" form="visualControl" type="number" step="any" min="-100000" max="100000"></label></div><button id="applyProfileEndpoints" type="button">Aplicar extremos</button><button id="cancelProfileEndpoints" type="button">Restablecer coordenadas</button></details><details id="cornerOptions" hidden><summary>Editar esquinas de la pieza</summary><label><input id="cornerMode" form="cornerControl" type="checkbox"> Arrastrar esquinas en 3D</label><label>Eje local<select id="cornerAxis" form="cornerControl"><option value="x">X · largo</option><option value="y">Y · ancho</option><option value="z">Z · alto</option></select></label><p class="caption">Redimensiona una cara conservando fija la opuesta. Láminas: largo y ancho, sin alterar espesor. Escape cancela.</p></details><label>Escala proporcional (%)<input id="uniformScalePercent" type="number" min="1" max="10000" step="any" value="100" form="uniformScaleControl"></label></div><div id="objectAppearance" class="stack"><label>Color del objeto<input name="color" type="color"></label><div class="color-palette" id="objectPalette" aria-label="Colores predefinidos"></div><p class="caption">El color modifica la apariencia de esta pieza, no la ficha técnica.</p><details id="visualCustomization"><summary>Colores por partes y acabados</summary><p class="caption">Personalización visual de esta instancia. No cambia las propiedades técnicas.</p><label>Acabado visual<select id="visualFinish" form="visualControl"><option value="original">Original</option><option value="steel">Acero</option><option value="aluminum">Aluminio</option><option value="wood">Madera</option><option value="concrete">Hormigón</option><option value="glass">Vidrio</option><option value="paint">Pintura industrial</option></select></label><button id="applyFinish" type="button">Aplicar acabado</button><label><input id="finishTextures" type="checkbox" form="visualControl" checked> Mostrar texturas de acabados (3D)</label><p class="caption">Texturas procedurales locales en WebGL; SVG conserva el color. Vidrio decorativo opaco, no simulación óptica.</p><label>Parte del objeto<select id="visualPart" form="visualControl"></select></label><label>Color de la parte<input id="visualPartColor" type="color" form="visualControl"></label><p id="visualPartState" class="caption" aria-live="polite"></p><button id="applyPartColor" type="button">Pintar parte seleccionada</button><button id="resetPartColor" type="button">Restablecer parte</button><button id="resetVisual" type="button">Restablecer apariencia original</button><div id="pumpOptions" class="stack" hidden><strong>Dispensador</strong><label>Cara del contenedor<select id="pumpFace" form="visualControl"><option value="front">Frontal</option><option value="left">Lateral izquierdo</option><option value="right">Lateral derecho</option></select></label><label>Posición en la cara (%)<input id="pumpOffset" type="number" min="0" max="100" step="1" form="visualControl"></label><label>Ancho del nicho (m)<input id="pumpOpening" type="number" min="1" max="2.4" step=".05" form="visualControl"></label><p class="caption">0% izquierda, 50% centro, 100% derecha, mirando la cara desde fuera. El hueco se limita al espacio disponible; no se estira el dispensador.</p><button id="applyPump" type="button">Aplicar posición del dispensador</button><button id="resetPump" type="button">Restablecer posición inicial</button></div><div id="landscapeOptions" class="stack" hidden><strong>Variación de paisaje</strong><label>Densidad de detalle<input id="landscapeDensity" form="visualControl" type="number" min="1" max="48" step="1"></label><label>Variación de forma (semilla)<input id="landscapeSeed" form="visualControl" type="number" min="0" max="65535" step="1"></label><p id="landscapeHint" class="caption"></p><button id="applyLandscape" type="button">Aplicar variación</button><button id="resetLandscape" type="button">Restablecer variación</button></div><div id="roadOptions" class="stack" hidden><strong>Configuración vial</strong><div id="laneRoadOptions" class="stack"><label>Carriles<input id="roadLanes" form="visualControl" type="number" min="1" max="12" step="1"></label><label>Separación entre carriles<select id="roadDivider" form="visualControl"><option value="none">Sin líneas</option><option value="solid">Continua</option><option value="dashed">Discontinua</option></select></label><label><input id="roadEdges" form="visualControl" type="checkbox"> Líneas de borde</label><label><input id="roadArrows" form="visualControl" type="checkbox"> Flechas en sentido X local</label><label>Bordillo por lado (m)<input id="roadCurb" form="visualControl" type="number" min="0" max="3" step=".01"></label><label>Largo de segmento (m)<input id="roadDash" form="visualControl" type="number" min=".1" max="20" step=".1"></label><label>Separación de segmentos (m)<input id="roadGap" form="visualControl" type="number" min=".1" max="20" step=".1"></label></div><label id="roadStallsLabel">Plazas de estacionamiento<input id="roadStalls" form="visualControl" type="number" min="1" max="100" step="1"></label><label id="roadLineLabel">Ancho de línea / franja (m)<input id="roadLine" form="visualControl" type="number" min=".02" max=".5" step=".01"></label><p id="roadMetrics" class="caption"></p><p class="caption">Cuerpo = pavimento, Relleno = pintura, Marco = bordes. Geometría conceptual; no sustituye diseño vial normativo.</p><button id="applyRoad" type="button">Aplicar configuración vial</button><button id="resetRoad" type="button">Restablecer configuración de ficha</button></div><div id="facadeOptions" class="stack" hidden><strong>Patrón de fachada</strong><label>Distribución<select id="facadePattern" form="visualControl"><option value="vertical">Listones verticales</option><option value="horizontal">Listones horizontales</option><option value="grid">Paneles en cuadrícula</option><option value="brick">Ladrillo alternado</option></select></label><label>Paso horizontal (m)<input id="facadePitchX" form="visualControl" type="number" min=".03" max="10" step=".001"></label><label>Paso vertical (m)<input id="facadePitchZ" form="visualControl" type="number" min=".03" max="10" step=".001"></label><label>Separación entre piezas (m)<input id="facadeGap" form="visualControl" type="number" min="0" step=".001"></label><label>Relieve del revestimiento (m)<input id="facadeDepth" form="visualControl" type="number" min=".001" max="1" step=".001"></label><p class="caption">Una cara local frontal; máximo 512 módulos detallados. Cuerpo = revestimiento, Relleno = fondo de juntas.</p><button id="applyFacade" type="button">Aplicar patrón</button><button id="resetFacade" type="button">Restablecer patrón de ficha</button></div><div id="roofWaveOptions" class="stack" hidden><strong>Ondas de la teja</strong><label>Paso entre ondas (m)<input id="roofWavePitch" form="visualControl" type="number" min=".01" max="5" step=".001"></label><label>Altura de onda (m)<input id="roofWaveHeight" form="visualControl" type="number" min=".001" max="1" step=".001"></label><p class="caption">Apariencia de esta pieza, limitada por su altura y espesor. Máximo 128 ondas detalladas.</p><button id="applyRoofWave" type="button">Aplicar ondas</button><button id="resetRoofWave" type="button">Restablecer ondas de ficha</button></div><div id="breakerOptions" class="stack" hidden><strong>Distribución de breakers</strong><label>Filas<input id="breakerRows" type="number" min="1" max="8" step="1" form="visualControl"></label><label>Espacios por fila<input id="breakerPerRow" type="number" min="1" max="18" step="1" form="visualControl"></label><label>Breakers visibles<input id="breakerCount" type="number" min="1" max="144" step="1" form="visualControl"></label><p class="caption">Representación visual. No define calibres ni circuitos.</p><button id="applyBreakers" type="button">Aplicar distribución</button><button id="resetBreakers" type="button">Restablecer distribución</button></div><div id="equipmentBank" class="stack" hidden><strong>Crear banco de equipos</strong><label>Filas<input id="bankRows" type="number" min="1" max="100" value="2" form="visualControl"></label><label>Columnas<input id="bankColumns" type="number" min="1" max="100" value="3" form="visualControl"></label><label>Separación libre (m)<input id="bankGap" type="number" min="0" max="2" step=".01" value=".1" form="visualControl"></label><label>Distribución<select id="bankLayout" form="visualControl"><option value="wall">En pared / vertical</option><option value="floor">En suelo / horizontal</option></select></label><p class="caption">Incluye la unidad seleccionada. Máximo 100 equipos reales e independientes en inventario. No crea conexiones ni rack estructural.</p><button id="applyBank" type="button">Crear banco</button></div></details></div></form>
 <form id="move" class="stack" hidden><h2>Mover en vista activa</h2><div class="fields"><label>Horizontal (m)<input name="du" type="number" step="any" value="0" required></label><label>Vertical (m)<input name="dv" type="number" step="any" value="0" required></label></div><button>Mover</button></form>
-<button id="duplicate" disabled>Duplicar selección</button><details><summary>Conjuntos reutilizables</summary><p class="caption">Selecciona las piezas de una estructura (Ctrl + clic). Exporta el conjunto con sus fichas y reutilízalo en cualquier instalación.</p><button id="exportAssembly" type="button" disabled>Guardar conjunto seleccionado</button><label>Insertar conjunto<input id="assemblyFile" type="file" accept=".json,application/json"></label><div class="fields"><label>X (m)<input id="assemblyX" type="number" step="any" value="0"></label><label>Y (m)<input id="assemblyY" type="number" step="any" value="0"></label><label>Z (m)<input id="assemblyZ" type="number" step="any" value="0"></label></div></details><details id="arrayTools" hidden><summary>Matriz de elementos</summary><form id="array" class="stack" hidden><p class="caption">Incluye la selección original. Paso entre centros o grupos, no separación libre.</p><div class="fields"><label>Filas<input name="rows" type="number" min="1" max="1000" step="1" value="2" required></label><label>Columnas<input name="columns" type="number" min="1" max="1000" step="1" value="3" required></label><label>Paso horizontal (m)<input name="pitchU" type="number" step="any" value="4" required></label><label>Paso vertical (m)<input name="pitchV" type="number" step="any" value="2" required></label></div><button>Crear matriz</button></form></details><button id="lock" disabled>Bloquear objeto</button><button id="remove" class="danger" disabled>Eliminar objeto</button><p id="selectionInfo" class="caption"></p><p class="caption" id="materialRef"></p></section><section class="stack" data-right-section="inventory"><h2>Inventario técnico</h2><p id="inventorySummary" class="caption"></p><div id="inventoryRows" class="stack"></div><button id="exportInventory" type="button">Descargar inventario JSON</button><button id="proposeInventory" type="button">Preparar partidas preliminares</button><p id="proposalSummary" class="caption"></p><button id="downloadProposal" type="button" disabled>Descargar propuesta de partidas</button><label>Comparar propuesta anterior<input id="previousProposal" type="file" accept=".json,application/json"></label><p id="proposalDelta" class="caption"></p>
+<button id="duplicate" disabled>Duplicar selección</button><details><summary>Conjuntos reutilizables</summary><p class="caption">Selecciona las piezas de una estructura (Ctrl + clic). Exporta el conjunto con sus fichas y reutilízalo en cualquier instalación.</p><button id="exportAssembly" type="button" disabled>Guardar conjunto seleccionado</button><label>Insertar conjunto<input id="assemblyFile" type="file" accept=".json,application/json"></label><div class="fields"><label>X (m)<input id="assemblyX" type="number" step="any" value="0"></label><label>Y (m)<input id="assemblyY" type="number" step="any" value="0"></label><label>Z (m)<input id="assemblyZ" type="number" step="any" value="0"></label></div></details><details id="arrayTools" hidden><summary>Matriz de elementos</summary><form id="array" class="stack" hidden><p class="caption">Incluye la selección original. Paso entre centros o grupos, no separación libre.</p><div class="fields"><label>Filas<input name="rows" type="number" min="1" max="1000" step="1" value="2" required></label><label>Columnas<input name="columns" type="number" min="1" max="1000" step="1" value="3" required></label><label>Paso horizontal (m)<input name="pitchU" type="number" step="any" value="4" required></label><label>Paso vertical (m)<input name="pitchV" type="number" step="any" value="2" required></label></div><button>Crear matriz</button></form></details><button id="lock" disabled>Bloquear objeto</button><button id="remove" class="danger" disabled>Eliminar objeto</button><p id="selectionInfo" class="caption"></p><p class="caption" id="materialRef"></p></section><section class="stack" data-right-section="inventory"><h2>Inventario técnico</h2><p id="inventorySummary" class="caption"></p><div id="inventoryRows" class="stack"></div><button id="sendInventory" class="primary" hidden>Pasar al inventario del proyecto</button>
+<button id="csvInventory">Descargar tabla CSV</button><button id="exportInventory"  type="button">Descargar inventario JSON</button><button id="proposeInventory" type="button">Preparar partidas preliminares</button><p id="proposalSummary" class="caption"></p><button id="downloadProposal" type="button" disabled>Descargar propuesta de partidas</button><label>Comparar propuesta anterior<input id="previousProposal" type="file" accept=".json,application/json"></label><p id="proposalDelta" class="caption"></p>
 </section><section class="stack" data-right-section="engineering"><h2>Planificación técnica</h2>
-<details><summary>Simulación solar y energética</summary><section class="stack"><p class="caption">Sombras sobre suelo plano en todas las vistas. En alzado se ve la proyección como una línea. Recorrido ilustrativo o astronómico aproximado (UTC).</p><label><input id="showShadows" type="checkbox"> Mostrar sombras</label><label>Azimut (°)<input id="sunAzimuth" type="range" min="0" max="360" step="any" value="135"></label><label>Elevación (°)<input id="sunElevation" type="range" min="-90" max="90" step="any" value="45"></label><label>Modo solar<select id="sunMode"><option value="manual">Ilustrativo</option><option value="utc">Astronómico (UTC)</option></select></label><section id="sunLocation" class="stack" hidden><label>Fecha UTC<input id="sunDate" type="date" min="2000-01-01" max="2050-12-31" value="2026-12-12"></label><label>Latitud (°)<input id="sunLat" type="number" min="-90" max="90" step="any" placeholder="Introducir latitud"></label><label>Longitud este positiva (°)<input id="sunLon" type="number" min="-180" max="180" step="any" placeholder="Introducir longitud"></label><p class="caption">Recorrido de 00:00 a 23:59 UTC, no hora local. Posición aproximada sin refracción.</p></section><label>Recorrido solar<input id="sunProgress" type="range" min="0" max="100" value="50"></label><button id="sunPlay" type="button">Animar recorrido</button><p id="sunStatus" class="caption" aria-live="off"></p><button id="analyzeShade" type="button">Analizar sombreado por panel</button><p id="shadeSummary" class="caption"></p><div id="shadeRows" class="stack"></div><button id="clearShade" type="button">Quitar mapa de sombreado</button></section><form id="energyPlanning" class="stack"><p class="caption">Potencia nominal derivada de las fichas sin modificaciones. HSP y rendimiento introducidos manualmente.</p><label>Horas solares pico<input name="hsp" type="number" min="0" max="24" step="any" value="5" required></label><label>Rendimiento global (%)<input name="pr" type="number" min="0" max="100" step="any" value="80" required></label><button>Estimar producción diaria</button><p id="energyOutput" class="caption"></p></form></details><details><summary>Generador de estructura rectangular</summary><form id="framePlanning" class="stack"><p class="notice">Geometría preliminar, no cálculo de cargas ni aprobación estructural. Terreno rectangular vacío.</p><label>Perfil de columnas<select id="framePost" required></select></label><label>Perfil de vigas<select id="frameBeam" required></select></label><label>Placas bajo columnas<select id="framePlate"><option value="">Sin placas</option></select></label><label>Material de cubierta<select id="frameRoof"><option value="">Sin cubierta</option></select></label><p class="caption">Placas y tejas independientes, con medidas de la ficha. Tejas recortadas para cubrir entre ejes, sin solapes calculados.</p><label>Forma del techo<select name="roofType" id="frameRoofType"><option value="flat">Horizontal</option><option value="shed">Una agua</option><option value="gable">Dos aguas</option></select></label><label id="frameSlopeLabel" hidden>Pendiente de cada faldón (°)<input id="frameSlope" name="slope" type="number" min="1" max="45" step=".1" value="15" disabled></label><p class="caption">La altura de referencia corresponde al alero bajo. La pendiente se aplica a la anchura; las tejas inclinadas siguen la caída.</p><label>Longitud entre ejes (m)<input name="length" type="number" min=".001" step=".001" value="6" required></label><label>Anchura entre ejes (m)<input name="width" type="number" min=".001" step=".001" value="4" required></label><label>Altura entre ejes (m)<input name="height" type="number" min=".001" step=".001" value="3" required></label><label>Vanos<input name="bays" type="number" min="1" max="100" step="1" value="2" required></label><label>Pérdida por corte (mm)<input name="kerf" type="number" min="0" max="100" step="1" value="3" required></label><button>Previsualizar estructura</button><pre id="frameOutput" class="planning-output caption"></pre><button id="applyFrame" type="button" disabled>Aplicar estructura</button><button id="exportFrame" type="button" disabled>Descargar despiece estructural</button></form></details><details><summary>Despiece de perfiles seleccionados</summary><form id="cutPlanning" class="stack"><p class="caption">Selecciona piezas de una misma revisión de madera o acero. Longitud comercial según ficha.</p><label>Pérdida de corte (mm)<input name="kerf" type="number" min="0" max="100" step="1" value="3" required></label><label>Recorte por extremo (mm)<input name="trim" type="number" min="0" max="1000" step="1" value="0" required></label><button>Calcular despiece</button><pre id="cutOutput" class="planning-output caption"></pre><button id="exportCuts" type="button" disabled>Descargar despiece JSON</button></form></details>
+<details><summary>Simulación solar y energética</summary><section class="stack"><p class="caption">Sombras del modelo sobre terreno, pavimentos, cubiertas y otros objetos. Representación visual. Recorrido ilustrativo o astronómico aproximado (UTC).</p><label><input id="showShadows" type="checkbox"> Mostrar sombras</label><label>Azimut (°)<input id="sunAzimuth" type="range" min="0" max="360" step="any" value="135"></label><label>Elevación (°)<input id="sunElevation" type="range" min="-90" max="90" step="any" value="45"></label><label>Modo solar<select id="sunMode"><option value="manual">Ilustrativo</option><option value="utc">Astronómico (UTC)</option></select></label><section id="sunLocation" class="stack" hidden><label>Fecha UTC<input id="sunDate" type="date" min="2000-01-01" max="2050-12-31" value="2026-12-12"></label><label>Latitud (°)<input id="sunLat" type="number" min="-90" max="90" step="any" placeholder="Introducir latitud"></label><label>Longitud este positiva (°)<input id="sunLon" type="number" min="-180" max="180" step="any" placeholder="Introducir longitud"></label><p class="caption">Recorrido de 00:00 a 23:59 UTC, no hora local. Posición aproximada sin refracción.</p></section><label>Recorrido solar<input id="sunProgress" type="range" min="0" max="100" value="50"></label><button id="sunPlay" type="button">Animar recorrido</button><p id="sunStatus" class="caption" aria-live="off"></p><button id="analyzeShade" type="button">Analizar sombreado por panel</button><p id="shadeSummary" class="caption"></p><div id="shadeRows" class="stack"></div><button id="clearShade" type="button">Quitar mapa de sombreado</button></section><form id="energyPlanning" class="stack"><p class="caption">Potencia nominal derivada de las fichas sin modificaciones. HSP y rendimiento introducidos manualmente.</p><label>Horas solares pico<input name="hsp" type="number" min="0" max="24" step="any" value="5" required></label><label>Rendimiento global (%)<input name="pr" type="number" min="0" max="100" step="any" value="80" required></label><button>Estimar producción diaria</button><p id="energyOutput" class="caption"></p></form></details><details><summary>Generador de estructura rectangular</summary><form id="framePlanning" class="stack"><p class="notice">Geometría preliminar, no cálculo de cargas ni aprobación estructural. Terreno rectangular vacío.</p><label>Perfil de columnas<select id="framePost" required></select></label><label>Perfil de vigas<select id="frameBeam" required></select></label><label>Placas bajo columnas<select id="framePlate"><option value="">Sin placas</option></select></label><label>Material de cubierta<select id="frameRoof"><option value="">Sin cubierta</option></select></label><p class="caption">Placas y tejas independientes, con medidas de la ficha. Tejas recortadas para cubrir entre ejes, sin solapes calculados.</p><label>Forma del techo<select name="roofType" id="frameRoofType"><option value="flat">Horizontal</option><option value="shed">Una agua</option><option value="gable">Dos aguas</option></select></label><label id="frameSlopeLabel" hidden>Pendiente de cada faldón (°)<input id="frameSlope" name="slope" type="number" min="1" max="45" step=".1" value="15" disabled></label><p class="caption">La altura de referencia corresponde al alero bajo. La pendiente se aplica a la anchura; las tejas inclinadas siguen la caída.</p><label>Longitud entre ejes (m)<input name="length" type="number" min=".001" step=".001" value="6" required></label><label>Anchura entre ejes (m)<input name="width" type="number" min=".001" step=".001" value="4" required></label><label>Altura entre ejes (m)<input name="height" type="number" min=".001" step=".001" value="3" required></label><label>Vanos<input name="bays" type="number" min="1" max="100" step="1" value="2" required></label><label>Pérdida por corte (mm)<input name="kerf" type="number" min="0" max="100" step="1" value="3" required></label><button>Previsualizar estructura</button><pre id="frameOutput" class="planning-output caption"></pre><button id="applyFrame" type="button" disabled>Aplicar estructura</button><button id="exportFrame" type="button" disabled>Descargar despiece estructural</button></form></details><details><summary>Despiece de perfiles seleccionados</summary><form id="cutPlanning" class="stack"><p class="caption">Selecciona piezas de una misma revisión de madera o acero. Longitud comercial según ficha.</p><label>Pérdida de corte (mm)<input name="kerf" type="number" min="0" max="100" step="1" value="3" required></label><label>Recorte por extremo (mm)<input name="trim" type="number" min="0" max="1000" step="1" value="0" required></label><button>Calcular despiece</button><pre id="cutOutput" class="planning-output caption"></pre><button id="exportCuts" type="button" disabled>Descargar despiece JSON</button></form></details>
 <details><summary>Distribución fotovoltaica</summary><form id="pvPlanning" class="stack"><p class="caption">Selecciona un módulo FV en la biblioteca. Superficie rectangular o poligonal, escena vacía. Sin cálculo de sombras.</p><label>Separación (mm)<input name="gap" type="number" min="0" max="10000" step="1" value="50" required></label><label>Margen (mm)<input name="margin" type="number" min="0" max="10000" step="1" value="200" required></label><label>Inclinación (°)<input name="tilt" type="number" min="0" max="80" step="any" value="0" required></label><label>Altura inferior (m)<input name="baseHeight" type="number" min="0" max="1000" step="any" value="0" required></label><label>Orientación<select name="orientation"><option value="auto">Automática</option><option value="longitudinal">Longitudinal</option><option value="transversal">Transversal</option></select></label><button>Previsualizar distribución</button><p id="pvOutput" class="caption"></p><button id="applyPv" type="button" disabled>Aplicar módulos al plano</button></form></details>
 <details><summary>Strings FV: comprobación de tensión</summary><form id="stringPlanning" class="stack"><p class="caption">Ficha FV seleccionada. Temperaturas de célula, no ambientales. Resultado preliminar sin dimensionado de corriente ni potencia.</p><label>Módulos totales<input name="count" type="number" min="1" max="10000" step="1" required></label><label>Temperatura mínima de célula (°C)<input name="cold" type="number" min="-100" max="25" step="any" required></label><label>Temperatura máxima de célula (°C)<input name="hot" type="number" min="25" max="150" step="any" required></label><label>Tensión DC máxima inversor (V)<input name="dc" type="number" min="1" step="any" required></label><label>MPPT mínimo (V)<input name="mpptMin" type="number" min="1" step="any" required></label><label>MPPT máximo (V)<input name="mpptMax" type="number" min="1" step="any" required></label><button>Comprobar tensiones</button><pre id="stringOutput" class="planning-output caption"></pre></form></details><details><summary>Interferencias geométricas</summary><button id="inspectOverlaps" type="button">Comprobar envolventes</button><pre id="overlapOutput" class="planning-output caption"></pre></details></section></aside>
 </main>
+<div id="quickObject" role="group" aria-label="Acciones rápidas" hidden>
+<strong id="quickTitle"></strong>
+<button data-act="shape">Editar vértices</button><button data-act="geometry">Propiedades</button><button data-act="appearance">Color y acabado</button>
+<button data-act="interior">Ver interior</button><button data-act="focus">Enfocar selección</button>
+<button class="separate" data-act="new">Crear capa con selección</button><button data-act="add">Añadir a capa</button>
+<button data-act="isolate">Aislar selección</button><button data-act="all">Ver todo</button>
+<button class="separate" data-act="copy">Duplicar</button><button data-act="lock">Bloquear</button></div>
 <script type="module">
 import {VIEWS,snapSelectionInView,placeMaterialOnSupport,createScene,objectFromMaterial,objectVertices,addObject,editObject,removeObject,moveInView,projectPoint,projectScene,encodeScene,decodeScene,validateScene,terrainMetrics,projectTerrain,moveObjectsInView,duplicateObjects,removeObjects,snapDelta,arrayObjects,distanceInView} from '../src/lib/proview/geometry.js';
 import {planPvTerrain,applyPvTerrain,screenStrings} from '../src/lib/proview/pv-engineering.js';
@@ -185,6 +234,10 @@ import {planRectangularFrame,applyRectangularFrame,addColumnPlates,addBeamBetwee
 import {ambientSettings,ambientColor} from '../src/lib/proview/ambient-view.js';
 import {solarPosition} from '../src/lib/proview/solar-position.js';
 import {samplePanelShading,estimateDailyEnergy} from '../src/lib/proview/solar-analysis.js';
+import {shadowMask} from '../src/lib/proview/shadow-overlay.js';
+import {modelVertices,moveVertex,templatePoints,widenLevel,assignLayer,layerName} from '../src/lib/proview/modeling.js';
+import {sizePack} from '../src/lib/proview/module-size.js';
+import workshopPack from '../../../docs/proview/taller.evp-materials.json';
 import {groundShadows} from '../src/lib/proview/solar-shadows.js';
 import {projectAxonometric} from '../src/lib/proview/view3d.js';
 import {appearanceParts,PART_LABELS,FINISHES,finishColor} from '../src/lib/proview/object-appearance.js';
@@ -232,11 +285,25 @@ function terrainMode(){const polygon=$('terrain').elements.mode.value==='polygon
 $('terrain').elements.mode.addEventListener('change',terrainMode);
 function parseVertices(raw){if(typeof raw!=='string'||raw.length>16000)throw Error('Contorno demasiado grande');return raw.trim().split(/\r?\n/).map(line=>{const values=line.split(',').map(v=>v.trim());if(values.length!==2||values.some(v=>!/^[-+]?\d+(?:\.\d{1,3})?$/.test(v)))throw Error('Introduce X, Y con punto decimal, un vértice por línea');return {x:Number(values[0]),y:Number(values[1])}})}
 const select=(id,value,text)=>{const o=document.createElement('option');o.value=value;o.textContent=text;$(id).append(o)};
-let library=createMaterialLibrary(materialSchema);library.import(JSON.stringify(starter));library.import(JSON.stringify(containerPack));library.import(JSON.stringify(structurePack));library.import(JSON.stringify(equipmentPack));library.import(JSON.stringify(steelProfilePack));library.import(JSON.stringify(facadePack));library.import(JSON.stringify(urbanPack));library.import(JSON.stringify(exteriorPack));library.import(JSON.stringify(landscapePack));let pendingPack=null,importRead=0;
+let library=createMaterialLibrary(materialSchema);library.import(JSON.stringify(starter));library.import(JSON.stringify(containerPack));library.import(JSON.stringify(structurePack));library.import(JSON.stringify(equipmentPack));library.import(JSON.stringify(steelProfilePack));library.import(JSON.stringify(facadePack));library.import(JSON.stringify(urbanPack));library.import(JSON.stringify(exteriorPack));library.import(JSON.stringify(landscapePack));library.import(JSON.stringify(workshopPack));let pendingPack=null,importRead=0;
+let layerSolo=null,interiorId=null,hiddenLayers=new Set();
+const designLibrary={get interiorId(){return interiorId},get(id,revision,objectId){
+ const preview=fieldPreview?.module;
+ const entry=preview?.id===id&&preview.revision===revision?{material:preview}:library.get(id,revision);
+ if(objectId&&interiorId===objectId&&entry?.material.appearance?.detail?.style==='container')entry.material.appearance.detail.interior=true;
+ return entry;
+}};
 function scopedHistory(scene,lib=library){
- return createHistory(scene,localScope?{validateCommit:next=>encodeScopedLocalProject(next,lib,localScope)}:{});
+ const baseHistory=createHistory(scene,localScope?{validateCommit:next=>encodeScopedLocalProject(next,lib,localScope)}:{});
+ return {...baseHistory,commit(next){
+  if(layerSolo!==null&&layerSolo!==''){
+   const ids=new Set(baseHistory.read().objects.map(o=>o.id));
+   next={...next,objects:next.objects.map(o=>ids.has(o.id)?o:{...o,groupName:layerSolo})};
+  }
+  return baseHistory.commit(next);
+ }};
 }
-if(localScope)history=scopedHistory(history.read());
+history=scopedHistory(history.read());
 
 const statusNames={new:'Nuevo',repeated:'Ya existente',revision:'Nueva revisión',historical:'Revisión histórica',conflict:'Conflicto'};
 for(const [i,p] of CONTAINER_SIZES.entries())select('containerPreset',String(i),p.label);
@@ -369,8 +436,9 @@ $('previousProposal').addEventListener('change',async e=>{
  }catch(err){if(seq===proposalRead)$('proposalDelta').textContent=err.message}finally{input.value=''}
 });
 
-function visibleScene(s){return {...s,objects:s.objects.filter(o=>!hiddenFamilies.has(objectFamily(o,library))&&!hiddenObjects.has(o.id)&&(!isolation||isolation.has(o.id)))}}
+function visibleScene(s){return {...s,objects:s.objects.filter(o=>(layerSolo===null||layerSolo===(o.groupName??''))&&!hiddenLayers.has(o.groupName??'')&&!hiddenFamilies.has(objectFamily(o,library))&&!hiddenObjects.has(o.id)&&(!isolation||isolation.has(o.id)))}}
 function refreshSceneLayers(s){
+ refreshUserLayers(s);
  const panel=$('sceneLayers'),counts=sceneFamilyCounts(s,library);panel.replaceChildren();
  for(const [key,name] of Object.entries(SCENE_FAMILIES)){
   if(key==='unresolved'&&!counts[key])continue;
@@ -483,8 +551,8 @@ $('saveProject').addEventListener('click',()=>{try{if(drag||transformGesture||dr
 function restoreLocalDesign(p){
  stopTrace();
  cancelPackage();closeMaterialEditor();$('materialHistory').hidden=true;historyId=null;// Recover exact project revisions first; fill absent starter references without replacing any project material.
- for(const pack of [starter,containerPack,structurePack,equipmentPack,steelProfilePack,facadePack,urbanPack,exteriorPack,landscapePack])for(const m of pack.materials)if(!p.library.get(m.id,m.revision))p.library.import(JSON.stringify({...pack,materials:[m]}));
- const nextHistory=scopedHistory(p.scene,p.library);stopSun();library=p.library;history=nextHistory;hiddenObjects.clear();isolation=null;draftForms.clear();selection.clear();selected='';frame=null;measureMode=false;measurePoints=[];measureClosed=false;$('materialSearch').value='';refreshLibrary();render();status('Proyecto completo recuperado');
+ for(const pack of [starter,containerPack,structurePack,equipmentPack,steelProfilePack,facadePack,urbanPack,exteriorPack,landscapePack,workshopPack])for(const m of pack.materials)if(!p.library.get(m.id,m.revision))p.library.import(JSON.stringify({...pack,materials:[m]}));
+ const nextHistory=scopedHistory(p.scene,p.library);stopSun();library=p.library;history=nextHistory;hiddenObjects.clear();isolation=null;hiddenLayers.clear();layerSolo=interiorId=null;draftForms.clear();selection.clear();selected='';frame=null;measureMode=false;measurePoints=[];measureClosed=false;$('materialSearch').value='';refreshLibrary();render();status('Proyecto completo recuperado');
 }
 let projectRead=0;
 $('projectFile').addEventListener('change',async e=>{
@@ -533,8 +601,8 @@ $('energyPlanning').addEventListener('submit',e=>{
 let sunTimer=null;
 function drawShadows(scene=null){
  const isGpu=activeView==='axon'&&gpuEnabled&&gpu;
- const cam=currentProjection(),edge=Math.abs(cam.d[2])<.0001;
- const reset=()=>{if(isGpu)gpu.setShadows([])};
+ const cam=currentProjection();
+ const reset=()=>{if(isGpu)gpu.setShadows(null)};
  $('solarPosition').value=Number($('sunProgress').value);
  $('solarDock').hidden=!$('showShadows').checked;
 
@@ -545,22 +613,19 @@ function drawShadows(scene=null){
  if($('sunMode').value==='utc'){if(!solarInstant){reset();$('sunStatus').textContent='Introduce fecha y coordenadas válidas';return}$('sunStatus').textContent=solarInstant+' · '+$('sunStatus').textContent}
  if(!$('showShadows').checked){reset();return}
  try{
-  const p=groundShadows(visibleScene(scene??fieldPreview?.next??transformGesture?.preview??history.read()),{azimuthDeg:az,elevationDeg:el});
+  const visible=visibleScene(scene??fieldPreview?.next??transformGesture?.preview??history.read()),p=groundShadows(visible,{azimuthDeg:az,elevationDeg:el});
   if(p.status!=='manual-ground-envelope'){reset();$('sunStatus').textContent+=p.status==='below-horizon'?' · sol bajo horizonte':' · demasiado cerca del horizonte';return}
-  if(isGpu&&!edge)gpu.setShadows(p.shadows);
-  else{
-   reset();
-   const g=shape('g',{'data-solar-layer':'true','pointer-events':'none','aria-hidden':'true',opacity:'.52'});
-   for(const shadow of p.shadows){
-    const points=shadow.polygon.map(q=>cam.project({...q,z:0}));
-    if(edge){
-     const u=points.map(q=>q.u);
-     g.append(shape('line',{x1:Math.min(...u),x2:Math.max(...u),y1:0,y2:0,stroke:'#f9bb5e','stroke-width':4,'vector-effect':'non-scaling-stroke'}));
-    }else if(points.length>=3)g.append(shape('polygon',{points:points.map(q=>q.u+','+(-q.v)).join(' '),fill:'#101827'}));
-   }
-   svg.insertBefore(g,svg.querySelector('polygon[data-face],polygon[data-id],[data-transform-gizmo],.dimension')??null);
+  if(isGpu)gpu.setShadows(p.sun);
+  else if(visible.objects.length){
+   const b=svg.viewBox.baseVal,box=[b.x,b.y,b.width,b.height],ratio=Math.min(1,800/Math.max(svg.clientWidth,svg.clientHeight));
+   const w=Math.max(1,Math.round(svg.clientWidth*ratio)),h=Math.max(1,Math.round(svg.clientHeight*ratio));
+   const data=shadowMask(visible,designLibrary,!hiddenFamilies.has('terrain')&&cam.d[2]>=0,p.sun,cam,box,w,h);
+   const layer=shape('foreignObject',{'data-solar-layer':'true',x:b.x,y:b.y,width:b.width,height:b.height,'pointer-events':'none','aria-hidden':'true'});
+   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;canvas.style.cssText='width:100%;height:100%;pointer-events:none';
+   canvas.getContext('2d').putImageData(new ImageData(data,w,h),0,0);
+   layer.append(canvas);svg.insertBefore(layer,svg.querySelector('[data-transform-gizmo],[data-point-gizmo],.dimension')??null);
   }
-  $('sunStatus').textContent+=' · '+p.shadows.length+' sombras · '+p.excluded.length+' excluidos · envolventes, no pérdidas eléctricas';
+  $('sunStatus').textContent+=' · '+visible.objects.length+' sombras · superficies visibles · sin cálculo eléctrico';
  }catch(err){reset();stopSun();$('sunStatus').textContent=err.message}
 }
 $('solarPause').onclick=()=>$('sunPlay').click();
@@ -600,8 +665,12 @@ function transformHandles(svg,s){
  if(!o||!pivot||objects.some(o=>o.locked)||transformMode==='scale'&&objects.length!==1)return;
  const center=axonProject(pivot),matrix=svg.getScreenCTM();if(!matrix)return;
  const material=library.get(o.materialRef.id,o.materialRef.revision)?.material;
+ if(currentWorkspaceMode==='shape'&&objects.length===1){
+  if(isElectricalLinear(material))drawProfileHandles(svg,o,matrix);else drawFormHandles(svg,o,matrix);
+  return;
+ }
  if($('cornerMode').checked&&objects.length===1&&canEditEnvelope(o,material)){drawCornerHandles(svg,o,matrix);return;}
- if($('profileDragMode').checked&&objects.length===1&&isLinearStock(material)){drawProfileHandles(svg,o,matrix);return;}
+ if($('profileDragMode').checked&&objects.length===1&&(isLinearStock(material)||isElectricalLinear(material))){drawProfileHandles(svg,o,matrix);return;}
  const radius=48/Math.max(Math.abs(matrix.a),.000001),universal=transformMode==='universal';
  const group=shape('g',{'data-transform-gizmo':'true','data-gizmo-mode':transformMode});
  // Plane handles precede the axis handles so that arrows and rings stay
@@ -668,7 +737,7 @@ function renderGpu(s,svg){
  $('gpuDrawing').hidden=false;gpu??=createGpuViewport($('gpuDrawing'));
  svg.setAttribute('viewBox',box.join(' '));
  const bg=$('referenceBackground');bg.replaceChildren();bg.setAttribute('viewBox',box.join(' '));if(cameraPreset!=='axon'&&cameraPreset!=='top')drawElevationReference(bg,s,cameraPreset);
- const metrics=gpu.render(visible,library,selection,!hiddenFamilies.has('terrain')&&camera.d[2]>=0,camera,box,[b.minD-pad,Math.max(1e-6,b.maxD-b.minD+2*pad)],cameraPreset,$('finishTextures').checked,currentAmbient(),$('gpuQuality').value);
+ const metrics=gpu.render(visible,designLibrary,selection,!hiddenFamilies.has('terrain')&&camera.d[2]>=0,camera,box,[b.minD-pad,Math.max(1e-6,b.maxD-b.minD+2*pad)],cameraPreset,$('finishTextures').checked,currentAmbient(),$('gpuQuality').value);
  $('gpuMetrics').textContent=metrics.faceCount.toLocaleString('es')+' caras · '+metrics.simplifiedCount+' piezas simplificadas · '+(metrics.bufferBytes/1048576).toFixed(2)+' MiB de datos de vértices';$('gpuMetrics').title=metrics.rebuilds+' reconstrucciones · '+metrics.cacheHits+' objetos reutilizados en la última reconstrucción';
  transformHandles(svg,visible);
  $('info').textContent='Vista 3D · WebGL2 · '+s.objects.length+' elementos · geometría preliminar';
@@ -701,7 +770,7 @@ function renderAxon(s){
  try{
   if(gpuEnabled){try{renderGpu(s,svg);drawShadows(s);return}catch(err){switchGpu(false);svg.replaceChildren();status('GPU no disponible: '+err.message+' · modo SVG',true)}}
   $('gpuDrawing').hidden=true;
-  const p=projectAxonometric(visibleScene(s),{library,azimuthDeg:Number($('cameraAz').value),elevationDeg:Number($('cameraEl').value)});
+  const p=projectAxonometric(visibleScene(s),{library:designLibrary,azimuthDeg:Number($('cameraAz').value),elevationDeg:Number($('cameraEl').value)});
   svg.setAttribute('viewBox',viewportBox(visibleScene(s)).join(' '));
   const points=vs=>vs.map(v=>v.u+','+(-v.v)).join(' ');
   if(!hiddenFamilies.has('terrain')&&currentProjection().d[2]>=0)svg.append(shape('polygon',{points:points(p.terrain),fill:ambientColor('#345349',ambient),stroke:'#95b7a8','vector-effect':'non-scaling-stroke'}));
@@ -727,7 +796,7 @@ function render(){
  $('energyOutput').textContent='';
  invalidatePlanning();$('stringOutput').textContent='';
  renderInventory();
- const s=history.read();refreshSceneLayers(s);const ids=new Set(visibleScene(s).objects.map(o=>o.id));selection=new Set([...selection].filter(id=>ids.has(id)));if(selected&&!ids.has(selected))selected='';if(selected&&!selection.has(selected))selected='';if(!selected&&selection.size)selected=[...selection][0];const chosen=s.objects.filter(o=>selection.has(o.id)),o=chosen.length===1?chosen[0]:null,editable=chosen.length>0&&chosen.every(o=>!o.locked);renderElectricalLinks(s,chosen);refreshMountControl();
+ const s=history.read();refreshSceneLayers(s);const ids=new Set(visibleScene(s).objects.map(o=>o.id));selection=new Set([...selection].filter(id=>ids.has(id)));if(selected&&!ids.has(selected))selected='';if(selected&&!selection.has(selected))selected='';if(!selected&&selection.size)selected=[...selection][0];const chosen=s.objects.filter(o=>selection.has(o.id)),o=chosen.length===1?chosen[0]:null,editable=chosen.length>0&&chosen.every(o=>!o.locked);renderWorkshop(o,chosen,editable);renderElectricalLinks(s,chosen);refreshMountControl();
  const hiddenCount=s.objects.filter(v=>hiddenObjects.has(v.id)).length;
  $('hideSelected').disabled=$('isolateSelected').disabled=!chosen.length;
  $('exitIsolation').disabled=!isolation;$('showAllObjects').disabled=!hiddenCount&&!isolation;
@@ -844,14 +913,13 @@ function refreshCornerOptions(o){
 }
 const profileCoordinateIds=['A','B'].flatMap(p=>['X','Y','Z'].map(k=>'profile'+p+k));
 function refreshProfileEndpoints(o){
- const m=library.get(o.materialRef.id,o.materialRef.revision)?.material,available=selection.size===1&&isLinearStock(m)&&o.geometry===m.geometry;
+ const m=library.get(o.materialRef.id,o.materialRef.revision)?.material,available=selection.size===1&&(isLinearStock(m)||isElectricalLinear(m))&&o.geometry===m.geometry;
  $('profileEndpoints').hidden=!available;
  if(!available)return;
  const points=profileEndpoints(o);
  for(const p of ['A','B'])for(const k of ['X','Y','Z'])$('profile'+p+k).value=points[p.toLowerCase()][k.toLowerCase()];
  for(const id of [...profileCoordinateIds,'applyProfileEndpoints','cancelProfileEndpoints'])$(id).disabled=o.locked;
 }
-$('profileEndpoints').addEventListener('input',e=>{if(['profileDragMode','profileDragAxis'].includes(e.target.id))return;draftForms.add('profileEndpoints');status('Extremos pendientes · pulsa Aplicar extremos')});
 $('cancelProfileEndpoints').addEventListener('click',()=>{const o=visualTarget();if(!o)return;draftForms.delete('profileEndpoints');refreshProfileEndpoints(o);status('Coordenadas originales de los extremos restauradas')});
 $('applyProfileEndpoints').addEventListener('click',()=>{
  const o=visualTarget();if(!o||o.locked||materialBase)return;
@@ -904,7 +972,9 @@ function updateVisual(fn,message){
  const o=visualTarget();if(!o||o.locked||materialBase)return;
  if(draftForms.size){status('Aplica o cancela las propiedades pendientes antes de personalizar',true);return}
  const next=structuredClone(o.visual??{});
- fn(next,o);run(()=>history.commit(editObject(history.read(),o.id,{visual:next})),message);
+ fn(next,o);
+ if(liveControl){const s=editObject(history.read(),o.id,{visual:next});liveControl.next=s;return}
+ run(()=>history.commit(editObject(history.read(),o.id,{visual:next})),message);
 }
 $('visualPart').addEventListener('change',()=>refreshVisualPart(visualTarget()));
 $('finishTextures').addEventListener('change',()=>{if(activeView==='axon')renderAxon(history.read())});
@@ -948,6 +1018,7 @@ $('resetVisual').addEventListener('click',()=>updateVisual(v=>{delete v.parts;de
 let fieldPreview=null;
 function reflectObject(o,skip=null){
  if(!o)return;
+ if(!skip&&!$('profileEndpoints').hidden&&transformGesture?.mode==='profile-end')refreshProfileEndpoints(o);
  const f=$('edit').elements;
  for(const [k,v] of Object.entries({...o.dimensions,...o.position,rx:o.rotation.x,ry:o.rotation.y,rz:o.rotation.z})){
   const el=f.namedItem(k);if(el&&el!==skip)el.value=v;
@@ -958,6 +1029,7 @@ function finishField(cancel=false){
  fieldPreview=null;
  try{
   if(!cancel&&edit.next&&history===edit.history&&selected===edit.id){
+   if(edit.module){library.import(JSON.stringify(sizePack(edit.module.pv.stcPowerW)));refreshLibrary()}
    history.commit(edit.next);status('Propiedades actualizadas');
   }else status(cancel?'Edición cancelada':'Se conservó el último valor guardado',!cancel);
  }catch(err){status(err.message,true)}
@@ -1014,7 +1086,7 @@ for(const el of liveInputs.filter(el=>['lengthM','widthM','heightM'].includes(el
  }
 }
 $('edit').addEventListener('submit',e=>{e.preventDefault();finishField()});
-document.addEventListener('pointerdown',e=>{if(fieldPreview&&fieldPreview.el!==e.target)finishField()},true);
+document.addEventListener('pointerdown',e=>{if(fieldPreview&&fieldPreview.el!==e.target&&!sameControlGroup(fieldPreview,e.target))finishField()},true);
 window.addEventListener('blur',()=>{if(fieldPreview)finishField()});
 $('move').addEventListener('submit',e=>{e.preventDefault();run(()=>history.commit(moveObjectsInView(history.read(),[...selection],activeView,e.target.elements.du.valueAsNumber,e.target.elements.dv.valueAsNumber)),'Posición actualizada','move')});
 $('remove').addEventListener('click',async()=>{if(await askEditor('¿Eliminar la selección de la escena local?'))run(()=>{history.commit(removeObjects(history.read(),[...selection]));selected='';selection.clear()},'Selección eliminada')});
@@ -1036,7 +1108,7 @@ $('array').addEventListener('submit',e=>{e.preventDefault();run(()=>{const f=e.t
 $('lock').addEventListener('click',()=>run(()=>{const s=history.read(),o=s.objects.find(v=>v.id===selected);history.commit(editObject(s,selected,{locked:!o.locked}))},'Bloqueo actualizado'));
 $('undo').addEventListener('click',()=>run(()=>history.undo(),'Cambio deshecho'));$('redo').addEventListener('click',()=>run(()=>history.redo(),'Cambio rehecho'));
 $('save').addEventListener('click',()=>run(()=>{const url=URL.createObjectURL(new Blob([encodeScene(history.read())],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='proview-escena-local.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'Descarga solicitada'));
-$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('Archivo demasiado grande');const s=decodeScene(await f.text());if(!canLeave()||!await askEditor('¿Sustituir escena local?'))return;history=scopedHistory(s);stopSun();hiddenObjects.clear();isolation=null;draftForms.clear();selected='';selection.clear();frame=null;measurePoints=[];measureMode=false;render();status('Escena local abierta')}catch(err){status(err.message,true)}finally{e.target.value=''}});
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('Archivo demasiado grande');const s=decodeScene(await f.text());if(!canLeave()||!await askEditor('¿Sustituir escena local?'))return;history=scopedHistory(s);stopSun();hiddenObjects.clear();isolation=null;hiddenLayers.clear();layerSolo=interiorId=null;draftForms.clear();selected='';selection.clear();frame=null;measurePoints=[];measureMode=false;render();status('Escena local abierta')}catch(err){status(err.message,true)}finally{e.target.value=''}});
 function refreshReferenceFields(s){const r=s.references?.[$('referenceView').value];for(const [id,key] of [['referenceX','x'],['referenceY','y'],['referenceWidth','widthM'],['referenceHeight','heightM']])$(id).value=r?.[key]??(key==='widthM'?20:key==='heightM'?12:0);$('referenceOpacity').value=Math.round((r?.opacity??($('referenceView').value==='top'?1:.8))*100);$('referenceRotation').value=r?.rotation??0;$('referenceLocked').checked=r?.locked??false;for(const id of ['referenceX','referenceY','referenceWidth','referenceHeight','referenceOpacity','referenceRotation','referenceFile'])$(id).disabled=!!r?.locked;$('referenceRemove').disabled=$('referenceCalibrate').disabled=!r||!!r.locked;$('referenceApply').disabled=!r;$('referenceLocked').disabled=!r}
 $('referenceView').addEventListener('change',()=>{stopCalibration();refreshReferenceFields(history.read())});
 function referencePlacement(){return {x:$('referenceX').valueAsNumber,y:$('referenceY').valueAsNumber,widthM:$('referenceWidth').valueAsNumber,heightM:$('referenceHeight').valueAsNumber,opacity:$('referenceOpacity').valueAsNumber/100,rotation:$('referenceRotation').valueAsNumber,locked:$('referenceLocked').checked}}
@@ -1082,6 +1154,7 @@ drawing.addEventListener('pointerdown',e=>{
   cameraGesture={pair,touch:true,moved:true};
   drawing.dataset.cameraDrag='true';return;
  }
+ if(e.target.closest('[data-point],[data-profile-end],[data-envelope-corner],[data-transform-axis]'))return;
  if($('touchCameraMode').value==='object'||!e.isPrimary||drag||transformGesture||boxGesture)return;
  startCamera(e,$('touchCameraMode').value==='orbit'&&activeView==='axon',true);
 },true);
@@ -1108,7 +1181,7 @@ const transformModes=[['transformUniversal','universal'],['transformMove','move'
 function syncTransformButtons(){for(const [id,key] of transformModes)$(id).setAttribute('aria-pressed',String(transformMode===key))}
 for(const [id,mode] of transformModes)$(id).addEventListener('click',()=>{
  if(!canLeave()||materialBase||transformGesture||drag||cameraGesture)return;draftForms.clear();$('profileDragMode').checked=false;$('cornerMode').checked=false;transformMode=mode;
- syncTransformButtons();if(activeView!=='axon'){planMode=false;planButton.textContent='Proyección de precisión';switchGpu(true);setView('axon')}else renderAxon(history.read());
+ if(currentWorkspaceMode==='shape')switchMode('object');syncTransformButtons();if(activeView!=='axon'){planMode=false;planButton.textContent='Proyección de precisión';switchGpu(true);setView('axon')}else renderAxon(history.read());
 });
 for(const id of ['profileDragMode','profileDragAxis','cornerMode','cornerAxis'])$(id).addEventListener('change',()=>{if(!canLeave()||materialBase)return;if(id==='cornerMode'&&$('cornerMode').checked)$('profileDragMode').checked=false;if(id==='profileDragMode'&&$('profileDragMode').checked)$('cornerMode').checked=false;if(activeView==='axon')renderAxon(history.read())});
 drawing.addEventListener('pointerdown',e=>{
@@ -1126,8 +1199,8 @@ drawing.addEventListener('pointerdown',e=>{
  const handle=e.target.closest('[data-profile-end]');
  if(!handle||e.button!==0||e.shiftKey||cameraGesture||trace||placing||boxMode||calibration||!canLeave()||materialBase)return;
  const scene=history.read(),o=visualTarget(),material=o&&library.get(o.materialRef.id,o.materialRef.revision)?.material,m=drawing.getScreenCTM();
- if(!o||o.locked||!m||!isLinearStock(material))return;
- const end=handle.dataset.profileEnd,ends=profileEndpoints(o),axis=$('profileDragAxis').value,camera=cameraProjection(Number($('cameraAz').value),Number($('cameraEl').value)),pixels=Math.abs(m.a);
+ if(!o||o.locked||!m||!(isLinearStock(material)||isElectricalLinear(material)))return;
+ const end=handle.dataset.profileEnd,ends=profileEndpoints(o),axis=currentWorkspaceMode==='shape'?$('pointAxis').value:$('profileDragAxis').value,camera=cameraProjection(Number($('cameraAz').value),Number($('cameraEl').value)),pixels=Math.abs(m.a);
  if(pixels<1e-8)return;
  const idx=['x','y','z'].indexOf(axis),dx=idx<0?0:camera.u[idx]*pixels,dy=idx<0?0:-camera.v[idx]*pixels;
  if(idx>=0&&Math.hypot(dx,dy)<.01){status('Eje de canto: gira la cámara',true);return}
@@ -1157,7 +1230,21 @@ drawing.addEventListener('pointermove',e=>{
  const g=transformGesture;if(!g||g.id!==e.pointerId)return;
  try{
   let patch,groupTransform;
-  if(g.mode==='corner'){
+  if(g.mode==='vertex'){
+   if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<2&&!g.preview)return;
+   const step=Number($('snap').value),du=(e.clientX-g.x)/g.pixels,dv=(g.y-e.clientY)/g.pixels;
+   const delta={x:0,y:0,z:0},i=['x','y','z'].indexOf(g.axis),{u,v}=g.camera;
+   if(i<0){for(const [j,k] of ['x','y','z'].entries())delta[k]=u[j]*snapDelta(du,step)+v[j]*snapDelta(dv,step)}
+   else{
+    const factor=u[i]**2+v[i]**2;if(factor<1e-6)throw Error('Gira la cámara para ver el eje');
+    delta[g.axis]=snapDelta((du*u[i]+dv*v[i])/factor,step);
+   }
+   const patch=moveVertex(g.o,g.index,delta,g.group);
+   checkContainerDimensions(g.o,patch.dimensions);
+   g.preview=editObject(g.scene,g.o.id,patch);
+   const next=g.preview.objects.find(v=>v.id===g.o.id);
+   reflectObject(next);renderAxon(g.preview);readPoint(next,g.index);return;
+  }else if(g.mode==='corner'){
    if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<3&&!g.preview)return;
    const delta=snapDelta(((e.clientX-g.x)*g.dx+(e.clientY-g.y)*g.dy)/(g.dx*g.dx+g.dy*g.dy),Number($('snap').value));
    g.preview=resizeEnvelopeCorner(g.scene,g.o.id,g.material,g.corner,g.axis,delta);reflectObject(g.preview.objects.find(v=>v.id===selected));renderAxon(g.preview);return;
@@ -1193,12 +1280,12 @@ drawing.addEventListener('pointermove',e=>{
    groupTransform={axis:g.axis,degrees:delta,pivot:g.pivot};
   }
   g.preview=groupTransform?transformSelection(g.scene,g.ids,groupTransform):editObject(g.scene,g.o.id,patch);reflectObject(g.preview.objects.find(v=>v.id===selected));renderAxon(g.preview);
- }catch(err){if(['profile-end','corner'].includes(g.mode)){g.preview=null;renderAxon(g.scene)}status(err.message,true)}
+ }catch(err){if(['profile-end','corner','vertex'].includes(g.mode)){g.preview=null;renderAxon(g.scene)}status(err.message,true)}
 });
 function finishTransform(e,commit){
  const g=transformGesture;if(!g||e&&g.id!==e.pointerId)return;
  transformGesture=null;if(drawing.hasPointerCapture(g.id))drawing.releasePointerCapture(g.id);
- if(commit&&g.preview)run(()=>history.commit(g.preview),['move','free','plane'].includes(g.mode)?'Posición XYZ actualizada':g.mode==='scale'?'Dimensiones actualizadas':g.mode==='profile-end'?'Extremo de perfil actualizado':g.mode==='corner'?'Esquina actualizada':'Rotación XYZ actualizada');else render();
+ if(commit&&g.preview)run(()=>history.commit(g.preview),['move','free','plane'].includes(g.mode)?'Posición XYZ actualizada':g.mode==='scale'?'Dimensiones actualizadas':g.mode==='profile-end'?'Extremo de perfil actualizado':g.mode==='vertex'?'Vértice actualizado':g.mode==='corner'?'Esquina actualizada':'Rotación XYZ actualizada');else render();
 }
 drawing.addEventListener('pointerup',e=>finishTransform(e,true));
 for(const name of ['pointercancel','lostpointercapture'])drawing.addEventListener(name,e=>finishTransform(e,false));
@@ -1356,7 +1443,7 @@ drawing.addEventListener('pointerup',e=>clearDrag(true,e));drawing.addEventListe
 window.addEventListener('beforeunload',e=>{if(fieldPreview||draftForms.size||history.status().undo){e.preventDefault();e.returnValue=''}});
 if(embedded){
  let initialized=false,sharedAllowed=false,sharedRequestId='',sharedRows=[],sharedPending=false,sharedBlocked=false;
- $('studioReview').hidden=false;
+ $('studioReview').hidden=false;$('sendInventory').hidden=false;
  function sharedControls(){
   const busy=!!sharedRequestId;
   for(const id of ['sharedLoad','sharedMaterial','sharedAssembly','sharedInsert'])$(id).disabled=busy||sharedPending||sharedBlocked;
@@ -1466,6 +1553,7 @@ $('workspaceLibrary').addEventListener('click',()=>document.body.classList.toggl
 $('workspaceProperties').addEventListener('click',()=>document.body.classList.toggle('workspace-hide-properties'));
 // Context categories switch existing DOM, preserving fields, event handlers and state.
 const panelModes={
+ shape:{left:[['library','Colocar'],['construction','Construir']],right:[['geometry','Forma'],['appearance','Color'],['layers','Capas']]},
  object:{left:[['library','Colocar'],['catalog','Fichas'],['construction','Construcción'],['reference','Referencias'],['files','Archivos'],['all','Todas']],right:[['properties','Propiedades'],['layers','Capas'],['inventory','Inventario'],['engineering','Ingeniería'],['all','Todas']]},
  edit:{left:[['library','Colocar'],['catalog','Materiales'],['construction','Construcción'],['reference','Referencias'],['files','Archivos']],right:[['geometry','Geometría'],['appearance','Apariencia'],['layers','Capas'],['inventory','Inventario'],['engineering','Ingeniería']]},
  reference:{left:[['reference','Referencias'],['files','Archivos'],['library','Biblioteca']],right:[['layers','Capas'],['geometry','Geometría'],['appearance','Apariencia']]},
@@ -1497,10 +1585,278 @@ for(const [label,color] of [['Gris','#929da3'],['Blanco','#f0f2ef'],['Negro','#2
 $('workspaceMode').addEventListener('change',()=>{
  const m=$('workspaceMode').value;
  if(drag||transformGesture||materialBase||draftForms.size){$('workspaceMode').value=currentWorkspaceMode;status('Aplica o cancela los cambios antes de cambiar de modo',true);return}
- currentWorkspaceMode=m;document.body.classList.remove('workspace-hide-library','workspace-hide-properties');configureContext(m);
+ if(m==='shape'){
+  stopPlacement();stopBox();stopTrace();stopCalibration();measureMode=false;
+  if(activeView!=='axon')setView('axon');
+ }
+ currentWorkspaceMode=m;document.body.classList.toggle('context-shape',m==='shape');document.body.classList.remove('workspace-hide-library','workspace-hide-properties');configureContext(m);
  if(m==='measure'){if(activeView==='axon')planButton.click();if(activeView!=='axon'&&!measureMode)$('measure').click()}
  else if(m==='view'||m==='object'){if(planMode)planButton.click()}
+ render();
 });
 window.addEventListener('keydown',e=>{if(e.target.closest?.('input,textarea,select,[contenteditable]')||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;if(e.shiftKey&&e.code==='KeyA'){e.preventDefault();openWorkspaceMenu('Add')}else if(e.code==='Escape')closeWorkspaceMenus();else if(e.code==='KeyT')$('workspaceLibrary').click();else if(e.code==='KeyN')$('workspaceProperties').click()});
+// Layers belong to instances. Visibility and isolation belong only to this viewport.
+function layerNames(s){return [...new Set(s.objects.map(o=>o.groupName).filter(Boolean))]}
+function workshopButton(text,fn){
+ const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b;
+}
+function clearFilters(){
+ hiddenFamilies.clear();hiddenLayers.clear();hiddenObjects.clear();isolation=null;layerSolo=null;
+}
+function soloLayer(name){
+ changeVisibility(()=>{clearFilters();layerSolo=name},name?'Solo capa · '+name:name===''?'Objetos sin capa':'Proyecto completo');
+}
+function refreshUserLayers(s){
+ const list=$('layerList'),strip=$('layerStrip'),names=layerNames(s);
+ if(layerSolo&&!names.includes(layerSolo))layerSolo=null;
+ if(interiorId&&!s.objects.some(o=>o.id===interiorId))interiorId=null;
+ const counts=new Map();
+ for(const o of s.objects)counts.set(o.groupName??'',1+(counts.get(o.groupName??'')??0));
+ for(const name of hiddenLayers)if(!counts.has(name))hiddenLayers.delete(name);
+ list.replaceChildren();strip.replaceChildren();strip.hidden=!names.length&&!interiorId;
+ if(!names.length)list.textContent='Selecciona objetos y crea tu primera capa.';
+ if(interiorId)strip.append(workshopButton('Cerrar interior',()=>{interiorId=null;render()}));
+ if(!names.length)return;
+ const all=workshopButton('Todo',()=>soloLayer(null));all.setAttribute('aria-pressed',String(layerSolo===null&&!hiddenLayers.size));strip.append(all);
+ for(const name of [...names,...(counts.has('')?['']:[])]){
+  const row=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input');
+  row.className='layer-line';input.type='checkbox';input.checked=!hiddenLayers.has(name)&&(layerSolo===null||layerSolo===name);
+  input.onchange=()=>{
+   if(!canLeave()){input.checked=!input.checked;return}
+   if(layerSolo!==null)hiddenLayers=new Set([...counts.keys()].filter(k=>k!==layerSolo));
+   layerSolo=null;if(input.checked)hiddenLayers.delete(name);else hiddenLayers.add(name);render();
+  };
+  const text=(name||'Sin capa')+' · '+counts.get(name);
+  label.append(input,document.createTextNode(text));
+  const only=workshopButton('Solo',()=>soloLayer(name));
+  const pick=workshopButton('Elegir',()=>changeVisibility(()=>{
+   clearFilters();selection=new Set(s.objects.filter(o=>(o.groupName??'')===name).map(o=>o.id));selected=[...selection][0];
+  },'Capa seleccionada'));
+  row.append(label,only,pick);list.append(row);
+  const chip=workshopButton(text,()=>soloLayer(layerSolo===name?null:name));
+  chip.setAttribute('aria-pressed',String(layerSolo===name));chip.title='Aislar '+text;strip.append(chip);
+ }
+}
+async function assignSelected(action){
+ if(!selection.size||!canLeave()||materialBase)return;
+ const s=history.read(),names=layerNames(s),items=[...selection];
+ let name=null;
+ if(action==='new'||action==='add'&&!names.length){
+  name=await askEditor('Nombre de la capa para '+items.length+' objeto(s)',{input:true,accept:'Crear capa'});
+  if(!name)return;
+  try{name=layerName(name)}catch(err){status(err.message,true);return}
+  if(names.includes(name)){status('Esa capa ya existe. Elige Añadir a capa.',true);return}
+ }else if(action==='add'){
+  name=await askEditor('Añadir selección a una capa',{choices:names,initial:names[0],accept:'Añadir'});if(!name)return;
+ }
+ run(()=>{history.commit(assignLayer(history.read(),items,name));hiddenLayers.delete(name??'');if(layerSolo!==null)layerSolo=name??''},name?'Capa · '+name:'Objetos sin capa');
+}
+$('createLayer').onclick=()=>assignSelected('new');
+$('assignLayer').onclick=()=>assignSelected('add');
+$('detachLayer').onclick=()=>assignSelected('detach');
+$('revealScene').onclick=()=>soloLayer(null);
+function switchMode(mode){$('workspaceMode').value=mode;$('workspaceMode').dispatchEvent(new Event('change'))}
+function rightPanel(key){
+ document.body.classList.remove('workspace-hide-properties');
+ if(key==='shape'||key==='geometry'||key==='appearance'){
+  switchMode(key==='shape'?'shape':'edit');
+  chooseContext('right',key==='appearance'?'appearance':'geometry');
+  if(key==='appearance')$('visualCustomization').open=true;
+ }else chooseContext('right',key);
+ if(innerWidth<=900&&key!=='shape')$('propertiesPanel').scrollIntoView({block:'start'});
+}
+const quick=$('quickObject');
+function showQuick(x,y){
+ if(!selection.size||!canLeave()||materialBase)return;
+ closeWorkspaceMenus();
+ const o=visualTarget(),one=!!o;
+ $('quickTitle').textContent=o?.name??selection.size+' objetos';
+ for(const b of quick.querySelectorAll('[data-act]')){
+  const act=b.dataset.act;
+  b.hidden=['shape','geometry','appearance','interior','lock'].includes(act)&&!one||act==='interior'&&$('cabinTools').hidden;
+  if(act==='lock')b.textContent=o?.locked?'Desbloquear':'Bloquear';
+  if(act==='interior')b.textContent=$('openCabin').textContent;
+  b.disabled=['shape','new','add','copy'].includes(act)&&$('duplicate').disabled;
+ }
+ quick.hidden=false;
+ quick.style.left=Math.max(6,Math.min(x,innerWidth-quick.offsetWidth-6))+'px';
+ quick.style.top=Math.max(6,Math.min(y,innerHeight-quick.offsetHeight-6))+'px';
+}
+drawing.addEventListener('contextmenu',e=>{
+ e.preventDefault();const id=hitAt(e);
+ if(id&&!selection.has(id)&&!choose(id))return;
+ if(id||selection.size)showQuick(e.clientX,e.clientY);
+});
+$('quickButton').onclick=$('openActions').onclick=e=>{
+ const b=e.currentTarget.getBoundingClientRect();showQuick(b.right+3,b.top);
+};
+document.addEventListener('pointerdown',e=>{if(!quick.contains(e.target))quick.hidden=true},true);
+window.addEventListener('keydown',e=>{if(e.key==='Escape')quick.hidden=true});
+window.addEventListener('resize',()=>quick.hidden=true);
+quick.onclick=e=>{
+ const key=e.target.closest('button')?.dataset.act;if(!key)return;
+ quick.hidden=true;
+ if(['new','add'].includes(key))return assignSelected(key);
+ if(['shape','geometry','appearance'].includes(key))return rightPanel(key);
+ $(({interior:'openCabin',focus:'fitSelection',isolate:'isolateSelected',all:'revealScene',copy:'duplicate',lock:'lock'})[key]).click();
+};
+$('startShape').onclick=()=>{closeWorkspaceMenus();rightPanel('shape')};
+$('endForm').onclick=()=>switchMode('object');
+function changeForm(make,message){
+ const o=visualTarget();if(!o||o.locked)return;
+ run(()=>{const patch=make(o);if(patch.dimensions)checkContainerDimensions(o,patch.dimensions);history.commit(editObject(history.read(),o.id,patch))},message);
+}
+$('shapeKind').onchange=e=>{
+ const kind=e.target.value;
+ changeForm(()=>({form:kind==='cage'?undefined:{kind,points:templatePoints(kind)}}),'Forma de instancia actualizada');
+};
+$('resetForm').onclick=()=>changeForm(()=>({form:undefined}),'Geometría base restaurada');
+for(const b of document.querySelectorAll('[data-widen]'))b.onclick=()=>changeForm(o=>widenLevel(o,Number(b.dataset.widen),Number(b.dataset.ratio)),'Escala del nivel actualizada');
+function readPoint(o,i){
+ const p=modelVertices(o)[i];
+ $('pointReadout').textContent='V'+(i+1)+' · '+['x','y','z'].map(k=>k.toUpperCase()+' '+Number(p[k].toFixed(3))).join(' · ')+' m';
+}
+function drawFormHandles(svg,o,m){
+ const vertices=modelVertices(o),radius=(matchMedia('(pointer: coarse)').matches?10:6)/Math.abs(m.a),g=shape('g',{'data-point-gizmo':'true'});
+ const points=vertices.map(axonProject),kind=o.form?.kind??'cage';
+ function link(i,j){
+  const a=points[i],b=points[j];
+  g.append(shape('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:'#83eed4','stroke-width':1.3,'stroke-dasharray':'4 3','pointer-events':'none','vector-effect':'non-scaling-stroke'}));
+ }
+ if(kind==='cage'){for(let i=0;i<8;i++)for(const mask of [1,2,4])if(!(i&mask))link(i,i|mask)}
+ else{
+  const cone=kind==='cone',n=cone?points.length-1:points.length/2;
+  for(let i=0;i<n;i++){link(i,(i+1)%n);link(i,cone?n:n+i);if(!cone)link(n+i,n+(i+1)%n)}
+ }
+ const cam=currentProjection();
+ for(const {i} of vertices.map((p,i)=>({i,d:cam.project(p).depth})).sort((a,b)=>a.d-b.d)){
+  const p=points[i];
+  g.append(shape('circle',{cx:p.x,cy:p.y,r:radius,fill:i===transformGesture?.index?'#fff':'#ffc261',stroke:'#162b32','stroke-width':1.6,'vector-effect':'non-scaling-stroke','data-point':i,'pointer-events':'all',cursor:'move','aria-label':'Vértice '+(i+1)}));
+ }
+ svg.append(g);
+}
+drawing.addEventListener('pointerdown',e=>{
+ const hit=e.target.closest('[data-point]');
+ if(!hit||e.button!==0||e.shiftKey||cameraGesture||materialBase||!canLeave())return;
+ const o=visualTarget(),index=Number(hit.dataset.point);if(!o||o.locked)return;
+ e.preventDefault();e.stopImmediatePropagation();readPoint(o,index);
+ transformGesture={mode:'vertex',id:e.pointerId,index,group:$('pointGroup').value,axis:$('pointAxis').value,scene:history.read(),o,
+  pixels:Math.abs(drawing.getScreenCTM().a),camera:currentProjection(),box:drawing.getAttribute('viewBox').split(/\s+/).map(Number),
+  x:e.clientX,y:e.clientY,preview:null};
+ drawing.setPointerCapture(e.pointerId);
+},true);
+function renderWorkshop(o,chosen,editable){
+ const m=o&&library.get(o.materialRef.id,o.materialRef.revision)?.material;
+ $('quickButton').disabled=$('openActions').disabled=!chosen.length;
+ $('createLayer').disabled=$('assignLayer').disabled=!editable;
+ $('detachLayer').disabled=!editable||!chosen.some(o=>o.groupName);
+ $('formTools').hidden=currentWorkspaceMode!=='shape'||!o;
+ $('cabinTools').hidden=m?.appearance?.detail?.style!=='container'||!!o?.form&&o.form.kind!=='cage';
+ $('powerTools').hidden=!m?.pv;
+ if(m?.pv){$('moduleWatts').value=m.pv.stcPowerW;$('moduleWatts').disabled=!editable;powerInfo(m,o.dimensions)}
+ if(!o)return;
+ const cable=isElectricalLinear(m);
+ $('shapeKind').value=o.form?.kind??'cage';
+ $('pointReadout').textContent=cable?'Arrastra los extremos A y B':'Arrastra un vértice · Esc cancela';
+ for(const b of $('formTools').querySelectorAll('button,select')){
+  b.disabled=!editable&&b.id!=='endForm';
+  if(b.id==='shapeKind'||b.id==='pointGroup')b.parentElement.hidden=cable;
+  if(b.dataset.widen||b.id==='resetForm')b.hidden=cable||o.form?.kind==='cone'&&b.dataset.widen==='1';
+ }
+ if(!$('cabinTools').hidden){
+  const c=o.cabin??{layout:'standard',side:'left',offset:.5};
+  $('cabinLayout').value=c.layout;$('cabinSide').value=c.side;$('cabinOffset').value=100*c.offset;
+  $('openCabin').textContent=interiorId===o.id?'Cerrar interior':'Ver interior';
+  for(const b of $('cabinTools').querySelectorAll('select,input,button'))b.disabled=!editable&&b.id!=='openCabin';
+ }
+}
+$('openCabin').onclick=()=>{
+ const o=visualTarget();if(!o||!canLeave())return;
+ interiorId=interiorId===o.id?null:o.id;
+ if(interiorId){if(planMode)planButton.click();setView('top');$('fitSelection').click()}
+ render();
+};
+$('insertInside').onclick=()=>{
+ const o=visualTarget(),m=selectedMaterial()?.material;if(!o||!m||o.locked)return;
+ run(()=>{
+  const d=o.dimensions,a=m.dimensions;
+  if(a.lengthM>d.lengthM-.24||a.widthM>d.widthM-.24||a.heightM>d.heightM-.26)throw Error('Selecciona un equipo que quepa en el interior');
+  const s=history.read(),z=localAxis(o.rotation,'z'),x=localAxis(o.rotation,'x'),y=localAxis(o.rotation,'y');
+  const rows=Math.floor((d.widthM-.15)/(a.widthM+.1)),cols=Math.floor((d.lengthM-.15)/(a.lengthM+.1));
+  const world=(dx,dy,dz)=>Object.fromEntries(['x','y','z'].map(k=>[k,o.position[k]+x[k]*dx+y[k]*dy+z[k]*dz]));
+  let center;
+  for(let i=0;i<cols*rows&&i<=s.objects.length;i++){
+   const p=world((i%cols-(cols-1)/2)*(a.lengthM+.1),(Math.floor(i/cols)-(rows-1)/2)*(a.widthM+.1),-d.heightM/2+Math.min(.13,d.heightM*.13)+a.heightM/2);
+   if(!s.objects.some(item=>item!==o&&item.id!==o.id&&Math.hypot(...['x','y','z'].map(k=>p[k]-item.position[k]))<.02)){center=p;break}
+  }
+  if(!center)throw Error('Sin posición libre en la cuadrícula interior');
+  const id=crypto.randomUUID(),item=objectFromMaterial(m,id,center);
+  item.rotation={...o.rotation};if(o.groupName)item.groupName=o.groupName;
+  history.commit(addObject(s,item));hiddenFamilies.delete(materialFamily(m));if(isolation)isolation.add(id);interiorId=o.id;
+ },'Material situado dentro · comprueba las holguras');
+};
+$('sendInventory').onclick=()=>{if(!$('studioReview').disabled)$('studioReview').click();else status('Espera a que Studio esté disponible',true)};
+$('csvInventory').onclick=()=>{
+ const table=inspectSceneMaterials(history.read(),library);
+ const rows=[['Referencia','Revisión','Material','Piezas','Metros lineales','Área (m²)','Volumen (m³)','Potencia nominal (W)','Pendientes de revisar']];
+ for(const r of table.groups)rows.push([r.materialRef.id,r.materialRef.revision,r.name,r.count,r.installedLengthM,r.nominalFaceM2,r.nominalVolumeM3,r.pvNominalW,r.overridden]);
+ for(const r of table.missing)rows.push([r.materialRef.id,r.materialRef.revision,'Sin ficha',1,'','','','',1]);
+ const cell=v=>'"'+(typeof v==='number'?String(+v.toFixed(6)).replace('.',','):String(v).replace(/^(?=\s*[=+@\-])/,"'").replaceAll('"','""'))+'"';
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='inventario-proview.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+// Reuse the same validators as the explicit buttons. A related group of
+// controls previews live and commits once on leaving the group or pressing Enter.
+let liveControl=null;
+const liveGroups={pumpOptions:'applyPump',roofWaveOptions:'applyRoofWave',facadeOptions:'applyFacade',roadOptions:'applyRoad',landscapeOptions:'applyLandscape',breakerOptions:'applyBreakers',visualFinish:'applyFinish',visualPartColor:'applyPartColor',powerTools:'power',cabinTools:'cabin',profileEndpoints:'profile'};
+function sameControlGroup(field,el){return field.host?.contains(el)&&el.matches('input,select,option,label')&&!['profileDragMode','profileDragAxis'].includes(el.id)}
+function powerInfo(m,d){
+ const detail=m.appearance?.detail;
+ $('powerReadout').textContent=[d.lengthM,d.widthM,d.heightM].map(n=>Number(n.toFixed(4))).join(' × ')+' m · '+(detail?.cellRows??6)+' × '+(detail?.cellColumns??10)+' celdas · '+m.name;
+}
+function previewSpecial(host,el,apply){
+ if(drag||transformGesture||materialBase||draftForms.size||el.disabled)return;
+ const o=visualTarget();if(!o||o.locked)return;
+ if(fieldPreview&&fieldPreview.host!==host)finishField();
+ const f=fieldPreview??={history,scene:history.read(),id:selected,host,el};
+ f.next=null;f.module=null;f.el=el;
+ try{
+  if(apply==='profile'){
+   const point=p=>Object.fromEntries(['X','Y','Z'].map(k=>[k.toLowerCase(),$('profile'+p+k).valueAsNumber]));
+   f.next=editProfileEndpoints(f.scene,o.id,library.get(o.materialRef.id,o.materialRef.revision)?.material,point('A'),point('B'));
+   reflectObject(f.next.objects.find(v=>v.id===o.id));
+  }else if(apply==='power'){
+   const w=el.valueAsNumber,old=library.get(o.materialRef.id,o.materialRef.revision).material;
+   if(w===old.pv.stcPowerW){f.next=f.scene;reflectObject(o);powerInfo(old,o.dimensions)}
+   else{
+    const pkg=sizePack(w),m=pkg.materials[0];
+    if(library.preview(JSON.stringify(pkg)).rows.some(r=>r.status==='conflict'))throw Error('Ya existe una ficha diferente con esa referencia');
+    const normal=localAxis(o.rotation,'z'),height=(m.dimensions.heightM-o.dimensions.heightM)/2;
+    const position=Object.fromEntries(['x','y','z'].map(k=>[k,o.position[k]+normal[k]*height]));
+    const object={...o,position,dimensions:m.dimensions,materialRef:{id:m.id,revision:1},name:o.name===old.name?m.name:o.name};
+    f.module=m;f.next=validateScene({...f.scene,objects:f.scene.objects.map(v=>v.id===o.id?object:v)});
+    reflectObject(object);powerInfo(m,m.dimensions);
+   }
+  }else if(apply==='cabin'){
+   f.next=editObject(f.scene,o.id,{cabin:{layout:$('cabinLayout').value,side:$('cabinSide').value,offset:$('cabinOffset').valueAsNumber/100}});
+  }else{
+   liveControl=f;$(apply).click();
+   if(!f.next){renderViewport(f.scene);return}
+   const road=f.next.objects.find(v=>v.id===o.id).visual?.road;
+   if(apply==='applyRoad'&&road)$('roadMetrics').textContent=$('laneRoadOptions').hidden?'Ancho por plaza: '+(o.dimensions.lengthM/road.stalls).toFixed(2)+' m':'Ancho útil por carril: '+((o.dimensions.widthM-2*road.curbM)/road.lanes).toFixed(2)+' m';
+  }
+  renderViewport(f.next);$('undo').disabled=false;status('Vista actualizada · Esc para cancelar');
+ }catch(err){f.next=null;renderViewport(f.scene);status(err.message,true)}
+ finally{liveControl=null}
+}
+for(const [key,apply] of Object.entries(liveGroups)){
+ const host=$(key);
+ host.addEventListener('input',e=>{
+  if(['profileDragMode','profileDragAxis'].includes(e.target.id))return;
+  previewSpecial(host,e.target,apply);
+ });
+ host.addEventListener('focusout',e=>{if(fieldPreview?.host===host&&!sameControlGroup(fieldPreview,e.relatedTarget??document.body))finishField()});
+ host.addEventListener('keydown',e=>{if(fieldPreview?.host===host&&['Enter','Escape'].includes(e.key)){e.preventDefault();e.stopPropagation();finishField(e.key==='Escape')}});
+}
+
 configureContext('object');switchGpu(true);render();
 </script></body></html>

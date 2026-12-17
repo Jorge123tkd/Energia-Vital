@@ -23,6 +23,7 @@ export function inspectSceneMaterials(scene,library){
   const ref=o.materialRef,k=ref.id+'@'+ref.revision,r=library.get(ref.id,ref.revision);
   if(!r){missing.push({objectId:o.id,materialRef:{...ref}});continue}
   const m=r.material,changes=[];
+  if(o.form)changes.push('forma libre');
   if(o.geometry!==m.geometry)changes.push('geometry');
   if(o.layer!==m.discipline)changes.push('discipline');
   for(const key of new Set([...Object.keys(o.dimensions),...Object.keys(m.dimensions)]))if(o.dimensions[key]!==m.dimensions[key])changes.push('dimensions.'+key);

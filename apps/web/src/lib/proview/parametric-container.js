@@ -23,7 +23,7 @@ export function dispenserLayout(dimensions,pump={face:'left',offset:0,openingM:1
  const width=Math.min(pump.openingM,span),start=-span/2+(span-width)*pump.offset;
  return {face:pump.face,start,end:start+width,width,depth:Math.min(.85,(pump.face==='front'?L:W)-2*post)};
 }
-export function containerSurfaces(dimensions,style,color,detail,world,parts={},pump){
+export function containerSurfaces(dimensions,style,color,detail,world,parts={},pump,cabin,interior=false){
  const {lengthM:L,widthM:W,heightM:H}=dimensions,fuel=style==='fuelContainer';
  if(!containerDimensionsValid(dimensions,style))return null;
  const pitch=detail.pitchM??.28,rib=detail.ribHeightM??.035;
@@ -46,6 +46,35 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={},p
  const bayEnd=fuel?bodyA+1.5:bodyA;
  const layout=fuel&&pump?dispenserLayout(dimensions,pump):null;
  const cut=layout&&layout.face!=='front'?(layout.face==='left'?[layout.start,layout.end]:[-layout.end,-layout.start]):null;
+ // Divide the rib faces around real openings. All dimensions are relative to
+ // the existing clear span, so an edited enclosure keeps the openings inside.
+ const spans=[];
+ if(!fuel&&cabin&&cabin.layout!=='standard'){
+  const span=bodyB-bodyA,available=high-low,door=['office','door'].includes(cabin.layout),win=cabin.layout!=='door';
+  const gap=span*.045,dw=door?Math.min(.94,span*(win?.32:.7)):0,ww=win?Math.min(cabin.layout==='kiosk'?1.7:1.25,span*(door?.5:.8)):0;
+  const left=bodyA+(span-dw-ww-(door&&win?gap:0))*cabin.offset;
+  const side=cabin.side==='left'?-1:1;
+  const line=(a,b,bottom,top,depth,c)=>box(a,b,side===-1?y0:y1-depth,side===-1?y0+depth:y1,bottom,top,c);
+  function aperture(a,w,bottom,top,type){
+   const b=a+w,t=Math.min(.055,w*.1,(top-bottom)*.1);
+   spans.push({a,b,bottom,top,side});
+   line(a,a+t,bottom,top,skin,metal);line(b-t,b,bottom,top,skin,metal);
+   line(a+t,b-t,top-t,top,skin,metal);
+   if(type!=='door')line(a+t,b-t,bottom,bottom+t,skin,metal);
+   if(type==='kiosk'){
+    line(a,b,bottom,bottom+t,Math.min(.32,W*.3),rail);
+    line(a,b,top,Math.min(high,top+t),Math.min(.38,W*.32),roof);
+   }else if(type==='window'){
+    line(a+t,b-t,bottom+t,top-t,skin*.33,'#6d9caf');
+    line((a+b)/2-t/2,(a+b)/2+t/2,bottom+t,top-t,skin,metal);
+   }else if(!interior){
+    line(a+t,b-t,bottom,top-t,skin*.5,doors);
+    line(b-3*t,b-2*t,bottom+(top-bottom)*.47,bottom+(top-bottom)*.53,skin,dark);
+   }
+  }
+  if(door)aperture(left,dw,low,low+Math.min(2.1,available*.94),'door');
+  if(win)aperture(left+dw+(door?gap:0),ww,low+available*.4,low+available*.86,cabin.layout);
+ }
  // Side wall surface: repeated trapezoidal ribs with fixed dimensions and end clipping.
  for(const side of [-1,1]){
   const start=fuel&&!layout&&side===-1?bayEnd:bodyA;
@@ -57,13 +86,22 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={},p
     const from=start+a,to=start+c,segments=opening?[[from,Math.min(to,opening[0])],[Math.max(from,opening[1]),to]]:[[from,to]];
     for(const [lo,hi] of segments){if(hi-lo<1e-9)continue;
      const inset=x=>da+(dc-da)*(x-from)/(to-from);
-     let poly=[[lo,y-side*inset(lo),low],[hi,y-side*inset(hi),low],[hi,y-side*inset(hi),high],[lo,y-side*inset(lo),high]];
-     if(side>0)poly.reverse();add(poly,i===1||i===3?shadow:body);
+     const holes=spans.filter(h=>h.side===side&&h.b>lo&&h.a<hi);
+     const edges=[lo,...holes.flatMap(h=>[h.a,h.b]).filter(x=>lo<x&&x<hi),hi].sort((a,b)=>a-b);
+     for(let j=1;j<edges.length;j++){
+      const a=edges[j-1],b=edges[j],h=holes.find(x=>x.a<b&&x.b>a);
+      for(const [z,w] of h?[[low,h.bottom],[h.top,high]]:[[low,high]]){
+       if(w-z<1e-8||b-a<1e-8)continue;
+       const poly=[[a,y-side*inset(a),z],[b,y-side*inset(b),z],[b,y-side*inset(b),w],[a,y-side*inset(a),w]];
+       if(side>0)poly.reverse();add(poly,i===1||i===3?shadow:body);
+       if(interior)add([...poly].reverse(),tone(body,.86));
+      }
+     }
     }
    }
   }
  }
- for(const b of corrugationBays(bodyB-bodyA,pitch)){
+ if(!interior)for(const b of corrugationBays(bodyB-bodyA,pitch)){
   const points=[0,.2,.4,.8,1].map((t,i)=>[Math.min(b.end,b.start+t*pitch),i===2||i===3?0:d]);
   for(let i=0;i<points.length-1;i++){const [a,da]=points[i],[c,dc]=points[i+1];if(c-a<1e-9)continue;add([[bodyA+a,y0+post,z1-.02-da],[bodyA+c,y0+post,z1-.02-dc],[bodyA+c,y1-post,z1-.02-dc],[bodyA+a,y1-post,z1-.02-da]],i===1||i===3?tone(roof,.74):roof)}
  }

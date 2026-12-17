@@ -1,0 +1,244 @@
+{
+  "format": "ev-proview-materials",
+  "schemaVersion": 1,
+  "packageId": "ev.proview.starter.taller",
+  "revision": 1,
+  "title": "Taller de instalaciones y venta",
+  "license": "CC0-1.0",
+  "materials": [
+    {
+      "id": "ev.proview.taller.taquilla",
+      "revision": 1,
+      "name": "Contenedor taquilla · cobro y venta por ventanilla",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 2.4,
+        "heightM": 2.55
+      },
+      "appearance": {
+        "color": "#14837f",
+        "detail": {
+          "style": "container",
+          "pitchM": 0.28,
+          "ribHeightM": 0.035
+        }
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    },
+    {
+      "id": "ev.proview.taller.oficina",
+      "revision": 1,
+      "name": "Contenedor oficina · puerta y ventana",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 6.058,
+        "widthM": 2.438,
+        "heightM": 2.591
+      },
+      "appearance": {
+        "color": "#4e7894",
+        "detail": {
+          "style": "container",
+          "pitchM": 0.28,
+          "ribHeightM": 0.035
+        }
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    },
+    {
+      "id": "ev.proview.taller.tecnico",
+      "revision": 1,
+      "name": "Contenedor técnico · sala de inversores",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 6,
+        "widthM": 2.44,
+        "heightM": 2.59
+      },
+      "appearance": {
+        "color": "#8b9799",
+        "detail": {
+          "style": "container",
+          "pitchM": 0.28,
+          "ribHeightM": 0.035
+        }
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    },
+    {
+      "id": "ev.proview.taller.ventana",
+      "revision": 1,
+      "name": "Ventana vertical con marco",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 0.85,
+        "widthM": 0.09,
+        "heightM": 1.35
+      },
+      "appearance": {
+        "color": "#659cb2",
+        "detail": {
+          "style": "window",
+          "frameWidthM": 0.055,
+          "frameColor": "#d7e2e6"
+        }
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    },
+    {
+      "id": "ev.proview.taller.puerta",
+      "revision": 1,
+      "name": "Puerta de acceso vertical",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 0.9,
+        "widthM": 0.075,
+        "heightM": 2.1
+      },
+      "appearance": {
+        "color": "#a4784e",
+        "detail": {
+          "style": "door",
+          "frameWidthM": 0.055,
+          "frameColor": "#d7e2e6"
+        }
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    },
+    {
+      "id": "ev.proview.taller.bloque",
+      "revision": 1,
+      "name": "Bloque de construcción",
+      "category": "concrete",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 0.4,
+        "widthM": 0.15,
+        "heightM": 0.2
+      },
+      "appearance": {
+        "color": "#9d9b91"
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    },
+    {
+      "id": "ev.proview.taller.caja",
+      "revision": 1,
+      "name": "Caja moldeable",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 1,
+        "widthM": 1,
+        "heightM": 1
+      },
+      "appearance": {
+        "color": "#b39b6b"
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    },
+    {
+      "id": "ev.proview.taller.zona",
+      "revision": 1,
+      "name": "Zona de trabajo · delimitación",
+      "category": "terrain",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "m2",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 4,
+        "widthM": 3,
+        "heightM": 0.01
+      },
+      "appearance": {
+        "color": "#438c7d"
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    },
+    {
+      "id": "ev.proview.taller.mostrador",
+      "revision": 1,
+      "name": "Mostrador de atención",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 1.5,
+        "widthM": 0.5,
+        "heightM": 0.95
+      },
+      "appearance": {
+        "color": "#a17650"
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    },
+    {
+      "id": "ev.proview.taller.muro",
+      "revision": 1,
+      "name": "Muro de obra para recortes",
+      "category": "concrete",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "m3",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 3,
+        "widthM": 0.15,
+        "heightM": 2.5
+      },
+      "appearance": {
+        "color": "#bfbeb0"
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    },
+    {
+      "id": "ev.proview.taller.cable",
+      "revision": 1,
+      "name": "Cable de conexión · trazado en metros",
+      "category": "electrical",
+      "discipline": "electrical",
+      "geometry": "box",
+      "unit": "m",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 10,
+        "widthM": 0.025,
+        "heightM": 0.025
+      },
+      "appearance": {
+        "color": "#dd623f"
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    }
+  ]
+}

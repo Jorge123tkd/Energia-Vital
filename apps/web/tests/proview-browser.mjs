@@ -5,6 +5,60 @@ const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).hr
 const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader']});
 try{
  if(process.env.EV_VISUAL_EVIDENCE)await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});
+ {
+  const workshop=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}}),errors=[];
+  workshop.on('pageerror',e=>{errors.push(e.message);console.log('Workshop error',e.message)});
+  workshop.setDefaultTimeout(7500);
+  await workshop.goto('http://127.0.0.1:5173/proview/index.html');
+  const q=s=>workshop.locator(s);
+  const add=async id=>{await q('#material').selectOption('ev.proview.'+id+'@1');await q('#add').click()};
+  const shot=async name=>{if(process.env.EV_VISUAL_EVIDENCE)await workshop.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/'+name+'.png'})};
+  try{
+   assert.equal(await q('#layerList input').count(),0);
+   await add('taller.caja');
+   await q('#fitSelection').click();
+   const r=await q('#drawing').boundingBox();
+   await workshop.mouse.click(r.x+r.width*.5,r.y+r.height*.5,{button:'right'});
+   await q('[data-act=shape]').click();
+   assert.equal(await q('[data-point]').count(),8);
+   await q('#pointAxis').selectOption('z');
+   const v=await q('[data-point="7"]').boundingBox();
+   const before=Number(await q('#edit [name=heightM]').inputValue());
+   await workshop.mouse.move(v.x+v.width/2,v.y+v.height/2);await workshop.mouse.down();await workshop.mouse.move(v.x+v.width/2,v.y-58,{steps:4});await workshop.mouse.up();
+   assert.ok(Number(await q('#edit [name=heightM]').inputValue())>before,'single vertex increases height');
+   await q('#undo').click();assert.equal(Number(await q('#edit [name=heightM]').inputValue()),before);
+   await q('#shapeKind').selectOption('half');assert.equal(await q('[data-point]').count(),26);
+   await q('[data-widen="0"][data-ratio="1.1"]').click();
+   await shot('workshop-half');
+   await q('#shapeKind').selectOption('cone');assert.equal(await q('[data-point]').count(),25);
+   await q('#endForm').click();await q('#quickButton').click();await q('[data-act=new]').click();
+   await q('dialog[open] input').fill('Estación');await q('dialog[open] input').press('Enter');
+   await add('taller.taquilla');
+   await q('#fitSelection').click();
+   await shot('workshop-kiosk');
+   await q('#openCabin').click();
+   await q('#material').selectOption('ev.proview.electrical.inversor.verde@1');await q('#insertInside').click();
+   assert.equal(await q('#objects option').count(),4);
+   await shot('workshop-interior');
+   await q('#layerStrip button').filter({hasText:'Estación'}).click();
+   assert.equal(await q('#objects option').count(),2);
+   await q('#layerStrip button').filter({hasText:'Todo'}).click();
+   await add('solar.fv.320.demo');
+   await q('#moduleWatts').fill('620');
+   assert.equal(Number(await q('#edit [name=lengthM]').inputValue()),2.465);
+   await q('#moduleWatts').press('Enter');
+   assert.match(await q('#powerReadout').innerText(),/6 × 24/);
+   await q('#undo').click();assert.equal(await q('#moduleWatts').inputValue(),'320');
+   await q('#redo').click();assert.equal(await q('#moduleWatts').inputValue(),'620');
+   await q('#fitSelection').click();await shot('workshop-panel');
+   await add('taller.cable');await q('#workspaceMode').selectOption('shape');
+   assert.equal(await q('[data-profile-end]').count(),2);
+   assert.deepEqual(errors,[]);
+   console.log('PASS vertex drag, curved shapes, layer isolation, open kiosk, indoor equipment and live panel power');
+  }catch(e){console.log('Workshop status',await q('#status').textContent(),await q('#info').textContent());await shot('workshop-error');throw e}
+  finally{await workshop.close()}
+ }
+
  // Real Chromium touch input: camera gestures must not edit scene history.
  {
  const touch=await browser.newPage({hasTouch:true,viewport:{width:1180,height:820}});
@@ -265,6 +319,7 @@ try{
  await urban.locator('#visualCustomization summary').click();
  await urban.locator('#roadLanes').fill('3');await urban.locator('#roadDivider').selectOption('solid');
  await urban.locator('#roadCurb').fill('.2');await urban.locator('#roadArrows').check();
+ assert.match(await urban.locator('#roadMetrics').innerText(),/2.20 m/);
  await urban.locator('#applyRoad').click();
  assert.match(await urban.locator('#roadMetrics').innerText(),/2.20 m/);
  await urban.locator('#undo').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'2');
@@ -323,13 +378,15 @@ try{
  for(const view of ['top','front','back','right','left','bottom','axon']){
   await ambient.locator('#workspaceView').click();await ambient.locator('[data-view="'+view+'"]').click();
   assert.equal(await ambient.locator('#sunPlay').textContent(),'Pausar recorrido');
-  if(['front','back','right','left'].includes(view))assert.equal(await ambient.locator('[data-solar-layer] line').count(),1);
+  if(await ambient.locator('#gpuMode').getAttribute('aria-pressed')==='true'){
+   assert.equal(await ambient.locator('#gpuDrawing').evaluate(c=>c.getContext('webgl2').getError()),0);
+  }else assert.equal(await ambient.locator('[data-solar-layer] canvas').count(),1);
  }
  await ambient.locator('#solarPause').click();
  await ambient.locator('#workspaceView').click();await ambient.locator('#planMode').click();
- assert.equal(await ambient.locator('[data-solar-layer] polygon').count(),1);
+ assert.equal(await ambient.locator('[data-solar-layer] canvas').count(),1);
  await ambient.locator('#workspaceView').click();await ambient.locator('[data-view=axon]').click();
- assert.equal(await ambient.locator('[data-solar-layer] polygon').count(),1);
+ assert.equal(await ambient.locator('[data-solar-layer] canvas').count(),1);
  await ambient.locator('#solarClose').click();assert.equal(await ambient.locator('[data-solar-layer]').count(),0);
  console.log('PASS moving solar shadows in 3D, six presets and precision mode');
  assert.deepEqual(ambientErrors,[]);await ambient.close();

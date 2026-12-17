@@ -1,5 +1,9 @@
 ## ProView · 17 de diciembre de 2026
 
+Se implementaron edición libre, acciones rápidas, capas por instancia, parámetros en vivo, taller de 11 artículos, apertura de contenedores, paneles por potencia, inventario CSV y acceso a la transferencia de Studio. El visor calcula profundidad solar en WebGL2 y un mapa equivalente en software para la vista de precisión. Node local 104/104 en la selección de seis archivos. Se añade prueba Chromium al flujo de la rama. El ejecutable local de Chromium no está instalado, se usará GitHub Actions. Los lectores anteriores pueden rechazar escenas que usen los nuevos atributos opcionales. Falta validación de la integración y de dispositivos reales. Sin cambios en producción.
+
+## ProView · 17 de diciembre de 2026
+
 Nueva solicitud de edición avanzada, capas creadas por el usuario, acciones contextuales, parámetros en vivo, contenedores y zonas, sombras sobre piezas, módulos por potencia e inventario de instalación. Partimos de 7800003 en feat/proview-touch-compact. Ya existe transferencia con revisión y control de conflictos en Studio. Se reutilizará para evitar doble contabilización. El paquete 0455925 permanece aparte. No consta confirmación de despliegue.
 
 ## ProView · 16 de diciembre de 2026

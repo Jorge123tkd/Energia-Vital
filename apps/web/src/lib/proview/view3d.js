@@ -1,3 +1,4 @@
+import {curvedSurfaces,deformSurfaces} from './modeling.js';
 import {validateScene,terrainVertices,objectVertices} from './geometry.js';
 import {containerSurfaces,isContainerStyle} from './parametric-container.js';
 import {isEquipmentStyle,equipmentSurfaces} from './equipment-surfaces.js';
@@ -33,6 +34,12 @@ export function materialSurfaces(o){
 // Display-only detailed surfaces. The original material identity, dimensions
 // and inventory remain unchanged. No inferred manufacturer data.
 export function visualSurfaces(o,material){
+ if(!o.form)return originalSurfaces(o,material);
+ if(o.form.kind!=='cage')return curvedSurfaces(o,partColor(o,'body',finishColor(o)));
+ const {form,...source}=o;
+ return deformSurfaces(o,originalSurfaces(source,material));
+}
+function originalSurfaces(o,material){
  const color=finishColor(o),parts=o.visual?.parts??{},base=materialSurfaces(o).map(polygon=>({polygon,color:partColor(o,'body',color)}));
  const d=material?.appearance?.detail??(material?.geometry==='pvModule'?{style:'pv',frameWidthM:.025,cellRows:6,cellColumns:10}:null);
  if(!d||o.geometry!==material.geometry)return base;
@@ -40,7 +47,7 @@ export function visualSurfaces(o,material){
  const {lengthM:L,widthM:W,heightM:H}=o.dimensions;
  const a=rad(o.rotation.x),b=rad(o.rotation.y),c=rad(o.rotation.z);
  const world=([x,y,z])=>{const y1=y*Math.cos(a)-z*Math.sin(a),z1=y*Math.sin(a)+z*Math.cos(a),x2=x*Math.cos(b)+z1*Math.sin(b),z2=-x*Math.sin(b)+z1*Math.cos(b);return {x:x2*Math.cos(c)-y1*Math.sin(c)+o.position.x,y:x2*Math.sin(c)+y1*Math.cos(c)+o.position.y,z:z2+o.position.z}};
- if(isContainerStyle(d.style))return containerSurfaces(o.dimensions,d.style,color,d,world,parts,o.visual?.pump)??base;
+ if(isContainerStyle(d.style))return containerSurfaces(o.dimensions,d.style,color,d,world,parts,o.visual?.pump,o.cabin,d.interior===true)??base;
  if(isEquipmentStyle(d.style))return equipmentSurfaces(o,d,world,color,parts)??base;
  if(isLandscapeStyle(d.style))return landscapeSurfaces(o,d.style,world,color,parts)??base;
  if(isExteriorStyle(d.style))return exteriorSurfaces(o,d.style,world,color,parts)??base;
@@ -95,7 +102,7 @@ export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35,library
  const project=p=>({u:p.x*ca+p.y*sa,v:se*(-p.x*sa+p.y*ca)+ce*p.z,depth:ce*(p.x*sa-p.y*ca)+se*p.z});
  const faces=[];
  for(const o of s.objects){
-  const material=s.objects.length<=150?library?.get(o.materialRef.id,o.materialRef.revision)?.material:null;
+  const material=s.objects.length<=150||o.cabin||o.id===library?.interiorId?library?.get(o.materialRef.id,o.materialRef.revision,o.id)?.material:null;
   const surfaces=visualSurfaces(o,material);
   for(let i=0;i<surfaces.length;i++){
    const polygon=surfaces[i].polygon.map(project),[p,q,r]=polygon;

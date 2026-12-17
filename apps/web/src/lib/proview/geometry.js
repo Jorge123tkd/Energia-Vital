@@ -1,3 +1,4 @@
+import {validateForm,layerName,modelVertices} from './modeling.js';
 import {validateObjectAppearance} from './object-appearance.js';
 // EV ProView P1: pure geometry shared by all views; no DOM, network or dependencies.
 // Local ENU metres. Object position = centre of its bounding volume.
@@ -28,19 +29,28 @@ function dimensions(d,shape){
  return result;
 }
 export function validateObject(o){
- fields(o,['id','name','materialRef','geometry','layer','dimensions','position','rotation','color','locked'],['visual']);
+ fields(o,['id','name','materialRef','geometry','layer','dimensions','position','rotation','color','locked'],['visual','form','groupName','cabin']);
  if(!GEOMETRIES.includes(o.geometry)||!LAYERS.includes(o.layer))fail('Forma o capa inválida');
  fields(o.materialRef,['id','revision']);
  if(!Number.isSafeInteger(o.materialRef.revision)||o.materialRef.revision<1||o.materialRef.revision>2147483647)fail('Revisión inválida');
  if(typeof o.color!=='string'||!/^#[0-9a-f]{6}$/i.test(o.color)||typeof o.locked!=='boolean')fail('Apariencia o bloqueo inválido');
+ const custom={};
+ if(o.groupName!==undefined)custom.groupName=layerName(o.groupName);
+ if(o.form!==undefined)custom.form=validateForm(o.form);
+ if(o.cabin!==undefined){
+  fields(o.cabin,['layout','side','offset']);
+  if(o.geometry!=='box'||!['standard','window','door','kiosk','office'].includes(o.cabin.layout)||!['left','right'].includes(o.cabin.side)||finite(o.cabin.offset,1)<0)fail('Abertura de contenedor inválida');
+  custom.cabin={...o.cabin};
+ }
  const visual=o.visual===undefined?{}:validateObjectAppearance(o.visual);
- return {id:identifier(o.id),name:name(o.name),materialRef:{id:identifier(o.materialRef.id),revision:o.materialRef.revision},geometry:o.geometry,layer:o.layer,dimensions:dimensions(o.dimensions,o.geometry),position:vector(o.position),rotation:vector(o.rotation,360),color:o.color.toLowerCase(),locked:o.locked,...(Object.keys(visual).length?{visual}:{})};
+ return {...custom,id:identifier(o.id),name:name(o.name),materialRef:{id:identifier(o.materialRef.id),revision:o.materialRef.revision},geometry:o.geometry,layer:o.layer,dimensions:dimensions(o.dimensions,o.geometry),position:vector(o.position),rotation:vector(o.rotation,360),color:o.color.toLowerCase(),locked:o.locked,...(Object.keys(visual).length?{visual}:{})};
 }
 // P1 accepts selected geometry fields from the illustrative library.
 // Full package validation and electrical/mechanical overrides belong to P2.
 export function objectFromMaterial(material,id,position){
  if(!isRecord(material))fail('Material inválido');
- return validateObject({id,name:material.name,materialRef:{id:material.id,revision:material.revision},geometry:material.geometry,layer:material.discipline,dimensions:material.dimensions,position,rotation:{x:0,y:0,z:0},color:material.appearance?.color,locked:false});
+ const style=({'ev.proview.taller.taquilla':'kiosk','ev.proview.taller.oficina':'office','ev.proview.taller.tecnico':'door'})[material.id];
+ return validateObject({...(typeof style==='string'?{cabin:{layout:style,side:'left',offset:.5}}:{}),id,name:material.name,materialRef:{id:material.id,revision:material.revision},geometry:material.geometry,layer:material.discipline,dimensions:material.dimensions,position,rotation:{x:0,y:0,z:0},color:material.appearance?.color,locked:false});
 }
 // A simple planar boundary, no holes. Exact orientation in integer mm avoids
 // floating-point false intersections, even at the coordinate limit.
@@ -144,7 +154,7 @@ export function addObject(scene,object){
 }
 export function editObject(scene,id,patch){
  const s=validateScene(scene);identifier(id);
- fields(patch,[],['name','dimensions','position','rotation','color','locked','visual']);
+ fields(patch,[],['name','dimensions','position','rotation','color','locked','visual','form','groupName','cabin']);
  const index=s.objects.findIndex(o=>o.id===id);if(index<0)fail('Objeto no encontrado');
  const original=s.objects[index];
  if(original.locked&&(Object.keys(patch).length!==1||patch.locked!==false))fail('Objeto bloqueado');
@@ -239,6 +249,7 @@ function rotate(p,r){
 }
 export function objectVertices(object){
  const o=validateObject(object),{lengthM,widthM,heightM}=o.dimensions,points=[];
+ if(o.form)return modelVertices(o);
  for(const x of [-lengthM/2,lengthM/2])for(const y of [-widthM/2,widthM/2])for(const z of [-heightM/2,heightM/2]){
   const p=rotate({x,y,z},o.rotation);
   points.push({x:p.x+o.position.x,y:p.y+o.position.y,z:p.z+o.position.z});

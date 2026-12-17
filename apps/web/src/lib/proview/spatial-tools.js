@@ -144,7 +144,7 @@ export function profileEndpoints(object){
 }
 export function editProfileEndpoints(scene,id,material,a,b){
  const s=validateScene(scene),o=s.objects.find(x=>x.id===id);
- if(!o||o.locked||!isLinearStock(material)||o.materialRef.id!==material.id||o.materialRef.revision!==material.revision||o.geometry!==material.geometry)throw Error('Selecciona un perfil lineal desbloqueado con su ficha original');
+ if(!o||o.locked||!(isLinearStock(material)||isElectricalLinear(material))||o.materialRef.id!==material.id||o.materialRef.revision!==material.revision||o.geometry!==material.geometry)throw Error('Selecciona un perfil lineal desbloqueado con su ficha original');
  for(const p of [a,b])if(!p||!axes.every(k=>Number.isFinite(p[k])&&Math.abs(p[k])<=100000))throw Error('Extremos inválidos');
  const d=sub(b,a),len=length(d),stock=material.dimensions.lengthM;
  if(len<.001-1e-10||len>stock+1e-8)throw Error('Longitud fuera del rango comercial del perfil (mínimo 1 mm)');
