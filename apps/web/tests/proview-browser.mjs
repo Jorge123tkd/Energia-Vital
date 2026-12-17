@@ -51,7 +51,7 @@ try{
  }
  const page=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- let accept=true;page.on('dialog',d=>accept?d.accept():d.dismiss());
+ page.on('dialog',d=>{errors.push('Unexpected browser dialog '+d.type());d.dismiss()});
  await page.goto('http://127.0.0.1:5173/proview/index.html');
  await page.locator('#leftContextTabs [data-context="all"]').click();await page.locator('#rightContextTabs [data-context="all"]').click();
  await page.locator('#material option').nth(3).waitFor({state:'attached'});
@@ -154,7 +154,7 @@ try{
  }
  assert.equal(await materialsPage.locator('#objects option').count(),5);
  await materialsPage.locator('#edit input[name="widthM"]').fill('2');
- await materialsPage.locator('#edit button.primary').click();
+ await materialsPage.evaluate(()=>document.activeElement.blur());
  if(process.env.EV_VISUAL_EVIDENCE){
   await materialsPage.locator('#rightContextTabs [data-context="layers"]').click();
   await materialsPage.locator('#isolateSelected').click();
@@ -354,6 +354,10 @@ try{
  await universal.locator('#fullscreenToggle').click();
  await universal.waitForFunction(()=>document.fullscreenElement===document.documentElement);
  assert.equal(await universal.locator('#fullscreenToggle').getAttribute('aria-pressed'),'true');
+ await universal.locator('#workspaceAdd').click();await universal.locator('[data-proxy=newMaterial]').click();
+ await universal.locator('dialog[data-proview-decision] select').waitFor();
+ await universal.locator('dialog[data-proview-decision] [type=button]').click();
+ assert.equal(await universal.evaluate(()=>document.fullscreenElement===document.documentElement),true);
  await universal.locator('#fullscreenToggle').click();
  await universal.waitForFunction(()=>!document.fullscreenElement);
  assert.equal(await universal.locator('#fullscreenToggle').getAttribute('aria-pressed'),'false');
@@ -445,13 +449,13 @@ try{
  assert.equal(await detailPage.locator('[data-left-section="reference"]').isVisible(),false);
  assert.equal(await detailPage.locator('[data-right-section="engineering"]').isVisible(),false);
  await detailPage.locator('#containerPreset').selectOption('2');
- await detailPage.locator('#edit button.primary').click();
+ await detailPage.evaluate(()=>document.activeElement.blur());
  assert.equal(await detailPage.locator('#edit input[name="lengthM"]').inputValue(),'5');
  await detailPage.locator('#rightContextTabs button[data-context="appearance"]').click();
  assert.equal(await detailPage.locator('#objectGeometry').isVisible(),false);
  assert.equal(await detailPage.locator('#objectAppearance').isVisible(),true);
  await detailPage.getByRole('button',{name:'Color Rojo',exact:true}).click();
- await detailPage.locator('#edit button.primary').click();
+ await detailPage.evaluate(()=>document.activeElement.blur());
  assert.equal(await detailPage.locator('#edit input[name="color"]').inputValue(),'#b64942');
 
 
@@ -507,7 +511,7 @@ try{
  assert.equal(await detailPage.locator('#containerPreset option[value="1"]').evaluate(el=>el.disabled),false);
  await detailPage.locator('#edit input[name="x"]').fill('3');
  await detailPage.locator('#edit input[name="y"]').fill('2');
- await detailPage.locator('#edit button.primary').click();
+ await detailPage.evaluate(()=>document.activeElement.blur());
  // Isolate fuel station and focus the side where its dispenser is located.
  await detailPage.locator('#rightContextTabs [data-context="layers"]').click();
  await detailPage.locator('#isolateSelected').click();
@@ -522,12 +526,13 @@ try{
  await detailPage.locator('#add').click();
  await detailPage.locator('#edit input[name="x"]').fill('14');
  await detailPage.locator('#edit input[name="y"]').fill('9');
- await detailPage.locator('#edit button.primary').click();
+ await detailPage.evaluate(()=>document.activeElement.blur());
  await detailPage.locator('#leftContextTabs [data-context="construction"]').click();
  await detailPage.locator('#material').selectOption('ev.proview.civil.perfil.rectangular@1');
  await detailPage.locator('#pvMount summary').click();
  assert.equal(await detailPage.locator('#mountApply').isEnabled(),true);
  await detailPage.locator('#mountApply').click();
+ await detailPage.locator('dialog[data-proview-decision] [type=submit]').click();
  assert.match(await detailPage.locator('#mountResult').innerText(),/6 piezas de acero/);
  assert.equal(await detailPage.locator('#objects option').count(),10);
  await detailPage.locator('#undo').click();assert.equal(await detailPage.locator('#objects option').count(),4);
@@ -540,7 +545,7 @@ try{
  // Proportional scale changes dimensions, not identity or color, and is undoable.
  const originalDims=await detailPage.locator('#edit').evaluate(f=>['lengthM','widthM','heightM'].map(k=>f.elements[k].valueAsNumber));
  await detailPage.locator('#uniformScalePercent').fill('125');
- await detailPage.locator('#uniformScale').click();
+ await detailPage.locator('#uniformScalePercent').blur();
  const scaled=await detailPage.locator('#edit').evaluate(f=>['lengthM','widthM','heightM'].map(k=>f.elements[k].valueAsNumber));
  assert.ok(scaled.every((v,i)=>Math.abs(v-originalDims[i]*1.25)<1e-8));
  await detailPage.locator('#undo').click();
@@ -568,10 +573,11 @@ try{
  await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  await page.getByRole('button',{name:'Añadir elemento'}).click();
  await page.getByLabel('Alto (m)',{exact:true}).fill('2');
- accept=false;await page.locator('#workspaceView').click();await page.locator('[data-view="front"]').click();
- assert.equal(await page.getByLabel('Alto (m)',{exact:true}).inputValue(),'2');
- assert.equal(await page.locator('[data-view="top"]').getAttribute('aria-pressed'),'true');
- accept=true;await page.getByRole('button',{name:'Aplicar propiedades'}).click();
+ await page.getByLabel('Alto (m)',{exact:true}).blur();
+ await page.getByRole('button',{name:'Aumentar alto (m)'}).click();
+ assert.equal(Number(await page.getByLabel('Alto (m)',{exact:true}).inputValue()),2.1);
+ await page.locator('#undo').click();
+ assert.equal(Number(await page.getByLabel('Alto (m)',{exact:true}).inputValue()),2);
  await page.locator('#workspaceView').click();await page.locator('[data-view="front"]').click();
  assert.equal(await page.locator('[data-view="front"]').getAttribute('aria-pressed'),'true');
  const bounds=await page.locator('#drawing polygon[data-id]').evaluate(el=>({w:el.getBBox().width,h:el.getBBox().height}));
@@ -597,6 +603,7 @@ try{
  const dl=await dlPromise,raw=await readFile(await dl.path()),scene=JSON.parse(raw);
  assert.equal(scene.terrain.vertices.length,6);assert.equal(scene.objects.length,1);assert.equal(scene.objects[0].position.x,11);
  await page.locator('#file').setInputFiles({name:'scene.json',mimeType:'application/json',buffer:raw});
+ await page.locator('dialog[data-proview-decision] [type=submit]').click();
  await page.getByText('Escena local abierta',{exact:true}).waitFor();
  assert.equal(await page.locator('#drawing polygon[data-id]').count(),1);
  // Real pointer gestures: use the SVG's current matrix to choose world-distance endpoints.
@@ -640,6 +647,8 @@ try{
  assert.equal(await page.locator('#drawing polygon[data-id]').count(),beforeMatrix);
  await page.locator('#redo').click();
  assert.equal(await page.locator('#drawing polygon[data-id]').count(),beforeMatrix+5);
+ // Baseline must include the newly created array before testing reset.
+ await page.locator('#fit').click();
  const drawing=page.locator('#drawing'),base=await drawing.evaluate(el=>el.viewBox.baseVal.width);
  await page.getByRole('button',{name:'Acercar',exact:true}).click();
  assert.ok(Math.abs(await drawing.evaluate(el=>el.viewBox.baseVal.width)-base/1.25)<1e-5);
@@ -751,7 +760,7 @@ try{
  await page.locator('#material').selectOption(starter.materials[0].id+'@'+starter.materials[0].revision);
  await page.locator('#add').click();
  await page.locator('#edit input[name=lengthM]').fill('2');
- await page.getByRole('button',{name:'Aplicar propiedades'}).click();
+ await page.locator('#edit input[name=lengthM]').blur();
  await page.locator('summary').filter({hasText:'Despiece de perfiles'}).click();
  await page.getByRole('button',{name:'Calcular despiece'}).click();
  assert.match(await page.locator('#cutOutput').innerText(),/1 barras/);
@@ -883,6 +892,7 @@ try{
  await whole.locator('#leftContextTabs [data-context="all"]').click();await whole.locator('#rightContextTabs [data-context="all"]').click();
  await whole.locator('#material option').nth(3).waitFor({state:'attached'});
  await whole.locator('#projectFile').setInputFiles({name:'building.json',mimeType:'application/json',buffer:Buffer.from(encodeProject(model,lib))});
+ await whole.locator('dialog[data-proview-decision] [type=submit]').click();
  await whole.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
  await whole.locator('#workspaceView').click();await whole.locator('#planMode').click();
  assert.equal(await whole.locator('#drawing polygon[data-id]').count(),model.objects.length);
@@ -950,6 +960,7 @@ try{
 
  assert.notEqual(refScene.references.top.data,frontData);assert.equal(refScene.objects.length,0);
  await refs.locator('#projectFile').setInputFiles({name:'references.json',mimeType:'application/json',buffer:refBytes});
+ await refs.locator('dialog[data-proview-decision] [type=submit]').click();
  await refs.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
  await refs.locator('#workspaceView').click();await refs.locator('button[data-view="front"]').click();assert.equal(await front.getAttribute('href'),frontData);
  await refs.locator('#referenceRemove').click();assert.equal(await front.count(),0);
@@ -1004,6 +1015,7 @@ try{
  assert.equal(traced.objects.length,3);assert.equal(traced.objects[2].materialRef.id,initial.materials[1].id);
  // Load the previously validated architecture material, then trace a new wall.
  await refs.locator('#projectFile').setInputFiles({name:'building.json',mimeType:'application/json',buffer:Buffer.from(encodeProject(model,lib))});
+ await refs.locator('dialog[data-proview-decision] [type=submit]').click();
  await refs.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
  await refs.locator('#material').selectOption(wall.id+'@'+wall.revision);
  await refs.locator('details').filter({has:refs.locator('#wallBuilder')}).first().locator('summary').click();
@@ -1016,6 +1028,7 @@ try{
  console.log('PASS traced catalog profile and traced bulk wall from two clicks');
  const roofScene=addObject(createScene('roof-array-browser',20,12),{...objectFromMaterial(wall,'roof-array',{x:10,y:6,z:4}),dimensions:{lengthM:6,widthM:4,heightM:.15},rotation:{x:0,y:-20,z:35}});
  await refs.locator('#projectFile').setInputFiles({name:'roof.json',mimeType:'application/json',buffer:Buffer.from(encodeProject(roofScene,lib))});
+ await refs.locator('dialog[data-proview-decision] [type=submit]').click();
  await refs.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
  await refs.locator('#objects').selectOption('roof-array');
  await refs.locator('#material').selectOption(pv.id+'@'+pv.revision);

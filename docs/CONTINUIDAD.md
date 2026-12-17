@@ -1,3 +1,7 @@
+## ProView · 16 de diciembre de 2026
+
+En feat/proview-touch-compact se añadieron edición inmediata de dimensiones, posición, giros, escala y color, previsualización durante arrastres y diálogos integrados para el editor y sus decisiones de Studio. Se conserva el aviso de salida del navegador si hay cambios. La ejecución 49973959411 superó geometría, integración, protecciones y los nuevos gestos en Chromium, luego falló al comparar encuadres antes y después de añadir una matriz. Se igualó el estado de partida con Encuadrar antes de medir la escala. Pendiente repetir validación, compactar controles y ampliar simulación y formas. Sin despliegue.
+
 # ProView · cámara táctil y encuadre · 16 de diciembre de 2026
 
 Rama feat/proview-touch-compact desde 6c77dc0. Se corrigió el reinicio de zoom al orientar la cámara y el cambio de escala por recalcular los límites. Un dedo gira en 3D, dos desplazan y acercan. La rueda sigue el cursor y el doble toque encuadra la pieza. Las vistas comparten un centro XYZ y píxeles por metro. Los gestos quedan fuera del historial. Se conserva la herramienta Editar objeto. Archivo agrupa las descargas y la revisión en Studio.

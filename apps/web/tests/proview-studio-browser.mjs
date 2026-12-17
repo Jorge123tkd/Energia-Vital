@@ -10,7 +10,7 @@ const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).hr
 const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:900}});
- const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.type()==='prompt'?d.accept('Conjunto de prueba'):d.accept());
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>{if(d.type()!=='beforeunload')errors.push('Unexpected native dialog');d.accept()});
  const origin='http://127.0.0.1:5173',scope={dossier:'qa-dossier',project:'qa-project',generation:'qa-generation',site:'qa-site'};
  const path='/api/studio/v2/engineering/dossiers/qa-dossier/projects/qa-project?generation=qa-generation';
  const assets=new Map(),receipts=new Map(),calls=[];let writes=0,drop=true,denyClose=true;
@@ -94,6 +94,7 @@ try{
  await child.locator('#sharedLoad').click();
  await child.locator('#sharedStatus').filter({hasText:'0 referencias compartidas'}).waitFor();
  await child.locator('#sharedMaterial').click();
+ await child.locator('dialog[data-proview-decision] [type=submit]').click();
  await child.locator('#sharedRetry').waitFor();
  assert.equal(catalogWrites,1);
  await child.locator('#sharedRetry').click();
@@ -102,6 +103,8 @@ try{
  assert.equal(catalog.value.library[0].id,'existing');assert.equal(catalog.value.templates[0].id,'existing-template');
  await child.locator('#sharedInsert').click();
  await child.locator('#sharedAssembly').click();
+ await child.locator('dialog input').fill('Conjunto de prueba');await child.locator('dialog [type=submit]').click();
+ await child.locator('dialog[data-proview-decision] [type=submit]').click();
  await child.locator('#sharedStatus').filter({hasText:'2 referencias compartidas'}).waitFor();
  assert.equal(catalogWrites,2);
  assert.equal(catalog.value.library.filter(r=>r.kind==='proview-assembly').length,1);
@@ -113,6 +116,7 @@ try{
 
  await child.locator('#workspaceFile').click();await child.locator('#studioReview').click();
  await page.getByRole('button',{name:'Guardar diseño y nuevas partidas QA'}).click();
+ await page.locator('dialog[data-proview-decision] [type=submit]').click();
  const retry=page.getByRole('button',{name:'Reintentar guardado QA'});
  await retry.waitFor();assert.equal(writes,1);assert.equal(assets.size,1);
  // A lost receipt must not trap the operator without a portable recovery copy.
@@ -185,6 +189,7 @@ try{
  const large=encodeScopedLocalProject(scene,lib,scope);
  const start=performance.now();
  await child.locator('#projectFile').setInputFiles({name:'large.json',mimeType:'application/json',buffer:Buffer.from(large)});
+ await child.locator('dialog[data-proview-decision] [type=submit]').click();
  await child.getByText('Proyecto completo recuperado',{exact:true}).waitFor();
  assert.equal(await child.locator('#drawing polygon[data-id]').count(),1000);
  const renderMs=performance.now()-start;
@@ -193,12 +198,14 @@ try{
  // Another operator advances the revision before this save.
  state={...state,revision:'concurrent-r2'};
  await page.getByRole('button',{name:'Guardar diseño QA',exact:true}).click();
+ await page.locator('dialog[data-proview-decision] [type=submit]').click();
  await page.getByText(/Revisión desactualizada/).waitFor();
  assert.equal(writes,1);
  const download=page.waitForEvent('download');
  await page.getByRole('button',{name:'Descargar respaldo del diseño'}).click();
  assert.equal(JSON.parse(JSON.parse(await readFile(await (await download).path(),'utf8')).design).scene.objects.length,1000);
  await page.getByRole('button',{name:'Cerrar editor',exact:true}).click();
+ await page.locator('dialog[data-proview-decision] [type=submit]').click();
  await legacy.getByText('Renderer listo concurrent-r2').waitFor();
  assert.equal(writes,1);
  console.log('PROVIEW_BROWSER_SCALE '+JSON.stringify({objects:1000,importAndRenderMs:Math.round(renderMs),bytes:Buffer.byteLength(large),concurrentWriteBlocked:true}));

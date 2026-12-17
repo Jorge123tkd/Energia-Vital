@@ -1,4 +1,10 @@
 <script lang="ts">
+ import {askEditor} from '../lib/proview/dialog.js';
+ async function proviewDecision(message:string){
+  const serial=proviewReadSerial,run=epoch,preview=proviewPreview,site=proviewSite,revision=scopedProjectRevision;
+  const ok=await askEditor(message);
+  return !!ok&&serial===proviewReadSerial&&run===epoch&&preview===proviewPreview&&site===proviewSite&&revision===scopedProjectRevision;
+ }
  import {onMount,onDestroy,type Snippet} from 'svelte';
  import '../lib/studio-visual.css';
  import {MAX_SCOPED_DESIGN_BYTES} from '../lib/proview/design-capacity.js';
@@ -172,9 +178,9 @@
   proviewInitTimer=setTimeout(()=>{proviewError='No se confirmó la recuperación del diseño. Cierra el editor y vuelve a abrirlo.';proviewInitNonce=''},15000);
   proviewFrame.contentWindow.postMessage({type:'proview-initialize',nonce:proviewInitNonce,raw:proviewEmbedded!.raw,production:proviewAccess().production,sharedCatalog:inspection?.catalogWrites===true&&proviewWriteAllowed()},location.origin);
  }
- function closeEmbeddedProview(){
+ async function closeEmbeddedProview(){
   if(proviewSaving||proviewSavePending||sharedCatalogBusy||sharedCatalogPending){proviewError='Hay un guardado pendiente. Reintenta la misma operación.';return}
-  if(window.confirm('¿Cerrar ProView? Exporta el proyecto completo antes de cerrar si deseas conservar los cambios locales.'))void returnFromProview();
+  if(await proviewDecision('¿Cerrar ProView? Exporta el proyecto completo antes de cerrar si deseas conservar los cambios locales.'))void returnFromProview();
  }
  async function receiveSharedCatalog(event:MessageEvent){
   const data=event.data,source=event.source as Window|null,run=epoch,serial=proviewReadSerial;
@@ -201,7 +207,8 @@
     rows=await sharedCatalog.add({kind:data.kind,raw:data.raw,name:data.name});
    }else if(data.action==='retry'){rows=await sharedCatalog.retry()}
    else if(data.action==='reconcile'){
-    if(!window.confirm('¿Consultar la revisión actual? Una operación sin respuesta podría haberse guardado. Comprueba el catálogo antes de repetirla.'))throw Error('Consulta cancelada');
+    if(!await proviewDecision('¿Consultar la revisión actual? Una operación sin respuesta podría haberse guardado. Comprueba el catálogo antes de repetirla.'))throw Error('Consulta cancelada');
+    if(!current()||!sharedCatalog)return;
     sharedCatalog.close();sharedCatalog=null;sharedCatalogPending=false;reply({ok:true,reload:true,rows:[]});return;
    }else rows=await sharedCatalog.load();
    if(current()){sharedCatalogPending=!!sharedCatalog.status().pendingOperation;reply({ok:true,rows,pending:sharedCatalogPending})}
@@ -247,7 +254,7 @@
  }
  async function abandonProviewPending(){
   if(!proviewSavePending||proviewSaving||!proviewExclusive||!proviewEmbedded)return;
-  if(!window.confirm('La operación podría haberse guardado aunque no llegó su confirmación. Exporta el respaldo antes de abandonar. ¿Consultar nuevamente el servidor y cerrar este intento?'))return;
+  if(!await proviewDecision('La operación podría haberse guardado aunque no llegó su confirmación. Exporta el respaldo antes de abandonar. ¿Consultar nuevamente el servidor y cerrar este intento?'))return;
   resetProviewSave();
   await returnFromProview();
   proviewNotice=opened?'Revisión consultada nuevamente. Comprueba el diseño antes de repetir la operación.':'No se pudo consultar la revisión; conserva el respaldo.';
@@ -255,7 +262,7 @@
  async function saveEmbeddedProview(include:boolean,syncExisting=false){
   if(!proviewWriteAllowed()||!proviewExclusive||!embeddedCurrent()||!proviewPreview?.designRaw||proviewImportBusy||proviewSaving||proviewSaveBlocked||!inspection?.project)return;
   if(proviewSavePending&&(include!==proviewSaveChoice||syncExisting!==proviewSyncChoice))return;
-  if(!proviewSavePending&&!window.confirm(syncExisting?'¿Sincronizar las cantidades vinculadas al diseño? Las partidas retiradas quedarán en cero, sin borrar sus precios. Las partidas manuales y presupuestos emitidos se conservan.':include?'¿Guardar diseño e incorporar únicamente las partidas nuevas? Los precios y cantidades existentes no se modificarán.':'¿Guardar únicamente este diseño en la instalación seleccionada?'))return;
+  if(!proviewSavePending&&!await proviewDecision(syncExisting?'¿Sincronizar las cantidades vinculadas al diseño? Las partidas retiradas quedarán en cero, sin borrar sus precios. Las partidas manuales y presupuestos emitidos se conservan.':include?'¿Guardar diseño e incorporar únicamente las partidas nuevas? Los precios y cantidades existentes no se modificarán.':'¿Guardar únicamente este diseño en la instalación seleccionada?'))return;
   const serial=proviewReadSerial,rev=scopedProjectRevision,run=epoch,site=proviewSite,raw=proviewPreview.designRaw;
   const scope={dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site};
   const current=()=>serial===proviewReadSerial&&run===epoch&&site===proviewSite&&rev===scopedProjectRevision&&proviewExclusive&&embeddedCurrent()&&proviewWriteAllowed()&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token;
@@ -289,10 +296,10 @@
    proviewError=(e as Error).message+(proviewSavePending?' · Reintenta exactamente el mismo guardado.':'');
   }finally{if(serial===proviewReadSerial)proviewSaving=false}
  }
- function confirmProviewPreview(){
+ async function confirmProviewPreview(){
   if(!proviewPreviewAllowed()||!proviewPreview||proviewPreview.revision!==scopedProjectRevision||proviewPreview.site!==proviewSite||!proviewPreview.added.length||scopedEditPending||scopedEditBusy||scopedAlternativePending||projectCatalogPending||projectCatalogBusy)return;
   // QA rehearsal only: never mutate scopedProjectSource or send a PUT.
-  if(!window.confirm('¿Confirmar ensayo local de incorporación de '+proviewPreview.added.length+' partidas nuevas? No se guardarán en el servidor.'))return;
+  if(!await proviewDecision('¿Confirmar ensayo local de incorporación de '+proviewPreview.added.length+' partidas nuevas? No se guardarán en el servidor.'))return;
   proviewPreview={...proviewPreview,rehearsed:true};
  }
  let proviewSites=$state<{id:string;name:string}[]>([]),proviewSite=$state('');
