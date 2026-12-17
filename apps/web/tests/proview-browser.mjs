@@ -79,7 +79,7 @@ try{
    gl.readPixels(Math.round(canvas.width/2),Math.round(canvas.height/2-1.45*s),1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);
    return p[0]+p[1]+p[2];
   });
-  await q('#showSolarTools').click();
+  await q('#workspaceSettings').click();await q('#showSolarTools').click();
   await q('#sunAzimuth').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input'))});
   const bright=await color();
   await q('#showShadows').check();
@@ -92,6 +92,27 @@ try{
   if(process.env.EV_VISUAL_EVIDENCE)await shadowTest.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/workshop-shadows.png'});
   console.log('PASS actual GPU shadow on 60 cm pavement',bright,dark);
   await shadowTest.close();
+ }
+ {
+  const {portableEditor}=await import('./proview-portable.mjs');
+  const {mkdtemp,writeFile,rm}=await import('node:fs/promises');
+  const {join}=await import('node:path');
+  const {tmpdir}=await import('node:os');
+  const dir=await mkdtemp(join(tmpdir(),'proview-preview-'));
+  const file=join(dir,'ProView.html');
+  const preview=await browser.newPage({offline:true,viewport:{width:1180,height:820}});
+  preview.setDefaultTimeout(7500);
+  const errors=[];preview.on('pageerror',err=>{errors.push(err.message);console.log('preview error',err.message.slice(0,150))});
+  try{
+   await writeFile(file,portableEditor());
+   await preview.goto(pathToFileURL(file).href);
+   await preview.locator('#material').selectOption('ev.proview.taller.caja@1');await preview.locator('#add').click();
+   await preview.locator('#workspaceMode').selectOption('shape');await preview.locator('#shapeKind').selectOption('cone');
+   assert.equal(await preview.locator('[data-point]').count(),25);
+   assert.equal(await preview.locator('#studioReview').isVisible(),false);
+   assert.deepEqual(errors,[]);
+   console.log('PASS portable HTML offline, no Studio connection');
+  }finally{await preview.close();await rm(dir,{recursive:true,force:true})}
  }
  // Real Chromium touch input: camera gestures must not edit scene history.
  {

@@ -1,5 +1,9 @@
 ## ProView · 17 de diciembre de 2026
 
+La ejecución 50068035785 completó geometría, integración y controles de publicación. La prueba nueva de sombra intentó pulsar Simulación solar sin abrir primero el menú de ajustes. Se corrigió el recorrido y se añadió una copia HTML de prueba generada desde el editor, con conexión a Studio deshabilitada. Se comprobará la apertura del archivo con Chromium sin red. Sin despliegue.
+
+## ProView · 17 de diciembre de 2026
+
 En 50067267831 se confirmó en Chromium arrastre de vértices, semicírculo, cono, capas, apertura, colocación interior y potencia en vivo. Falló una regresión táctil de encuadre al tocar el manipulador central en modo órbita. Se devuelve prioridad a la cámara en ese modo y se mantiene el arrastre de puntos y extremos. Se ajustó la cara inicial de las taquillas y se separaron los objetos de prueba. Node local 107/107, incluidas sombras en pavimento elevado, transferencia a Studio sin duplicados y conservación de capas, rotación y puntos. Nueva prueba de píxeles GPU en navegador. Sin despliegue.
 
 ## ProView · 17 de diciembre de 2026
