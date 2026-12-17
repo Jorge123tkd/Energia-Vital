@@ -1,5 +1,11 @@
 ## ProView · 16 de diciembre de 2026
 
+Resultado en feat/proview-touch-compact. [Código verificado 0455925](https://github.com/Jorge123tkd/Energia-Vital/commit/0455925ad789912dcf7371da5a1d163fb3fb7f97) y [validación 49975399114](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/49975399114), cuatro trabajos satisfactorios. Se revisaron las capturas touch-motorcycle y proview-studio-mobile del artefacto 17080336568. Barra en una fila a 1180 px y plano visible a 390 px. Node local 105/105 y comprobación matemática de escala y centro en 21 960 combinaciones de orientación y tamaño de pantalla. Chromium con punteros táctiles simulados verificó zoom y movimiento con dos dedos, giro con uno, enfoque de una moto descentrada y ratón. También se comprobaron sombras, ajuste de propiedades, diálogo en pantalla completa, integración, guardado y reapertura sobre API sintética, incluida importación de 1000 objetos y rechazo de escritura concurrente.
+
+Siguiente comprobación sugerida en Safari de iPad físico con una pieza descentrada, usando los gestos documentados en docs/EV-PROVIEW.md. No se verificó un dispositivo físico ni una sesión real de producción. El trabajo está en la rama de desarrollo, sin modificar el paquete de publicación, Cloudflare, datos de clientes ni Windows.
+
+## ProView · 16 de diciembre de 2026
+
 La ejecución 49975077521 confirmó en Chromium que la moto descentrada sigue enfocada al girar y cambiar de cara, el zoom conserva el punto bajo el ratón y un toque selecciona sin mover. Pasaron también edición, cancelación y soporte fotovoltaico. La recarga de pruebas se canceló al descartar el aviso de cierre con trabajo pendiente. Se permite en la prueba exclusivamente beforeunload. Ajustados el ancho de barra en tableta, arrastre sobre fondo para girar y la frecuencia de redibujado al ritmo de la pantalla. Repetir validación completa. Sin despliegue.
 
 ## ProView · 16 de diciembre de 2026

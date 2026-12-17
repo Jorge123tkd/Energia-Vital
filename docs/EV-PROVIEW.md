@@ -62,4 +62,20 @@ El usuario autoriza iniciar la implementación y exige reglas reutilizables para
 
 ## Navegación táctil y de escritorio · 16 de diciembre de 2026
 
-En 3D, arrastrar con un dedo orbita. Usar dos dedos para desplazar y variar la escala, o elegir Desplazar para un dedo y Editar objeto para manipular piezas. Con ratón, rueda pulsada o Alt y arrastre para orbitar, Mayús y arrastre para desplazar. Doble toque, doble clic o Mayús + F para enfocar la selección. F vuelve a encuadrar la escena. Escala y enfoque se mantienen al cambiar de orientación y no se exportan.
+### Controles y edición en la rama feat/proview-touch-compact
+
+| Objetivo | Táctil | Ratón o teclado |
+| --- | --- | --- |
+| Girar en 3D | Arrastrar con un dedo en Órbita | Arrastrar el fondo, mantener pulsada la rueda o usar Alt y arrastrar |
+| Desplazar | Mover dos dedos juntos o elegir Desplazar | Mayús y arrastrar |
+| Acercar a un detalle | Separar dos dedos sobre él | Girar la rueda encima del punto |
+| Centrar una pieza | Doble toque | Doble clic o Mayús + F sobre la selección |
+| Recuperar la escena | Encuadrar | F |
+| Mover una pieza | Seleccionar Editar objeto y arrastrar | Herramienta Mover o Transformar |
+| Ver otra cara | Vista o botones de orientación | Vista o teclado numérico |
+
+La cámara ortográfica conserva el punto central en XYZ y la escala en píxeles CSS por metro al cambiar de orientación, incluso al pasar por la proyección de precisión. El alejamiento mínimo es 0,125× y el límite de aumento es 128× respecto al encuadre inicial. Al mirar desde debajo del suelo en 3D se oculta el terreno opaco. Las herramientas activas de dibujo, recuadro, medición y calibración tienen prioridad sobre los gestos. La proyección de precisión mantiene el plano fijo, por lo que un dedo desplaza. Volver a 3D para girar.
+
+En Archivo están la geometría JSON, el proyecto completo y, si la sesión lo permite, la revisión en Studio. Seleccionar contiene la selección múltiple, el paso de ajuste y el imán. El icono del sol reúne ambiente, calidad y acceso a la simulación solar. La animación continúa al cambiar de vista. La sombra ilustra la proyección de las envolventes sobre suelo plano, con un máximo de 1000 objetos. En alzados queda reducida a una línea. No valida rendimientos eléctricos.
+
+Un valor válido de tamaño, posición, giro, escala o color actualiza el dibujo durante la entrada. Al salir del campo se registra un cambio en el historial. Escape descarta la edición activa. La escala porcentual es relativa al tamaño al empezar la edición. Para las dimensiones, los botones de incremento siguen el paso seleccionado. Las operaciones que generan piezas y las modificaciones de las fichas siguen teniendo acciones explícitas. Los diálogos del editor se muestran dentro de la página. Al recargar o abandonar la pestaña con trabajo pendiente, el navegador puede presentar su propio aviso de salida.

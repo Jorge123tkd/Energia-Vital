@@ -86,3 +86,5 @@ Validación posterior P2.1: run 49018820340 geometry SUCCESS (24 casos), browser
 ## Cámara · 16 de diciembre de 2026
 
 Rama feat/proview-touch-compact. Verificar escala en píxeles por metro, centro de selección al girar, continuidad entre proyecciones, pinza con desplazamiento y edición táctil separada. Prueba física en iPad pendiente.
+
+**Resultado de la validación web**. El código 0455925ad789912dcf7371da5a1d163fb3fb7f97 pasó los cuatro trabajos de [la ejecución 49975399114](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/49975399114). La selección de una moto descentrada se mantuvo en el centro en los seis lados y la vista 3D. Chromium verificó que el acercamiento no cambia al girar, que el cursor mantiene la posición del detalle, que un toque selecciona sin desplazar el objeto y que el control táctil no crea ediciones en el historial. La interacción en Safari en hardware real queda pendiente. Se conservan los formatos de escena y catálogo.
