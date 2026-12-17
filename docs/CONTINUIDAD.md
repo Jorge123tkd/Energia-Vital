@@ -1,5 +1,11 @@
 ## ProView · 17 de diciembre de 2026
 
+Código de la entrega en `1e41e77008b27d9c0a5b75d90cbea20222b7364b` de `feat/proview-touch-compact`. Las 111 pruebas locales y los cuatro trabajos de [50070354929](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50070354929) pasaron. También se comprobó en local la inmovilidad de puntos ajenos a cada arrastre en 2400 casos girados y la reapertura tras modificar una cara. Visuales de GitHub Actions en el artefacto 17124647365. El ensayo de Studio validó recuperación tras pérdida de confirmación y revisión de inventario con un servidor simulado. No hay cambios en producción, Windows, D1 ni R2.
+
+Se entregó `ProView-Edicion-Libre.html` generado por `node apps/web/tests/proview-portable.mjs ProView-Edicion-Libre.html`, 596647 bytes, SHA-256 `1abb648bc2efe884a9fb16107968bd2e2dfff67d2b0bd68a5455a028e04ea5c9`. Copia local de prueba sin red, con ejemplo opcional. El ZIP anterior 0455925 no incorpora este taller. El siguiente paso es probar la interacción en un iPad real y verificar con una instalación de prueba autenticada el guardado, el inventario y la recuperación antes de preparar una publicación de esta revisión. Conservar los originales para versiones anteriores.
+
+## ProView · 17 de diciembre de 2026
+
 Los cuatro trabajos de 50069569695 pasaron en 2b5f604. Se comprobó el ejemplo sin red y se revisaron capturas de sala técnica, estación, taquilla y volumen semicircular. Se añade arrastre por arista y cara lateral para ensanchar solo un lado, se evita superponer la chapa al mostrador, se desactiva la edición rectangular anterior sobre geometría ya moldeada y se muestran ajustes específicos en el menú de la pieza. Hay pruebas de cara opuesta inmóvil tras giro y edición previa, de cambio de forma y del paso a cuatro vías con deshacer sin pulsar Aplicar. Node 111/111. Falta repetir la validación del navegador, generar la copia local de esta revisión y registrar su huella. Sin despliegue.
 
 ## ProView · 17 de diciembre de 2026
