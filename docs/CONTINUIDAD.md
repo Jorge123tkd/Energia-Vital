@@ -1,5 +1,11 @@
 ## ProView · 17 de diciembre de 2026
 
+La [lectura 50071943195](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50071943195) verificó 24/24 archivos de la versión anterior 0455925 y la política de seguridad de ProView en bnergiv.com. El resultado LOCAL_WRANGLER_REQUIRED confirma que el flujo no dispone de acceso a Pages. No se envió la versión 1e41e77 a Cloudflare. Paquetes de [50071388964](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50071388964), SHA-256 principal 472b02f0d0a564f4a56b1c3224483cb93e0ec444a245e4153ad17cc627def67f y contingencia 4b534c6c2c09c099654662822151c9fabad2a7dae18c8eb9de01c0bca9a44639.
+
+Guardado Bonaire-Publicar-Web-1e41e77.zip de 3246297 bytes y SHA-256 c24ad08f8474dd4f0475459cd84236ad51bf1c1d9273e08a9858ad97d265e202. La copia extraída superó las 14 pruebas simuladas del lanzador. Pendiente el envío real desde el PC con sesión de Wrangler. Extraer el ZIP exterior en una carpeta nueva, abrir INICIAR.cmd y escribir PUBLICAR tras revisar la versión y las condiciones de recuperación. No enviar datos de acceso. Confirmar PUBLICACION VERIFICADA, versión 1e41e77, ID de Pages y 24 archivos públicos. Probar la sesión real, un expediente y Edición libre antes de permitir nuevas ediciones. Sin cambios a Workers, D1, R2 ni Windows.
+
+## ProView · 17 de diciembre de 2026
+
 La ejecución 50071388964 de 883cf84 compiló y comprobó la web para 1e41e77 y su contingencia. Principal 17125256212 y contingencia 17124473259, digests de Actions verificados y manifiestos completos 48/48 y 41/41. Funciones fuente sin cambios. La portada y ProView en bnergiv.com coinciden con 0455925. El flujo no encontró la sesión de Cloudflare configurada. Se añade comprobación independiente de los 24 recursos publicados y la política de ProView. Siguiente paso, confirmar la vía disponible y verificar el lanzador de esta entrega. Producción sin cambios desde este trabajo.
 
 ## ProView · 17 de diciembre de 2026
