@@ -15,6 +15,7 @@ try{
  const b=await touch.locator('#drawing').boundingBox();
  const x=Math.round(b.x+b.width*.5),y=Math.round(b.y+b.height*.5);
  const before=await touch.locator('#cameraAz').inputValue();
+ assert.ok(await touch.locator('.workspace-bar').evaluate(el=>el.clientHeight<55),'single compact row at tablet width');
  const swipe=async()=>{await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+60,y:y+20}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})};
  await swipe();assert.notEqual(await touch.locator('#cameraAz').inputValue(),before);
  await touch.locator('#touchCameraMode').selectOption('pan');
@@ -44,6 +45,9 @@ try{
  const afterZoom=await underPointer();
  assert.ok(Math.hypot(...afterZoom.map((v,i)=>v-beforeZoom[i]))<.001);
  const mouseScale=await scale();
+ const mouseAzimuth=await touch.locator('#cameraAz').inputValue();
+ await touch.mouse.down();await touch.mouse.move(x+16,y+4,{steps:4});await touch.mouse.up();
+ assert.notEqual(await touch.locator('#cameraAz').inputValue(),mouseAzimuth);
  await touch.mouse.down({button:'middle'});await touch.mouse.move(x-10,y-15,{steps:5});await touch.mouse.up({button:'middle'});
  assert.ok(Math.abs((await scale())/mouseScale-1)<.001);
  assert.equal(await touch.locator('#undo').isDisabled(),true);
@@ -78,7 +82,7 @@ try{
  }
  const page=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- page.on('dialog',d=>{errors.push('Unexpected browser dialog '+d.type());d.dismiss()});
+ page.on('dialog',d=>{if(d.type()==='beforeunload')return d.accept();errors.push('Unexpected browser dialog '+d.type());return d.dismiss()});
  await page.goto('http://127.0.0.1:5173/proview/index.html');
  await page.locator('#leftContextTabs [data-context="all"]').click();await page.locator('#rightContextTabs [data-context="all"]').click();
  await page.locator('#material option').nth(3).waitFor({state:'attached'});

@@ -1,5 +1,9 @@
 ## ProView · 16 de diciembre de 2026
 
+La ejecución 49975077521 confirmó en Chromium que la moto descentrada sigue enfocada al girar y cambiar de cara, el zoom conserva el punto bajo el ratón y un toque selecciona sin mover. Pasaron también edición, cancelación y soporte fotovoltaico. La recarga de pruebas se canceló al descartar el aviso de cierre con trabajo pendiente. Se permite en la prueba exclusivamente beforeunload. Ajustados el ancho de barra en tableta, arrastre sobre fondo para girar y la frecuencia de redibujado al ritmo de la pantalla. Repetir validación completa. Sin despliegue.
+
+## ProView · 16 de diciembre de 2026
+
 En feat/proview-touch-compact se refinaron siluetas de vehículos, ruedas y llantas, motos, postes y vegetación con la misma geometría para SVG y WebGL2. Node local pasó 105/105, incluidos límites de caras y envolventes. CI 49974770516 pasó gestos iniciales, simulación en 3D, seis vistas y precisión, y pantalla completa. Falló una lectura anticipada al crear el soporte solar. Se resolvió el diálogo al aceptar y la prueba espera su resultado. Se añadió una prueba sobre una moto desplazada y edición antes de salir del campo. Pendiente verificar CI completa y dispositivo físico. Sin publicación.
 
 ## ProView · 16 de diciembre de 2026
