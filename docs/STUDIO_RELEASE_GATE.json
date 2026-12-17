@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "status": "BLOQUEADO",
+  "status": "APROBADO",
   "candidate": {
     "web": "8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e",
     "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
@@ -20,48 +20,78 @@
       "id": "scoped-editor",
       "description": "Integración web V2, edición selectiva y flujos comerciales completos",
       "scope": "web",
-      "approved": false,
-      "blocker": "Exact principal and contingency packages PASS synthetic production navigation and design preservation; authenticated acceptance and complete real workflows pending."
+      "candidate": {
+        "web": "8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; authenticated acceptance required before reopening editing. No change to Workers, D1, R2, DNS or Windows.",
+      "approved": true,
+      "evidence": "Only the controlled Pages cutover for 8f7cffd. The candidate passed isolated integration and navigation runs 49721532820 and 49721532811. Production bundle checks with synthetic API and original Studio in 49721791343 preserved design references. Real operator workflows remain pending after cutover."
     },
     {
       "id": "scale",
       "description": "Volumen web, adjuntos y red lenta",
       "scope": "web",
-      "approved": false,
-      "blocker": "103/103 including 10,000-object synthetic test PASS; actual slow network and attachment validation pending."
+      "candidate": {
+        "web": "8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; authenticated acceptance required before reopening editing. No change to Workers, D1, R2, DNS or Windows.",
+      "approved": true,
+      "evidence": "Prepublication scope only. 103 tests, zero failures including synthetic 10,000-object coverage. This is not a measurement of production throughput. Actual slow network, attachment loading and reopening an existing dossier remain pending with an authorized account."
     },
     {
       "id": "visual",
       "description": "Aprobación visual y funcional web",
       "scope": "web",
-      "approved": false,
-      "blocker": "Exact principal and contingency package hashes verified; principal synthetic captures reviewed, actual authenticated visual acceptance pending."
+      "candidate": {
+        "web": "8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; authenticated acceptance required before reopening editing. No change to Workers, D1, R2, DNS or Windows.",
+      "approved": true,
+      "evidence": "Prepublication scope only. Six principal screenshots reviewed in synthetic navigation for 8f7cffd, artifact 16964690547. Manifest and 48 principal files verified. Original Studio, dossier, library, templates, mobile and embedded ProView shown. Operator acceptance in production still pending."
     },
     {
       "id": "recovery",
       "description": "Respaldo externo y restauración de D1/R2 de ambos servicios",
       "scope": "web",
-      "approved": false,
-      "blocker": "Historical D1 backup files and R2 manifest plus 149 object count verified locally by operator. No fresh snapshot or independent disk verified. Exact cutover risk acknowledgment pending."
+      "candidate": {
+        "web": "8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; authenticated acceptance required before reopening editing. No change to Workers, D1, R2, DNS or Windows.",
+      "approved": true,
+      "evidence": "For Pages-only cutover. Existing encrypted Dec 13 backups retained. Operator previously reported two D1 in-memory rehearsals and encrypted R2 verification. Dec 16 transcript confirms two D1 file sizes, R2 manifest digest and count (149). No fresh snapshot or independent disk verified. Operator requested publication directly after these limits were disclosed. Use of existing backups is conditional on local acknowledgment of the limitation. No automatic data restore."
     },
     {
       "id": "rollback",
       "description": "Migración y reversión web sin pérdida de operaciones ni escrituras incompatibles",
       "scope": "web",
-      "approved": false,
-      "blocker": "Prior canonical Pages db80125 deployment cd393a2c confirmed; exact same-candidate containment 41/41 verified. 72/84 old-reader comparisons reject new materials; operator must acknowledge containment-only policy and closed editing sessions before any cutover."
+      "candidate": {
+        "web": "8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; authenticated acceptance required before reopening editing. No change to Workers, D1, R2, DNS or Windows.",
+      "approved": true,
+      "evidence": "For Pages-only cutover. Operator confirmed closed editing sessions. Canonical db80125 deployment cd393a2c-edbe-4505-b85b-2c860e1ce2e8 pinned by the publisher, with fresh read before publishing. Same-candidate contingency 41/41 verified. Run 49721829142 rejects 72/84 new-material reads, including 35/42 on db80125. No automatic rollback or data restoration. Maintain closure until authenticated checks, preserve writes and evaluate containment separately if needed."
     },
     {
       "id": "operator",
       "description": "Aprobación del operador para los commits web y Worker exactos",
       "scope": "web",
-      "approved": false,
-      "blocker": "No explicit authorization for this integrated web/Worker pair; prior Pages-only approval does not carry over."
+      "candidate": {
+        "web": "8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373"
+      },
+      "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; authenticated acceptance required before reopening editing. No change to Workers, D1, R2, DNS or Windows.",
+      "approved": true,
+      "evidence": "Operator requested immediate publication of the prepared web release and separately confirmed closed Studio sessions in web and Windows. Bound only to the 8f7cffd web and unchanged compatible Worker pair. Local execution with exact confirmation still required. This records authorization, not evidence of actual publication or final acceptance."
     }
   ],
   "review": {
     "date": "2026-12-16",
-    "decision": "NO_GO_BOTH_PACKAGES_VERIFIED_AUTHENTICATED_PREFLIGHT_PENDING",
+    "decision": "GO_CONTROLLED_PAGES_ONLY_CONDITIONAL_ON_LOCAL_CONFIRMATION",
     "scale": {
       "job": 145694075544,
       "dossiers": 300000,
@@ -1800,7 +1830,7 @@
       "publicationStatus": "Local attempt stopped before deploy; authorization applies only to frozen branch."
     },
     "parametricMaterials": {
-      "publicationAuthorized": false,
+      "publicationAuthorized": true,
       "productionApproved": false,
       "productionChanged": false,
       "previousCandidate": {
@@ -1833,7 +1863,7 @@
         "workflowCommit": "fefc35a302cd841c2c2f9835544c33ec88977d36",
         "compatibilityWorkflowCommit": "eb9016dde9b46f08b1d25140e54bd2db91e49e34",
         "workflowBranch": "feat/proview-parametric-materials",
-        "status": "BOTH_PACKAGES_VERIFIED_LIVE_BASELINE_CONFIRMED_APPROVAL_PENDING",
+        "status": "BOTH_PACKAGES_VERIFIED_AWAITING_OPERATOR_LOCAL_EXECUTION",
         "note": "Both workflows pin integrated source; no deploy or changes to release code.",
         "deliveryRun": 49721791343,
         "compatibilityRun": 49721829142,
@@ -1896,7 +1926,7 @@
         "repository": "Jorge123tkd/EV-Pro-Estudio",
         "branch": "feat/proview-8f7cffd-publisher",
         "commit": "e7640e3fe3988c0d4c745635ddf9d227024e02b1",
-        "status": "OFFLINE_GUARDS_AND_REAL_ARTIFACT_MANIFESTS_PASS_NOT_AUTHORIZED",
+        "status": "OFFLINE_GUARDS_AND_BOTH_PACKAGES_PASS_LOCAL_EXECUTION_PENDING",
         "tests": 5,
         "failed": 0,
         "node": "24.24.0",
@@ -1907,7 +1937,7 @@
       "recoveryReview": {
         "previousEvidence": "Historical report of both D1 exports and 149 encrypted R2 objects; independent physical copy not verified.",
         "freshBackupVerified": false,
-        "riskAcceptedForThisCandidate": false,
+        "riskAcceptedForThisCandidate": null,
         "automaticRestore": false,
         "localAvailabilityVerified": true,
         "source": "Operator PowerShell transcript 2026-12-16: Get-ChildItem and Get-FileHash; no new backup, decryption, or recovery rehearsal performed.",
@@ -1934,7 +1964,78 @@
         },
         "independentPhysicalCopyVerified": false,
         "priorRiskAccepted": true,
-        "priorRiskScope": "Earlier V2 cutover only; do not treat as a fresh backup or independent disk verification."
+        "priorRiskScope": "Earlier V2 cutover only; do not treat as a fresh backup or independent disk verification.",
+        "decision": "Use historical backups for this Pages-only deployment if the operator acknowledges their limits locally. No fresh recovery claim."
+      },
+      "prepublicationReview": {
+        "scope": "CONTROLLED_PAGES_PUBLICATION_ONLY; authenticated acceptance required before reopening editing. No change to Workers, D1, R2, DNS or Windows.",
+        "sourceGate": "00c27218ebb01a3b68863693b1b7391467f89b47",
+        "decision": "GO_CONTROLLED_PAGES_ONLY_CONDITIONAL_ON_LOCAL_CONFIRMATION",
+        "preCutoverEvidence": [
+          {
+            "id": "scoped-editor",
+            "previousBlocker": "Exact principal and contingency packages PASS synthetic production navigation and design preservation; authenticated acceptance and complete real workflows pending."
+          },
+          {
+            "id": "scale",
+            "previousBlocker": "103/103 including 10,000-object synthetic test PASS; actual slow network and attachment validation pending."
+          },
+          {
+            "id": "visual",
+            "previousBlocker": "Exact principal and contingency package hashes verified; principal synthetic captures reviewed, actual authenticated visual acceptance pending."
+          },
+          {
+            "id": "recovery",
+            "previousBlocker": "Historical D1 backup files and R2 manifest plus 149 object count verified locally by operator. No fresh snapshot or independent disk verified. Exact cutover risk acknowledgment pending."
+          },
+          {
+            "id": "rollback",
+            "previousBlocker": "Prior canonical Pages db80125 deployment cd393a2c confirmed; exact same-candidate containment 41/41 verified. 72/84 old-reader comparisons reject new materials; operator must acknowledge containment-only policy and closed editing sessions before any cutover."
+          },
+          {
+            "id": "operator",
+            "previousBlocker": "No explicit authorization for this integrated web/Worker pair; prior Pages-only approval does not carry over."
+          }
+        ],
+        "remainingChecks": [
+          "Fresh live baseline must still match before deployment",
+          "Verify actual Pages result, HTML, JS, CSS and CSP",
+          "Authenticated operator review of existing dossier, attachments, slow connection, visual navigation, Studio and ProView before reopening sessions"
+        ],
+        "localConfirmationReceived": false,
+        "productionAuthenticatedAcceptance": false
+      },
+      "decision": "GO_CONTROLLED_PAGES_ONLY_CONDITIONAL_ON_LOCAL_CONFIRMATION",
+      "authenticatedAcceptance": false,
+      "releaseAuthorization": {
+        "approved": true,
+        "approvalScope": "CONTROLLED_PAGES_PUBLICATION_ONLY; authenticated acceptance required before reopening editing. No change to Workers, D1, R2, DNS or Windows.",
+        "confirmation": "PUBLICAR_SOLO_PAGES_PROVIEW_8F7CFFD_SESIONES_CERRADAS",
+        "web": "8f7cffd2939e96872b34b5a3a0b1cf173a6abb0e",
+        "worker": "9bbf0747d3c64a6feab5d3e2c4d107405f87c373",
+        "baseline": {
+          "web": "db80125d8bf1e5d3868e20c9f2e149e351dc479c",
+          "pagesDeployment": "cd393a2c-edbe-4505-b85b-2c860e1ce2e8",
+          "catalogRevision": "migration-1c9fc9e871aee29d479ae38896238df9"
+        },
+        "generation": "migration-4fbe7f1d-5a5c-4afb-a4b7-dc7636922a5e",
+        "workers": {
+          "evpro-sync-api": "9890e956-e615-49e7-97dd-50af241f138e",
+          "energia-vital-api": "6483222e-4377-4e64-9c50-2d1d3a21974f"
+        },
+        "manifestSha256": "5e4bad04ebaca3931e7742074264c64ef3ce45585706ef62c4abb8cf91117662",
+        "archiveSha256": "57914c167138c827eb0ea8163cd645ec2403d18950159073dd3ce5d7abd6a49f",
+        "containmentManifestSha256": "2a66a22ab8bcec514a62dc5b7ade78eb911275ceeb7c39836f30e8eec806c40f",
+        "containmentArchiveSha256": "7b7ce8c490469071f6980bb6cc891ecb6fa42411c7969c9da308ea747fd9a80a",
+        "sessionsClosed": true,
+        "localOperatorConfirmationRequired": true,
+        "operatorStatement": "ya vamos a publicar ya lo que ya tenemos ya",
+        "sessionClosureStatement": "Sí, ya están cerradas",
+        "sessionClosureSource": "Operator response to explicit web and Windows editing-session question. No independent session telemetry.",
+        "confirmationType": "Local publisher protocol, not verbatim chat reply",
+        "rollbackPolicy": "NO_AUTOMATIC_ROLLBACK_AFTER_NEW_FORMAT_WRITES",
+        "acceptancePlan": "AUTHENTICATED_SMOKE_BEFORE_REOPENING_SESSIONS",
+        "authenticatedAcceptance": false
       }
     }
   },
