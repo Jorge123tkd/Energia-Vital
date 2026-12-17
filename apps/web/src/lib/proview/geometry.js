@@ -50,7 +50,7 @@ export function validateObject(o){
 export function objectFromMaterial(material,id,position){
  if(!isRecord(material))fail('Material inválido');
  const style=({'ev.proview.taller.taquilla':'kiosk','ev.proview.taller.oficina':'office','ev.proview.taller.tecnico':'door'})[material.id];
- return validateObject({...(typeof style==='string'?{cabin:{layout:style,side:'left',offset:.5}}:{}),id,name:material.name,materialRef:{id:material.id,revision:material.revision},geometry:material.geometry,layer:material.discipline,dimensions:material.dimensions,position,rotation:{x:0,y:0,z:0},color:material.appearance?.color,locked:false});
+ return validateObject({...(typeof style==='string'?{cabin:{layout:style,side:'right',offset:.5}}:{}),id,name:material.name,materialRef:{id:material.id,revision:material.revision},geometry:material.geometry,layer:material.discipline,dimensions:material.dimensions,position,rotation:{x:0,y:0,z:0},color:material.appearance?.color,locked:false});
 }
 // A simple planar boundary, no holes. Exact orientation in integer mm avoids
 // floating-point false intersections, even at the coordinate limit.

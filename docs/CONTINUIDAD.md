@@ -1,5 +1,9 @@
 ## ProView · 17 de diciembre de 2026
 
+En 50067267831 se confirmó en Chromium arrastre de vértices, semicírculo, cono, capas, apertura, colocación interior y potencia en vivo. Falló una regresión táctil de encuadre al tocar el manipulador central en modo órbita. Se devuelve prioridad a la cámara en ese modo y se mantiene el arrastre de puntos y extremos. Se ajustó la cara inicial de las taquillas y se separaron los objetos de prueba. Node local 107/107, incluidas sombras en pavimento elevado, transferencia a Studio sin duplicados y conservación de capas, rotación y puntos. Nueva prueba de píxeles GPU en navegador. Sin despliegue.
+
+## ProView · 17 de diciembre de 2026
+
 Se implementaron edición libre, acciones rápidas, capas por instancia, parámetros en vivo, taller de 11 artículos, apertura de contenedores, paneles por potencia, inventario CSV y acceso a la transferencia de Studio. El visor calcula profundidad solar en WebGL2 y un mapa equivalente en software para la vista de precisión. Node local 104/104 en la selección de seis archivos. Se añade prueba Chromium al flujo de la rama. El ejecutable local de Chromium no está instalado, se usará GitHub Actions. Los lectores anteriores pueden rechazar escenas que usen los nuevos atributos opcionales. Falta validación de la integración y de dispositivos reales. Sin cambios en producción.
 
 ## ProView · 17 de diciembre de 2026

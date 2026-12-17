@@ -114,7 +114,7 @@ try{
  await child.locator('#visualPart').selectOption('dispenser');
  await child.locator('#visualPartColor').fill('#2967a3');await child.locator('#applyPartColor').click();
 
- await child.locator('#workspaceFile').click();await child.locator('#studioReview').click();
+ await child.locator('#rightContextTabs [data-context=inventory]').click();await child.locator('#sendInventory').click();
  await page.getByRole('button',{name:'Guardar diseño y nuevas partidas QA'}).click();
  await page.locator('dialog[data-proview-decision] [type=submit]').click();
  const retry=page.getByRole('button',{name:'Reintentar guardado QA'});

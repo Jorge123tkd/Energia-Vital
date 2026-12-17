@@ -34,16 +34,19 @@ try{
    await q('#endForm').click();await q('#quickButton').click();await q('[data-act=new]').click();
    await q('dialog[open] input').fill('Estación');await q('dialog[open] input').press('Enter');
    await add('taller.taquilla');
+   await q('#edit [name=x]').fill('5');await q('#edit [name=x]').blur();
    await q('#fitSelection').click();
    await shot('workshop-kiosk');
    await q('#openCabin').click();
    await q('#material').selectOption('ev.proview.electrical.inversor.verde@1');await q('#insertInside').click();
-   assert.equal(await q('#objects option').count(),4);
+   await q('#insertInside').click();await q('#insertInside').click();
+   assert.equal(await q('#objects option').count(),6);
    await shot('workshop-interior');
    await q('#layerStrip button').filter({hasText:'Estación'}).click();
    assert.equal(await q('#objects option').count(),2);
    await q('#layerStrip button').filter({hasText:'Todo'}).click();
    await add('solar.fv.320.demo');
+   await q('#edit [name=x]').fill('15');await q('#edit [name=x]').blur();
    await q('#moduleWatts').fill('620');
    assert.equal(Number(await q('#edit [name=lengthM]').inputValue()),2.465);
    await q('#moduleWatts').press('Enter');
@@ -59,6 +62,37 @@ try{
   finally{await workshop.close()}
  }
 
+ {
+  const shadowTest=await browser.newPage({viewport:{width:1440,height:900}});
+  shadowTest.setDefaultTimeout(10000);
+  const q=s=>shadowTest.locator(s);
+  await shadowTest.goto('http://127.0.0.1:5173/proview/index.html');
+  await q('#material').selectOption('ev.proview.civil.urbano.asfalto@1');await q('#add').click();
+  for(const [k,v] of [['lengthM','10'],['widthM','8'],['heightM','.6'],['z','.3']]){await q('#edit [name='+k+']').fill(v);await q('#edit [name='+k+']').blur()}
+  await q('#fitSelection').click();
+  await q('#material').selectOption('ev.proview.civil.exterior.auto@1');
+  await q('#addOnSupport').evaluate(b=>b.click());
+  await q('#clearSelection').evaluate(b=>b.click());
+  await q('[data-camera-view=top]').click();
+  const color=()=>q('#gpuDrawing').evaluate(canvas=>{
+   const gl=canvas.getContext('webgl2'),p=new Uint8Array(4),s=document.getElementById('drawing').getScreenCTM().a;
+   gl.readPixels(Math.round(canvas.width/2),Math.round(canvas.height/2-1.45*s),1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);
+   return p[0]+p[1]+p[2];
+  });
+  await q('#showSolarTools').click();
+  await q('#sunAzimuth').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input'))});
+  const bright=await color();
+  await q('#showShadows').check();
+  const dark=await color();
+  assert.ok(bright>0&&dark<bright*.86,'real shadow on raised pavement '+bright+' / '+dark);
+  await q('#sunAzimuth').evaluate(el=>{el.value='180';el.dispatchEvent(new Event('input'))});
+  assert.ok(await color()>dark,'sun direction changes the receiving pavement');
+  await q('[data-camera-view=axon]').click();
+  await q('#sunElevation').evaluate(el=>{el.value='26';el.dispatchEvent(new Event('input'))});
+  if(process.env.EV_VISUAL_EVIDENCE)await shadowTest.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/workshop-shadows.png'});
+  console.log('PASS actual GPU shadow on 60 cm pavement',bright,dark);
+  await shadowTest.close();
+ }
  // Real Chromium touch input: camera gestures must not edit scene history.
  {
  const touch=await browser.newPage({hasTouch:true,viewport:{width:1180,height:820}});

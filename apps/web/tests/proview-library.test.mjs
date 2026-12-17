@@ -1317,3 +1317,43 @@ test('ambient presentation presets preserve scene data, picking IDs and lamp-onl
  assert.equal(flags.filter(x=>x===8).length,36);assert.ok(flags.includes(0));
  assert.equal(encodeScene(s),before);
 });
+
+test('Workshop modules, containers, cable and custom layers survive export and transfer once to Studio',async()=>{
+ const {sizePack}=await import('../src/lib/proview/module-size.js');
+ const {createScene,objectFromMaterial,editObject}=await import('../src/lib/proview/geometry.js');
+ const {assignLayer}=await import('../src/lib/proview/modeling.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {editProfileEndpoints}=await import('../src/lib/proview/spatial-tools.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const {prepareInventoryTransfer}=await import('../src/lib/proview/studio-inventory.js');
+ const lib=createMaterialLibrary(schema),workshop=JSON.parse(readFileSync(new URL('../../../docs/proview/taller.evp-materials.json',import.meta.url)));
+ lib.import(JSON.stringify(workshop));
+ const s=createScene('taller',20,12);
+ for(const [w,l,n] of [[320,1.7,60],[500,1.953,120],[600,2.333,144],[620,2.465,144]]){
+  const pkg=sizePack(w),m=pkg.materials[0];lib.import(JSON.stringify(pkg));
+  assert.equal(m.dimensions.lengthM,l);assert.equal(m.pv.vocV,null);
+  const o=objectFromMaterial(m,'pv'+w,{x:1,y:2,z:3});
+  assert.equal(visualSurfaces(o,m).filter(face=>face.color===o.color).length,n);
+  s.objects.push(o);
+ }
+ assert.throws(()=>sizePack(0));
+ const kiosk=workshop.materials.find(m=>m.id.endsWith('.taquilla')),cable=workshop.materials.find(m=>m.id.endsWith('.cable'));
+ const o=objectFromMaterial(kiosk,'kiosk',{x:3,y:4,z:2});
+ assert.equal(o.cabin.layout,'kiosk');
+ const open=structuredClone(kiosk);open.appearance.detail.interior=true;
+ const roof=visualSurfaces(o,kiosk),inside=visualSurfaces(o,open);
+ const atCenter=faces=>faces.some(f=>f.polygon.every(p=>p.z>3.15)&&f.polygon.some(p=>p.y<3.1)&&f.polygon.some(p=>p.y>4.9)&&f.polygon.some(p=>Math.abs(p.x-3)<.4));
+ assert.ok(atCenter(roof));assert.ok(!atCenter(inside));
+ s.objects.push(o,objectFromMaterial(cable,'wire',{x:2,y:3,z:4}));
+ const revised=editProfileEndpoints(s,'wire',cable,{x:0,y:0,z:0},{x:3,y:0,z:4});
+ assert.equal(revised.objects.at(-1).dimensions.lengthM,5);
+ const grouped=assignLayer(revised,['kiosk','wire'],'Sala');
+ const raw=encodeProject(grouped,lib),saved=decodeProject(raw,schema);
+ assert.deepEqual(grouped,saved.scene);
+ const scope={project:'pro',site:'s',dossier:'dos',generation:'g'},manual={id:'untouched',name:'Manual',qty:1,unit:'ud',cost:100};
+ const project={id:'pro',companyId:'dos',sites:[{id:'s',materials:[manual]}]};
+ const transfer=()=>prepareInventoryTransfer({scope,project,scene:saved.scene,library:saved.library});
+ const initial=transfer();assert.equal(initial.added.length,6);assert.equal(initial.added.find(r=>r.unit==='m').qty,5);
+ project.sites[0].materials=initial.change.value;assert.equal(transfer().added.length,0);assert.deepEqual(project.sites[0].materials[0],manual);
+ assert.throws(()=>editObject(grouped,'kiosk',{cabin:{layout:'invalid',side:'right',offset:1}}));
+});

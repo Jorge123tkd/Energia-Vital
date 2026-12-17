@@ -172,3 +172,54 @@ test('camera preserves actual magnification and focus through all orientations, 
   }
  }
 });
+
+test('Free form vertices keep the other world corners fixed, even after rotation; project and layers round trip',async()=>{
+ const {modelVertices,moveVertex,assignLayer,widenLevel,templatePoints}=await import('../src/lib/proview/modeling.js');
+ const {objectFromMaterial,createScene,editObject,decodeScene,encodeScene}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {readFileSync}=await import('node:fs');
+ const m=JSON.parse(readFileSync(new URL('../../../docs/proview/taller.evp-materials.json',import.meta.url))).materials.find(m=>m.id.endsWith('.caja'));
+ const s=createScene('modeling',20,12);
+ const o={...objectFromMaterial(m,'box',{x:4,y:5,z:2}),rotation:{x:20,y:30,z:41}};
+ s.objects=[o,{...o,id:'box2'}];
+ const before=modelVertices(o),delta={x:.1,y:.01,z:.55};
+ const next=editObject(s,'box',moveVertex(o,7,delta));
+ for(const [i,p] of modelVertices(next.objects[0]).entries())for(const k of ['x','y','z'])assert.ok(Math.abs(p[k]-before[i][k]-(i===7?delta[k]:0))<1e-10);
+ assert.equal(o.form,undefined);assert.equal(s.objects[0].groupName,undefined);
+ const layer=assignLayer(next,['box','box2'],'Equipo técnico');
+ const restored=decodeScene(encodeScene(layer));
+ assert.deepEqual(restored,layer);
+ assert.equal(restored.objects[1].layer,'civil');assert.equal(restored.objects[1].groupName,'Equipo técnico');
+ assert.equal(assignLayer(layer,['box'],null).objects[0].groupName,undefined);
+ assert.throws(()=>assignLayer(s,['box'],'   '));assert.throws(()=>assignLayer(s,['wrong'],'Prueba'));
+ assert.throws(()=>moveVertex({...o,locked:true},1,delta));
+ assert.throws(()=>editObject(s,'box',{form:{kind:'cage',points:[[Infinity,0,0]]}}));
+ const wider={...o,...widenLevel(o,0,1.25)};
+ assert.equal(wider.dimensions.lengthM,1.25);
+ for(const [i,p] of modelVertices(wider).entries())if(i%2===1)for(const k of ['x','y','z'])assert.ok(Math.abs(before[i][k]-p[k])<1e-10);
+ for(const kind of ['cone','half','round','cage']){
+  const obj=editObject(s,'box',{form:{kind,points:templatePoints(kind)}}).objects[0];
+  const surfaces=visualSurfaces(obj,m);
+  assert.ok(surfaces.length>=12);
+  for(const f of surfaces)for(const p of f.polygon)assert.ok(Object.values(p).every(Number.isFinite));
+ }
+});
+
+test('Actual shadow depth falls on raised pavement, disappears behind the visible solid and follows the sun',async()=>{
+ const {shadowMask}=await import('../src/lib/proview/shadow-overlay.js');
+ const {cameraProjection}=await import('../src/lib/proview/gpu-viewport.js');
+ const {sunVector}=await import('../src/lib/proview/solar-shadows.js');
+ const {objectFromMaterial,createScene}=await import('../src/lib/proview/geometry.js');
+ const {readFileSync}=await import('node:fs');
+ const m=JSON.parse(readFileSync(new URL('../../../docs/proview/taller.evp-materials.json',import.meta.url))).materials.find(m=>m.id.endsWith('.caja'));
+ const s=createScene('floor',8,8);
+ const floor={...objectFromMaterial(m,'floor',{x:4,y:4,z:1}),dimensions:{lengthM:8,widthM:8,heightM:2}};
+ const box=objectFromMaterial(m,'car',{x:4,y:4,z:2.5});
+ s.objects=[floor,box];
+ const draw=az=>shadowMask(s,null,true,sunVector(az,45),cameraProjection(0,90),[0,-8,8,8],160,160);
+ const east=draw(90),west=draw(270);
+ const alpha=(image,x)=>image[4*(80*160+Math.round(x*20))+3];
+ assert.ok(alpha(east,3)>0);assert.equal(alpha(east,4),0);assert.equal(alpha(east,5),0);
+ assert.ok(alpha(west,5)>0);assert.equal(alpha(west,3),0);
+ s.objects=[floor];assert.equal(alpha(draw(90),3),0);
+});

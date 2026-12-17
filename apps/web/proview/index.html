@@ -158,8 +158,12 @@ dialog[data-proview-decision]::backdrop{background:#081420a8}
 #formTools output,#powerReadout{font-size:12px;line-height:1.45;color:#8bdfcd}
 #formTools [aria-pressed=true]{background:#235d51}
 body.context-appearance #cabinTools,body.context-appearance #powerTools,body.context-appearance #formTools{display:none!important}
-body.context-shape #objectAppearance,body.context-shape #edit~*,body.context-shape #cornerOptions,body.context-shape #objectGeometry>label:not(:has(input[name=name])){display:none!important}
+body.context-shape:not(.context-appearance) #objectAppearance,body.context-shape #edit~*,body.context-shape #cornerOptions,body.context-shape #objectGeometry>label:not(:has(input[name=name])){display:none!important}
 #drawing [data-point]{touch-action:none}
+#quickObject [hidden],#layerStrip[hidden],#formTools[hidden],#cabinTools[hidden],#powerTools[hidden]{display:none!important}
+@media (any-pointer:coarse){#layerStrip{right:164px}#layerStrip button{min-height:34px}}
+#propertiesPanel #quickSummary{display:block;font-size:12px;color:#80e3ca;line-height:1.4;overflow-wrap:anywhere}
+#propertiesPanel #quickSummary:empty{display:none}
 @media(pointer:coarse){#quickObject button{min-height:40px}}
 </style></head><body>
 <header><h1>EV ProView</h1><small id="scopeLabel">Laboratorio · modelo local · sin conexión a producción</small><button id="fullscreenToggle" class="fullscreen-toggle" type="button" aria-label="Pantalla completa" title="Pantalla completa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter-icon" d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><path class="exit-icon" d="M3 9h6V3m12 6h-6V3M9 21v-6H3m12 6v-6h6"/></svg></button></header>
@@ -176,7 +180,7 @@ body.context-shape #objectAppearance,body.context-shape #edit~*,body.context-sha
 <aside class="stack properties-panel" id="propertiesPanel" aria-label="Propiedades e inventario"><nav id="rightContextTabs" class="context-tabs" aria-label="Propiedades del modo" hidden></nav><section class="stack" data-right-section="layers"><h2>Mis capas</h2>
 <div id="userLayers" class="stack"><div class="row"><button id="createLayer">+ Crear capa</button><button id="assignLayer">Añadir a capa</button><button id="detachLayer">Desvincular</button></div>
 <div class="stack" id="layerList"></div><button id="revealScene">Ver proyecto completo</button></div>
-<details open><summary>Familias y visibilidad</summary><div id="sceneLayers" class="stack"></div><button id="showAllLayers" type="button">Mostrar todas las capas</button><p id="visibilitySummary" class="caption" aria-live="polite"></p><button id="hideSelected" type="button" disabled>Ocultar selección</button><button id="isolateSelected" type="button" disabled>Aislar selección</button><button id="exitIsolation" type="button" disabled>Salir de aislamiento</button><button id="showAllObjects" type="button" disabled>Mostrar todos los objetos</button></details></section><section class="stack" data-right-section="properties"><h2>Propiedades</h2><label>Objeto<select id="objects"></select></label><div id="formTools" class="stack" hidden>
+<details open><summary>Familias y visibilidad</summary><div id="sceneLayers" class="stack"></div><button id="showAllLayers" type="button">Mostrar todas las capas</button><p id="visibilitySummary" class="caption" aria-live="polite"></p><button id="hideSelected" type="button" disabled>Ocultar selección</button><button id="isolateSelected" type="button" disabled>Aislar selección</button><button id="exitIsolation" type="button" disabled>Salir de aislamiento</button><button id="showAllObjects" type="button" disabled>Mostrar todos los objetos</button></details></section><section class="stack" data-right-section="properties"><h2>Propiedades</h2><output id="quickSummary"></output><label>Objeto<select id="objects"></select></label><div id="formTools" class="stack" hidden>
 <strong>Edición libre</strong>
 <label>Forma<select id="shapeKind"><option value="cage">Original · 8 vértices</option><option value="half">Semicírculo</option><option value="round">Cilindro</option><option value="cone">Cono</option></select></label>
 <div class="row"><label>Arrastrar<select id="pointGroup"><option value="point">Vértice</option><option value="level">Nivel</option></select></label>
@@ -238,7 +242,7 @@ import {shadowMask} from '../src/lib/proview/shadow-overlay.js';
 import {modelVertices,moveVertex,templatePoints,widenLevel,assignLayer,layerName} from '../src/lib/proview/modeling.js';
 import {sizePack} from '../src/lib/proview/module-size.js';
 import workshopPack from '../../../docs/proview/taller.evp-materials.json';
-import {groundShadows} from '../src/lib/proview/solar-shadows.js';
+import {sunVector} from '../src/lib/proview/solar-shadows.js';
 import {projectAxonometric} from '../src/lib/proview/view3d.js';
 import {appearanceParts,PART_LABELS,FINISHES,finishColor} from '../src/lib/proview/object-appearance.js';
 import {isRouteEquipment,inspectElectricalLinks,associateElectricalRoute,removeElectricalLink} from '../src/lib/proview/electrical-links.js';
@@ -613,13 +617,14 @@ function drawShadows(scene=null){
  if($('sunMode').value==='utc'){if(!solarInstant){reset();$('sunStatus').textContent='Introduce fecha y coordenadas válidas';return}$('sunStatus').textContent=solarInstant+' · '+$('sunStatus').textContent}
  if(!$('showShadows').checked){reset();return}
  try{
-  const visible=visibleScene(scene??fieldPreview?.next??transformGesture?.preview??history.read()),p=groundShadows(visible,{azimuthDeg:az,elevationDeg:el});
-  if(p.status!=='manual-ground-envelope'){reset();$('sunStatus').textContent+=p.status==='below-horizon'?' · sol bajo horizonte':' · demasiado cerca del horizonte';return}
-  if(isGpu)gpu.setShadows(p.sun);
+  const visible=visibleScene(scene??fieldPreview?.next??transformGesture?.preview??history.read()),sun=sunVector(az,el);
+  if(el<1){reset();$('sunStatus').textContent+=el<=0?' · sol bajo horizonte':' · demasiado cerca del horizonte';return}
+  if(isGpu)gpu.setShadows(sun);
   else if(visible.objects.length){
+   if(visible.objects.length>1000)throw Error('Aísla una capa de hasta 1000 piezas para ver sombras sin GPU');
    const b=svg.viewBox.baseVal,box=[b.x,b.y,b.width,b.height],ratio=Math.min(1,800/Math.max(svg.clientWidth,svg.clientHeight));
    const w=Math.max(1,Math.round(svg.clientWidth*ratio)),h=Math.max(1,Math.round(svg.clientHeight*ratio));
-   const data=shadowMask(visible,designLibrary,!hiddenFamilies.has('terrain')&&cam.d[2]>=0,p.sun,cam,box,w,h);
+   const data=shadowMask(visible,designLibrary,!hiddenFamilies.has('terrain')&&cam.d[2]>=0,sun,cam,box,w,h);
    const layer=shape('foreignObject',{'data-solar-layer':'true',x:b.x,y:b.y,width:b.width,height:b.height,'pointer-events':'none','aria-hidden':'true'});
    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;canvas.style.cssText='width:100%;height:100%;pointer-events:none';
    canvas.getContext('2d').putImageData(new ImageData(data,w,h),0,0);
@@ -1018,7 +1023,11 @@ $('resetVisual').addEventListener('click',()=>updateVisual(v=>{delete v.parts;de
 let fieldPreview=null;
 function reflectObject(o,skip=null){
  if(!o)return;
- if(!skip&&!$('profileEndpoints').hidden&&transformGesture?.mode==='profile-end')refreshProfileEndpoints(o);
+ if(!$('profileEndpoints').hidden&&fieldPreview?.host!==$('profileEndpoints'))refreshProfileEndpoints(o);
+ if(!$('powerTools').hidden&&fieldPreview?.host!==$('powerTools')){
+  const m=library.get(o.materialRef.id,o.materialRef.revision)?.material;
+  if(m?.pv)powerInfo(m,o.dimensions);
+ }
  const f=$('edit').elements;
  for(const [k,v] of Object.entries({...o.dimensions,...o.position,rx:o.rotation.x,ry:o.rotation.y,rz:o.rotation.z})){
   const el=f.namedItem(k);if(el&&el!==skip)el.value=v;
@@ -1055,6 +1064,8 @@ function previewField(el){
    rotation:{x:f.rx.valueAsNumber,y:f.ry.valueAsNumber,z:f.rz.valueAsNumber},color:f.color.value});
   edit.next=next;
   if(el.id==='uniformScalePercent')reflectObject(next.objects.find(v=>v.id===o.id),el);
+  else if(!$('profileEndpoints').hidden)refreshProfileEndpoints(next.objects.find(v=>v.id===o.id));
+  if(!$('powerTools').hidden)powerInfo(library.get(o.materialRef.id,o.materialRef.revision).material,d);
   renderViewport(next);
   $('undo').disabled=false;status('Vista actualizada · Esc para cancelar');
  }catch(err){edit.next=null;renderViewport(edit.scene);status(err.message,true)}
@@ -1154,7 +1165,7 @@ drawing.addEventListener('pointerdown',e=>{
   cameraGesture={pair,touch:true,moved:true};
   drawing.dataset.cameraDrag='true';return;
  }
- if(e.target.closest('[data-point],[data-profile-end],[data-envelope-corner],[data-transform-axis]'))return;
+ if(e.target.closest('[data-point],[data-profile-end],[data-envelope-corner]'))return;
  if($('touchCameraMode').value==='object'||!e.isPrimary||drag||transformGesture||boxGesture)return;
  startCamera(e,$('touchCameraMode').value==='orbit'&&activeView==='axon',true);
 },true);
@@ -1748,6 +1759,7 @@ drawing.addEventListener('pointerdown',e=>{
 function renderWorkshop(o,chosen,editable){
  const m=o&&library.get(o.materialRef.id,o.materialRef.revision)?.material;
  $('quickButton').disabled=$('openActions').disabled=!chosen.length;
+ $('quickSummary').textContent=o?.groupName?'Capa · '+o.groupName:'';
  $('createLayer').disabled=$('assignLayer').disabled=!editable;
  $('detachLayer').disabled=!editable||!chosen.some(o=>o.groupName);
  $('formTools').hidden=currentWorkspaceMode!=='shape'||!o;
@@ -1764,7 +1776,7 @@ function renderWorkshop(o,chosen,editable){
   if(b.dataset.widen||b.id==='resetForm')b.hidden=cable||o.form?.kind==='cone'&&b.dataset.widen==='1';
  }
  if(!$('cabinTools').hidden){
-  const c=o.cabin??{layout:'standard',side:'left',offset:.5};
+  const c=o.cabin??{layout:'standard',side:'right',offset:.5};
   $('cabinLayout').value=c.layout;$('cabinSide').value=c.side;$('cabinOffset').value=100*c.offset;
   $('openCabin').textContent=interiorId===o.id?'Cerrar interior':'Ver interior';
   for(const b of $('cabinTools').querySelectorAll('select,input,button'))b.disabled=!editable&&b.id!=='openCabin';
@@ -1782,12 +1794,12 @@ $('insertInside').onclick=()=>{
   const d=o.dimensions,a=m.dimensions;
   if(a.lengthM>d.lengthM-.24||a.widthM>d.widthM-.24||a.heightM>d.heightM-.26)throw Error('Selecciona un equipo que quepa en el interior');
   const s=history.read(),z=localAxis(o.rotation,'z'),x=localAxis(o.rotation,'x'),y=localAxis(o.rotation,'y');
-  const rows=Math.floor((d.widthM-.15)/(a.widthM+.1)),cols=Math.floor((d.lengthM-.15)/(a.lengthM+.1));
+  const rows=Math.max(1,Math.floor((d.widthM-.15)/(a.widthM+.1))),cols=Math.max(1,Math.floor((d.lengthM-.15)/(a.lengthM+.1)));
   const world=(dx,dy,dz)=>Object.fromEntries(['x','y','z'].map(k=>[k,o.position[k]+x[k]*dx+y[k]*dy+z[k]*dz]));
   let center;
   for(let i=0;i<cols*rows&&i<=s.objects.length;i++){
    const p=world((i%cols-(cols-1)/2)*(a.lengthM+.1),(Math.floor(i/cols)-(rows-1)/2)*(a.widthM+.1),-d.heightM/2+Math.min(.13,d.heightM*.13)+a.heightM/2);
-   if(!s.objects.some(item=>item!==o&&item.id!==o.id&&Math.hypot(...['x','y','z'].map(k=>p[k]-item.position[k]))<.02)){center=p;break}
+   if(!s.objects.some(item=>item.id!==o.id&&Math.hypot(...['x','y','z'].map(k=>p[k]-item.position[k]))<.02)){center=p;break}
   }
   if(!center)throw Error('Sin posición libre en la cuadrícula interior');
   const id=crypto.randomUUID(),item=objectFromMaterial(m,id,center);
@@ -1808,7 +1820,7 @@ $('csvInventory').onclick=()=>{
 // controls previews live and commits once on leaving the group or pressing Enter.
 let liveControl=null;
 const liveGroups={pumpOptions:'applyPump',roofWaveOptions:'applyRoofWave',facadeOptions:'applyFacade',roadOptions:'applyRoad',landscapeOptions:'applyLandscape',breakerOptions:'applyBreakers',visualFinish:'applyFinish',visualPartColor:'applyPartColor',powerTools:'power',cabinTools:'cabin',profileEndpoints:'profile'};
-function sameControlGroup(field,el){return field.host?.contains(el)&&el.matches('input,select,option,label')&&!['profileDragMode','profileDragAxis'].includes(el.id)}
+function sameControlGroup(field,el){return el instanceof Element&&field.host?.contains(el)&&el.matches('input,select,option,label')&&!['profileDragMode','profileDragAxis'].includes(el.id)}
 function powerInfo(m,d){
  const detail=m.appearance?.detail;
  $('powerReadout').textContent=[d.lengthM,d.widthM,d.heightM].map(n=>Number(n.toFixed(4))).join(' × ')+' m · '+(detail?.cellRows??6)+' × '+(detail?.cellColumns??10)+' celdas · '+m.name;

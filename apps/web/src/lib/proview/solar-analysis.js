@@ -5,7 +5,7 @@ const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
 const scale=(a,k)=>({x:a.x*k,y:a.y*k,z:a.z*k});
 const add=(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
 function box(o){
- const v=objectVertices(o),origin=v[0],edges=[sub(v[4],origin),sub(v[2],origin),sub(v[1],origin)];
+ const v=objectVertices({...o,form:undefined}),origin=v[0],edges=[sub(v[4],origin),sub(v[2],origin),sub(v[1],origin)];
  const lengths=edges.map(e=>Math.sqrt(dot(e,e))),axes=edges.map((e,i)=>scale(e,1/lengths[i]));
  return {id:o.id,origin,axes,lengths};
 }
@@ -22,6 +22,7 @@ export function samplePanelShading(scene,{azimuthDeg,elevationDeg,samplesPerAxis
  const s=validateScene(scene),d=sunVector(azimuthDeg,elevationDeg);
  if(!Number.isInteger(samplesPerAxis)||samplesPerAxis<2||samplesPerAxis>15)throw Error('Muestreo inválido');
  const panels=s.objects.filter(o=>o.geometry==='pvModule');
+ if(panels.some(o=>o.form))throw Error('Restaura la forma plana de los paneles antes del muestreo técnico');
  if(s.objects.length>1000||panels.length*s.objects.length*samplesPerAxis**2>2000000)throw Error('Análisis supera límite de trabajo');
  if(elevationDeg<1)return {status:'no-direct-analysis',panels:[],technicalApproval:false};
  const boxes=s.objects.map(box),byId=new Map(boxes.map(b=>[b.id,b]));

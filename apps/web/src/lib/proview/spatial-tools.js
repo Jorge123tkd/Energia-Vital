@@ -15,7 +15,7 @@ export function localAxis(rotation,axis){
 }
 export function spatialSnap(moving,targets,delta,tolerance,{axis=null,normal=null}={}){
  if(!Number.isFinite(tolerance)||tolerance<=0||tolerance>5)throw Error('Tolerancia inválida');
- const anchors=o=>{const v=objectVertices(o),out=[o.position,...v];for(let i=0;i<8;i++)for(const bit of [1,2,4]){const j=i^bit;if(j>i)out.push(scale(add(v[i],v[j]),.5))}for(const face of [[0,1,2,3],[4,5,6,7],[0,1,4,5],[2,3,6,7],[0,2,4,6],[1,3,5,7]])out.push(scale(face.reduce((sum,i)=>add(sum,v[i]),{x:0,y:0,z:0}),.25));return out};
+ const anchors=o=>{const v=objectVertices(o),out=[o.position,...v];if(v.length!==8)return out;for(let i=0;i<8;i++)for(const bit of [1,2,4]){const j=i^bit;if(j>i)out.push(scale(add(v[i],v[j]),.5))}for(const face of [[0,1,2,3],[4,5,6,7],[0,1,4,5],[2,3,6,7],[0,2,4,6],[1,3,5,7]])out.push(scale(face.reduce((sum,i)=>add(sum,v[i]),{x:0,y:0,z:0}),.25));return out};
  const source=anchors(moving).map(p=>add(p,delta));
  // Limit worst case; never snap to a hidden or unselected target supplied by caller.
  let best=null;
