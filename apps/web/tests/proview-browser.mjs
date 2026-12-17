@@ -253,12 +253,15 @@ try{
  await ambient.locator('#material').selectOption('ev.proview.civil.exterior.poste@1');await ambient.locator('#add').click();
  const sun=await ambient.locator('#sunAzimuth').inputValue();
  const elevation=await ambient.locator('#sunElevation').inputValue();
+ await ambient.locator('#workspaceSettings').click();
  for(const mode of ['sunny','cloudy','night']){
   await ambient.locator('#ambientMode').selectOption(mode);
   assert.notEqual(await ambient.locator('#viewportSurface').evaluate(el=>el.style.background),'');
   assert.equal(await ambient.locator('#sunAzimuth').inputValue(),sun);
   assert.equal(await ambient.locator('#sunElevation').inputValue(),elevation);
+  await ambient.locator('#workspaceSettings').click();
   if(process.env.EV_VISUAL_EVIDENCE)await ambient.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/ambient-'+mode+'.png'});
+  await ambient.locator('#workspaceSettings').click();
  }
  assert.equal(await ambient.locator('#ambientLamps').isEnabled(),true);
  await ambient.locator('#ambientLamps').uncheck();
@@ -274,6 +277,30 @@ try{
   await ambient.locator('#gpuQuality').selectOption('auto');
   await ambient.locator('#gpuQuality').selectOption('detail');
  }
+ // Real scene, projections and both renderers. Changing views must not stop playback.
+ await ambient.locator('#showSolarTools').click();
+ const surface=ambient.locator('#viewportSurface');
+ const pixels=async()=>surface.screenshot();
+ await ambient.locator('#sunAzimuth').evaluate(el=>{el.value='255';el.dispatchEvent(new Event('input'))});
+ await ambient.locator('#showShadows').check();
+ await ambient.locator('#sunStatus').filter({hasText:'1 sombras'}).waitFor();
+ const shadow=await pixels();
+ await ambient.locator('#sunAzimuth').evaluate(el=>{el.value='100';el.dispatchEvent(new Event('input'))});
+ assert.notDeepEqual(await pixels(),shadow,'solar azimuth changes pixels in 3D');
+ await ambient.locator('#sunPlay').click();
+ await ambient.waitForFunction(()=>Number(document.querySelector('#sunProgress').value)>50);
+ for(const view of ['top','front','back','right','left','bottom','axon']){
+  await ambient.locator('#workspaceView').click();await ambient.locator('[data-view="'+view+'"]').click();
+  assert.equal(await ambient.locator('#sunPlay').textContent(),'Pausar recorrido');
+  if(['front','back','right','left'].includes(view))assert.equal(await ambient.locator('[data-solar-layer] line').count(),1);
+ }
+ await ambient.locator('#solarPause').click();
+ await ambient.locator('#workspaceView').click();await ambient.locator('#planMode').click();
+ assert.equal(await ambient.locator('[data-solar-layer] polygon').count(),1);
+ await ambient.locator('#workspaceView').click();await ambient.locator('[data-view=axon]').click();
+ assert.equal(await ambient.locator('[data-solar-layer] polygon').count(),1);
+ await ambient.locator('#solarClose').click();assert.equal(await ambient.locator('[data-solar-layer]').count(),0);
+ console.log('PASS moving solar shadows in 3D, six presets and precision mode');
  assert.deepEqual(ambientErrors,[]);await ambient.close();
  console.log('PASS 3D ambient modes preserve solar controls');
  }
@@ -319,7 +346,7 @@ try{
  await eq.locator('#undo').click();assert.equal(await eq.locator('#objects option').count(),2);
  await eq.locator('#redo').click();assert.equal(await eq.locator('#objects option').count(),7);
  if(process.env.EV_VISUAL_EVIDENCE){
-  await eq.locator('#selectAllVisible').click();
+  await eq.locator('#workspaceSelect').click();await eq.locator('#selectAllVisible').click();
   await eq.locator('#cameraAz').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}))});
   await eq.locator('#cameraEl').evaluate(el=>{el.value='15';el.dispatchEvent(new Event('input',{bubbles:true}))});
   await eq.locator('#fitSelection').click();
@@ -625,7 +652,7 @@ try{
  assert.equal(await page.locator('#edit').isVisible(),false);
  await page.getByLabel('Horizontal (m)',{exact:true}).fill('1');await page.getByLabel('Vertical (m)',{exact:true}).fill('0');
  await page.locator('#move button[type="submit"],#move button:not([type])').click();
- await page.locator('#clearSelection').click();
+ await page.locator('#workspaceSelect').click();await page.locator('#clearSelection').click();
  await page.locator('#drawing polygon[data-id]').first().click();
  await page.getByRole('button',{name:'Bloquear objeto',exact:true}).click();
  assert.equal(await page.getByRole('button',{name:'Duplicar selección'}).isDisabled(),true);
@@ -637,6 +664,7 @@ try{
  assert.ok(await page.locator('#drawing .dimension').count()>0);
  // Matrix from a single unlocked object: original remains, five new copies.
  const beforeMatrix=await page.locator('#drawing polygon[data-id]').count();
+ await page.locator('#arrayTools summary').click();
  await page.locator('#array input[name=rows]').fill('2');
  await page.locator('#array input[name=columns]').fill('3');
  await page.locator('#array input[name=pitchU]').fill('4');
@@ -650,7 +678,7 @@ try{
  // Baseline must include the newly created array before testing reset.
  await page.locator('#fit').click();
  const drawing=page.locator('#drawing'),base=await drawing.evaluate(el=>el.viewBox.baseVal.width);
- await page.getByRole('button',{name:'Acercar',exact:true}).click();
+ await page.locator('#workspaceView').click();await page.getByRole('button',{name:'Acercar',exact:true}).click();await page.locator('#workspaceView').click();
  assert.ok(Math.abs(await drawing.evaluate(el=>el.viewBox.baseVal.width)-base/1.25)<1e-5);
  const x0=await drawing.evaluate(el=>el.viewBox.baseVal.x);
  await page.locator('#workspaceView').click();await page.getByRole('button',{name:'Desplazar vista derecha'}).click();await page.locator('#workspaceView').click();
@@ -785,18 +813,18 @@ try{
  await page.locator('#cameraAz').evaluate(el=>{el.value='45';el.dispatchEvent(new Event('input',{bubbles:true}))});
  // Validate local WebGL2 with Chromium software graphics, no production data.
  const gpuAvailable=await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2'));
- await page.locator('#gpuMode').click();
+ await page.locator('#workspaceSettings').click();await page.locator('#gpuMode').click();
  if(gpuAvailable){
   assert.equal(await page.locator('#gpuMode').getAttribute('aria-pressed'),'true');
   assert.match(await page.locator('#info').innerText(),/WebGL2/);
   assert.equal(await page.locator('#gpuDrawing').isVisible(),true);
-  await page.locator('#clearSelection').click();
+  await page.locator('#workspaceSelect').click();await page.locator('#clearSelection').click();
   const center=await page.locator('#drawing').evaluate(svg=>{
    const a=Number(document.getElementById('cameraAz').value)*Math.PI/180,e=Number(document.getElementById('cameraEl').value)*Math.PI/180,x=10,y=6,z=.035;
    const p=new DOMPoint(x*Math.cos(a)+y*Math.sin(a),Math.sin(e)*(x*Math.sin(a)-y*Math.cos(a))-Math.cos(e)*z).matrixTransform(svg.getScreenCTM());return {x:p.x,y:p.y};
   });
   await page.mouse.click(center.x,center.y);assert.notEqual(await page.locator('#objects').inputValue(),'');
-  await page.locator('#gpuMode').click();assert.equal(await page.locator('#gpuDrawing').isVisible(),false);
+  await page.locator('#workspaceSettings').click();await page.locator('#gpuMode').click();assert.equal(await page.locator('#gpuDrawing').isVisible(),false);
  }else{assert.equal(await page.locator('#gpuMode').getAttribute('aria-pressed'),'false');assert.equal(await page.locator('#gpuDrawing').isVisible(),false)}
  await page.locator('#workspaceView').click();await page.locator('#planMode').click();
  assert.equal(await page.locator('#drawing polygon[data-id]').count(),1);
@@ -902,7 +930,7 @@ try{
  assert.ok(await whole.locator('#drawing polygon[data-face]').count()>0);
  if(process.env.EV_VISUAL_EVIDENCE)await whole.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-complete-building-svg.png'});
  if(gpuAvailable){
-  await whole.locator('#gpuMode').click();
+  await whole.locator('#workspaceSettings').click();await whole.locator('#gpuMode').click();
   assert.equal(await whole.locator('#gpuMode').getAttribute('aria-pressed'),'true');
   assert.match(await whole.locator('#info').innerText(),/WebGL2/);
   if(process.env.EV_VISUAL_EVIDENCE)await whole.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-complete-building-gpu.png'});
@@ -969,7 +997,7 @@ try{
  await refs.locator('#referenceRemove').click();await refs.locator('#material').selectOption(initial.materials[3].id+'@'+initial.materials[3].revision);await refs.locator('#add').click();
  await refs.locator('#transformMove').click();
  const beforeX=Number(await refs.locator('#edit input[name=x]').inputValue()),beforeY=Number(await refs.locator('#edit input[name=y]').inputValue());
- await refs.locator('#clearSelection').click();
+ await refs.locator('#workspaceSelect').click();await refs.locator('#clearSelection').click();
  const gesture=await refs.locator('#drawing').evaluate((svg,p)=>{const m=svg.getScreenCTM();return [[p.x,p.y],[p.x+1,p.y+.5]].map(([x,y])=>{const a=new DOMPoint(x,-y).matrixTransform(m);return {x:a.x,y:a.y}})},{x:beforeX,y:beforeY});
  await refs.mouse.move(gesture[0].x,gesture[0].y);await refs.mouse.down();await refs.mouse.move(gesture[1].x,gesture[1].y,{steps:8});await refs.mouse.up();
  assert.ok(Math.abs(Number(await refs.locator('#edit input[name=x]').inputValue())-beforeX-1)<.11);
@@ -983,7 +1011,7 @@ try{
  assert.equal(Number(await refs.locator('#edit input[name=x]').inputValue()),4);
  assert.equal(Number(await refs.locator('#edit input[name=y]').inputValue()),4);
  assert.ok(Math.abs(Number(await refs.locator('#edit input[name=z]').inputValue())-(2+initial.materials[3].dimensions.heightM/2))<1e-8);
- await refs.locator('#selectAllVisible').click();
+ await refs.locator('#workspaceSelect').click();await refs.locator('#selectAllVisible').click();
  assert.match(await refs.locator('#selectionInfo').innerText(),/2 elementos seleccionados/);
  assert.equal(await refs.locator('[data-transform-gizmo]').count(),1);
  assert.equal(await refs.locator('#transformScale').isDisabled(),true);
@@ -992,7 +1020,7 @@ try{
  await refs.mouse.move(handle.p.x,handle.p.y);await refs.mouse.down();await refs.mouse.move(handle.q.x,handle.q.y,{steps:8});await refs.mouse.up();
  const afterGroup=refs.waitForEvent('download');await refs.locator('#workspaceFile').click();await refs.locator('#saveProject').click();const groupB=JSON.parse(await readFile(await (await afterGroup).path(),'utf8')).scene.objects;
  for(let i=0;i<2;i++){assert.ok(Math.abs(groupB[i].position.x-groupA[i].position.x-1)<.11);assert.deepEqual(groupA[i].dimensions,groupB[i].dimensions)}
- await refs.locator('#clearSelection').click();
+ await refs.locator('#workspaceSelect').click();await refs.locator('#clearSelection').click();
  await refs.locator('#boxSelect').click();
  const box=await refs.locator('#drawing').evaluate(svg=>{const m=svg.getScreenCTM();return [[1,1],[15,9]].map(([x,y])=>{const p=new DOMPoint(x,-y).matrixTransform(m);return {x:p.x,y:p.y}})});
  await refs.mouse.move(box[0].x,box[0].y);await refs.mouse.down();await refs.mouse.move(box[1].x,box[1].y,{steps:6});await refs.mouse.up();

@@ -61,6 +61,7 @@ export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true,
   for(let i=1;i<p.length-1;i++)for(const q of [p[0],p[i],p[i+1]]){data.push(q.x,q.y,q.z,...col,...pick);surface.push(...(local?local(q):[0,0,0]),finish+(emissive?8:0))}
  }
  if(showTerrain)for(const tri of terrainTriangles(terrainVertices(scene.terrain)))face(tri,'#345349',0);
+ const groundCount=data.length/9;
  for(const o of scene.objects){
   const id=ids.push(o.id)-1,original=library?.get(o.materialRef.id,o.materialRef.revision)?.material,m=detailBudget>0&&!plan.simplified.has(o.id)?original:null;
   const key=cache?JSON.stringify([o,m?.geometry,m?.dimensions,m?.appearance]):null,entry=cache?.get(o.id);
@@ -74,7 +75,7 @@ export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true,
   for(const f of faces)face(f.polygon,f.color,id,selection.has(o.id),local,finish,f.emissive===true);
  }
  if(cache){cache.clear();for(const [id,entry] of nextCache)cache.set(id,entry)}
- return {vertices:new Float32Array(data),surface:new Float32Array(surface),ids,count:data.length/9,stats:{objects:scene.objects.length,faceCount,simplifiedCount,cacheHits,cacheFaces}};
+ return {groundCount,vertices:new Float32Array(data),surface:new Float32Array(surface),ids,count:data.length/9,stats:{objects:scene.objects.length,faceCount,simplifiedCount,cacheHits,cacheFaces}};
 }
 export function createGpuViewport(canvas){
  const gl=canvas.getContext('webgl2',{antialias:false,alpha:true,preserveDrawingBuffer:true});
@@ -88,7 +89,7 @@ export function createGpuViewport(canvas){
  void main(){float u=dot(pos,axisU),v=dot(pos,axisV),d=dot(pos,axisD);gl_Position=vec4((u-bounds.x)/bounds.z*2.0-1.0,(v-bounds.y)/bounds.w*2.0-1.0,1.0-2.0*(d-depthRange.x)/depthRange.y,1.0);color=picking?pick:col;worldXY=pos.xy;localPos=surface.xyz;int flags=int(surface.w+.5);finish=flags%8;emissive=flags/8;ground=all(equal(pick,vec3(0.0)))?1:0;}`);
  const fs=shader(gl.FRAGMENT_SHADER,`#version 300 es
  precision highp float;in vec3 color;in vec2 worldXY;flat in int ground;
- in vec3 localPos;flat in int finish;flat in int emissive;uniform vec3 ambientTint;uniform float lampEmission;uniform bool picking;uniform bool hasReference;uniform bool showFinishes;
+ in vec3 localPos;flat in int finish;flat in int emissive;uniform vec3 ambientTint;uniform float lampEmission;uniform bool shadowPass;uniform bool picking;uniform bool hasReference;uniform bool showFinishes;
  uniform vec4 referenceBounds;uniform float referenceOpacity;uniform float referenceRotation;uniform sampler2D referenceTexture;out vec4 result;
  // Analytic texture in local metres, with frequency attenuation at a distance.
  float wave(float x){float width=fwidth(x);return sin(x)*clamp(1.0-width*.5,0.0,1.0);}
@@ -103,6 +104,7 @@ export function createGpuViewport(canvas){
   return 1.0;
  }
  void main(){
+  if(shadowPass){result=vec4(.04,.07,.12,.48);return;}
   if(picking){result=vec4(color,1.0);return;}
   vec2 d=worldXY-referenceBounds.xy-referenceBounds.zw*0.5;float a=referenceRotation;
   vec2 uv=(mat2(cos(a),-sin(a),sin(a),cos(a))*d)/referenceBounds.zw+0.5;
@@ -114,7 +116,10 @@ export function createGpuViewport(canvas){
  const buffer=gl.createBuffer(),surfaceBuffer=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
  for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}
  gl.bindBuffer(gl.ARRAY_BUFFER,surfaceBuffer);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,16,0);
- const loc=Object.fromEntries(['ambientTint','lampEmission','showFinishes','axisU','axisV','axisD','bounds','depthRange','picking','hasReference','referenceBounds','referenceTexture','referenceOpacity','referenceRotation'].map(k=>[k,gl.getUniformLocation(program,k)]));
+ const shadowBuffer=gl.createBuffer(),shadowVao=gl.createVertexArray();
+ gl.bindVertexArray(shadowVao);gl.bindBuffer(gl.ARRAY_BUFFER,shadowBuffer);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,12,0);
+ let shadowCount=0;
+ const loc=Object.fromEntries(['shadowPass','ambientTint','lampEmission','showFinishes','axisU','axisV','axisD','bounds','depthRange','picking','hasReference','referenceBounds','referenceTexture','referenceOpacity','referenceRotation'].map(k=>[k,gl.getUniformLocation(program,k)]));
  let mesh=null,lastKey='',last=null,referenceData='',referenceReady=false,disposed=false,rebuilds=0;const faceCache=new Map();const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([52,83,73,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  function loadReference(ref){const data=ref?.data??'';if(data===referenceData)return;referenceData=data;referenceReady=false;if(!data)return;const image=new Image();image.onload=()=>{if(disposed||gl.isContextLost()||referenceData!==data)return;gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);referenceReady=true;draw()};image.src=data;}
  function draw(picking=false){
@@ -126,17 +131,33 @@ export function createGpuViewport(canvas){
   gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.disable(gl.DITHER);gl.disable(gl.CULL_FACE);
   gl.clearColor(...(picking?[0,0,0,1]:[0,0,0,0]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.useProgram(program);gl.bindVertexArray(vao);gl.uniform3fv(loc.axisU,camera.u);gl.uniform3fv(loc.axisV,camera.v);gl.uniform3fv(loc.axisD,camera.d);
-  gl.uniform4f(loc.bounds,x-(vw-bw)/2,-y-bh-(vh-bh)/2,vw,vh);gl.uniform2f(loc.depthRange,depth[0],depth[1]);gl.uniform1i(loc.picking,picking?1:0);gl.uniform1i(loc.showFinishes,last.showFinishes?1:0);gl.uniform3fv(loc.ambientTint,last.ambient.tint);gl.uniform1f(loc.lampEmission,last.ambient.emission);const ref=last.reference;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(loc.referenceTexture,0);gl.uniform1i(loc.hasReference,ref&&referenceReady?1:0);gl.uniform4f(loc.referenceBounds,ref?.x??0,ref?.y??0,ref?.widthM??1,ref?.heightM??1);gl.uniform1f(loc.referenceOpacity,ref?.opacity??1);gl.uniform1f(loc.referenceRotation,(ref?.rotation??0)*Math.PI/180);gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+  gl.uniform4f(loc.bounds,x-(vw-bw)/2,-y-bh-(vh-bh)/2,vw,vh);gl.uniform2f(loc.depthRange,depth[0],depth[1]);gl.uniform1i(loc.picking,picking?1:0);gl.uniform1i(loc.showFinishes,last.showFinishes?1:0);gl.uniform3fv(loc.ambientTint,last.ambient.tint);gl.uniform1f(loc.lampEmission,last.ambient.emission);const ref=last.reference;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(loc.referenceTexture,0);gl.uniform1i(loc.hasReference,ref&&referenceReady?1:0);gl.uniform4f(loc.referenceBounds,ref?.x??0,ref?.y??0,ref?.widthM??1,ref?.heightM??1);gl.uniform1f(loc.referenceOpacity,ref?.opacity??1);gl.uniform1f(loc.referenceRotation,(ref?.rotation??0)*Math.PI/180);
+  if(picking||!shadowCount){gl.drawArrays(gl.TRIANGLES,0,mesh.count);return}
+  gl.drawArrays(gl.TRIANGLES,0,mesh.groundCount);
+  // The ground overlay neither writes depth nor participates in picking.
+  gl.bindVertexArray(shadowVao);gl.uniform1i(loc.shadowPass,1);
+  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);gl.disable(gl.DEPTH_TEST);gl.drawArrays(gl.TRIANGLES,0,shadowCount);
+  gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);
+  gl.bindVertexArray(vao);gl.uniform1i(loc.shadowPass,0);
+  gl.drawArrays(gl.TRIANGLES,mesh.groundCount,mesh.count-mesh.groundCount);
  }
  return {render(scene,library,selection,showTerrain,camera,viewBox,depth,referenceView='axon',showFinishes=true,ambient=ambientSettings(),quality='detail'){
   if(gl.isContextLost())throw Error('Contexto gráfico perdido');
   const pixels=Math.max(1e-9,Math.min(canvas.clientWidth/viewBox[2],canvas.clientHeight/viewBox[3])),plan=gpuDetailPlan(scene,quality,pixels),key=gpuMeshKey(scene,library,selection,showTerrain,plan);
   if(key!==lastKey){mesh=buildGpuMesh(scene,library,selection,showTerrain,{plan,cache:faceCache});rebuilds++;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,surfaceBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.surface,gl.STATIC_DRAW);lastKey=key}
   last={camera,viewBox,depth,showFinishes,ambient,reference:showTerrain&&['top','axon'].includes(referenceView)?scene.references?.top??null:null};loadReference(last.reference);draw();return {...mesh.stats,rebuilds,vertices:mesh.count,bufferBytes:mesh.vertices.byteLength+mesh.surface.byteLength};
+ },setShadows(shadows){
+  if(!shadows.length&&!shadowCount)return;
+  const xyz=[];
+  for(const {polygon:p} of shadows)for(let i=1;i<p.length-1;i++)for(const v of [p[0],p[i],p[i+1]])xyz.push(v.x,v.y,0);
+  shadowCount=xyz.length/3;
+  gl.bindBuffer(gl.ARRAY_BUFFER,shadowBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(xyz),gl.DYNAMIC_DRAW);
+  draw();
  },pick(clientX,clientY){
   const r=canvas.getBoundingClientRect();if(!last||!r.width||!r.height)return '';
   draw(true);const pixel=new Uint8Array(4),x=Math.floor((clientX-r.left)*canvas.width/r.width),y=canvas.height-1-Math.floor((clientY-r.top)*canvas.height/r.height);
   if(x>=0&&x<canvas.width&&y>=0&&y<canvas.height)gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
   draw();return mesh.ids[pixel[0]+256*pixel[1]+65536*pixel[2]]||'';
- },dispose(){disposed=true;faceCache.clear();gl.deleteTexture(texture);gl.deleteBuffer(buffer);gl.deleteBuffer(surfaceBuffer);gl.deleteVertexArray(vao);gl.deleteProgram(program)}};
+ },dispose(){disposed=true;faceCache.clear();gl.deleteBuffer(shadowBuffer);gl.deleteVertexArray(shadowVao);gl.deleteTexture(texture);gl.deleteBuffer(buffer);gl.deleteBuffer(surfaceBuffer);gl.deleteVertexArray(vao);gl.deleteProgram(program)}};
 }
