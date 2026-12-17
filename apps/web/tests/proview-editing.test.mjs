@@ -223,3 +223,19 @@ test('Actual shadow depth falls on raised pavement, disappears behind the visibl
  assert.ok(alpha(west,5)>0);assert.equal(alpha(west,3),0);
  s.objects=[floor];assert.equal(alpha(draw(90),3),0);
 });
+
+test('Dragging one face or edge on a rotated and already edited piece leaves all other vertices fixed',async()=>{
+ const {modelVertices,moveVertex,templatePoints}=await import('../src/lib/proview/modeling.js');
+ const obj={position:{x:4,y:3,z:2},rotation:{x:13,y:35,z:72},dimensions:{lengthM:3,widthM:2,heightM:1}};
+ const o={...obj,...moveVertex(obj,7,{x:.14,y:.11,z:.05})};
+ const before=modelVertices(o),d={x:.25,y:-.2,z:.05};
+ for(const [group,moving] of [['faceX',[4,5,6,7]],['faceY',[2,3,6,7]],['edge',[6,7]],['level',[1,3,5,7]]]){
+  const after=modelVertices({...o,...moveVertex(o,7,d,group)});
+  for(let i=0;i<8;i++)for(const k of ['x','y','z'])assert.ok(Math.abs(after[i][k]-before[i][k]-(moving.includes(i)?d[k]:0))<1e-10);
+ }
+ const half={...obj,form:{kind:'half',points:templatePoints('half')}};
+ const beforeHalf=modelVertices(half),afterHalf=modelVertices({...half,...moveVertex(half,0,d,'edge')});
+ assert.deepEqual(afterHalf.map((p,i)=>Math.abs(p.x-beforeHalf[i].x)>.001?i:null).filter(i=>i!==null),[0,13]);
+ assert.throws(()=>moveVertex(half,0,d,'faceX'));
+ assert.throws(()=>moveVertex({...obj,form:{kind:'cone',points:templatePoints('cone')}},0,d,'edge'));
+});

@@ -57,7 +57,9 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={},p
   const line=(a,b,bottom,top,depth,c)=>box(a,b,side===-1?y0:y1-depth,side===-1?y0+depth:y1,bottom,top,c);
   function aperture(a,w,bottom,top,type){
    const b=a+w,t=Math.min(.055,w*.1,(top-bottom)*.1);
-   spans.push({a,b,bottom,top,side});
+   // Cut the skin behind the full fascia and sill, avoiding coplanar faces.
+   const ledge=type==='kiosk';
+   spans.push({a,b,bottom:ledge?bottom-t:bottom,top:ledge?Math.min(high,top+2*t):top,side});
    line(a,a+t,bottom,top,skin,metal);line(b-t,b,bottom,top,skin,metal);
    line(a+t,b-t,top-t,top,skin,metal);
    if(type!=='door')line(a+t,b-t,bottom,bottom+t,skin,metal);

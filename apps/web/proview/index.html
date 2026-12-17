@@ -157,6 +157,9 @@ dialog[data-proview-decision]::backdrop{background:#081420a8}
 #formTools [data-widen]{white-space:nowrap}
 #formTools output,#powerReadout{font-size:12px;line-height:1.45;color:#8bdfcd}
 #formTools [aria-pressed=true]{background:#235d51}
+body.quick-settings #objectAppearance>:not(#visualCustomization),
+body.quick-settings #visualCustomization>:not(.stack){display:none!important}
+body.quick-settings #visualCustomization>.stack{margin:0}
 body.context-appearance #cabinTools,body.context-appearance #powerTools,body.context-appearance #formTools{display:none!important}
 body.context-shape:not(.context-appearance) #objectAppearance,body.context-shape #edit~*,body.context-shape #cornerOptions,body.context-shape #objectGeometry>label:not(:has(input[name=name])){display:none!important}
 #drawing [data-point]{touch-action:none}
@@ -197,7 +200,7 @@ body:is(.quick-properties,.context-shape) .property-step button{min-height:24px;
 <details open><summary>Familias y visibilidad</summary><div id="sceneLayers" class="stack"></div><button id="showAllLayers" type="button">Mostrar todas las capas</button><p id="visibilitySummary" class="caption" aria-live="polite"></p><button id="hideSelected" type="button" disabled>Ocultar selección</button><button id="isolateSelected" type="button" disabled>Aislar selección</button><button id="exitIsolation" type="button" disabled>Salir de aislamiento</button><button id="showAllObjects" type="button" disabled>Mostrar todos los objetos</button></details></section><section class="stack" data-right-section="properties"><h2>Propiedades</h2><output id="quickSummary"></output><label>Objeto<select id="objects"></select></label><div id="formTools" class="stack" hidden>
 <strong>Edición libre</strong>
 <label>Forma<select id="shapeKind"><option value="cage">Original · 8 vértices</option><option value="half">Semicírculo</option><option value="round">Cilindro</option><option value="cone">Cono</option></select></label>
-<div class="row"><label>Arrastrar<select id="pointGroup"><option value="point">Vértice</option><option value="level">Nivel</option></select></label>
+<div class="row"><label>Arrastrar<select id="pointGroup" title="El vértice que arrastres determina qué arista, cara, base o cima se mueve"><option value="point">Vértice</option><option value="edge">Arista vertical</option><option value="faceX">Cara X</option><option value="faceY">Cara Y</option><option value="level">Base o cima</option></select></label>
 <label>Dirección<select id="pointAxis"><option value="screen">Vista</option><option value="x">Eje X</option><option value="y">Eje Y</option><option value="z">Eje Z</option></select></label></div>
 <div class="row"><button data-widen="0" data-ratio=".9">Base −</button><button data-widen="0" data-ratio="1.1">Base +</button><button data-widen="1" data-ratio=".9">Cima −</button><button data-widen="1" data-ratio="1.1">Cima +</button></div>
 <output id="pointReadout">Arrastra un punto · Esc cancela</output>
@@ -231,7 +234,7 @@ body:is(.quick-properties,.context-shape) .property-step button{min-height:24px;
 </main>
 <div id="quickObject" role="group" aria-label="Acciones rápidas" hidden>
 <strong id="quickTitle"></strong>
-<button data-act="shape">Editar vértices</button><button data-act="geometry">Propiedades</button><button data-act="appearance">Color y acabado</button>
+<button data-act="shape">Editar vértices</button><button data-act="geometry">Propiedades</button><button data-act="appearance">Color y acabado</button><button data-act="settings" hidden>Ajustes de la pieza</button>
 <button data-act="interior">Ver interior</button><button data-act="focus">Enfocar selección</button>
 <button class="separate" data-act="new">Crear capa con selección</button><button data-act="add">Añadir a capa</button>
 <button data-act="isolate">Aislar selección</button><button data-act="all">Ver todo</button>
@@ -304,7 +307,7 @@ $('terrain').elements.mode.addEventListener('change',terrainMode);
 function parseVertices(raw){if(typeof raw!=='string'||raw.length>16000)throw Error('Contorno demasiado grande');return raw.trim().split(/\r?\n/).map(line=>{const values=line.split(',').map(v=>v.trim());if(values.length!==2||values.some(v=>!/^[-+]?\d+(?:\.\d{1,3})?$/.test(v)))throw Error('Introduce X, Y con punto decimal, un vértice por línea');return {x:Number(values[0]),y:Number(values[1])}})}
 const select=(id,value,text)=>{const o=document.createElement('option');o.value=value;o.textContent=text;$(id).append(o)};
 let library=createMaterialLibrary(materialSchema);library.import(JSON.stringify(starter));library.import(JSON.stringify(containerPack));library.import(JSON.stringify(structurePack));library.import(JSON.stringify(equipmentPack));library.import(JSON.stringify(steelProfilePack));library.import(JSON.stringify(facadePack));library.import(JSON.stringify(urbanPack));library.import(JSON.stringify(exteriorPack));library.import(JSON.stringify(landscapePack));library.import(JSON.stringify(workshopPack));let pendingPack=null,importRead=0;
-let layerSolo=null,interiorId=null,hiddenLayers=new Set();
+let layerSolo=null,interiorId=null,settingsFor=null,hiddenLayers=new Set();
 const designLibrary={get interiorId(){return interiorId},get(id,revision,objectId){
  const preview=fieldPreview?.module;
  const entry=preview?.id===id&&preview.revision===revision?{material:preview}:library.get(id,revision);
@@ -1590,7 +1593,7 @@ function chooseContext(side,key){
  const groups=side==='left'?({library:['library','placement'],catalog:['library','catalog'],construction:['library','construction-tools','construction']}[key]??[key]):['geometry','appearance'].includes(key)?['properties']:[key];
  for(const el of document.querySelectorAll('[data-'+side+'-section]'))el.classList.toggle('context-hidden',key!=='all'&&!groups.includes(el.getAttribute('data-'+side+'-section')));
  for(const b of $(side+'ContextTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.context===key));
- if(side==='right'){document.body.classList.remove('quick-properties');document.body.classList.toggle('context-appearance',key==='appearance');document.body.classList.toggle('context-geometry',key==='geometry')}
+ if(side==='right'){document.body.classList.remove('quick-properties','quick-settings');document.body.classList.toggle('context-appearance',key==='appearance');document.body.classList.toggle('context-geometry',key==='geometry')}
  if(side==='left'&&key==='reference')$('terrainReference').open=true;
  $(side==='left'?'libraryPanel':'propertiesPanel').scrollTop=0;
 }
@@ -1698,6 +1701,7 @@ function rightPanel(key){
  if(innerWidth<=900&&key!=='shape')$('propertiesPanel').scrollIntoView({block:'start'});
 }
 const quick=$('quickObject');
+const optionLabels={roadOptions:'Configurar vías y plazas',pumpOptions:'Ajustar dispensador',facadeOptions:'Ajustar fachada',roofWaveOptions:'Ajustar ondulación',landscapeOptions:'Ajustar vegetación',breakerOptions:'Distribuir interruptores',equipmentBank:'Crear banco de equipos'};
 function showQuick(x,y){
  if(!selection.size||!canLeave()||materialBase)return;
  closeWorkspaceMenus();
@@ -1706,6 +1710,10 @@ function showQuick(x,y){
  for(const b of quick.querySelectorAll('[data-act]')){
   const act=b.dataset.act;
   b.hidden=['shape','geometry','appearance','interior','lock'].includes(act)&&!one||act==='interior'&&$('cabinTools').hidden;
+  if(act==='settings'){
+   const id=one&&Object.keys(optionLabels).find(id=>!$(id).hidden);
+   b.hidden=!id;if(id)b.textContent=optionLabels[id];
+  }
   if(act==='lock')b.textContent=o?.locked?'Desbloquear':'Bloquear';
   if(act==='interior')b.textContent=$('openCabin').textContent;
   b.disabled=['shape','new','add','copy'].includes(act)&&$('duplicate').disabled;
@@ -1729,6 +1737,9 @@ quick.onclick=e=>{
  const key=e.target.closest('button')?.dataset.act;if(!key)return;
  quick.hidden=true;
  if(['new','add'].includes(key))return assignSelected(key);
+ if(key==='settings'){
+  rightPanel('appearance');settingsFor=selected;document.body.classList.add('quick-settings');return;
+ }
  if(['shape','geometry','appearance'].includes(key))return rightPanel(key);
  $(({interior:'openCabin',focus:'fitSelection',isolate:'isolateSelected',all:'revealScene',copy:'duplicate',lock:'lock'})[key]).click();
 };
@@ -1778,6 +1789,7 @@ drawing.addEventListener('pointerdown',e=>{
  drawing.setPointerCapture(e.pointerId);
 },true);
 function renderWorkshop(o,chosen,editable){
+ if(o?.id!==settingsFor)document.body.classList.remove('quick-settings');
  const m=o&&library.get(o.materialRef.id,o.materialRef.revision)?.material;
  $('quickButton').disabled=$('openActions').disabled=!chosen.length;
  $('quickSummary').textContent=o?.groupName?'Capa · '+o.groupName:'';
@@ -1789,7 +1801,12 @@ function renderWorkshop(o,chosen,editable){
  if(m?.pv){$('moduleWatts').value=m.pv.stcPowerW;$('moduleWatts').disabled=!editable;powerInfo(m,o.dimensions)}
  if(!o)return;
  const cable=isElectricalLinear(m);
- $('shapeKind').value=o.form?.kind??'cage';
+ const kind=o.form?.kind??'cage';
+ $('shapeKind').value=kind;
+ for(const option of $('pointGroup').options){
+  option.disabled=option.hidden=option.value.startsWith('face')&&kind!=='cage'||option.value==='edge'&&kind==='cone';
+  if(option.disabled&&option.selected)$('pointGroup').value='point';
+ }
  $('pointReadout').textContent=cable?'Arrastra los extremos A y B':'Arrastra un vértice · Esc cancela';
  for(const b of $('formTools').querySelectorAll('button,select')){
   b.disabled=!editable&&b.id!=='endForm';

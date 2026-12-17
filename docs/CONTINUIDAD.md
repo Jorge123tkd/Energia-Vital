@@ -1,5 +1,9 @@
 ## ProView · 17 de diciembre de 2026
 
+Los cuatro trabajos de 50069569695 pasaron en 2b5f604. Se comprobó el ejemplo sin red y se revisaron capturas de sala técnica, estación, taquilla y volumen semicircular. Se añade arrastre por arista y cara lateral para ensanchar solo un lado, se evita superponer la chapa al mostrador, se desactiva la edición rectangular anterior sobre geometría ya moldeada y se muestran ajustes específicos en el menú de la pieza. Hay pruebas de cara opuesta inmóvil tras giro y edición previa, de cambio de forma y del paso a cuatro vías con deshacer sin pulsar Aplicar. Node 111/111. Falta repetir la validación del navegador, generar la copia local de esta revisión y registrar su huella. Sin despliegue.
+
+## ProView · 17 de diciembre de 2026
+
 La revisión 98794a9 pasó los cuatro trabajos de GitHub Actions 50068399586. Chromium verificó sombra de un coche sobre pavimento de 0,60 m (canal de píxel 206 sin sombra, 112 con sombra), gestos y encuadre, modo local sin red y transferencia integrada con API simulada. Tras revisar capturas se distinguen repisa, persiana y vidrio de oficina y se separan Medidas, Posición y Giro en acciones rápidas. Las piezas civiles ilustrativas por unidad y las zonas rectangulares a medida se proponen aparte. Piezas FV deformadas y áreas no verificables siguen bloqueadas. Se incluye un ejemplo local opcional de 18 objetos y siete capas. Node 110/110. Pendiente repetir Chromium y revisar capturas. Sin despliegue.
 
 ## ProView · 17 de diciembre de 2026

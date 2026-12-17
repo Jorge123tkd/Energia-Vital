@@ -51,9 +51,19 @@ function normalize(o,points,kind){
 export function moveVertex(o,index,delta,group='point'){
  if(o.locked)fail('Objeto bloqueado');
  const kind=o.form?.kind??'cage',points=localPoints(o),original=templatePoints(kind);
- if(!Number.isInteger(index)||!points[index]||!['point','level'].includes(group))fail('Selecciona un vértice');
+ if(!Number.isInteger(index)||!points[index]||!['point','level','edge','faceX','faceY'].includes(group))fail('Selecciona un vértice');
+ if(group.startsWith('face')&&kind!=='cage'||group==='edge'&&kind==='cone')fail('El grupo no está disponible para esta forma');
+ // Follow the identities in the template even after a previous deformation.
+ const anchor=original[index];
+ const follows=i=>{
+  const p=original[i];
+  if(group==='edge')return p[0]===anchor[0]&&p[1]===anchor[1];
+  if(group==='point')return i===index;
+  const axis=group==='faceX'?0:group==='faceY'?1:2;
+  return p[axis]===anchor[axis];
+ };
  const local=basis(o).map(v=>dot(v,axes.map(k=>delta[k])));
- return normalize(o,points.map((p,i)=>i===index||group==='level'&&original[i][2]===original[index][2]?p.map((v,j)=>v+local[j]):p),kind);
+ return normalize(o,points.map((p,i)=>follows(i)?p.map((v,j)=>v+local[j]):p),kind);
 }
 export function widenLevel(o,level,factor){
  if(o.locked||![0,1].includes(level)||!Number.isFinite(factor)||factor<=0)fail('Escala de cara inválida');

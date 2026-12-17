@@ -42,7 +42,7 @@ export function resizeAlongLocalAxis(object,axis,delta){
 
 // Anchored envelope editing. No shear, taper, arbitrary mesh or material mutation.
 export function canEditEnvelope(o,m){
- return !!o&&!!m&&!o.locked&&o.materialRef.id===m.id&&o.materialRef.revision===m.revision&&o.geometry===m.geometry&&['box','sheet'].includes(o.geometry)&&!isLinearStock(m)&&!isElectricalLinear(m)&&!m.appearance?.detail&&!m.pv&&!m.coverage&&m.discipline!=='electrical';
+ return !!o&&!!m&&!o.locked&&!o.form&&o.materialRef.id===m.id&&o.materialRef.revision===m.revision&&o.geometry===m.geometry&&['box','sheet'].includes(o.geometry)&&!isLinearStock(m)&&!isElectricalLinear(m)&&!m.appearance?.detail&&!m.pv&&!m.coverage&&m.discipline!=='electrical';
 }
 export function envelopeCorners(object){
  const o=validateObject(object),keys=['lengthM','widthM','heightM'];

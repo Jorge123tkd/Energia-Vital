@@ -96,3 +96,7 @@ Rama feat/proview-touch-compact. Verificar escala en píxeles por metro, centro 
 ## Edición libre y organización · 17 de diciembre de 2026
 
 Pruebas de aceptación solicitadas. Modelar una esquina y una base sin mover los demás vértices, editar un cable, crear una taquilla, trabajar dentro de un contenedor aislado con inversores, cambiar vías sin aplicar, ver sombras sobre pavimento y contrastar un módulo de 320 W con uno de 620 W. Conservar el conjunto completo en el archivo y en la revisión de inventario incluso al ocultar piezas.
+
+En [50069569695](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50069569695) pasaron las cuatro comprobaciones de 2b5f604. Se revisaron las capturas de la estación, de la taquilla y del molde semicircular. La ampliación de edición por cara y arista, el ajuste de la chapa junto a la repisa y las acciones de configuración según el material requieren repetir las pruebas de navegador.
+
+Propuesta posterior para interiores. Una unión opcional entre equipo y contenedor permitiría trasladar juntos los equipos, pero podría desplazar elementos que ya tengan anclajes propios. Evaluar con contenedores girados y copias de proyectos antes de modificar el contrato. Mientras tanto, usar una capa y la selección múltiple.

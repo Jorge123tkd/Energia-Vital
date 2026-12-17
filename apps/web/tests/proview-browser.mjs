@@ -33,7 +33,8 @@ try{
    await workshop.mouse.move(v.x+v.width/2,v.y+v.height/2);await workshop.mouse.down();await workshop.mouse.move(v.x+v.width/2,v.y-58,{steps:4});await workshop.mouse.up();
    assert.ok(Number(await q('#edit [name=heightM]').inputValue())>before,'single vertex increases height');
    await q('#undo').click();assert.equal(Number(await q('#edit [name=heightM]').inputValue()),before);
-   await q('#shapeKind').selectOption('half');assert.equal(await q('[data-point]').count(),26);
+   await q('#pointGroup').selectOption('faceX');
+   await q('#shapeKind').selectOption('half');assert.equal(await q('#pointGroup').inputValue(),'point');assert.equal(await q('[data-point]').count(),26);
    await q('[data-widen="0"][data-ratio="1.1"]').click();
    await shot('workshop-half');
    await q('#shapeKind').selectOption('cone');assert.equal(await q('[data-point]').count(),25);
@@ -397,6 +398,14 @@ try{
  const design=JSON.parse(await readFile(await (await download).path(),'utf8'));
  assert.equal(design.scene.objects[0].visual.road.lanes,3);assert.equal(design.scene.objects[0].visual.road.curbM,.2);
  await urban.locator('#resetRoad').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'2');
+ await urban.locator('#quickButton').click();await urban.locator('[data-act=settings]').click();
+ assert.ok(await urban.locator('#roadLanes').isVisible());
+ assert.ok(!await urban.locator('#visualFinish').isVisible());
+ await urban.locator('#roadLanes').fill('4');
+ assert.match(await urban.locator('#roadMetrics').innerText(),/por carril/);
+ await urban.locator('#undo').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'2');
+ await urban.locator('#redo').click();assert.equal(await urban.locator('#roadLanes').inputValue(),'4');
+ if(process.env.EV_VISUAL_EVIDENCE)await urban.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/workshop-road.png'});
  assert.deepEqual(urbanErrors,[]);await urban.close();
  console.log('PASS editable urban road settings, undo and portable export');
  }
