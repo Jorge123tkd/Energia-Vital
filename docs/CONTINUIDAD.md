@@ -1,5 +1,9 @@
 ## ProView · 17 de diciembre de 2026
 
+La revisión 98794a9 pasó los cuatro trabajos de GitHub Actions 50068399586. Chromium verificó sombra de un coche sobre pavimento de 0,60 m (canal de píxel 206 sin sombra, 112 con sombra), gestos y encuadre, modo local sin red y transferencia integrada con API simulada. Tras revisar capturas se distinguen repisa, persiana y vidrio de oficina y se separan Medidas, Posición y Giro en acciones rápidas. Las piezas civiles ilustrativas por unidad y las zonas rectangulares a medida se proponen aparte. Piezas FV deformadas y áreas no verificables siguen bloqueadas. Se incluye un ejemplo local opcional de 18 objetos y siete capas. Node 110/110. Pendiente repetir Chromium y revisar capturas. Sin despliegue.
+
+## ProView · 17 de diciembre de 2026
+
 La ejecución 50068035785 completó geometría, integración y controles de publicación. La prueba nueva de sombra intentó pulsar Simulación solar sin abrir primero el menú de ajustes. Se corrigió el recorrido y se añadió una copia HTML de prueba generada desde el editor, con conexión a Studio deshabilitada. Se comprobará la apertura del archivo con Chromium sin red. Sin despliegue.
 
 ## ProView · 17 de diciembre de 2026

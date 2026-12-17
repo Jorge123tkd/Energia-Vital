@@ -1357,3 +1357,53 @@ test('Workshop modules, containers, cable and custom layers survive export and t
  project.sites[0].materials=initial.change.value;assert.equal(transfer().added.length,0);assert.deepEqual(project.sites[0].materials[0],manual);
  assert.throws(()=>editObject(grouped,'kiosk',{cabin:{layout:'invalid',side:'right',offset:1}}));
 });
+
+test('Custom civil pieces and rectangular zones are counted separately without accepting deformed PV or fictitious area',async()=>{
+ const {proposeInventory}=await import('../src/lib/proview/inventory-proposal.js');
+ const {createScene,objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const {templatePoints}=await import('../src/lib/proview/modeling.js');
+ const {sizePack}=await import('../src/lib/proview/module-size.js');
+ const {prepareInventoryTransfer}=await import('../src/lib/proview/studio-inventory.js');
+ const lib=createMaterialLibrary(schema),workshop=JSON.parse(readFileSync(new URL('../../../docs/proview/taller.evp-materials.json',import.meta.url)));
+ lib.import(JSON.stringify(workshop));lib.import(JSON.stringify(sizePack(620)));
+ const scene=createScene('formas',20,12);
+ const make=(suffix,id)=>objectFromMaterial(workshop.materials.find(m=>m.id.endsWith('.'+suffix)),id,{x:2,y:3,z:1});
+ const form={kind:'cone',points:templatePoints('cone')};
+ const zone=make('zona','zone');zone.dimensions.widthM=3.5;
+ scene.objects.push(make('caja','stock'),{...make('caja','a'),form},{...make('caja','b'),form},zone);
+ const {items}=proposeInventory(scene,lib);
+ assert.equal(items.length,3);
+ assert.equal(items.find(r=>r.unit==='m2').quantity,14);
+ assert.equal(items.find(r=>r.name.endsWith('cono')).quantity,2);
+ assert.equal(items.find(r=>!r.name.includes('a medida')).quantity,1);
+ const scope={project:'p',site:'s',dossier:'d',generation:'g'},project={id:'p',companyId:'d',sites:[{id:'s',materials:[]}]};
+ const run=()=>prepareInventoryTransfer({project,scope,scene,library:lib});
+ project.sites[0].materials=run().change.value;
+ assert.equal(run().added.length,0);assert.equal(run().unchanged.length,3);
+ zone.form=form;assert.throws(run,/modificaciones/);delete zone.form;
+ scene.objects.push({...objectFromMaterial(sizePack(620).materials[0],'fv',{x:5,y:5,z:2}),form});
+ assert.throws(run,/modificaciones/);
+});
+
+test('Office includes a glazed window beside the door, and the ticket counter has a sunshade',async()=>{
+ const {objectFromMaterial}=await import('../src/lib/proview/geometry.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const workshop=JSON.parse(readFileSync(new URL('../../../docs/proview/taller.evp-materials.json',import.meta.url)));
+ const faces=key=>{const m=workshop.materials.find(m=>m.id.endsWith('.'+key));return visualSurfaces(objectFromMaterial(m,'o',{x:0,y:0,z:2}),m)};
+ assert.ok(faces('oficina').some(f=>f.color==='#6d9caf'));
+ assert.ok(faces('taquilla').some(f=>f.color==='#f0af53'));
+ assert.ok(!faces('tecnico').some(f=>f.color==='#6d9caf'));
+});
+
+test('Portable demo has seven independent layers and a complete, non duplicated proposal',async()=>{
+ const {exampleWorkshop}=await import('./proview-workshop-example.mjs');
+ const {decodeProject}=await import('../src/lib/proview/project-package.js');
+ const {proposeInventory}=await import('../src/lib/proview/inventory-proposal.js');
+ const {scene,library}=decodeProject(exampleWorkshop(),schema);
+ assert.equal(scene.objects.length,18);
+ assert.equal(new Set(scene.objects.map(o=>o.groupName)).size,7);
+ assert.equal(scene.objects.filter(o=>o.groupName==='Sala técnica').length,4);
+ const {items}=proposeInventory(scene,library);
+ assert.equal(items.find(i=>i.materialRef.id.endsWith('w620')).quantity,4);
+ assert.equal(items.reduce((a,i)=>a+i.quantity,0),18);
+});

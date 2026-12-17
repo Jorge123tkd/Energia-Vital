@@ -21,6 +21,12 @@ try{
    await workshop.mouse.click(r.x+r.width*.5,r.y+r.height*.5,{button:'right'});
    await q('[data-act=shape]').click();
    assert.equal(await q('[data-point]').count(),8);
+   await q('#fieldTabs [data-page=position]').click();
+   assert.ok(await q('#edit [name=x]').isVisible());
+   assert.ok(!await q('#edit [name=heightM]').isVisible());
+   await q('#fieldTabs [data-page=dimensions]').click();
+   assert.ok(await q('#edit [name=heightM]').isVisible());
+   assert.ok(!await q('#edit [name=x]').isVisible());
    await q('#pointAxis').selectOption('z');
    const v=await q('[data-point="7"]').boundingBox();
    const before=Number(await q('#edit [name=heightM]').inputValue());
@@ -106,6 +112,13 @@ try{
   try{
    await writeFile(file,portableEditor());
    await preview.goto(pathToFileURL(file).href);
+   await preview.locator('#workshopDemo').click();
+   assert.equal(await preview.locator('#objects option').count(),19);
+   assert.equal(await preview.locator('#layerList input').count(),7);
+   if(process.env.EV_VISUAL_EVIDENCE)await preview.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/workshop-demo.png'});
+   await preview.locator('#layerStrip button').filter({hasText:'Sala técnica'}).click();
+   assert.equal(await preview.locator('#objects option').count(),5);
+   await preview.locator('#layerStrip button').filter({hasText:'Todo'}).click();
    await preview.locator('#material').selectOption('ev.proview.taller.caja@1');await preview.locator('#add').click();
    await preview.locator('#workspaceMode').selectOption('shape');await preview.locator('#shapeKind').selectOption('cone');
    assert.equal(await preview.locator('[data-point]').count(),25);

@@ -62,8 +62,14 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={},p
    line(a+t,b-t,top-t,top,skin,metal);
    if(type!=='door')line(a+t,b-t,bottom,bottom+t,skin,metal);
    if(type==='kiosk'){
-    line(a,b,bottom,bottom+t,Math.min(.32,W*.3),rail);
-    line(a,b,top,Math.min(high,top+t),Math.min(.38,W*.32),roof);
+    // Countertop, sunshade fascia and rolled shutter stay inside the envelope.
+    const shelf=Math.min(.38,W*.32),slat=Math.min(.035,(top-bottom)*.035);
+    line(a,b,bottom-t,bottom,shelf,parts.frame??'#f0af53');
+    line(a,b,top,Math.min(high,top+2*t),shelf,parts.roof??'#f0af53');
+    for(let i=0;i<5;i++)line(a+t,b-t,top-t-(i+1)*slat,top-t-i*slat,skin,i%2?metal:'#bac5c7');
+    // Recess the inner reveals to make the opening legible from both sides.
+    const inner=(u,v)=>box(u,v,side===-1?y0+skin:y1-shelf,side===-1?y0+shelf:y1-skin,bottom+t,top-t,dark);
+    if(shelf>skin){inner(a,a+t);inner(b-t,b)}
    }else if(type==='window'){
     line(a+t,b-t,bottom+t,top-t,skin*.33,'#6d9caf');
     line((a+b)/2-t/2,(a+b)/2+t/2,bottom+t,top-t,skin,metal);
@@ -73,7 +79,7 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={},p
    }
   }
   if(door)aperture(left,dw,low,low+Math.min(2.1,available*.94),'door');
-  if(win)aperture(left+dw+(door?gap:0),ww,low+available*.4,low+available*.86,cabin.layout);
+  if(win)aperture(left+dw+(door?gap:0),ww,low+available*.4,low+available*.86,cabin.layout==='office'?'window':cabin.layout);
  }
  // Side wall surface: repeated trapezoidal ribs with fixed dimensions and end clipping.
  for(const side of [-1,1]){

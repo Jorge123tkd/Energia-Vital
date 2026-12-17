@@ -160,6 +160,20 @@ dialog[data-proview-decision]::backdrop{background:#081420a8}
 body.context-appearance #cabinTools,body.context-appearance #powerTools,body.context-appearance #formTools{display:none!important}
 body.context-shape:not(.context-appearance) #objectAppearance,body.context-shape #edit~*,body.context-shape #cornerOptions,body.context-shape #objectGeometry>label:not(:has(input[name=name])){display:none!important}
 #drawing [data-point]{touch-action:none}
+#fieldTabs{display:none}
+body:is(.quick-properties,.context-shape) #fieldTabs{display:flex;gap:3px}
+#fieldTabs button{flex:1;font-size:12px;padding:5px 3px}
+#fieldTabs button[aria-pressed=true]{border-color:#79e6c0;background:#31665b}
+body:is(.quick-properties,.context-shape) #objectGeometry[data-page=dimensions]>.fields>:nth-child(n+5),
+body:is(.quick-properties,.context-shape) #objectGeometry[data-page=position]>.fields>:not(:nth-child(n+5):nth-child(-n+7)),
+body:is(.quick-properties,.context-shape) #objectGeometry[data-page=rotation]>.fields>:nth-child(-n+7),
+body.quick-properties #edit~*,body.quick-properties #cornerOptions,body.quick-properties #containerPresetLabel,
+body.context-shape #cabinTools,body.context-shape #powerTools{display:none!important}
+body:is(.quick-properties,.context-shape) #objectGeometry>.fields{gap:5px}
+body:is(.quick-properties,.context-shape) #objectGeometry>.fields>.property-step{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+body:is(.quick-properties,.context-shape) .property-step label{grid-column:1/-1}
+body:is(.quick-properties,.context-shape) .property-step button{min-height:24px;padding:2px}
+
 #quickObject [hidden],#layerStrip[hidden],#formTools[hidden],#cabinTools[hidden],#powerTools[hidden]{display:none!important}
 @media (any-pointer:coarse){#layerStrip{right:164px}#layerStrip button{min-height:34px}}
 #propertiesPanel #quickSummary{display:block;font-size:12px;color:#80e3ca;line-height:1.4;overflow-wrap:anywhere}
@@ -194,7 +208,7 @@ body.context-shape:not(.context-appearance) #objectAppearance,body.context-shape
 <div class="row"><label>Lado<select id="cabinSide"><option value="left">Izquierdo</option><option value="right">Derecho</option></select></label><label>Posición<input type="range" id="cabinOffset" min="0" max="100"></label></div>
 <button id="openCabin">Ver interior</button><button id="insertInside">Colocar material dentro</button></div>
 <form id="edit" class="stack" hidden>
-<div class="stack" id="objectGeometry"><label>Nombre<input name="name" maxlength="160" required></label><label id="containerPresetLabel" hidden>Medidas de contenedor<select id="containerPreset"><option value="">Personalizado</option></select><small class="caption">Medidas conceptuales. La longitud modifica el número de pliegues, no estira puertas ni dispensador.</small></label>
+<div class="stack" id="objectGeometry" data-page="dimensions"><div id="fieldTabs" role="group" aria-label="Parámetros del objeto"><button type="button" data-page="dimensions" aria-pressed="true">Medidas</button><button type="button" data-page="position" aria-pressed="false">Posición</button><button type="button" data-page="rotation" aria-pressed="false">Giro</button></div><label>Nombre<input name="name" maxlength="160" required></label><label id="containerPresetLabel" hidden>Medidas de contenedor<select id="containerPreset"><option value="">Personalizado</option></select><small class="caption">Medidas conceptuales. La longitud modifica el número de pliegues, no estira puertas ni dispensador.</small></label>
 <div class="fields">
 <label>Largo (m)<input name="lengthM" type="number" step="any" min=".001" required></label>
 <label>Ancho (m)<input name="widthM" type="number" step="any" min=".001" required></label>
@@ -556,7 +570,7 @@ function restoreLocalDesign(p){
  stopTrace();
  cancelPackage();closeMaterialEditor();$('materialHistory').hidden=true;historyId=null;// Recover exact project revisions first; fill absent starter references without replacing any project material.
  for(const pack of [starter,containerPack,structurePack,equipmentPack,steelProfilePack,facadePack,urbanPack,exteriorPack,landscapePack,workshopPack])for(const m of pack.materials)if(!p.library.get(m.id,m.revision))p.library.import(JSON.stringify({...pack,materials:[m]}));
- const nextHistory=scopedHistory(p.scene,p.library);stopSun();library=p.library;history=nextHistory;hiddenObjects.clear();isolation=null;hiddenLayers.clear();layerSolo=interiorId=null;draftForms.clear();selection.clear();selected='';frame=null;measureMode=false;measurePoints=[];measureClosed=false;$('materialSearch').value='';refreshLibrary();render();status('Proyecto completo recuperado');
+ const nextHistory=scopedHistory(p.scene,p.library);stopSun();library=p.library;history=nextHistory;hiddenObjects.clear();hiddenFamilies.clear();isolation=null;hiddenLayers.clear();layerSolo=interiorId=null;draftForms.clear();selection.clear();selected='';frame=null;measureMode=false;measurePoints=[];measureClosed=false;$('materialSearch').value='';refreshLibrary();render();status('Proyecto completo recuperado');
 }
 let projectRead=0;
 $('projectFile').addEventListener('change',async e=>{
@@ -1119,7 +1133,7 @@ $('array').addEventListener('submit',e=>{e.preventDefault();run(()=>{const f=e.t
 $('lock').addEventListener('click',()=>run(()=>{const s=history.read(),o=s.objects.find(v=>v.id===selected);history.commit(editObject(s,selected,{locked:!o.locked}))},'Bloqueo actualizado'));
 $('undo').addEventListener('click',()=>run(()=>history.undo(),'Cambio deshecho'));$('redo').addEventListener('click',()=>run(()=>history.redo(),'Cambio rehecho'));
 $('save').addEventListener('click',()=>run(()=>{const url=URL.createObjectURL(new Blob([encodeScene(history.read())],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='proview-escena-local.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'Descarga solicitada'));
-$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('Archivo demasiado grande');const s=decodeScene(await f.text());if(!canLeave()||!await askEditor('¿Sustituir escena local?'))return;history=scopedHistory(s);stopSun();hiddenObjects.clear();isolation=null;hiddenLayers.clear();layerSolo=interiorId=null;draftForms.clear();selected='';selection.clear();frame=null;measurePoints=[];measureMode=false;render();status('Escena local abierta')}catch(err){status(err.message,true)}finally{e.target.value=''}});
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('Archivo demasiado grande');const s=decodeScene(await f.text());if(!canLeave()||!await askEditor('¿Sustituir escena local?'))return;history=scopedHistory(s);stopSun();hiddenObjects.clear();hiddenFamilies.clear();isolation=null;hiddenLayers.clear();layerSolo=interiorId=null;draftForms.clear();selected='';selection.clear();frame=null;measurePoints=[];measureMode=false;render();status('Escena local abierta')}catch(err){status(err.message,true)}finally{e.target.value=''}});
 function refreshReferenceFields(s){const r=s.references?.[$('referenceView').value];for(const [id,key] of [['referenceX','x'],['referenceY','y'],['referenceWidth','widthM'],['referenceHeight','heightM']])$(id).value=r?.[key]??(key==='widthM'?20:key==='heightM'?12:0);$('referenceOpacity').value=Math.round((r?.opacity??($('referenceView').value==='top'?1:.8))*100);$('referenceRotation').value=r?.rotation??0;$('referenceLocked').checked=r?.locked??false;for(const id of ['referenceX','referenceY','referenceWidth','referenceHeight','referenceOpacity','referenceRotation','referenceFile'])$(id).disabled=!!r?.locked;$('referenceRemove').disabled=$('referenceCalibrate').disabled=!r||!!r.locked;$('referenceApply').disabled=!r;$('referenceLocked').disabled=!r}
 $('referenceView').addEventListener('change',()=>{stopCalibration();refreshReferenceFields(history.read())});
 function referencePlacement(){return {x:$('referenceX').valueAsNumber,y:$('referenceY').valueAsNumber,widthM:$('referenceWidth').valueAsNumber,heightM:$('referenceHeight').valueAsNumber,opacity:$('referenceOpacity').valueAsNumber/100,rotation:$('referenceRotation').valueAsNumber,locked:$('referenceLocked').checked}}
@@ -1576,7 +1590,7 @@ function chooseContext(side,key){
  const groups=side==='left'?({library:['library','placement'],catalog:['library','catalog'],construction:['library','construction-tools','construction']}[key]??[key]):['geometry','appearance'].includes(key)?['properties']:[key];
  for(const el of document.querySelectorAll('[data-'+side+'-section]'))el.classList.toggle('context-hidden',key!=='all'&&!groups.includes(el.getAttribute('data-'+side+'-section')));
  for(const b of $(side+'ContextTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.context===key));
- if(side==='right'){document.body.classList.toggle('context-appearance',key==='appearance');document.body.classList.toggle('context-geometry',key==='geometry')}
+ if(side==='right'){document.body.classList.remove('quick-properties');document.body.classList.toggle('context-appearance',key==='appearance');document.body.classList.toggle('context-geometry',key==='geometry')}
  if(side==='left'&&key==='reference')$('terrainReference').open=true;
  $(side==='left'?'libraryPanel':'propertiesPanel').scrollTop=0;
 }
@@ -1600,7 +1614,7 @@ $('workspaceMode').addEventListener('change',()=>{
   stopPlacement();stopBox();stopTrace();stopCalibration();measureMode=false;
   if(activeView!=='axon')setView('axon');
  }
- currentWorkspaceMode=m;document.body.classList.toggle('context-shape',m==='shape');document.body.classList.remove('workspace-hide-library','workspace-hide-properties');configureContext(m);
+ geometryPage('dimensions');currentWorkspaceMode=m;document.body.classList.toggle('context-shape',m==='shape');document.body.classList.remove('workspace-hide-library','workspace-hide-properties');configureContext(m);
  if(m==='measure'){if(activeView==='axon')planButton.click();if(activeView!=='axon'&&!measureMode)$('measure').click()}
  else if(m==='view'||m==='object'){if(planMode)planButton.click()}
  render();
@@ -1667,11 +1681,18 @@ $('assignLayer').onclick=()=>assignSelected('add');
 $('detachLayer').onclick=()=>assignSelected('detach');
 $('revealScene').onclick=()=>soloLayer(null);
 function switchMode(mode){$('workspaceMode').value=mode;$('workspaceMode').dispatchEvent(new Event('change'))}
+function geometryPage(page){
+ $('objectGeometry').dataset.page=page;
+ for(const b of $('fieldTabs').children)b.setAttribute('aria-pressed',String(b.dataset.page===page));
+}
+for(const b of $('fieldTabs').children)b.onclick=()=>geometryPage(b.dataset.page);
 function rightPanel(key){
  document.body.classList.remove('workspace-hide-properties');
  if(key==='shape'||key==='geometry'||key==='appearance'){
   switchMode(key==='shape'?'shape':'edit');
   chooseContext('right',key==='appearance'?'appearance':'geometry');
+  document.body.classList.toggle('quick-properties',key==='geometry');
+  geometryPage('dimensions');
   if(key==='appearance')$('visualCustomization').open=true;
  }else chooseContext('right',key);
  if(innerWidth<=900&&key!=='shape')$('propertiesPanel').scrollIntoView({block:'start'});
