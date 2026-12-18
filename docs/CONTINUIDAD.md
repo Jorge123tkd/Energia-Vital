@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Candidato ac69612 validado por 50401686651 y 50401715702. Pasaron las 117 pruebas de motor, 75 de integración, 6 adicionales, el navegador y los dos paquetes. En Chromium táctil se recuperó el objeto guardado tras un error de lectura simulado, se exportó y se comprobó que no hubo escrituras. Se lanza una comparación con b4768a0 reteniendo una consulta de revisión al tocar el botón de Ingeniería civil. Pages sigue en b4768a0 y el flujo informa que falta sesión de despliegue. Preparar el ZIP local tras la comparación.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 Se fija la compilación web a ac69612108dfcacb844c51162719b485ecf74806 para probar entrada a ProView con la política de seguridad del paquete y API sintética. Se vuelven a comprobar los paquetes principal y de contingencia. Pendiente revisar la integración y los resultados de 50401686651. Sin envío automático a Pages.
 
 ## Studio y Bonaire · 18 de diciembre de 2026

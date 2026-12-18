@@ -1,0 +1,51 @@
+name: Studio - ProView durante lectura
+on:
+  push:
+    branches: [feat/proview-touch-compact]
+    paths: ['.github/workflows/studio-proview-pending-read.yml','apps/web/tests/studio-proview-pending-read.mjs']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - source: b4768a0cdc0da0fdfa0053c6d57642ab4ba0142a
+            previous: 'true'
+          - source: ac69612108dfcacb844c51162719b485ecf74806
+            previous: 'false'
+    env:
+      VITE_API_URL: 'https://energia-vital-api.astrustrus.workers.dev'
+      VITE_QA_MODE: 'false'
+      VITE_STUDIO_V2_QA_ENABLED: 'false'
+      VITE_STUDIO_UI_ENABLED: 'true'
+      VITE_STUDIO_V2_PRODUCTION_ENABLED: 'true'
+      VITE_PROVIEW_PRODUCTION_ENABLED: 'true'
+      PROBE_OLD: ${{ matrix.previous }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/web/tests
+          path: probe
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source }}
+          persist-credentials: false
+          path: source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reproduce single tap while the API response is held
+        working-directory: source
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build --workspace=apps/web
+          npm install --prefix "$RUNNER_TEMP/browser" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          cp ../probe/apps/web/tests/studio-proview-pending-read.mjs apps/web/tests/
+          EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/browser/node_modules/playwright/index.mjs" node apps/web/tests/studio-proview-pending-read.mjs
