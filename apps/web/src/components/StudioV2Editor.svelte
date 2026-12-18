@@ -1,6 +1,7 @@
 <script lang="ts">
  import {onMount,tick} from 'svelte';
  import '../lib/studio-visual.css';
+ import {provinces,municipalities,withExisting,sectors} from '../lib/cuba-territories';
  import StudioV2Catalog from './StudioV2Catalog.svelte';
  import {apiRequest,ADMIN_TOKEN_KEY} from '../lib/api';
  import {fields,dossierPath,projectPath,validateProject,prepareProjectWrite,indexPath,validatePage,validateDossier,updateSite,attachmentRefs,loadAttachment,prepareWrite,confirmedWrite,mutationPath,prepareMutation,newDossier,newScopedProject,copyTechnicalProject,copyTechnicalDossier,historyPath,prepareRestore} from '../lib/studio-v2-editor.js';
@@ -36,6 +37,14 @@
  let formContact=$state<Record<string,string>>({});
  type Contact={name:string;role:string;contact:string};
  let formContacts=$state<Contact[]>([]);
+ const businessKeys=['commercial','category','tax','contact','role'];
+ let sameName=$state(false),showNotes=$state(false);
+ function changeProvince(value:string){
+  if(value===formContact.province)return;
+  formContact.province=value;
+  formContact.municipality=value==='Isla de la Juventud'?value:'';
+ }
+
  const projectTypes=['Solar híbrido','Conectado a red','Aislado','Respaldo energético','BESS industrial','Estaciones de carga','Modernización eléctrica','Personalizado'];
  const solutionModules=['Fotovoltaica','Baterías','ATS y respaldo','Generador','Carga EV','Obra civil','Monitorización','Climatización','Modernización eléctrica'];
  let formProjectType=$state('Solar híbrido'),formObjective=$state(''),formSite=$state('Instalación principal'),formBranches=$state<string[]>([]),formModules=$state<string[]>([]);
@@ -157,6 +166,8 @@
   formName=nextMode==='rename'?snapshot.company.name:nextMode==='dossier-copy'?snapshot.company.name.slice(0,165)+' · copia':['project-edit','project-copy','project-variant'].includes(nextMode)?(snapshot.projects.find((p:any)=>p.id===id)?.name||'').slice(0,165)+(nextMode==='project-copy'?' · copia':nextMode==='project-variant'?' · alternativa':''):'';
   formType=['rename','dossier-copy'].includes(nextMode)?snapshot.company.type||'Residencial':'Residencial';
   formContact=Object.fromEntries(contactFields.map(([key])=>[key,nextMode==='rename'&&typeof snapshot?.company?.[key]==='string'?snapshot.company[key]:'']));
+  sameName=!!formName&&formContact.commercial===formName;
+  showNotes=!!formContact.notes;
   formContacts=nextMode==='rename'&&Array.isArray(snapshot?.company?.contacts)?structuredClone(snapshot.company.contacts):[];
   formProjectType='Solar híbrido';formObjective='';formSite='Instalación principal';formBranches=[];formModules=solutionModules.slice(0,3);
   formElectrical=true;formCivil=true;formDevelopment=true;
@@ -185,7 +196,7 @@
      if(mode==='project-remove'){if(!checked.length)throw Error('Selecciona proyectos');next.projects=next.projects.filter((p:any)=>!checked.includes(p.id))}
      if(mode==='delete'){action='delete';next=null}
     }
-    if(production&&['create','rename'].includes(mode)){for(const [key] of contactFields){const value=formContact[key]||'';if(value.length>(key==='notes'?4000:500))throw Error('Campo de contacto demasiado largo');if(mode==='create'||value!==String(snapshot.company[key]??''))next.company[key]=value.trim()}if(formContacts.length>100||formContacts.some(c=>!c.name.trim()||[c.name,c.role,c.contact].some(v=>typeof v!=='string'||v.length>500)))throw Error('Revisa los contactos adicionales');next.company.contacts=$state.snapshot(formContacts).map(c=>({...c,name:c.name.trim(),role:c.role.trim(),contact:c.contact.trim()}))}
+    if(production&&['create','rename'].includes(mode)){for(const [key] of contactFields){if(formType==='Residencial'&&businessKeys.includes(key))continue;const value=key==='commercial'&&sameName?formName:formContact[key]||'';if(value.length>(key==='notes'?4000:500))throw Error('Campo de contacto demasiado largo');if(mode==='create'||value!==String(snapshot.company[key]??''))next.company[key]=value.trim()}if(formContacts.length>100||formContacts.some(c=>!c.name.trim()||[c.name,c.role,c.contact].some(v=>typeof v!=='string'||v.length>500)))throw Error('Revisa los contactos adicionales');next.company.contacts=$state.snapshot(formContacts).map(c=>({...c,name:c.name.trim(),role:c.role.trim(),contact:c.contact.trim()}))}
     mutationPending={dossier,payload:prepareMutation({action,expected:action==='create'?'':revision,original:action==='create'?null:snapshot,snapshot:next})};
    }
    const attempt=mutationPending;
@@ -254,7 +265,8 @@
  <main class="max-w-[1540px] mx-auto p-4 sm:p-8 space-y-4 min-w-0 ev-v2-content" class:ev-v2-dossier-open={production&&!!selected}>
  <div class="ev-business-title" class:ev-v2-detail-hero={production&&!!selected}><p>ENERGÍA VITAL · INGENIERÍA {production&&selected?' / EXPEDIENTES':''}</p><h1 class="text-2xl font-bold">{individualProject?project?.name:selected?selected.name:production?(entryMode==='proview'?'EV ProView · Seleccionar proyecto':navigation==='home'?'Panel principal':workspaceMenu.find(item=>item.id===navigation)?.label||'Expedientes'):'Expedientes V2'}</h1><p class="text-sm">{onOpenTechnical?(production?(entryMode==='proview'?'Selecciona un proyecto para abrir el diseñador visual.':'Abre el proyecto en el editor completo de ingeniería. Los adjuntos se consultan cuando los necesitas.'):'Directorio de pruebas V2. Abre el proyecto seleccionado en la interfaz integral sin recuperar el espacio global.'):'Piloto de edición técnica selectiva. Gestiona datos técnicos y metadatos del expediente sin cargar el espacio global. Biblioteca y editor integral aún en desarrollo.'}</p></div>
  {#if production&&navigation==='home'&&!selected&&!catalogOpen&&!historyOpen}
- <section class="ev-studio-directory-hero"><div><p>Centro de ingeniería empresarial</p><h2>Diseña. Simula. Presenta.</h2><p>Gestiona tus expedientes y abre el editor técnico o el diseñador visual sin recuperar todo el espacio.</p></div><div class="flex flex-wrap gap-2"><button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={busy} onclick={()=>navigateWorkspace('dossiers')}>Abrir expedientes</button></div></section>
+ <section class="ev-studio-directory-hero"><div><p>EV Pro Studio</p><h2>Expedientes y proyectos</h2><p>Busca un cliente o crea su expediente para añadir instalaciones y abrir Ingeniería.</p></div><div class="flex flex-wrap gap-2"><button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={busy} onclick={()=>navigateWorkspace('dossiers')}>Abrir expedientes</button>
+ {#if indexRevision!==null}<button type="button" class="bg-white text-teal-900 rounded-lg px-4 py-2 font-semibold" disabled={!canManage} onclick={()=>showManagement('create')}>Crear expediente</button>{/if}</div></section>
  {#if !busy&&!error}<div class="ev-studio-directory-metrics"><article><small>Expedientes {next||previous.length?'en esta página':'consultados'}</small><strong>{rows.length}</strong></article><article><small>Proyectos de estos expedientes</small><strong>{rows.reduce((sum,r)=>sum+r.projectCount,0)}</strong></article><article><small>Expedientes archivados en esta página</small><strong>{rows.filter(r=>r.archived===1).length}</strong></article></div>{/if}
  {/if}
  <p class="text-sm ev-v2-network" class:ev-v2-offline={!online} role="status">{online?'Red disponible · los guardados requieren confirmación del servidor':'Sin conexión · los cambios abiertos permanecen en memoria; no recargues ni cierres la página.'}</p>
@@ -274,7 +286,7 @@
  {#key generation+catalogKind}<StudioV2Catalog {generation} {request} {production} initialKind={catalogKind} bind:navigationLocked={catalogNavigationLocked} onClose={()=>{catalogOpen=false;catalogNavigationLocked=false;navigation="dossiers"}}/>{/key}
  {:else if !selected}
  {#if !production&&catalogQa&&generation&&!denied&&!historyOpen}<button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending||!!modal?.open} onclick={()=>{closeProjectDirectory();catalogKind="library";navigation="library";catalogOpen=true}}>{production?'Biblioteca técnica':'Abrir biblioteca V2'}</button>{/if}
- {#if indexRevision!==null}<div class="flex flex-wrap gap-2"><button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={!canManage} onclick={()=>showManagement('create')}>Nuevo expediente</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>{navigation="retired";void showHistory()}}>Expedientes retirados</button></div>{/if}
+ {#if indexRevision!==null}<div class="flex flex-wrap gap-2">{#if !production||navigation!=='home'}<button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={!canManage} onclick={()=>showManagement('create')}>Nuevo expediente</button>{/if}<button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>{navigation="retired";void showHistory()}}>Expedientes retirados</button></div>{/if}
  <form class="flex flex-wrap gap-2" class:ev-original-directory-toolbar={production} onsubmit={e=>{e.preventDefault();void page('','',search,[])}}><input aria-label={production?'Buscar expedientes':'Buscar expediente V2'} placeholder="Buscar por nombre o tipo de expediente" maxlength="80" class="min-w-0 flex-1 border rounded-lg p-2" bind:value={search} disabled={busy}/><button class="border rounded-lg px-3 py-2" type="submit" disabled={busy}>Buscar</button><button class="border rounded-lg px-3 py-2" type="button" disabled={busy} onclick={()=>page('','',query,[])}>Actualizar directorio</button></form>
  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{#each rows as r (r.id)}<article class="bg-white border rounded-xl p-3 min-w-0 break-words" class:ev-original-record={production}>{#if production}<span class="ev-original-glyph" aria-hidden="true">▦</span>{/if}<h2 class="font-bold">{r.name}</h2>{#if production}<span class="ev-original-chip">{r.archived?'Archivado':r.type}</span><p class="ev-original-detail">{r.projectCount} proyectos</p>{:else}<p>{r.type} · {r.projectCount} proyectos {r.archived?'· Archivado':''}</p>{/if}<button class="border rounded-lg px-3 py-2 mt-2" class:ev-original-open={production} type="button" disabled={busy||denied||historyOpen} onclick={()=>{navigation="dossiers";void open(r)}}>Abrir expediente</button>{#if !production||entryMode==='proview'}<button class="border rounded-lg px-3 py-2 mt-2 ml-1" type="button" disabled={busy||denied||historyOpen} aria-label={'Consultar proyectos: '+r.name} onclick={()=>{navigation="projects";void projectPage(r,"","",[],true)}}>Consultar proyectos</button>{/if}</article>{/each}</div>
  {#if projectDirectory}
@@ -318,13 +330,52 @@
  </main>
  </div>
 </section>
-<dialog bind:this={modal} class:ev-v2-management-dialog={production} class="rounded-xl border shadow-xl p-5 w-[min(94vw,560px)] max-h-[90dvh] overflow-auto backdrop:bg-slate-900/50 text-slate-900" aria-labelledby="v2-management-title" oncancel={e=>{e.preventDefault();closeManagement()}}>
+<dialog bind:this={modal} class:ev-v2-management-dialog={production} class:dossier-create={production&&(mode==='create'||mode==='rename')} class="rounded-xl border shadow-xl p-5 w-[min(94vw,560px)] max-h-[90dvh] overflow-auto backdrop:bg-slate-900/50 text-slate-900" aria-labelledby="v2-management-title" oncancel={e=>{e.preventDefault();closeManagement()}}>
  <form class="space-y-4" onsubmit={e=>{e.preventDefault();void applyManagement()}}>
   <h2 id="v2-management-title" class="text-xl font-bold">{modalTitle}</h2>
   {#if formError}<p role="alert" class="bg-amber-50 rounded p-3 break-words">{formError}</p>{/if}
-  {#if mode==='create'||mode==='rename'||mode==='project-add'||mode==='project-edit'||mode==='project-copy'||mode==='project-variant'||mode==='dossier-copy'}<label class="block text-sm font-semibold">Nombre<input aria-label="Nombre del registro" class="block w-full border rounded-lg p-2" maxlength="180" required bind:value={formName} disabled={busy||!!mutationPending}/></label>{/if}
-  {#if mode==='create'||mode==='rename'||mode==='dossier-copy'}<label class="block text-sm font-semibold">Tipo<select aria-label="Tipo de expediente" class="block w-full border rounded-lg p-2" bind:value={formType} disabled={busy||!!mutationPending}>{#each [...new Set(['Residencial','Empresa privada','Empresa estatal',formType])] as type}<option value={type}>{type}</option>{/each}</select></label>{/if}
-  {#if production&&(mode==='create'||mode==='rename')}<fieldset class="border rounded-lg p-3 space-y-3"><legend class="text-sm font-semibold px-1">Información de contacto</legend><div class="grid gap-3 sm:grid-cols-2">{#each contactFields as [key,label]}{#if formType!=='Residencial'||!['commercial','category','tax','contact','role'].includes(key)}<label class="block text-sm font-semibold">{label}{#if key==='notes'}<textarea class="block w-full border rounded-lg p-2" maxlength="4000" bind:value={formContact[key]} disabled={busy||!!mutationPending}></textarea>{:else}<input class="block w-full border rounded-lg p-2" maxlength="500" bind:value={formContact[key]} disabled={busy||!!mutationPending}/>{/if}</label>{/if}{/each}</div><h3 class="font-semibold">Contactos adicionales</h3>{#each formContacts as c,i}<div class="grid gap-2 border-t pt-3"><label>Nombre<input class="border rounded p-2 w-full" maxlength="500" bind:value={c.name} disabled={busy||!!mutationPending}/></label><label>Cargo<input class="border rounded p-2 w-full" maxlength="500" bind:value={c.role} disabled={busy||!!mutationPending}/></label><label>Teléfono / correo<input class="border rounded p-2 w-full" maxlength="500" bind:value={c.contact} disabled={busy||!!mutationPending}/></label><button type="button" class="border rounded p-2" disabled={busy||!!mutationPending} onclick={()=>formContacts=formContacts.filter((_,j)=>j!==i)}>Quitar contacto</button></div>{/each}<button type="button" class="border rounded p-2" disabled={busy||!!mutationPending||formContacts.length>=100} onclick={()=>formContacts=[...formContacts,{name:'',role:'',contact:''}]}>+ Contacto</button></fieldset>{/if}
+  <div class:dossier-grid={production&&(mode==='create'||mode==='rename')}>
+  {#if mode==='create'||mode==='rename'||mode==='dossier-copy'}<label class="block text-sm font-semibold">Tipo de expediente<select aria-label="Tipo de expediente" class="block w-full border rounded-lg p-2" bind:value={formType} disabled={busy||!!mutationPending}>{#each [...new Set(['Residencial','Empresa privada','Empresa estatal',formType])] as type}<option value={type}>{type}</option>{/each}</select></label>{/if}
+  {#if mode==='create'||mode==='rename'||mode==='project-add'||mode==='project-edit'||mode==='project-copy'||mode==='project-variant'||mode==='dossier-copy'}<label class="block text-sm font-semibold">{production&&(mode==='create'||mode==='rename')?(formType==='Residencial'?'Nombre y apellidos':formType==='Empresa estatal'?'Nombre oficial de la entidad':'Razón social'):'Nombre'}<input aria-label="Nombre del registro" class="block w-full border rounded-lg p-2" maxlength="180" required bind:value={formName} disabled={busy||!!mutationPending}/></label>{/if}
+  </div>
+  {#if production&&(mode==='create'||mode==='rename')}
+   {#if formType!=='Residencial'}
+   <fieldset disabled={busy||!!mutationPending}><legend>{formType==='Empresa estatal'?'Entidad estatal':'Empresa privada'}</legend>
+    <div class="dossier-grid">
+     <label>Sector<select aria-label="Categoría empresarial" bind:value={formContact.category}><option value="">Seleccionar sector</option>
+      {#each withExisting(sectors,formContact.category) as sector}<option value={sector}>{sector}</option>{/each}
+     </select></label>
+     <label>Identificación fiscal<input maxlength="500" bind:value={formContact.tax} /></label>
+     <label>Representante<input maxlength="500" bind:value={formContact.contact}/></label>
+     <label>Cargo<input maxlength="500" bind:value={formContact.role}/></label>
+     <label class="check"><input type="checkbox" bind:checked={sameName}/>Usar el nombre del expediente como nombre comercial</label>
+     {#if !sameName}<label>Nombre comercial<input maxlength="500" bind:value={formContact.commercial}/></label>{/if}
+    </div>
+   </fieldset>
+   {/if}
+   <fieldset disabled={busy||!!mutationPending}><legend>Ubicación</legend>
+    <div class="dossier-grid">
+     <label>Provincia<select aria-label="Provincia" value={formContact.province} onchange={e=>changeProvince(e.currentTarget.value)}>
+      <option value="">Seleccionar provincia</option>
+      {#each withExisting(provinces,formContact.province) as province}<option value={province}>{province}</option>{/each}
+     </select></label>
+     <label>Municipio<select aria-label="Municipio" disabled={!formContact.province&&!formContact.municipality} bind:value={formContact.municipality}>
+      <option value="">{formContact.province?'Seleccionar municipio':'Elige primero la provincia'}</option>
+      {#each withExisting(municipalities(formContact.province),formContact.municipality) as town}<option value={town}>{town}</option>{/each}
+     </select></label>
+     <label class="wide">{formType==='Residencial'?'Dirección de la vivienda':'Dirección de la entidad'}<input aria-label="Dirección" placeholder="Calle, número, entrecalles y localidad" maxlength="500" bind:value={formContact.address}/></label>
+    </div>
+   </fieldset>
+   <fieldset disabled={busy||!!mutationPending}><legend>Información de contacto</legend>
+    <div class="dossier-grid">
+     <label>Teléfono / WhatsApp<input type="tel" maxlength="500" bind:value={formContact.phone}/></label>
+     <label>Correo<input inputmode="email" maxlength="500" bind:value={formContact.email}/></label>
+     <label class="check wide"><input type="checkbox" bind:checked={showNotes}/>Mostrar observaciones internas</label>
+     {#if showNotes}<label class="wide">Observaciones internas<textarea maxlength="4000" bind:value={formContact.notes}></textarea></label>{/if}
+    </div>
+   </fieldset>
+   <div class="space-y-2"><h3 class="font-semibold">Contactos adicionales</h3>{#each formContacts as c,i}<div class="grid gap-2 border-t pt-3"><label>Nombre<input class="border rounded p-2 w-full" maxlength="500" bind:value={c.name} disabled={busy||!!mutationPending}/></label><label>Cargo<input class="border rounded p-2 w-full" maxlength="500" bind:value={c.role} disabled={busy||!!mutationPending}/></label><label>Teléfono / correo<input class="border rounded p-2 w-full" maxlength="500" bind:value={c.contact} disabled={busy||!!mutationPending}/></label><button type="button" class="border rounded p-2" disabled={busy||!!mutationPending} onclick={()=>formContacts=formContacts.filter((_,j)=>j!==i)}>Quitar contacto</button></div>{/each}<button type="button" class="border rounded p-2" disabled={busy||!!mutationPending||formContacts.length>=100} onclick={()=>formContacts=[...formContacts,{name:'',role:'',contact:''}]}>+ Contacto</button></div>
+  {/if}
  {#if production&&mode==='project-add'}<label class="block text-sm font-semibold">Tipo de proyecto<select aria-label="Tipo de proyecto" class="block w-full border rounded p-2" bind:value={formProjectType} disabled={busy||!!mutationPending}>{#each projectTypes as t}<option value={t}>{t}</option>{/each}</select></label><label class="block text-sm font-semibold">Objetivo<textarea class="block w-full border rounded p-2" maxlength="4000" bind:value={formObjective} disabled={busy||!!mutationPending}></textarea></label><label class="block text-sm font-semibold">Instalación principal<input class="block w-full border rounded p-2" maxlength="160" required bind:value={formSite} disabled={busy||!!mutationPending}/></label><fieldset class="border rounded p-3 space-y-2"><legend>Instalaciones adicionales</legend>{#each formBranches as _,i}<div class="flex gap-2"><input aria-label={'Instalación adicional '+(i+1)} class="min-w-0 flex-1 border rounded p-2" required maxlength="160" bind:value={formBranches[i]} disabled={busy||!!mutationPending}/><button type="button" class="border rounded px-2" disabled={busy||!!mutationPending} onclick={()=>formBranches=formBranches.filter((_,j)=>j!==i)}>Quitar</button></div>{/each}<button type="button" class="border rounded p-2" disabled={busy||!!mutationPending||formBranches.length>=49} onclick={()=>formBranches=[...formBranches,'']}>+ Agregar instalación</button></fieldset><fieldset class="border rounded p-3 space-y-2"><legend>Soluciones del proyecto</legend>{#each solutionModules as m}<label class="flex gap-2 items-center"><input type="checkbox" value={m} bind:group={formModules} disabled={busy||!!mutationPending}/>{m}</label>{/each}</fieldset>{/if}
  {#if mode==='project-add'}<fieldset class="border rounded-lg p-3 space-y-2"><legend class="text-sm font-semibold px-1">Alcance de la instalación principal</legend><label class="flex items-center gap-2"><input type="checkbox" bind:checked={formElectrical} disabled={busy||!!mutationPending}/> Ingeniería eléctrica</label><label class="flex items-center gap-2"><input type="checkbox" bind:checked={formCivil} disabled={busy||!!mutationPending}/> Ingeniería civil</label><label class="flex items-center gap-2"><input type="checkbox" bind:checked={formDevelopment} disabled={busy||!!mutationPending}/> Desarrollo de ingeniería</label><p class="text-sm text-slate-600">Puedes cambiar el alcance más adelante. Desmarcar una disciplina no elimina datos ni impide consultarlos.</p></fieldset>{/if}
   {#if mode==='project-edit'}<label class="block text-sm font-semibold">Estado<select aria-label="Estado del proyecto" class="block w-full border rounded-lg p-2" bind:value={formStatus} disabled={busy||!!mutationPending}>{#each [...new Set(['Borrador','En revisión','Aprobado','Entregado','Archivado',formStatus])] as status}<option value={status}>{status}</option>{/each}</select></label>{/if}
@@ -332,7 +383,7 @@
   {#if mode==='archive'}<p>¿Confirmas {snapshot?.company?.archived?'reactivar':'archivar'} el expediente {selected?.name}?</p>{/if}
   {#if mode==='project-remove'||mode==='delete'}<div class="border border-red-200 bg-red-50 rounded-lg p-3 space-y-2"><p class="font-semibold">¿Confirmas retirar {mode==='delete'?'el expediente completo y sus '+(snapshot?.projects?.length||0)+' proyectos':checked.length+' proyectos'}?</p><div class="max-h-44 overflow-auto">{#each (snapshot?.projects||[]).filter((p:any)=>mode==='delete'||checked.includes(p.id)) as p (p.id)}<p class="break-words">{p.name}</p>{/each}</div><p class="text-sm">Los registros dejarán de aparecer en la lista activa. Se conserva el historial; los vínculos comerciales pueden impedir la operación.</p></div>{/if}
   {#if mutationPending}<p class="text-sm">La operación no está confirmada. Reintenta exactamente el mismo envío o descarga una copia privada.</p><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={managementCopy}>Descargar operación pendiente</button>{/if}
-  <div class="flex flex-wrap gap-2 justify-end"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending} onclick={closeManagement}>Cancelar</button><button type="submit" class={mode==='delete'||mode==='project-remove'?'bg-red-700 text-white rounded-lg px-4 py-2':'bg-teal-800 text-white rounded-lg px-4 py-2'} disabled={busy||(!mutationPending&&!canManage)}>{busy?'Confirmando…':mutationPending?'Reintentar operación':mode==='delete'||mode==='project-remove'?'Confirmar eliminación':'Confirmar'}</button></div>
+  <div class="flex flex-wrap gap-2 justify-end dossier-actions"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending} onclick={closeManagement}>Cancelar</button><button type="submit" class={mode==='delete'||mode==='project-remove'?'bg-red-700 text-white rounded-lg px-4 py-2':'bg-teal-800 text-white rounded-lg px-4 py-2'} disabled={busy||(!mutationPending&&!canManage)}>{busy?'Confirmando…':mutationPending?'Reintentar operación':mode==='delete'||mode==='project-remove'?'Confirmar eliminación':'Confirmar'}</button></div>
  </form>
 </dialog>
 
@@ -343,3 +394,16 @@
  <div class="overflow-auto max-h-[70dvh]"><div style:width={(previewZoom*100)+'%'}><img src={previewData} alt={previewName} class="block w-full h-auto" onerror={()=>{previewData='';previewError='No se pudo mostrar esta imagen.'}}/></div></div>
  {/if}
 </dialog>
+
+<style>
+ dialog.dossier-create {width:min(94vw,760px);max-height:92dvh}
+ .dossier-create legend {font-weight:700;color:#136058;padding:0 6px}
+ .dossier-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+ .dossier-grid .wide {grid-column:1 / -1}
+ .dossier-grid label {font-size:.87rem;font-weight:600;min-width:0}
+ .dossier-grid :is(select,input:not([type=checkbox]),textarea) {display:block;width:100%;border:1px solid #c7d7d6;border-radius:8px;padding:9px;color:#183139;font-weight:400}
+ .dossier-grid .check {display:flex;align-items:center;gap:9px;min-height:40px;cursor:pointer}
+ .check input {width:17px;height:17px;flex:none;accent-color:#08786b}
+ .dossier-actions {position:sticky;bottom:-1.25rem;padding:12px 0;background:white;border-top:1px solid #d9e5e4;z-index:2}
+ @media(max-width:620px){.dossier-grid{grid-template-columns:minmax(0,1fr)}}
+</style>

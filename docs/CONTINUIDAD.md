@@ -1,5 +1,9 @@
 ## ProView y Studio · 18 de diciembre de 2026
 
+Se recupera Crear expediente desde el inicio de EV Pro con el catálogo cubano de 168 municipios, selección dependiente, sector y casillas por tipo. ProView ajusta paneles paralelos en sus ejes locales, con junta en mm y presillas finales e intermedias independientes y orientativas. 114 pruebas Node correctas. Pendiente probar en navegador y empaquetar, sin desplegar.
+
+## ProView y Studio · 18 de diciembre de 2026
+
 La ejecución 50300185042 encontró 1e41e77 con 24/24 archivos y la política CSP activa en bnergiv.com. Cloudflare sigue requiriendo Wrangler local. Implementada inserción individual y múltiple en aristas y centros de cara, grupos de puntos, escala desde el lado opuesto en piezas giradas y conjuntos, menú Eliminar y medición continua. Node 113/113. Se envían las pruebas de navegador. Faltan ajustes de instalación, simulación y expedientes. Producción intacta.
 
 ## ProView y Studio · 18 de diciembre de 2026

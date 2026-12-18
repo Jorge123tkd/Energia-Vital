@@ -2,7 +2,7 @@
   "format": "ev-proview-materials",
   "schemaVersion": 1,
   "packageId": "ev.proview.starter.taller",
-  "revision": 1,
+  "revision": 2,
   "title": "Taller de instalaciones y venta",
   "license": "CC0-1.0",
   "materials": [
@@ -237,6 +237,44 @@
       },
       "appearance": {
         "color": "#dd623f"
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    },
+    {
+      "id": "ev.proview.taller.presilla.final",
+      "revision": 1,
+      "name": "Presilla final de aluminio · marco FV",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 0.052,
+        "widthM": 0.04,
+        "heightM": 0.042
+      },
+      "appearance": {
+        "color": "#c2cbd4"
+      },
+      "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
+    },
+    {
+      "id": "ev.proview.taller.presilla.media",
+      "revision": 1,
+      "name": "Presilla intermedia de aluminio · marco FV",
+      "category": "architecture",
+      "discipline": "civil",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "dimensions": {
+        "lengthM": 0.052,
+        "widthM": 0.04,
+        "heightM": 0.042
+      },
+      "appearance": {
+        "color": "#c2cbd4"
       },
       "source": "Modelo conceptual propio de Energía Vital. Medidas ilustrativas para anteproyecto. Verificar con el proveedor."
     }

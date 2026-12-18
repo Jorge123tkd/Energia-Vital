@@ -42,11 +42,25 @@ export function visualSurfaces(o,material){
 function originalSurfaces(o,material){
  const color=finishColor(o),parts=o.visual?.parts??{},base=materialSurfaces(o).map(polygon=>({polygon,color:partColor(o,'body',color)}));
  const d=material?.appearance?.detail??(material?.geometry==='pvModule'?{style:'pv',frameWidthM:.025,cellRows:6,cellColumns:10}:null);
- if(!d||o.geometry!==material.geometry)return base;
- if(!isContainerStyle(d.style)&&!isStructuralStyle(d.style)&&!isProfileStyle(d.style)&&!isFacadeStyle(d.style)&&!isRoadStyle(d.style)&&!isExteriorStyle(d.style)&&!isLandscapeStyle(d.style)&&!isEquipmentStyle(d.style)&&!['pv','door','window'].includes(d.style)&&Object.keys(o.dimensions).some(k=>o.dimensions[k]!==material.dimensions[k]))return base;
  const {lengthM:L,widthM:W,heightM:H}=o.dimensions;
  const a=rad(o.rotation.x),b=rad(o.rotation.y),c=rad(o.rotation.z);
  const world=([x,y,z])=>{const y1=y*Math.cos(a)-z*Math.sin(a),z1=y*Math.sin(a)+z*Math.cos(a),x2=x*Math.cos(b)+z1*Math.sin(b),z2=-x*Math.sin(b)+z1*Math.cos(b);return {x:x2*Math.cos(c)-y1*Math.sin(c)+o.position.x,y:x2*Math.sin(c)+y1*Math.cos(c)+o.position.y,z:z2+o.position.z}};
+ if(o.materialRef.id.startsWith('ev.proview.taller.presilla.')&&o.geometry==='box'){
+  const mid=o.materialRef.id.endsWith('.media'),faces=[];
+  function prism(ring,b,t,c){
+   const bottom=ring.map(([x,y])=>world([x*L,y*W,b*H])),top=ring.map(([x,y])=>world([x*L,y*W,t*H]));
+   faces.push({polygon:top,color:c},{polygon:bottom.slice().reverse(),color:c});
+   ring.forEach((_,i)=>{const j=(i+1)%ring.length;faces.push({polygon:[bottom[i],bottom[j],top[j],top[i]],color:c})});
+  }
+  const bar=(l,r,b,t)=>prism([[l,-.5],[r,-.5],[r,.5],[l,.5]],b,t,color);
+  bar(-.5,mid?.5:.13,.22,.34);bar(mid?-.08:.02,mid?.08:.13,-.5,.22);
+  if(!mid)bar(.13,.5,-.5,-.4);
+  const hex=radius=>Array.from({length:6},(_,i)=>[(mid?0:.02)+radius*Math.cos(i*Math.PI/3),radius*L/W*Math.sin(i*Math.PI/3)]);
+  prism(hex(.122),.34,.495,'#858f9c');prism(hex(.06),.495,.5,'#303c49');
+  return faces;
+ }
+ if(!d||o.geometry!==material.geometry)return base;
+ if(!isContainerStyle(d.style)&&!isStructuralStyle(d.style)&&!isProfileStyle(d.style)&&!isFacadeStyle(d.style)&&!isRoadStyle(d.style)&&!isExteriorStyle(d.style)&&!isLandscapeStyle(d.style)&&!isEquipmentStyle(d.style)&&!['pv','door','window'].includes(d.style)&&Object.keys(o.dimensions).some(k=>o.dimensions[k]!==material.dimensions[k]))return base;
  if(isContainerStyle(d.style))return containerSurfaces(o.dimensions,d.style,color,d,world,parts,o.visual?.pump,o.cabin,d.interior===true)??base;
  if(isEquipmentStyle(d.style))return equipmentSurfaces(o,d,world,color,parts)??base;
  if(isLandscapeStyle(d.style))return landscapeSurfaces(o,d.style,world,color,parts)??base;

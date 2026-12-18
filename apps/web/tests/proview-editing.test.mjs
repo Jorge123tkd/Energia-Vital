@@ -279,3 +279,28 @@ test('Opposite grip stays fixed at arbitrary rotation and projected measurements
  }
  assert.deepEqual(projectedMeasurement('path',[{u:0,v:0},{u:3,v:0},{u:3,v:4}]),{segments:[3,4],distanceM:7});
 });
+
+test('PV frame magnet and clamps keep the local plane on all four sides',async()=>{
+ const {adjacentPanel,frameClamp,frameSnap}=await import('../src/lib/proview/pv-frames.js');
+ const {localAxis}=await import('../src/lib/proview/spatial-tools.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {readFileSync}=await import('node:fs');
+ const pack=JSON.parse(readFileSync(new URL('../../../docs/proview/taller.evp-materials.json',import.meta.url)));
+ const a={...fixture().objects[0],geometry:'pvModule',rotation:{x:18,y:12,z:47},groupName:'Azotea',dimensions:{lengthM:2,widthM:1,heightM:.03}};
+ const [end,mid]=['final','media'].map(k=>pack.materials.find(m=>m.id.endsWith('.presilla.'+k)));
+ for(const edge of ['+x','-x','+y','-y']){
+  const b=adjacentPanel(a,[a],edge,.02,'p2'),t={...b,position:{...b.position,x:b.position.x-.009}};
+  assert.throws(()=>adjacentPanel(a,[a,b],edge,.02,'p3'));
+  const delta=frameSnap(t,[a,t],{x:0,y:0,z:0},.02,.05);
+  assert.ok(Math.abs(delta.x-.009)<1e-8);
+  assert.equal(frameSnap(t,[a,t],{x:0,y:0,z:0},.02,.004),null);
+  assert.throws(()=>frameClamp(a,[a],edge,.5,mid,'c1'));
+  const c=frameClamp(a,[a,b],edge,.5,mid,'c1');
+  assert.equal(c.groupName,'Azotea');
+  assert.throws(()=>frameClamp(a,[a,b,c],edge,.5,mid,'c2'));
+  assert.throws(()=>frameClamp(a,[a,b],edge,.5,end,'c2'));
+  for(const k of ['x','y','z'])assert.ok(Math.abs(localAxis(c.rotation,'z')[k]-localAxis(a.rotation,'z')[k])<1e-8);
+  assert.ok(visualSurfaces(c,mid).length>20);
+  assert.ok(visualSurfaces(frameClamp(a,[a],edge,.5,end,'c2'),end).length>20);
+ }
+});

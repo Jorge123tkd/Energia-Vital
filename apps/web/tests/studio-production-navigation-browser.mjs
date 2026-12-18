@@ -43,6 +43,31 @@ try{
  });
  await page.goto(host+'/admin/ev-pro-studio');
  await page.getByRole('heading',{name:'Panel principal',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Crear expediente',exact:true}).click();
+ const createForm=page.locator('dialog[open]'),province=createForm.getByLabel('Provincia',{exact:true}),town=createForm.getByLabel('Municipio',{exact:true});
+ assert.equal(await town.isDisabled(),true);
+ assert.equal(await createForm.getByLabel('Representante').count(),0);
+ const legacyJS=await readFile(resolve(root,'studio-engineering/app.js'),'utf8');
+ const territories=JSON.parse(legacyJS.match(/const CUBA_TERRITORIES=(.+);/)[1]);
+ assert.equal(await province.locator('option').count(),17);
+ let total=0;
+ for(const [name,towns] of Object.entries(territories)){
+  await province.selectOption(name);
+  assert.deepEqual((await town.locator('option').allTextContents()).slice(1),towns);
+  total+=towns.length;
+ }
+ assert.equal(total,168);assert.equal(await town.inputValue(),'Isla de la Juventud');
+ await province.selectOption('La Habana');assert.equal(await town.inputValue(),'');
+ await town.selectOption('Playa');await province.selectOption('Artemisa');assert.equal(await town.inputValue(),'');
+ await createForm.getByLabel('Tipo de expediente',{exact:true}).selectOption('Empresa estatal');
+ await createForm.getByLabel('Categoría empresarial',{exact:true}).selectOption('Transporte');
+ await createForm.getByLabel('Usar el nombre del expediente',{exact:false}).check();
+ assert.equal(await createForm.getByLabel('Nombre comercial',{exact:true}).count(),0);
+ await town.selectOption('Mariel');
+ if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-territories.png'})}
+ await createForm.getByRole('button',{name:'Cancelar'}).click();
+ assert.equal(mutations.length,0);
+ console.log('PASS dossier fields, 168 municipalities and cancellation without mutation');
  const nav=page.getByRole('complementary',{name:'Navegación de EV Pro Studio'});
  await nav.getByRole('button',{name:'Expedientes',exact:true}).click();
  await page.getByRole('button',{name:'Abrir expediente',exact:true}).click();
@@ -107,6 +132,8 @@ try{
  assert.ok(calls.filter(x=>x.p==='/api/studio/v2/engineering/dossiers/'+dossier&&x.m==='GET').length>=2);
  await page.getByRole('button',{name:'Editar expediente',exact:true}).click();
  const modal=page.locator('dialog[open]');
+ await modal.getByLabel('Provincia',{exact:true}).selectOption('La Habana');
+ await modal.getByLabel('Municipio',{exact:true}).selectOption('Playa');
  await modal.getByLabel('Teléfono / WhatsApp',{exact:true}).fill('5550123');
  await modal.getByRole('button',{name:'+ Contacto',exact:true}).click();
  await modal.getByLabel('Nombre',{exact:true}).last().fill('Contacto QA');
@@ -114,7 +141,7 @@ try{
  await modal.getByLabel('Teléfono / correo',{exact:true}).fill('test@example.invalid');
  await modal.getByRole('button',{name:'Confirmar',exact:true}).click();
  await modal.waitFor({state:'hidden'});
- assert.equal(mutations.length,1);assert.equal(dossierSnapshot.company.phone,'5550123');assert.equal(dossierSnapshot.company.contacts[0].name,'Contacto QA');
+ assert.equal(mutations.length,1);assert.equal(dossierSnapshot.company.phone,'5550123');assert.equal(dossierSnapshot.company.province,'La Habana');assert.equal(dossierSnapshot.company.municipality,'Playa');assert.equal(dossierSnapshot.company.contacts[0].name,'Contacto QA');
  await page.getByRole('button',{name:'Nuevo proyecto',exact:true}).click();
  await modal.getByLabel('Nombre del registro',{exact:true}).fill('Proyecto multiinstalación QA');
  await modal.getByLabel('Tipo de proyecto',{exact:true}).selectOption('Aislado');

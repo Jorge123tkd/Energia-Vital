@@ -72,6 +72,12 @@ try{
    await q('#undo').click();assert.equal(await q('#moduleWatts').inputValue(),'320');
    await q('#redo').click();assert.equal(await q('#moduleWatts').inputValue(),'620');
    await q('#fitSelection').click();await shot('workshop-panel');
+   const beforeMounts=await q('#objects option').count();
+   await q('#pvNeighbor').click();await q('#pvMiddle').click();
+   await q('#frameEdge').selectOption('-y');await q('#pvEnd').click();
+   assert.equal(await q('#objects option').count(),beforeMounts+3);
+   await shot('workshop-clamps');
+   await q('#undo').click();assert.equal(await q('#objects option').count(),beforeMounts+2);
    await add('taller.cable');await q('#workspaceMode').selectOption('shape');
    assert.equal(await q('[data-profile-end]').count(),2);
    assert.deepEqual(errors,[]);

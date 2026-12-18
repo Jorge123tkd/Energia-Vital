@@ -150,7 +150,7 @@ dialog[data-proview-decision]::backdrop{background:#081420a8}
 #userLayers input[type=checkbox]{width:auto}
 #userLayers button,#formTools button,#cabinTools button{font-size:12px;padding:6px}
 #userLayers .layer-line button{flex:none}
-#formTools,#cabinTools,#powerTools{background:#20272e;border:1px solid #455461;border-radius:6px;padding:9px;margin-block:5px}
+#formTools,#cabinTools,#powerTools,#pvTools{background:#20272e;border:1px solid #455461;border-radius:6px;padding:9px;margin-block:5px}
 #formTools .row,#cabinTools .row,#userLayers .row{display:flex;gap:5px;flex-wrap:wrap}
 #formTools .row>* ,#cabinTools .row>*{flex:1}
 #formTools select,#powerTools input,#cabinTools select{width:100%}
@@ -180,7 +180,9 @@ body:is(.quick-properties,.context-shape) #objectGeometry>.fields>.property-step
 body:is(.quick-properties,.context-shape) .property-step label{grid-column:1/-1}
 body:is(.quick-properties,.context-shape) .property-step button{min-height:24px;padding:2px}
 
-#quickObject [hidden],#layerStrip[hidden],#formTools[hidden],#cabinTools[hidden],#powerTools[hidden]{display:none!important}
+#quickObject [hidden],#layerStrip[hidden],#formTools[hidden],#cabinTools[hidden],#powerTools[hidden],#pvTools[hidden],body.context-appearance #pvTools,body.context-shape #pvTools{display:none!important}
+#pvTools select,#pvTools input[type=number],#pvTools input[type=range]{min-width:0;width:100%}
+#pvTools .row>*{min-width:0;flex:1}
 @media (any-pointer:coarse){#layerStrip{right:164px}#layerStrip button{min-height:34px}}
 #propertiesPanel #quickSummary{display:block;font-size:12px;color:#80e3ca;line-height:1.4;overflow-wrap:anywhere}
 #propertiesPanel #quickSummary:empty{display:none}
@@ -214,6 +216,14 @@ body:is(.quick-properties,.context-shape) .property-step button{min-height:24px;
 <div class="row"><button id="resetForm">Restaurar forma</button><button id="endForm">Terminar</button></div></div>
 <div id="powerTools" class="stack" hidden><label>Potencia por panel (W)<input type="number" id="moduleWatts" list="pvExamples" min="10" max="1500" step="1"></label><datalist id="pvExamples"><option value="300"><option value="320"><option value="500"><option value="600"><option value="620"></datalist>
 <output id="powerReadout"></output><span class="caption">Al cambiar W se usa una ficha orientativa. Verifica medidas y datos eléctricos.</span></div>
+<div id="pvTools" class="stack" hidden>
+<label><input type="checkbox" id="frameMagnet" checked> Imán de marcos FV</label>
+<div class="row"><label>Borde local<select id="frameEdge"><option value="+y">+Y</option><option value="-y">−Y</option><option value="+x">+X</option><option value="-x">−X</option></select></label>
+<label>Junta (mm)<input id="frameGap" type="number" min="0" max="200" value="20" step="1"></label></div>
+<button id="pvNeighbor">Añadir panel contiguo</button>
+<label>Presilla · <output id="clampValue">50 %</output><input type="range" id="clampPosition" min="0" max="100" value="50"></label>
+<div class="row"><button id="pvEnd">Final</button><button id="pvMiddle">Intermedia</button></div>
+<small class="caption">Elige el borde del panel seleccionado. La intermedia encaja en juntas de 10 a 30 mm. Las piezas quedan independientes.</small></div>
 <div id="cabinTools" class="stack" hidden><label>Aberturas laterales<select id="cabinLayout"><option value="standard">Sin aberturas</option><option value="window">Ventana</option><option value="door">Puerta</option><option value="kiosk">Taquilla · ventanilla y repisa</option><option value="office">Puerta y ventana</option></select></label>
 <div class="row"><label>Lado<select id="cabinSide"><option value="left">Izquierdo</option><option value="right">Derecho</option></select></label><label>Posición<input type="range" id="cabinOffset" min="0" max="100"></label></div>
 <button id="openCabin">Ver interior</button><button id="insertInside">Colocar material dentro</button></div>
@@ -260,6 +270,7 @@ const embedded=!!localScope&&window.parent!==window;
 import {buildPvMount} from '../src/lib/proview/pv-mount.js';
 import {planRectangularFrame,applyRectangularFrame,addColumnPlates,addBeamBetweenColumns,addProfileCrosspiece} from '../src/lib/proview/structures.js';
 import {ambientSettings,ambientColor} from '../src/lib/proview/ambient-view.js';
+import {adjacentPanel,frameClamp,frameSnap} from '../src/lib/proview/pv-frames.js';
 import {solarPosition} from '../src/lib/proview/solar-position.js';
 import {samplePanelShading,estimateDailyEnergy} from '../src/lib/proview/solar-analysis.js';
 import {shadowMask} from '../src/lib/proview/shadow-overlay.js';
@@ -1366,6 +1377,11 @@ drawing.addEventListener('pointermove',e=>{
    const deg=g.angle*180/Math.PI,delta=e.ctrlKey?Math.round(deg/15)*15:deg;
    groupTransform={axis:g.axis,degrees:delta,pivot:g.pivot};
   }
+  if(groupTransform?.delta&&g.objects.length===1&&g.objects[0].geometry==='pvModule'&&$('frameMagnet').checked){
+   const valid=v=>['x','y','z'].every(k=>Math.abs(v[k])<1e-7||g.mode==='free'||g.axis.includes(k));
+   const snap=frameSnap(g.objects[0],visibleScene(g.scene).objects,groupTransform.delta,$('frameGap').valueAsNumber/1000,12/Math.abs(drawing.getScreenCTM()?.a||1),valid);
+   if(snap)groupTransform.delta=snap;
+  }
   g.preview=groupTransform?transformSelection(g.scene,g.ids,groupTransform):editObject(g.scene,g.o.id,patch);reflectObject(g.preview.objects.find(v=>v.id===selected));renderAxon(g.preview);
  }catch(err){if(['profile-end','corner','vertex','grip'].includes(g.mode)){g.preview=null;renderViewport(g.scene)}status(err.message,true)}
 });
@@ -1535,6 +1551,11 @@ function clearDrag(commit,e){const d=drag;if(!d||e&&e.pointerId!==d.pointerId)re
 drawing.addEventListener('pointerdown',e=>{if(cameraGesture||transformGesture||drag||!e.isPrimary||e.button!==0)return;if(activeView==='axon'){const target=e.target.closest('[data-object]');const id=target?.dataset.object||(gpuEnabled?gpu?.pick(e.clientX,e.clientY):'');if(id){const multi=e.ctrlKey||e.metaKey||$('multi').checked;if(multi){choose(id,true);return}if(!selection.has(id)){if(!choose(id))return}else if(!canLeave())return;else{draftForms.clear();render()}if(!['move','universal'].includes(transformMode))return;const scene=history.read(),objects=scene.objects.filter(o=>selection.has(o.id)),pivot=selectionPivot(objects),o=objects.find(o=>o.id===id),m=drawing.getScreenCTM();if(!o||!pivot||!m)return;transformGesture={id:e.pointerId,scene,o,objects,pivot,ids:objects.map(o=>o.id),mode:'free',x:e.clientX,y:e.clientY,pixels:Math.abs(m.a),camera:cameraProjection(Number($('cameraAz').value),Number($('cameraEl').value)),box:drawing.getAttribute('viewBox').split(/\s+/).map(Number),preview:null};drawing.setPointerCapture(e.pointerId);e.preventDefault()}else choose('');return;}if(measureMode){if(!canLeave())return;draftForms.clear();if(measureClosed||measureKind==='angle'&&measurePoints.length===3){measurePoints=[];measureClosed=false}if(measurePoints.length>=256){status('Máximo 256 puntos de medición',true);return}measurePoints.push(pointerModel(e));render();e.preventDefault();return}const target=e.target.closest('polygon[data-id]');if(!target)return;const id=target.dataset.id,toggle=e.shiftKey||e.ctrlKey||e.metaKey||$('multi').checked;if(toggle){choose(id,true);return}if(!selection.has(id)){if(!choose(id))return}else if(!canLeave())return;else if(draftForms.size){draftForms.clear();render()}const s=history.read(),ids=[...selection];if(s.objects.some(o=>selection.has(o.id)&&o.locked)){status('Selección bloqueada',true);return}const origin=pointerModel(e);drag={pointerId:e.pointerId,origin,clientX:e.clientX,clientY:e.clientY,du:0,dv:0,moved:false,ids,scene:s,view:activeView,step:Number($('snap').value),elements:[...drawing.querySelectorAll('polygon[data-id]')].filter(el=>selection.has(el.dataset.id))};drawing.dataset.dragging='true';drawing.setPointerCapture(e.pointerId);e.preventDefault()});
 drawing.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointerId)return;const d=drag;if(!d.moved&&Math.hypot(e.clientX-d.clientX,e.clientY-d.clientY)<3)return;d.moved=true;const p=pointerModel(e);d.du=snapDelta(p.u-d.origin.u,d.step);d.dv=snapDelta(p.v-d.origin.v,d.step);drawing.querySelector('[data-snap-marker]')?.remove();if($('magnet').checked){const scale=Math.abs(drawing.getScreenCTM()?.a||1),tolerance=Math.min(5,12/scale);const m=snapSelectionInView(d.scene,d.ids,d.view,p.u-d.origin.u,p.v-d.origin.v,tolerance,visibleScene(d.scene).objects.map(o=>o.id));if(m.snapped){d.du=m.du;d.dv=m.dv;drawing.append(shape('circle',{cx:m.point.u,cy:-m.point.v,r:7/scale,fill:'none',stroke:'#67e8b2','stroke-width':2,'vector-effect':'non-scaling-stroke','pointer-events':'none','data-snap-marker':'true'}));}}if(d.ids.length===1){
  const o=d.scene.objects.find(v=>v.id===selected),basis=currentProjection(),position={...o.position};
+ if(o?.geometry==='pvModule'&&$('frameMagnet').checked){
+  const delta=Object.fromEntries(['x','y','z'].map((k,i)=>[k,d.du*basis.u[i]+d.dv*basis.v[i]]));
+  const snap=frameSnap(o,visibleScene(d.scene).objects,delta,$('frameGap').valueAsNumber/1000,12/Math.abs(drawing.getScreenCTM()?.a||1),v=>Math.abs(projectPoint(v,d.view).depth)<1e-7);
+  if(snap){const p=projectPoint(snap,d.view);d.du=p.u;d.dv=p.v;drawing.querySelector('[data-snap-marker]')?.remove()}
+ }
  for(const [i,k] of ['x','y','z'].entries())position[k]+=d.du*basis.u[i]+d.dv*basis.v[i];
  reflectObject({...o,position});
 }
@@ -1930,6 +1951,8 @@ function renderWorkshop(o,chosen,editable){
  $('formTools').hidden=currentWorkspaceMode!=='shape'||!o;
  $('cabinTools').hidden=m?.appearance?.detail?.style!=='container'||!!o?.form&&o.form.kind!=='cage';
  $('powerTools').hidden=!m?.pv;
+ $('pvTools').hidden=!m?.pv||!!o.form;
+ for(const id of ['pvEnd','pvMiddle','pvNeighbor'])$(id).disabled=!editable;
  if(m?.pv){$('moduleWatts').value=m.pv.stcPowerW;$('moduleWatts').disabled=!editable;powerInfo(m,o.dimensions)}
  if(!o)return;
  const cable=isElectricalLinear(m);
@@ -1958,6 +1981,17 @@ $('openCabin').onclick=()=>{
  interiorId=interiorId===o.id?null:o.id;
  if(interiorId){if(planMode)planButton.click();setView('top');$('fitSelection').click()}
  render();
+};
+$('clampPosition').oninput=()=>$('clampValue').textContent=$('clampPosition').value+' %';
+for(const [button,kind] of [['pvNeighbor',''],['pvEnd','final'],['pvMiddle','media']])$(button).onclick=()=>{
+ run(()=>{
+  const o=visualTarget(),s=history.read(),id=crypto.randomUUID(),edge=$('frameEdge').value;
+  if(!o||o.locked)throw Error('Elige un panel desbloqueado');
+  const m=kind?library.get('ev.proview.taller.presilla.'+kind,1)?.material:library.get(o.materialRef.id,o.materialRef.revision)?.material;
+  if(!m)throw Error('Falta la ficha del material');
+  const part=kind?frameClamp(o,visibleScene(s).objects,edge,$('clampPosition').valueAsNumber/100,m,id):adjacentPanel(o,s.objects,edge,$('frameGap').valueAsNumber/1000,id);
+  history.commit(addObject(s,part));hiddenFamilies.delete(materialFamily(m));if(isolation)isolation.add(id);
+ },kind?'Presilla ajustada al marco · revisa las medidas del fabricante':'Panel alineado · el original sigue seleccionado');
 };
 $('insertInside').onclick=()=>{
  const o=visualTarget(),m=selectedMaterial()?.material;if(!o||!m||o.locked)return;
