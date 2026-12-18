@@ -1,5 +1,13 @@
 ## ProView y Studio · 18 de diciembre de 2026
 
+Entrega de b4768a0cdc0da0fdfa0053c6d57642ab4ba0142a en feat/proview-touch-compact. La ejecución 50302946928 pasó 4/4 trabajos con 116 pruebas Node, edición y simulación en Chromium y Studio con servicios simulados. La captura de la pieza girada 37° confirma el cambio de 1,10 a 1,232 m y la conservación del giro. La ejecución 50302984504 pasó 4/4, incluidas navegación, creación de formulario, provincia y municipio, contacto y proyecto, y preparación de ambas variantes. Las pruebas de expedientes y de servicios usan datos sintéticos.
+
+Principal 17229348957 (48 ficheros) y contingencia 17228499487 (41) verificados con manifiestos y SHA-256. Evidencia de navegador 17229586545 y del editor integrado 17228848947. Se guardó en web bonaire el archivo Bonaire-Publicar-Web-b4768a0.zip, SHA-256 a6cbe2886ff05b88a9b145b4a26ea05714cfe07bff517ce37c01155caf7a579c. El lanzador en carpeta con espacios pasó 15/15 pruebas de envío simulado y validación de 24 recursos. ProView-Prueba-b4768a0.html es la práctica local aislada, SHA-256 7c8037fb2906f28fda85df799cc8bd82c4bde713e83f448ac2ea06c5217f47de.
+
+Última lectura en línea 50302984504. Las entradas públicas siguen coincidiendo con 1e41e77. Sin sesión de Cloudflare en Actions. No se publicó b4768a0 ni se modificaron Workers, datos ni Windows. Se conserva la limitación de los respaldos históricos comprobados parcialmente. Falta ejecutar INICIAR.cmd en el PC con Wrangler, comprobar origen 1e41e77 y destino b4768a0, verificar PUBLICACION VERIFICADA y 24 archivos, abrir Studio autenticado, revisar un expediente y comprobar iPad. Probar guardado y reapertura en una copia antes de reabrir las ediciones. Para continuar, comprobar primero el resultado real, no repetir un envío que ya esté activo.
+
+## ProView y Studio · 18 de diciembre de 2026
+
 Se fija b4768a0 para repetir la entrega a partir del código corregido. La validación independiente es 50302946928. El control de lectura de 50302412719 verificó que las dos entradas HTML seguían en 1e41e77 y que el flujo de GitHub carece de sesión de Pages. El envío necesita el lanzador local con Wrangler.
 
 ## ProView y Studio · 18 de diciembre de 2026

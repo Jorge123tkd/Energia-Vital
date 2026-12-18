@@ -18,3 +18,9 @@ En una propuesta de inventario, los artículos civiles ilustrativos modificados 
 ## Malla de instancia · 18 de diciembre
 
 La forma opcional mesh registra puntos normalizados y caras con índices compartidos. Cada arista debe tener su pareja en sentido contrario. Límites por instancia de 512 puntos, 1024 caras y 4096 índices. Al insertar en un modelo detallado se pasa a la envolvente editable sin los detalles internos. Se conserva la ficha de procedencia y se marca la modificación para la revisión del inventario.
+
+## Marcos y estudio solar · 18 de diciembre de 2026
+
+El paquete de taller revisión 2 conserva los identificadores de las fichas anteriores y añade ev.proview.taller.presilla.final y ev.proview.taller.presilla.media, ambas en revisión 1. Cada presilla usa geometría box, unidad ud y estado técnico ilustrativo. La presentación representa el perfil y su tornillo en ejes locales. Las tolerancias y medidas de ejemplo necesitan validación del proveedor.
+
+En una escena, northDeg opcional permite indicar el ángulo horario desde +Y al norte geográfico. Se normaliza 360° a 0° y se omite el valor nulo de giro. solarSite es opcional e incluye latitude, longitude en grados, date en formato AAAA-MM-DD y mode con valor cuba o utc. Las coordenadas solo se incluyen cuando se guarda explícitamente el sitio. Comprobar la privacidad antes de compartir. Las escenas antiguas abren con norte +Y. Los lectores previos con validación estricta pueden rechazar los campos nuevos. Conservar los originales.

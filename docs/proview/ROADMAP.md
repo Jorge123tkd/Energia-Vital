@@ -108,3 +108,11 @@ Propuesta posterior para interiores. Una unión opcional entre equipo y contened
 ## 18 de diciembre
 
 La ejecución 50300185042 confirmó que bnergiv.com sirve el lote completo 1e41e77. Solicitudes nuevas en curso sobre modelado, escala, distancias encadenadas, montaje FV, orientación solar y expedientes. Verificar siempre las rutas de Studio en el paquete con la configuración de producción antes de generar la entrega.
+
+### Control de aceptación de la revisión del 18 de diciembre
+
+Probar una esquina casi alineada con la cámara y una pieza girada 37°. Un desplazamiento corto debe conservar el tamaño visible. Al escalar sobre una diagonal bien proyectada debe respetarse el porcentaje arrastrado. Los ensayos geométricos comprueban el ancla opuesta en cada cara y en esquinas de grupo. Comprobar también sombra en pavimento elevado al girar el norte, reproducción en cada vista, salida y puesta en hora de Cuba, selección de los 168 municipios, edición y cancelación. Las pruebas de navegador usan una API simulada. Siguen pendientes un dispositivo táctil físico y la sesión real tras la publicación.
+
+Una posible mejora es vincular presillas a los marcos para que sigan las ediciones posteriores. Debería preservar el montaje al mover una fila, detectar juntas que dejan de ser compatibles y evitar desplazamientos implícitos al retirar un panel. Por ahora las piezas son independientes.
+
+**b4768a0 preparado, pendiente de publicación.** Los cuatro trabajos de [validación](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50302946928) y los cuatro de [preparación](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50302984504) terminaron correctamente. Se revisaron en Chromium el crecimiento aproximado de 12 % sobre una pieza girada 37°, los marcos FV, la sombra y el formulario de expediente. Antes de reabrir la edición en producción se necesita la verificación del lanzador y la prueba autenticada.
