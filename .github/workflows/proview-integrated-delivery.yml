@@ -18,7 +18,7 @@ jobs:
           - variant: contingencia
             integrated: 'false'
     env:
-      CANDIDATE: 'b4768a0cdc0da0fdfa0053c6d57642ab4ba0142a'
+      CANDIDATE: 'ac69612108dfcacb844c51162719b485ecf74806'
       VITE_API_URL: 'https://energia-vital-api.astrustrus.workers.dev'
       VITE_QA_MODE: 'false'
       VITE_STUDIO_V2_QA_ENABLED: 'false'
@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'b4768a0cdc0da0fdfa0053c6d57642ab4ba0142a'
+          ref: 'ac69612108dfcacb844c51162719b485ecf74806'
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -123,7 +123,7 @@ jobs:
           JS
       - uses: actions/upload-artifact@v4
         with:
-          name: proview-editor-${{ matrix.variant }}-b4768a0
+          name: proview-editor-${{ matrix.variant }}-ac69612
           path: ${{ runner.temp }}/delivery/
           if-no-files-found: error
           retention-days: 14

@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Se fija la compilación web a ac69612108dfcacb844c51162719b485ecf74806 para probar entrada a ProView con la política de seguridad del paquete y API sintética. Se vuelven a comprobar los paquetes principal y de contingencia. Pendiente revisar la integración y los resultados de 50401686651. Sin envío automático a Pages.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 Tras b4768a0 verificado en Pages por 50400670226, el operador indica que al tocar ProView la pantalla no cambia. Se identificó un retorno silencioso durante lecturas y operaciones. Se conserva la solicitud hasta 12 s y se vuelve a validar tanto sesión como permiso, instalación y cierre sin cambios. Se añaden acceso directo desde administración y proyecto, selector de instalación, errores visibles y reintento sin sobrescribir diseños. Prueba sintética ampliada a pulsación táctil y recuperación de adjunto con fallo temporal. Se adaptan pruebas de confirmación a diálogos asíncronos. Pruebas parciales locales por copia incompleta. Pendiente ejecutar CI con repositorio completo y generar paquete. Sin cambios en producción.
 
 ## Studio y Bonaire · 18 de diciembre de 2026
