@@ -104,12 +104,21 @@ export function distanceM(a,b){
 }
 export function projectTerrain(terrain,v){view(v);return terrainVertices(terrain).map(p=>projectPoint(p,v))}
 export function validateScene(scene){
- fields(scene,['format','schemaVersion','id','terrain','objects'],['reference','references','electricalRoutes']);
+ fields(scene,['format','schemaVersion','id','terrain','objects'],['reference','references','electricalRoutes','northDeg','solarSite']);
  if(scene.format!=='ev-proview-scene'||scene.schemaVersion!==1)fail('Formato de escena incompatible');
  const terrain=validateTerrain(scene.terrain);
  if(!Array.isArray(scene.objects)||scene.objects.length>MAX_OBJECTS)fail('Límite de objetos');
  const ids=new Set(),objects=scene.objects.map(o=>{const item=validateObject(o);if(ids.has(item.id))fail('Objeto duplicado');ids.add(item.id);return item});
  const result={format:'ev-proview-scene',schemaVersion:1,id:identifier(scene.id),terrain,objects};
+ if(scene.northDeg!==undefined){
+  const north=finite(scene.northDeg,360);if(north<0)fail('Norte inválido');
+  if(north%360)result.northDeg=north;
+ }
+ if(scene.solarSite!==undefined){
+  const v=scene.solarSite;fields(v,['latitude','longitude','date','mode']);
+  if(!['utc','cuba'].includes(v.mode)||typeof v.date!=='string'||!/^20(?:[0-4]\d|50)-\d\d-\d\d$/.test(v.date)||!Number.isFinite(Date.parse(v.date))||new Date(v.date).toISOString().slice(0,10)!==v.date)fail('Fecha solar inválida');
+  result.solarSite={latitude:finite(v.latitude,90),longitude:finite(v.longitude,180),date:v.date,mode:v.mode};
+ }
  const refs=scene.references??(scene.reference!==undefined?{top:scene.reference}:undefined);
  if(scene.references!==undefined&&scene.reference!==undefined)fail('Referencias duplicadas');
  if(refs!==undefined){

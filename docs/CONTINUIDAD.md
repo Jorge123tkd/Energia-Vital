@@ -1,5 +1,9 @@
 ## ProView y Studio · 18 de diciembre de 2026
 
+La validación 50301994402 de 0824861 pasó sus cuatro trabajos, incluidas las presillas en Chromium. La simulación suma norte real desde +Y, recorrido solar diurno en hora de Cuba con fecha y coordenadas introducidas, control sobre la vista y guardado opcional del lugar. Posición geométrica aproximada sin refracción. 115/115 pruebas Node, pendiente la validación integrada de esta revisión.
+
+## ProView y Studio · 18 de diciembre de 2026
+
 Se recupera Crear expediente desde el inicio de EV Pro con el catálogo cubano de 168 municipios, selección dependiente, sector y casillas por tipo. ProView ajusta paneles paralelos en sus ejes locales, con junta en mm y presillas finales e intermedias independientes y orientativas. 114 pruebas Node correctas. Pendiente probar en navegador y empaquetar, sin desplegar.
 
 ## ProView y Studio · 18 de diciembre de 2026

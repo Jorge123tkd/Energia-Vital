@@ -304,3 +304,21 @@ test('PV frame magnet and clamps keep the local plane on all four sides',async()
   assert.ok(visualSurfaces(frameClamp(a,[a],edge,.5,end,'c2'),end).length>20);
  }
 });
+
+test('Cuba sunrise to sunset in local time, rotated true north and portable studies',async()=>{
+ const {cubaDaylight,designAzimuth}=await import('../src/lib/proview/solar-position.js');
+ const {decodeScene}=await import('../src/lib/proview/geometry.js');
+ const study=t=>cubaDaylight('2026-12-18',23.1,-82.36,t);
+ const a=study(0),b=study(.5),c=study(1);
+ assert.ok(a.utc<b.utc&&b.utc<c.utc&&a.azimuthDeg<130&&c.azimuthDeg>230);
+ assert.ok(a.elevationDeg<.01&&c.elevationDeg<.01&&b.elevationDeg>42&&b.elevationDeg<45);
+ assert.match(a.local,/^07:/);assert.match(c.local,/^17:/);
+ assert.ok(cubaDaylight('2026-06-21',23.1,-82.36,.5).elevationDeg>88);
+ assert.equal(designAzimuth(315,90),45);
+ assert.throws(()=>cubaDaylight('2026-02-30',22,-81,.5));
+ assert.throws(()=>cubaDaylight('2026-08-10',22,81,.5));
+ const s={...fixture(),northDeg:82,solarSite:{latitude:22,longitude:-81,date:'2026-12-18',mode:'cuba'}};
+ assert.deepEqual(decodeScene(encodeScene(s)),s);
+ assert.throws(()=>encodeScene({...s,northDeg:361}));
+ assert.throws(()=>encodeScene({...s,solarSite:{...s.solarSite,date:'2026-11-31'}}));
+});

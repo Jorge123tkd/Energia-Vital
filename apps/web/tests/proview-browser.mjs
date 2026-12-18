@@ -111,9 +111,20 @@ try{
   assert.ok(bright>0&&dark<bright*.86,'real shadow on raised pavement '+bright+' / '+dark);
   await q('#sunAzimuth').evaluate(el=>{el.value='180';el.dispatchEvent(new Event('input'))});
   assert.ok(await color()>dark,'sun direction changes the receiving pavement');
+  await q('#northNumber').fill('180');await q('#northNumber').blur();
+  assert.ok(await color()<bright*.86,'rotating true north must rotate the shadow, with a fixed camera');
+  await q('#undo').click();assert.equal(await q('#northNumber').inputValue(),'0');
   await q('[data-camera-view=axon]').click();
   await q('#sunElevation').evaluate(el=>{el.value='26';el.dispatchEvent(new Event('input'))});
   if(process.env.EV_VISUAL_EVIDENCE)await shadowTest.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/workshop-shadows.png'});
+  await q('#sunMode').selectOption('cuba');await q('#sunLat').fill('23.1');await q('#sunLon').fill('-82.36');await q('#sunDate').fill('2026-12-18');
+  await q('#saveSun').click();await q('#northNumber').fill('64');await q('#northNumber').blur();
+  await q('#solarPosition').evaluate(el=>{el.value=23;el.dispatchEvent(new Event('input'))});
+  assert.match(await q('#sunStatus').innerText(),/Cuba · salida 07:.*puesta 17:/);
+  assert.equal(await q('#sunProgress').inputValue(),'23');
+  await q('#sunPlay').click();await shadowTest.waitForFunction(()=>document.getElementById('sunProgress').valueAsNumber>23);
+  await q('#solarPause').click();await q('#sunStatus').scrollIntoViewIfNeeded();
+  if(process.env.EV_VISUAL_EVIDENCE)await shadowTest.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/cuba-solar.png'});
   console.log('PASS actual GPU shadow on 60 cm pavement',bright,dark);
   await shadowTest.close();
  }
