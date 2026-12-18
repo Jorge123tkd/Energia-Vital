@@ -194,7 +194,7 @@ export function newDossier(name,type,uuid=()=>crypto.randomUUID()){
 }
 export function newScopedProject(dossier,name,uuid=()=>crypto.randomUUID()){
  if(!id(dossier)||typeof name!=='string'||!name.trim()||name.trim().length>180)throw Error('Nombre de proyecto inválido');
- return {id:uuid(),companyId:dossier,name:name.trim(),objective:'',type:'Personalizado',status:'Borrador',parentId:'',version:'Revisión 1',sites:[{id:uuid(),name:'Instalación principal',work:0,rest:0,hours:8,panels:0,watts:600,inverter:0,battery:0,sun:5,loads:[],materials:[],images:[],files:[],budget:[],tasks:[],scenarios:[],docs:{}}],revisions:[]};
+ return {id:uuid(),companyId:dossier,name:name.trim(),objective:'',type:'Personalizado',status:'Borrador',parentId:'',version:'Revisión 1',sites:[{id:uuid(),name:'Instalación principal',work:0,rest:0,hours:8,panels:0,watts:600,inverter:0,battery:0,sun:5,loads:[],autoMaterials:false,materials:[],images:[],files:[],budget:[],tasks:[],scenarios:[],docs:{}}],revisions:[]};
 }
 
 // Safe technical template, not a commercial clone. Never copy issued offers, approvals,
@@ -204,7 +204,7 @@ export function copyTechnicalProject(source,dossier,name,alternative=false,uuid=
  if(!source||!id(source.id)||!Array.isArray(source.sites)||alternative&&source.companyId!==dossier)throw Error('Proyecto de origen inválido');
  const out=newScopedProject(dossier,name,uuid);out.parentId=alternative?source.id:'';out.version=alternative?'Alternativa técnica':'Revisión 1';
  out.sites=source.sites.map(s=>{
-  const site={...out.sites[0],id:uuid(),name:typeof s.name==='string'?s.name:'Instalación'};
+  const site={...structuredClone(out.sites[0]),id:uuid(),name:typeof s.name==='string'?s.name:'Instalación'};
   for(const k of technicalKeys){const v=s[k];if(v===null||typeof v==='boolean'||typeof v==='string'||typeof v==='number'&&Number.isFinite(v)||k==='workDays'&&Array.isArray(v)&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=6))site[k]=structuredClone(v)}
   if(Array.isArray(s.modules)&&s.modules.every(x=>typeof x==='string'))site.modules=[...s.modules];
   if(record(s.disciplineScope)){const keys=['electrical','civil','development'];if(keys.every(k=>typeof s.disciplineScope[k]==='boolean'))site.disciplineScope=Object.fromEntries(keys.map(k=>[k,s.disciplineScope[k]]));}

@@ -1,3 +1,7 @@
+## Studio y Bonaire · 18 de diciembre de 2026
+
+Inventario de proyectos nuevos y copias técnicas. Se detectó que normalize de Ingeniería heredaba autoMaterials=true si faltaba el indicador. newScopedProject ahora establece false de forma explícita. Cada sede conserva listas independientes. Las ya guardadas no se migran. Prueba de regresión local y caso de dos sedes en Chromium. Se añade b4768a0 a la verificación pública de solo lectura antes de preparar la siguiente versión. Pendientes interfaz Studio, presentación 3D y tienda.
+
 ## ProView y Studio · 18 de diciembre de 2026
 
 Entrega de b4768a0cdc0da0fdfa0053c6d57642ab4ba0142a en feat/proview-touch-compact. La ejecución 50302946928 pasó 4/4 trabajos con 116 pruebas Node, edición y simulación en Chromium y Studio con servicios simulados. La captura de la pieza girada 37° confirma el cambio de 1,10 a 1,232 m y la conservación del giro. La ejecución 50302984504 pasó 4/4, incluidas navegación, creación de formulario, provincia y municipio, contacto y proyecto, y preparación de ambas variantes. Las pruebas de expedientes y de servicios usan datos sintéticos.

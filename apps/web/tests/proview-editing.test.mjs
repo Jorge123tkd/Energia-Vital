@@ -334,3 +334,17 @@ test('foreshortening a diagonal cannot collapse a solid with a short drag',async
   assert.ok(factor(x,y,-500*x/n,-500*y/n)>0);
  }
 });
+
+test('new sites and technical copies start with independent empty inventories',async()=>{
+ const {newScopedProject,copyTechnicalProject}=await import('../src/lib/studio-v2-editor.js');
+ let n=0;const uid=()=>String(++n);
+ const source=newScopedProject('d','Central',uid);
+ assert.deepEqual(source.sites[0].materials,[]);assert.equal(source.sites[0].autoMaterials,false);
+ source.sites[0].autoMaterials=true;source.sites[0].materials.push({name:'manual'});
+ source.sites.push({...structuredClone(source.sites[0]),id:uid()});
+ const copy=copyTechnicalProject(source,'d','Variante',true,uid);
+ for(const s of copy.sites){assert.equal(s.autoMaterials,false);assert.deepEqual(s.materials,[])}
+ copy.sites[0].materials.push({name:'piezas'});
+ assert.deepEqual(copy.sites[1].materials,[]);assert.equal(source.sites[0].autoMaterials,true);
+ assert.equal(source.sites[0].materials[0].name,'manual');
+});

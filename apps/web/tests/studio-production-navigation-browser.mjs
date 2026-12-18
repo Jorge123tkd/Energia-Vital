@@ -153,6 +153,7 @@ try{
  await modal.getByRole('button',{name:'Confirmar',exact:true}).click();await modal.waitFor({state:'hidden'});
  assert.equal(mutations.length,2);const added=dossierSnapshot.projects.find(p=>p.name==='Proyecto multiinstalación QA');
  assert.equal(added.type,'Aislado');assert.equal(added.objective,'Suministro independiente');assert.deepEqual(added.sites.map(s=>s.name),['Sede principal','Sucursal']);assert.notEqual(added.sites[0].id,added.sites[1].id);assert.ok(added.sites.every(s=>s.modules.includes('Obra civil')));assert.deepEqual(mutations[1].added,[added.id]);
+ for(const s of added.sites){assert.deepEqual(s.materials,[]);assert.equal(s.autoMaterials,false);assert.deepEqual(s.budget,[])}
  assert.deepEqual(errors,[]);console.log('PASS restored dossier contact management and multi-installation project creation with synthetic revision receipts.');
  await page.getByRole('button',{name:'Volver al directorio',exact:true}).click();
  await nav.getByRole('button',{name:'Biblioteca técnica',exact:true}).click();
