@@ -1,5 +1,9 @@
 ## ProView y Studio · 18 de diciembre de 2026
 
+La ejecución 50300185042 encontró 1e41e77 con 24/24 archivos y la política CSP activa en bnergiv.com. Cloudflare sigue requiriendo Wrangler local. Implementada inserción individual y múltiple en aristas y centros de cara, grupos de puntos, escala desde el lado opuesto en piezas giradas y conjuntos, menú Eliminar y medición continua. Node 113/113. Se envían las pruebas de navegador. Faltan ajustes de instalación, simulación y expedientes. Producción intacta.
+
+## ProView y Studio · 18 de diciembre de 2026
+
 Nueva solicitud de mejora y publicación. Verificar primero la versión activa de Pages. Alcance del editor, añadir vértices, ajustar marcos de módulos, borrar desde acciones rápidas, medir recorridos y orientar el sol respecto al proyecto. En Studio, revisar la entrada a expedientes y recuperar los selectores geográficos. No se modifican datos, Workers ni Windows.
 
 ## ProView · 17 de diciembre de 2026

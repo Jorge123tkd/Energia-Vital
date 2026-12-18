@@ -14,7 +14,7 @@ export function proposeInventory(scene,library){
   const countable=m.unit==='ud'&&['architecture','concrete','terrain','obstacle'].includes(m.category);
   const rectangle=m.category==='terrain'&&m.unit==='m2'&&!m.coverage&&!o.form;
   if(!countable&&!rectangle)unresolved();
-  const kind=o.form?.kind??'box',shape={box:'',half:' · semicírculo',cone:' · cono',round:' · cilindro',cage:' · vértices'}[kind];
+  const kind=o.form?.kind??'box',shape={box:'',half:' · semicírculo',cone:' · cono',round:' · cilindro',cage:' · vértices',mesh:' · malla'}[kind];
   const key=[s.id,ref.id,ref.revision,m.unit,'custom',kind].join('@');
   const row=custom.get(key)??{key,materialRef:ref,name:m.name.slice(0,120)+' · a medida'+shape,unit:m.unit,quantity:0,technicalStatus:m.technicalStatus};
   row.quantity+=rectangle?o.dimensions.lengthM*o.dimensions.widthM:1;

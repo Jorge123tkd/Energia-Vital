@@ -212,6 +212,10 @@ export function planarDragDelta(plane,basis,dx,dy,step=0){
 // distances through depth. Area uses the same simple-polygon checks as terrain.
 export function projectedMeasurement(kind,points){
  if(!Array.isArray(points)||points.length>256||!points.every(p=>Number.isFinite(p.u)&&Number.isFinite(p.v)))throw Error('Puntos de medición inválidos');
+ if(kind==='path'&&points.length>=2){
+  const segments=points.slice(1).map((b,i)=>Math.hypot(b.u-points[i].u,b.v-points[i].v));
+  return {segments,distanceM:segments.reduce((a,b)=>a+b,0)};
+ }
  if(kind==='distance'&&points.length===2)return {distanceM:Math.hypot(points[1].u-points[0].u,points[1].v-points[0].v)};
  if(kind==='angle'&&points.length===3){
   const [a,b,c]=points,ux=a.u-b.u,uy=a.v-b.v,vx=c.u-b.u,vy=c.v-b.v,n=Math.hypot(ux,uy)*Math.hypot(vx,vy);

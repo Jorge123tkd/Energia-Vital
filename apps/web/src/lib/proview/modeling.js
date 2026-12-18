@@ -1,3 +1,4 @@
+import {checkedFaces,meshSurfaces} from './mesh-edit.js';
 // Local normalized points keep later dimension edits proportional. Coordinate
 // order for a cage matches objectVertices (z changes fastest).
 const axes=['x','y','z'],dims=['lengthM','widthM','heightM'];
@@ -13,7 +14,8 @@ export function templatePoints(kind='cage'){
  return ring.concat(kind==='cone'?[[.5,.5,1]]:ring.map(([x,y])=>[x,y,1]));
 }
 export function validateForm(form){
- if(!form||Object.keys(form).sort().join()!=='kind,points'||!Array.isArray(form.points)||form.points.length!==templatePoints(form.kind).length||typeof form.kind!=='string')fail('Forma libre inválida');
+ const mesh=form?.kind==='mesh';
+ if(!form||Object.keys(form).sort().join()!==(mesh?'faces,kind,points':'kind,points')||!Array.isArray(form.points)||form.points.length>512||!mesh&&form.points.length!==templatePoints(form.kind).length||typeof form.kind!=='string')fail('Forma libre inválida');
  const points=form.points.map(p=>{
   if(!Array.isArray(p)||p.length!==3||!p.every(n=>Number.isFinite(n)&&n>=0&&n<=1))fail('Vértice inválido');
   return [...p];
@@ -22,7 +24,7 @@ export function validateForm(form){
   const values=points.map(p=>p[k]);
   if(Math.min(...values)>1e-7||Math.max(...values)<1-1e-7)fail('Extensión de vértices incoherente');
  }
- return {kind:form.kind,points};
+ return {kind:form.kind,points,...(mesh?{faces:checkedFaces(form.faces,points.length)}:{})};
 }
 export function localPoints(o){
  const dimensions=size(o);
@@ -46,11 +48,11 @@ function normalize(o,points,kind){
  if(span.some(n=>!Number.isFinite(n)||n<.00001))fail('La forma no puede quedar plana');
  const position=place(o,basis(o),lo.map((v,i)=>v+span[i]/2));
  const dimensions={...o.dimensions,...Object.fromEntries(dims.map((k,i)=>[k,span[i]]))};
- return {position,dimensions,form:validateForm({kind,points:points.map(p=>p.map((v,i)=>(v-lo[i])/span[i]))})};
+ return {position,dimensions,form:validateForm({kind,...(kind==='mesh'?{faces:o.form.faces}:{}),points:points.map(p=>p.map((v,i)=>(v-lo[i])/span[i]))})};
 }
-export function moveVertex(o,index,delta,group='point'){
+export function moveVertex(o,index,delta,group='point',selection=[]){
  if(o.locked)fail('Objeto bloqueado');
- const kind=o.form?.kind??'cage',points=localPoints(o),original=templatePoints(kind);
+ const kind=o.form?.kind??'cage',points=localPoints(o),original=kind==='mesh'?o.form.points:templatePoints(kind);
  if(!Number.isInteger(index)||!points[index]||!['point','level','edge','faceX','faceY'].includes(group))fail('Selecciona un vértice');
  if(group.startsWith('face')&&kind!=='cage'||group==='edge'&&kind==='cone')fail('El grupo no está disponible para esta forma');
  // Follow the identities in the template even after a previous deformation.
@@ -58,7 +60,7 @@ export function moveVertex(o,index,delta,group='point'){
  const follows=i=>{
   const p=original[i];
   if(group==='edge')return p[0]===anchor[0]&&p[1]===anchor[1];
-  if(group==='point')return i===index;
+  if(group==='point')return i===index||selection.includes(i);
   const axis=group==='faceX'?0:group==='faceY'?1:2;
   return p[axis]===anchor[axis];
  };
@@ -67,7 +69,7 @@ export function moveVertex(o,index,delta,group='point'){
 }
 export function widenLevel(o,level,factor){
  if(o.locked||![0,1].includes(level)||!Number.isFinite(factor)||factor<=0)fail('Escala de cara inválida');
- const kind=o.form?.kind??'cage',original=templatePoints(kind);
+ const kind=o.form?.kind??'cage',original=kind==='mesh'?o.form.points:templatePoints(kind);
  return normalize(o,localPoints(o).map(([x,y,z],i)=>original[i][2]===level?[x*factor,y*factor,z]:[x,y,z]),kind);
 }
 // Trilinear interpolation deforms all the original details, not just a proxy box.
@@ -89,6 +91,7 @@ export function deformSurfaces(o,surfaces){
  });
 }
 export function curvedSurfaces(o,color){
+ if(o.form.kind==='mesh')return meshSurfaces(modelVertices(o),o.form.faces,color);
  const v=modelVertices(o),cone=o.form.kind==='cone',n=cone?v.length-1:v.length/2,out=[];
  const tri=(a,b,c)=>out.push({polygon:[a,b,c],color});
  // Each ring is counter-clockwise when viewed from +Z.

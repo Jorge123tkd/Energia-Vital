@@ -239,3 +239,43 @@ test('Dragging one face or edge on a rotated and already edited piece leaves all
  assert.throws(()=>moveVertex(half,0,d,'faceX'));
  assert.throws(()=>moveVertex({...obj,form:{kind:'cone',points:templatePoints('cone')}},0,d,'edge'));
 });
+
+test('A center, shared midpoint and complete subdivision work on curved and rectangular pieces',async()=>{
+ const {checkedFaces,insertVertices}=await import('../src/lib/proview/mesh-edit.js');
+ const {templatePoints,moveVertex,modelVertices,validateForm}=await import('../src/lib/proview/modeling.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const {objectFromMaterial,createScene,encodeScene,decodeScene}=await import('../src/lib/proview/geometry.js');
+ const {readFileSync}=await import('node:fs');
+ const m=JSON.parse(readFileSync(new URL('../../../docs/proview/taller.evp-materials.json',import.meta.url))).materials.find(m=>m.id.endsWith('.caja'));
+ const o=objectFromMaterial(m,'box',{x:0,y:0,z:1}),s=createScene('scene',20,12);
+ for(const kind of ['cage','round','half','cone']){
+  const points=templatePoints(kind),base={kind,points};
+  const form=validateForm(insertVertices(base,{vertices:[0,1]}));
+  assert.equal(form.points.length,points.length+1);
+  assert.equal(form.faces.filter(f=>f.includes(points.length)).length,2);
+  assert.throws(()=>checkedFaces(form.faces.slice(1),form.points.length));
+  const center=insertVertices(base,{face:kind==='cage'?5:0});
+  const before=modelVertices({...o,form:center});
+  const edited={...o,...moveVertex({...o,form:center},points.length,{x:0,y:0,z:.25})};
+  assert.ok(Math.abs(modelVertices(edited).at(-1).z-before.at(-1).z-.25)<1e-9);
+  assert.ok(visualSurfaces(edited,m).some(f=>f.polygon.some(p=>p.z===modelVertices(edited).at(-1).z)));
+  const all=insertVertices(base,{vertices:points.map((_,i)=>i)});
+  if(kind==='cage')assert.equal(all.points.length,20);
+  s.objects=[edited,{...o,id:'next',form:all}];assert.deepEqual(decodeScene(encodeScene(s)),s);
+ }
+});
+test('Opposite grip stays fixed at arbitrary rotation and projected measurements accumulate',async()=>{
+ const {scaleHandles,dragScale}=await import('../src/lib/proview/scale-handles.js');
+ const {projectedMeasurement}=await import('../src/lib/proview/spatial-tools.js');
+ const {createScene}=await import('../src/lib/proview/geometry.js');
+ const s=createScene('scale',8,8);
+ const o={geometry:'box',layer:'civil',id:'a',name:'Giro',color:'#777777',materialRef:{id:'t.obj',revision:1},rotation:{x:42,y:-27,z:111},dimensions:{lengthM:2,widthM:1,heightM:3},position:{x:0,y:1,z:2},locked:false};
+ for(const objects of [[o],[o,{...o,id:'b',position:{x:5,y:-3,z:0}}]]){
+  s.objects=objects;
+  for(const g of scaleHandles(objects)){
+   const enlarged=dragScale(s,objects.map(o=>o.id),g.index,1.75),after=scaleHandles(enlarged.objects)[g.index];
+   for(const k of ['x','y','z'])assert.ok(Math.abs(after.pivot[k]-g.pivot[k])<1e-9);
+  }
+ }
+ assert.deepEqual(projectedMeasurement('path',[{u:0,v:0},{u:3,v:0},{u:3,v:4}]),{segments:[3,4],distanceM:7});
+});

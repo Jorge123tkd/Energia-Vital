@@ -99,3 +99,7 @@ Generar el HTML desde la raíz con `node apps/web/tests/proview-portable.mjs Pro
 3. En **••• → Propiedades**, alterna Medidas, Posición y Giro. En una calle, usa **••• → Configurar vías y plazas** para modificar directamente los carriles. Los demás ajustes siguen en Color y acabado. Los cambios de un mismo grupo se confirman al salir o pulsar Intro. Esc los descarta.
 4. Vuelve a **Todo**. Elige un módulo y cambia la potencia. Activa el recorrido solar para ver cómo se mueven las sombras de los vehículos sobre el pavimento. Verifica el recuento completo en Inventario, incluso con una sola capa visible.
 5. Usa **Archivo → Exportar proyecto completo** para conservar fichas y geometría. Para abrir esa copia, elige **Modo objeto → Archivos → Abrir proyecto completo** en el panel izquierdo. Conserva una copia del original para los lectores anteriores. El ejemplo carece de vínculo con una instalación comercial.
+
+### Ampliación del modelado
+
+En Edición libre, + Arista y + Centro permiten pulsar sobre el signo de inserción. Mayús selecciona varios puntos. A selecciona todos y Subdividir inserta los puntos medios de las aristas seleccionadas. Para una pieza con detalles, la conversión a malla usa la envolvente y la ficha queda modificada. Guarda una copia antes de convertir. Las esquinas amarillas escalan proporcionalmente y las caras de color ajustan un lado sobre sus ejes locales. La distancia continua suma tramos en la proyección activa. El clic derecho borra la medición o, sobre fondo vacío, cancela la selección.
