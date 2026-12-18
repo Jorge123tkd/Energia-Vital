@@ -301,7 +301,8 @@ test('Studio route is a dedicated app, not a nested commercial admin page',()=>{
  const entry=readFileSync(new URL('../src/components/StudioEntrance.svelte',import.meta.url),'utf8');
  const bridge=readFileSync(new URL('../public/studio-engineering/bridge.js',import.meta.url),'utf8');
  assert.match(admin,/\{#if token && ownId && tab === 'studio' && studioUiEnabled\}[\s\S]*?<StudioEntrance[\s\S]*?\{:else\}[\s\S]*?<header class="sticky/);
- assert.doesNotMatch(frame,/Abrir EV Pro Online|showModal\(/);
+ assert.doesNotMatch(frame,/Abrir EV Pro Online|<dialog[^>]*>\s*<iframe/);
+ assert.match(frame,/function saveDialog[\s\S]*?node\.showModal\(\)/);
  assert.match(frame,/\{@render business\(section,commercialProject\)\}/);
  const menu=readFileSync(new URL('../public/studio-engineering/business-menu.js',import.meta.url),'utf8');
  assert.match(menu,/OPERACIONES BONAIRE/);assert.match(bridge,/EVBusinessMenu/);
@@ -410,29 +411,29 @@ test('web uses same explicit confirmation for large backup downloads and restore
  const source=readFileSync(new URL('../public/studio-engineering/app.js',import.meta.url),'utf8');
  const begin=source.indexOf('const recommendedBackupBytes='),end=source.indexOf('function backupProject(',begin);
  let answer=false,calls=0;
- const ctx={TextEncoder,confirm:()=>{calls++;return answer}};
+ const ctx={TextEncoder,engineeringDecision:()=>{calls++;return answer}};
  runInNewContext(source.slice(begin,end),ctx);
- assert.equal(ctx.confirmLargeBackup(40*1024*1024,'importar'),true);
+ assert.equal(await ctx.confirmLargeBackup(40*1024*1024,'importar'),true);
  assert.equal(calls,0);
- assert.equal(ctx.confirmLargeBackup(48*1024*1024,'importar'),false);
+ assert.equal(await ctx.confirmLargeBackup(48*1024*1024,'importar'),false);
  answer=true;
- assert.equal(ctx.confirmLargeBackup(48*1024*1024,'importar'),true);
+ assert.equal(await ctx.confirmLargeBackup(48*1024*1024,'importar'),true);
  assert.equal(calls,2);
  // Exercise cancellation and acceptance in both modes, rather than counting
  // identical text sequences that no longer describe selective persistence.
- const importer=source.slice(source.indexOf('function importWorkspace('),source.indexOf('\n',source.indexOf('function importWorkspace(')));
+ const importer=source.slice(source.indexOf('async function importWorkspace('),source.indexOf('\n',source.indexOf('async function importWorkspace(')));
  for(const scoped of [false,true]){
   const initial={companies:[{id:'c1'}],projects:[],library:[{id:'m1',name:'Original'}],templates:[]};
   let checks=0,mutations=0,touches=0,approved=false;
   const c={state:structuredClone(initial),pid:'p1',sid:'s1',scopedCatalogRevision:scoped?'r1':'',copy:structuredClone,uid:()=>'m2',commitVisualInput(){},validImportedValue:()=>true,approveImportedWorkspace(next){checks++;assert.equal(next.library.length,2);return approved},catalogEditorChange(kind,fn){mutations++;assert.equal(kind,'library');fn(c.state.library)},touch(){touches++},nav(){}};
   runInNewContext(importer,c);
-  assert.equal(c.importWorkspace({kind:'library',library:[{name:'Nuevo'}]}),false);
+  assert.equal(await c.importWorkspace({kind:'library',library:[{name:'Nuevo'}]}),false);
   assert.deepEqual(c.state,initial);assert.equal(c.pid,'p1');assert.equal(mutations+touches,0);
-  approved=true;assert.equal(c.importWorkspace({kind:'library',library:[{name:'Nuevo'}]}),true);assert.equal(checks,2);assert.equal(c.state.library[1].name,'Nuevo');
+  approved=true;assert.equal(await c.importWorkspace({kind:'library',library:[{name:'Nuevo'}]}),true);assert.equal(checks,2);assert.equal(c.state.library[1].name,'Nuevo');
   assert.equal(mutations,scoped?1:0);assert.equal(touches,scoped?0:1);
-  if(scoped)assert.throws(()=>c.importWorkspace({kind:'workspace'}),/solo se admite importar biblioteca/);
+  if(scoped)await assert.rejects(()=>c.importWorkspace({kind:'workspace'}),/solo se admite importar biblioteca/);
  }
- assert.match(importer,/if\(!approveImportedWorkspace\(next\)\)return false;pid=sid=null;state=next;touch\(\);nav\('projects'\)/);
+ assert.match(importer,/if\(!await approveImportedWorkspace\(next\)\)return false;pid=sid=null;state=next;touch\(\);nav\('projects'\)/);
 });
 
 test('desktop operations reuse exactly the authenticated web modules and managed version',()=>{
@@ -509,7 +510,7 @@ test('business modules distinguish saved engineering and linked project records 
  const read=p=>readFileSync(new URL('../src/components/'+p,import.meta.url),'utf8');
  const a=read('StudioCommercialActions.svelte'),e=read('StudioEntrance.svelte'),o=read('StudioOperations.svelte'),m=read('StudioManagement.svelte'),p=read('StudioPublication.svelte'),r=read('StudioProjectReader.svelte');
  assert.match(e,/async function registerAll/);assert.match(e,/id:p\.id,name:p\.name/);
- assert.match(o,/<StudioCommercialActions /);assert.match(a,/method:'POST'/);assert.match(a,/window\.confirm/);assert.match(a,/pending\.fingerprint!==fingerprint/);assert.match(a,/\$state\.snapshot\(pending!/);
+ assert.match(o,/<StudioCommercialActions /);assert.match(a,/method:'POST'/);assert.doesNotMatch(a,/window\.confirm/);assert.match(a,/await askStudio\(/);assert.match(a,/pending\.fingerprint!==fingerprint/);assert.match(a,/\$state\.snapshot\(pending!/);
  for(const path of ['/movements','/procurement/orders','/procurement/receipts','/obligations','/supplier-payments'])assert.ok(a.includes(path),path);
  assert.match(m,/present!==add/);assert.match(p,/productId===null/);assert.match(r,/function pickProduct/);
  assert.doesNotMatch(a,/localStorage\.|sessionStorage\./);

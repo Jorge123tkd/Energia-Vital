@@ -31,7 +31,7 @@ function openDisciplinePage(group,key,anchor=''){
  if(!g?.items.some(v=>v[0]===key&&(!anchor||v[2]===anchor))||key==='budget'&&!canSeeFinance())return;
  disciplineSelectedGroup=group;disciplineNavigation=new Set([group]);if(key==='materials'){materialDisciplineFilter=['electrical','civil','development'].includes(group)?group:'all';listPages['rows:'+site().id+':materials']=0}sub(key);if(anchor)studioJump(anchor)
 }
-function openIntegratedProview(){try{globalThis.EVProviewProject?.open()}catch(e){toast(e.message)}}
+function openIntegratedProview(){try{if(!globalThis.EVProviewProject?.open)throw Error('ProView no está conectado. Vuelve a abrir el proyecto.');globalThis.EVProviewProject.open()}catch(e){toast(e.message)}}
 function disciplineButton(group,entry){const [key,label,anchor='']=entry,view=SUB.find(v=>v[0]===key);if(!view||key==='budget'&&!canSeeFinance())return '';
  const active=page===key&&(!group||group===disciplineSelectedGroup);
  return `<button type="button" class="navitem ev-discipline-link ${active?'active':''}" aria-current="${active?'page':'false'}" onclick="openDisciplinePage('${group}','${key}',${arg(anchor)})"><span>${view[1]}</span>${E(label||view[2])}</button>`

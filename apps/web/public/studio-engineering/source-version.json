@@ -56,11 +56,11 @@
     "studioDialogs": {
       "scope": "Web only. In-document confirmations and shared controls.",
       "files": {
-        "app.js": "a50f1bc9ee69faef6c8f31a5b0dc3636f868bd91",
+        "app.js": "ed2003c52e87dccb7d7af2c7437014a947b66f17",
         "business-menu.js": "b5b42ac06bbd2b09b19f5884d5ff2f0deb7e705f",
         "updater.js": "94a1db553f3a0ae4a1a76fe605fb699fbfafae8d",
         "style.css": "92a63733965766947e2948021fb7dac7345b4c5e",
-        "index.html": "f22a1ff87989851bbb71d077e113e98dddfc685e"
+        "index.html": "48a821d8c7855fddc698aa779bb414a34e5c74f2"
       }
     }
   }

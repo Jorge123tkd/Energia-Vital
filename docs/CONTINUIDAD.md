@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Tras b4768a0 verificado en Pages por 50400670226, el operador indica que al tocar ProView la pantalla no cambia. Se identificó un retorno silencioso durante lecturas y operaciones. Se conserva la solicitud hasta 12 s y se vuelve a validar tanto sesión como permiso, instalación y cierre sin cambios. Se añaden acceso directo desde administración y proyecto, selector de instalación, errores visibles y reintento sin sobrescribir diseños. Prueba sintética ampliada a pulsación táctil y recuperación de adjunto con fallo temporal. Se adaptan pruebas de confirmación a diálogos asíncronos. Pruebas parciales locales por copia incompleta. Pendiente ejecutar CI con repositorio completo y generar paquete. Sin cambios en producción.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 Incidencia del operador tras usar el ZIP b4768a0. ProView no entra. Se inicia una lectura nueva de Pages. En 50400304222 el navegador, la geometría y las protecciones pasaron. Typecheck detectó las declaraciones pendientes de titleText y confirmedProject. Se actualizan ambas. Falta probar apertura por las dos rutas con el paquete productivo y proyecto nuevo.
 
 ## Studio y Bonaire · 18 de diciembre de 2026

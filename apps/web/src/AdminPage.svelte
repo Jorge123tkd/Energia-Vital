@@ -469,6 +469,7 @@
                  <button type="button" onclick={() => {calendarOpen=true;accountMenu=false;}}
                    class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">🗓️ Calendario del equipo</button>
                 {#if studioUiEnabled}<button type="button" onclick={() => openStudio('studio')} class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-bold text-teal-800 hover:bg-teal-50">EV Pro Studio</button>{/if}
+          {#if studioUiEnabled&&staffRole==='admin'&&import.meta.env.VITE_PROVIEW_PRODUCTION_ENABLED==='true'}<button type="button" onclick={() => openStudio('proview')} class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-bold text-teal-800 hover:bg-teal-50">EV ProView</button>{/if}
                 <a href="/evpro/downloads.html" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">Descargas EV Pro Studio</a>
                 <a href="/" class="block px-3 py-2.5 rounded-lg text-sm text-slate-700 hover:bg-slate-50">Ver sitio público</a>
                 <button type="button" onclick={()=>{accountMenu=false;void openTelegramLink();}}
@@ -507,6 +508,7 @@
            <button type="button" onclick={() => {calendarOpen=true;mobileMenu=false;}}
              class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-semibold text-teal-800">🗓️ Calendario</button>
           {#if studioUiEnabled}<button type="button" onclick={() => openStudio('studio')} class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-bold text-teal-800">EV Pro Studio</button>{/if}
+          {#if studioUiEnabled&&staffRole==='admin'&&import.meta.env.VITE_PROVIEW_PRODUCTION_ENABLED==='true'}<button type="button" onclick={() => openStudio('proview')} class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-bold text-teal-800">EV ProView</button>{/if}
           <a href="/" class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 text-center">Ver sitio público</a>
           <button type="button" onclick={()=>{mobileMenu=false;void openTelegramLink();}}
             class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-semibold text-teal-800">Vincular Telegram</button>
@@ -539,6 +541,7 @@
       <aside class="hidden xl:block sticky top-24 self-start max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3" aria-label="Navegación administrativa">
         {#if studioUiEnabled}
           <button type="button" onclick={()=>openStudio('studio')} class="w-full text-left rounded-xl bg-teal-800 px-3 py-3 text-white mb-3 hover:bg-teal-900"><span class="block text-sm font-bold">EV Pro Studio</span><span class="block text-xs text-teal-100">Ingeniería y operaciones</span></button>
+          {#if studioUiEnabled&&staffRole==='admin'&&import.meta.env.VITE_PROVIEW_PRODUCTION_ENABLED==='true'}<button type="button" onclick={()=>openStudio('proview')} class="w-full text-left rounded-xl bg-teal-800 px-3 py-3 text-white mb-3 hover:bg-teal-900"><span class="block text-sm font-bold">EV ProView</span><span class="block text-xs text-teal-100">Diseño 2D y 3D</span></button>{/if}
         {/if}
         <nav aria-label="Secciones del panel" class="space-y-4">
           {#each visibleMenuGroups as group (group.title)}

@@ -1,6 +1,10 @@
 // Real production bundle, real AdminPage + renderer + ProView, synthetic API.
 // All requests are intercepted; no client records, credentials or production writes.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createScene,objectFromMaterial} from '../src/lib/proview/geometry.js';
+import {createMaterialLibrary} from '../src/lib/proview/material-library.js';
+import {encodeProject} from '../src/lib/proview/project-package.js';
 import {readFile,mkdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -16,9 +20,12 @@ const calls=[],errors=[],unexpected=[],mutations=[];
  const catalog={library:[{id:'material-demo',name:'Inversor de prueba',family:'Inversores',brand:'Marca demo',model:'INV-5',unit:'ud',verified:true},{id:'material-demo-2',name:'Perfil de prueba',family:'Estructuras',brand:'Marca civil',model:'PF-3',unit:'m',verified:false},{id:'shared-protected',name:'ProView privado de prueba',proviewFormat:'ev-proview-shared-v1'}],templates:[{id:'template-demo',name:'Solar híbrido de prueba',type:'Solar híbrido',modules:['Fotovoltaica','Baterías']}]};
 let projectRevision='r1';let dossierRevision='r1',dossierSnapshot={company,projects:[project]};
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff2':'font/woff2'};
+const csp=(await readFile(resolve(root,'_headers'),'utf8')).split('/proview/*').at(-1).match(/Content-Security-Policy: (.+)/)?.[1];
+assert.ok(csp?.includes("script-src 'self'"));
+let asset=null,unavailable=false;
 const browser=await chromium.launch({headless:true});
 try{
- const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'allow'});
+ const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'allow',hasTouch:true});
  await context.addInitScript(({host,token})=>{if(window===window.top&&location.origin===host)sessionStorage.setItem('energia_vital_admin_session',token)},{host,token});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await context.route('**/*',async route=>{
@@ -28,6 +35,7 @@ try{
    if(m==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':host,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,OPTIONS'}});
    if(p==='/api/auth/admin/me'||p==='/api/studio/v1/me')return reply({user});
    if(p==='/api/studio/v2/engineering/globals/catalog'&&m==='GET')return reply({generation,kind:'catalog',revision:'catalog-r1',value:catalog});
+   if(asset&&m==='GET'&&p==='/api/studio/v1/engineering/assets/'+asset.hash)return unavailable?reply({error:'Adjunto temporalmente inaccesible'},503):reply({data:asset.data});
    if(p==='/api/studio/v2/engineering/dossiers')return reply(index);
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects')return reply({...index,items:[{id:projectId,name:project.name,status:project.status}]});
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects/'+projectId)return reply({generation,dossier,revision:projectRevision,project});
@@ -39,7 +47,7 @@ try{
   if(url.origin!==host)return route.abort('blockedbyclient');
   let file=p==='/'||p==='/admin'||p.startsWith('/admin/')?resolve(root,'index.html'):resolve(root,'.'+decodeURIComponent(p));
   assert.ok(file.startsWith(resolve(root)+sep),'Static path outside dist');
-  try{return await route.fulfill({status:200,contentType:types[extname(file)]||'application/octet-stream',body:await readFile(file)})}catch{return route.fulfill({status:404,body:'Not found'})}
+  try{return await route.fulfill({status:200,headers:p.startsWith('/proview/')?{'content-security-policy':csp}:{},contentType:types[extname(file)]||'application/octet-stream',body:await readFile(file)})}catch{return route.fulfill({status:404,body:'Not found'})}
  });
  await page.goto(host+'/admin/ev-pro-studio');
  await page.getByRole('heading',{name:'Panel principal',exact:true}).waitFor();
@@ -123,6 +131,8 @@ try{
  await legacy.locator('#discipline-nav-civil').getByRole('button',{name:'EV ProView · Diseño 2D/3D'}).click();
  const designer=page.frameLocator('iframe[title="ProView"]');
  await designer.locator('#drawing').waitFor({timeout:45000});
+ await page.locator('iframe[title="ProView"]:not([inert])').waitFor({timeout:35000});
+ assert.match(await designer.locator('#scopeLabel').textContent(),/diseño de ingeniería/);
  assert.equal(await page.locator('iframe[title="EV Pro Ingeniería original"]').count(),0);
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-integrated-proview.png'});
  assert.equal(calls.filter(x=>x.p.includes('/engineering/manifest')).length,0,'Must never load V1 global manifest');
@@ -134,6 +144,34 @@ try{
  // only synthetic contact and project records through the actual production UI.
  await page.getByRole('button',{name:'Cerrar editor',exact:true}).click();
  await legacy.getByRole('heading',{name:project.name,exact:true}).waitFor({timeout:45000});
+ // A previous design must reopen from the real directory. Retry a failed asset GET without losing its reference.
+ const schema=JSON.parse(await readFile(new URL('../../../docs/proview/material-package.schema.json',import.meta.url),'utf8'));
+ const starter=JSON.parse(await readFile(new URL('../../../docs/proview/biblioteca-inicial.evp-materials.json',import.meta.url),'utf8'));
+ const materialLibrary=createMaterialLibrary(schema);materialLibrary.import(JSON.stringify(starter));
+ const saved=encodeProject({...createScene('old-layout',40,40),objects:[objectFromMaterial(starter.materials[0],'saved-object',{x:2,y:2,z:1})]},materialLibrary);
+ const data='data:application/json;base64,'+Buffer.from(saved).toString('base64');
+ asset={hash:createHash('sha256').update(data).digest('hex'),data};
+ project.sites[0].proview={__evAsset:asset.hash};unavailable=true;
+ const tablet=await context.newPage();tablet.on('pageerror',e=>errors.push(e.message));
+ await tablet.setViewportSize({width:1024,height:768});
+ await tablet.goto(host+'/admin/ev-pro-studio?modo=proview');
+ await tablet.getByRole('button',{name:'Consultar proyectos: '+company.name}).tap();
+ await tablet.getByRole('button',{name:'Abrir proyecto: '+project.name}).tap();
+ await tablet.getByRole('alert').filter({hasText:'No se pudo abrir ProView'}).waitFor();
+ assert.equal(await tablet.locator('iframe[title="ProView"]').count(),0);
+ unavailable=false;
+ await tablet.getByRole('button',{name:'Reintentar ProView'}).tap();
+ await tablet.locator('iframe[title="ProView"]:not([inert])').waitFor();
+ const recovered=tablet.frameLocator('iframe[title="ProView"]');
+ assert.match(await recovered.locator('#scopeLabel').textContent(),/diseño de ingeniería/);
+ const exported=tablet.waitForEvent('download');
+ await recovered.locator('#saveProject').evaluate(b=>b.click());
+ const copy=JSON.parse(await readFile(await (await exported).path(),'utf8'));
+ assert.equal(JSON.parse(copy.design).scene.objects[0].id,'saved-object');
+ assert.equal(calls.filter(x=>['POST','PUT','PATCH','DELETE'].includes(x.m)).length,0);
+ if(process.env.EV_VISUAL_EVIDENCE)await tablet.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-proview-touch-recovery.png'});
+ await tablet.close();delete project.sites[0].proview;asset=null;
+ console.log('PASS production touch entry, unavailable attachment, safe retry, saved object recovered and export verified, zero writes');
  await page.getByRole('button',{name:'Volver a expedientes',exact:true}).click();
  await page.getByRole('button',{name:'Editar expediente',exact:true}).waitFor({timeout:45000});
  assert.ok(calls.filter(x=>x.p==='/api/studio/v2/engineering/dossiers/'+dossier&&x.m==='GET').length>=2);

@@ -33,25 +33,25 @@ test('V2 validates discipline records and never changes electrical values or sib
  assert.throws(()=>applyScopedEdits(next,[{site:'s1',key:'civilEngineering',value:{length:10}}]));
 });
 
-test('civil takeoff is explicit, bounded, preliminary and does not duplicate inventory',()=>{
+test('civil takeoff is explicit, bounded, preliminary and does not duplicate inventory',async()=>{
  const start=source.indexOf('const CIVIL_FIELDS='),end=source.indexOf('function civilElectricalSummary(',start);
  assert.ok(start>=0&&end>start);
  const site={disciplineScope:{civil:true},materials:[],civilTakeoff:{profileCount:4,profileLength:6,supportCount:100,anchorsPerSupport:2,concreteCount:2,concreteLength:1,concreteWidth:0.5,concreteDepth:0.2,reserve:10,source:'Plano QA'}};
  let writes=0,confirmations=0,confirmed=false;
- const context={site:()=>site,disciplineScope:s=>s.disciplineScope,uid:()=> 'm'+(site.materials.length+1),touch:()=>writes++,render:()=>{},toast:()=>{},confirm:()=>{confirmations++;return confirmed},E:String,fmt:(n)=>String(n),arg:JSON.stringify,B:(label)=>label};
+ const context={site:()=>site,disciplineScope:s=>s.disciplineScope,uid:()=> 'm'+(site.materials.length+1),touch:()=>writes++,render:()=>{},toast:()=>{},engineeringDecision:()=>{confirmations++;return confirmed},E:String,fmt:(n)=>String(n),arg:JSON.stringify,B:(label)=>label};
  const fn=vm.runInNewContext(source.slice(start,end)+'\n({civilTakeoffRows,addCivilTakeoff,civilTakeoffResults,refreshCivilTakeoff,civilInventoryStale})',context);
  const rows=fn.civilTakeoffRows(site);assert.deepEqual(Array.from(rows,r=>r.qty),[26.4,110,220,0.22]);
  assert.equal(site.materials.length,0);
- fn.addCivilTakeoff('profiles');assert.equal(writes,0);
- confirmed=true;fn.addCivilTakeoff('profiles');assert.equal(writes,1);assert.equal(site.materials[0].qty,26.4);assert.equal(site.materials[0].discipline,'civil');assert.equal(site.materials[0].dataStatus,'Calculado preliminar');
- fn.addCivilTakeoff('profiles');assert.equal(writes,1);assert.equal(confirmations,2);
+ await fn.addCivilTakeoff('profiles');assert.equal(writes,0);
+ confirmed=true;await fn.addCivilTakeoff('profiles');assert.equal(writes,1);assert.equal(site.materials[0].qty,26.4);assert.equal(site.materials[0].discipline,'civil');assert.equal(site.materials[0].dataStatus,'Calculado preliminar');
+ await fn.addCivilTakeoff('profiles');assert.equal(writes,1);assert.equal(confirmations,2);
  site.civilTakeoff.profileLength=5;assert.match(fn.civilTakeoffResults(site),/Cantidad\/unidad diferente/);assert.equal(site.materials[0].qty,26.4);
  assert.equal(fn.civilInventoryStale(site,site.materials[0]),true);
- confirmed=false;fn.refreshCivilTakeoff('profiles');assert.equal(writes,1);
+ confirmed=false;await fn.refreshCivilTakeoff('profiles');assert.equal(writes,1);
  confirmed=true;site.privateFinance={confirmed:true};const oldId=site.materials[0].id;
- fn.refreshCivilTakeoff('profiles');assert.equal(writes,2);assert.equal(site.materials[0].qty,22);assert.equal(site.materials[0].id,oldId);assert.equal(site.privateFinance.confirmed,false);assert.equal(fn.civilInventoryStale(site,site.materials[0]),false);
- site.civilTakeoff.source='';fn.addCivilTakeoff('anchors');assert.equal(writes,2);assert.equal(fn.civilInventoryStale(site,site.materials[0]),true);
- site.civilTakeoff.source='Plano QA';site.disciplineScope.civil=false;fn.addCivilTakeoff('anchors');assert.equal(writes,2);
+ await fn.refreshCivilTakeoff('profiles');assert.equal(writes,2);assert.equal(site.materials[0].qty,22);assert.equal(site.materials[0].id,oldId);assert.equal(site.privateFinance.confirmed,false);assert.equal(fn.civilInventoryStale(site,site.materials[0]),false);
+ site.civilTakeoff.source='';await fn.addCivilTakeoff('anchors');assert.equal(writes,2);assert.equal(fn.civilInventoryStale(site,site.materials[0]),true);
+ site.civilTakeoff.source='Plano QA';site.disciplineScope.civil=false;await fn.addCivilTakeoff('anchors');assert.equal(writes,2);
  site.civilTakeoff.supportCount=1.5;assert.equal(fn.civilTakeoffRows(site)[1].qty,null);
 });
 test('V2 civil takeoff fields reject invalid counts, dimensions and unknown fields',()=>{
@@ -159,28 +159,28 @@ test('stale civil cost stays pending rather than contributing to private totals'
  stale=false;assert.equal(fn(p)[0].qty,26.4);assert.equal(p.materials[0].qty,26.4);
 });
 
-test('selective business navigation preserves project, pending writes, form changes and administrator guard',()=>{
+test('selective business navigation preserves project, pending writes, form changes and administrator guard',async()=>{
  const frame=readFileSync(new URL('../src/components/StudioEngineeringFrame.svelte',import.meta.url),'utf8');
  const line=frame.split('\n').find(l=>l.includes("if(['contracts','residential','inventory','finance','team','publication'].includes(data.section)"));
  assert.ok(line);
- const run=new Function('data','inspection','operations','scopedEditPending','scopedAlternativePending','projectCatalogPending','scopedProjectRevision','account','sessionStorage','ADMIN_TOKEN_KEY','token','showBusiness','section','businessInputChanged','window',line);
+ const run=new (async()=>{}).constructor('data','inspection','operations','scopedEditPending','scopedAlternativePending','projectCatalogPending','scopedProjectRevision','account','sessionStorage','ADMIN_TOKEN_KEY','token','showBusiness','section','businessInputChanged','askStudio',line);
  const base={data:{section:'residential',projectId:'p1'},inspection:{projectEdits:true,project:'p1'},operations:0,scopedEditPending:null,scopedAlternativePending:null,projectCatalogPending:null,scopedProjectRevision:'r1',account:{role:'admin'},sessionStorage:{getItem:()=> 'qa'},ADMIN_TOKEN_KEY:'token',token:'qa',section:'engineering',businessInputChanged:false,window:{confirm:()=>true}};
- const check=(overrides,expected)=>{const c={...base,...overrides},opened=[];run(c.data,c.inspection,c.operations,c.scopedEditPending,c.scopedAlternativePending,c.projectCatalogPending,c.scopedProjectRevision,c.account,c.sessionStorage,c.ADMIN_TOKEN_KEY,c.token,v=>opened.push(v),c.section,c.businessInputChanged,c.window);assert.equal(opened.length,expected?1:0);if(expected)assert.deepEqual(opened[0],{section:c.data.section,project:'p1'})};
- check({},true);check({data:{section:'contracts',projectId:'p1'}},true);
- check({data:{section:'residential',projectId:'p2'}},false);
+ const check=async(overrides,expected)=>{const c={...base,...overrides},opened=[];await run(c.data,c.inspection,c.operations,c.scopedEditPending,c.scopedAlternativePending,c.projectCatalogPending,c.scopedProjectRevision,c.account,c.sessionStorage,c.ADMIN_TOKEN_KEY,c.token,v=>opened.push(v),c.section,c.businessInputChanged,c.window.confirm);assert.equal(opened.length,expected?1:0);if(expected)assert.deepEqual(opened[0],{section:c.data.section,project:'p1'})};
+ await check({},true);await check({data:{section:'contracts',projectId:'p1'}},true);
+ await check({data:{section:'residential',projectId:'p2'}},false);
  for(const section of ['inventory','finance','team','publication']){
-  check({data:{section,projectId:'p1'}},true);
-  check({data:{section}},true);
-  check({data:{section,projectId:'p2'}},false);
+  await check({data:{section,projectId:'p1'}},true);
+  await check({data:{section}},true);
+  await check({data:{section,projectId:'p2'}},false);
  }
- check({data:{section:'contracts'}},false);check({data:{section:'backup'}},false);
- check({inspection:{...base.inspection,projectEdits:false}},false);
- for(const k of ['operations','scopedEditPending','scopedAlternativePending','projectCatalogPending'])check({[k]:1},false);
- check({scopedProjectRevision:''},false);
- check({account:{role:'worker'}},false);check({sessionStorage:{getItem:()=>null}},false);
- check({section:'residential'},false);
- check({section:'finance',businessInputChanged:true,window:{confirm:()=>false}},false);
- check({section:'finance',businessInputChanged:true},true);
+ await check({data:{section:'contracts'}},false);await check({data:{section:'backup'}},false);
+ await check({inspection:{...base.inspection,projectEdits:false}},false);
+ for(const k of ['operations','scopedEditPending','scopedAlternativePending','projectCatalogPending'])await check({[k]:1},false);
+ await check({scopedProjectRevision:''},false);
+ await check({account:{role:'worker'}},false);await check({sessionStorage:{getItem:()=>null}},false);
+ await check({section:'residential'},false);
+ await check({section:'finance',businessInputChanged:true,window:{confirm:()=>false}},false);
+ await check({section:'finance',businessInputChanged:true},true);
  assert.match(frame,/residentialOnly=\{section==='residential'\}/);
  assert.match(frame,/focus=\{section==='inventory'\?'materials':section==='finance'\?'finance'/);
 });
