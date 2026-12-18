@@ -1,3 +1,7 @@
+## ProView y Studio · 18 de diciembre de 2026
+
+Nueva solicitud de mejora y publicación. Verificar primero la versión activa de Pages. Alcance del editor, añadir vértices, ajustar marcos de módulos, borrar desde acciones rápidas, medir recorridos y orientar el sol respecto al proyecto. En Studio, revisar la entrada a expedientes y recuperar los selectores geográficos. No se modifican datos, Workers ni Windows.
+
 ## ProView · 17 de diciembre de 2026
 
 La [lectura 50071943195](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50071943195) verificó 24/24 archivos de la versión anterior 0455925 y la política de seguridad de ProView en bnergiv.com. El resultado LOCAL_WRANGLER_REQUIRED confirma que el flujo no dispone de acceso a Pages. No se envió la versión 1e41e77 a Cloudflare. Paquetes de [50071388964](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50071388964), SHA-256 principal 472b02f0d0a564f4a56b1c3224483cb93e0ec444a245e4153ad17cc627def67f y contingencia 4b534c6c2c09c099654662822151c9fabad2a7dae18c8eb9de01c0bca9a44639.
