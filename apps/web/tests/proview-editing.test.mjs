@@ -322,3 +322,15 @@ test('Cuba sunrise to sunset in local time, rotated true north and portable stud
  assert.throws(()=>encodeScene({...s,northDeg:361}));
  assert.throws(()=>encodeScene({...s,solarSite:{...s.solarSite,date:'2026-11-31'}}));
 });
+
+test('foreshortening a diagonal cannot collapse a solid with a short drag',async()=>{
+ const {projectedScaleFactor:factor}=await import('../src/lib/proview/scale-handles.js');
+ assert.equal(factor(200,0,100,55),1.5);
+ assert.equal(factor(0,200,100,-50),.75);
+ for(const [x,y] of [[2,2],[0,1],[-4,5],[-20,-4],[130,57]]){
+  const n=Math.hypot(x,y);
+  assert.ok(factor(x,y,-66*x/n,-66*y/n)>.4);
+  assert.ok(factor(x,y,66*x/n,66*y/n)>1);
+  assert.ok(factor(x,y,-500*x/n,-500*y/n)>0);
+ }
+});

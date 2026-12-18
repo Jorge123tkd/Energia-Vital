@@ -37,3 +37,14 @@ export function dragScale(scene,ids,handle,factor){
  });
  return validateScene({...scene,objects});
 }
+
+// Very short projections are common when looking along the diagonal of a box.
+// Preserve the grab direction while keeping a normal pointer movement controllable.
+export function projectedScaleFactor(spanX,spanY,dx,dy){
+ const span=Math.hypot(spanX,spanY);
+ if(![span,dx,dy].every(Number.isFinite)||span<1)throw Error('Gira la cámara para ver este eje');
+ const change=(dx*spanX+dy*spanY)/(span*Math.max(112,span));
+ // Follow the pointer 1:1 on a large projection until the last quarter.
+ // Ease out on the way to the anchor instead of collapsing or reflecting the part.
+ return change>=-.75?1+change:.25/(1+4*(-.75-change));
+}

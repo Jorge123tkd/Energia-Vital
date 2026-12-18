@@ -47,8 +47,23 @@ try{
    const grip=await q('[data-size-grip="7"]').boundingBox();
    const originalSize=await q('#edit [name=lengthM]').inputValue();
    await workshop.mouse.move(grip.x+6,grip.y+6);await workshop.mouse.down();await workshop.mouse.move(grip.x+6,grip.y-60,{steps:4});await workshop.mouse.up();
-   assert.notEqual(await q('#edit [name=lengthM]').inputValue(),originalSize);await shot('anchored-scale');
+   const size=Number(await q('#edit [name=lengthM]').inputValue());
+   assert.ok(size!==Number(originalSize)&&size>Number(originalSize)*.4,'foreshortened grip must remain usable');
    await q('#undo').click();assert.equal(await q('#edit [name=lengthM]').inputValue(),originalSize);
+   await q('#edit [name=rz]').fill('37');await q('#edit [name=rz]').blur();
+   await q('#fitSelection').click();
+   const centers=await q('[data-size-grip]').evaluateAll(els=>Object.fromEntries(els.map(el=>{
+    const r=el.getBoundingClientRect();return [el.dataset.sizeGrip,{x:r.x+r.width/2,y:r.y+r.height/2}];
+   })));
+   const pair=[0,1,2,3].map(i=>[centers[i],centers[7-i]]).map(([a,b])=>({a,b,d:Math.hypot(a.x-b.x,a.y-b.y)})).sort((a,b)=>b.d-a.d)[0];
+   const {a,b}=pair;
+   await workshop.mouse.move(a.x,a.y);await workshop.mouse.down();
+   await workshop.mouse.move(a.x+(a.x-b.x)*.12,a.y+(a.y-b.y)*.12,{steps:5});await workshop.mouse.up();
+   const grown=Number(await q('#edit [name=lengthM]').inputValue());
+   assert.ok(grown>Number(originalSize)*1.06&&grown<Number(originalSize)*1.16,'rotated corner grows by about 12%');
+   assert.equal(await q('#edit [name=rz]').inputValue(),'37');
+   await q('#fitSelection').click();await shot('anchored-scale');
+   await q('#undo').click();await q('#undo').click();
    await q('#transformMove').click();await q('#quickButton').click();await q('[data-act=new]').click();
    await q('dialog[open] input').fill('Estación');await q('dialog[open] input').press('Enter');
    await add('taller.taquilla');

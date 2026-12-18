@@ -108,7 +108,7 @@ details>summary{cursor:pointer;padding:7px 4px;color:#dce4eb;font-weight:600}det
 .viewport-tools button[aria-pressed=true]{background:#31665b;color:#fff;border-color:#6ad5af}
 .view-menu-pan{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px 2px;border-top:1px solid #59616c}.view-menu-pan span{grid-column:1/-1;font-size:11px;color:#c1ccd5}.view-menu-pan button{text-align:center;border:1px solid #59616c;background:#414750}.view-menu-help{font-size:11px;line-height:1.45;padding:6px 3px;color:#dce4eb;max-width:240px}.view-menu-help summary{cursor:pointer;font-weight:600}.view-menu-help p{margin:6px 0}
 #transformUniversal{display:grid;place-items:center;margin-bottom:4px}#transformUniversal svg{display:block;width:23px;height:23px;min-height:0;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.context-tabs{display:flex;flex-wrap:wrap;gap:4px;position:sticky;top:0;z-index:4;background:#282e35;padding:6px 0;border-bottom:1px solid #515a65}.context-tabs[hidden],.context-hidden{display:none!important}.context-tabs button{font-size:11px;padding:6px 8px;flex:1 0 auto}.context-tabs button[aria-pressed=true]{background:#31665b;border-color:#6ad5af;color:#fff}.color-palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.color-palette button{height:23px;min-height:23px;padding:0;border:1px solid #aab5be;border-radius:4px}.context-appearance #objectGeometry,.context-geometry #objectAppearance{display:none!important}.context-appearance [data-right-section="properties"]>form:not(#edit),.context-appearance [data-right-section="properties"]>button,.context-appearance [data-right-section="properties"]>details{display:none!important}
+.context-tabs{display:flex;flex-wrap:wrap;gap:4px;position:sticky;top:-12px;z-index:4;background:#282e35;padding:6px 0;border-bottom:1px solid #515a65}.context-tabs[hidden],.context-hidden{display:none!important}.context-tabs button{font-size:11px;padding:6px 8px;flex:1 0 auto}.context-tabs button[aria-pressed=true]{background:#31665b;border-color:#6ad5af;color:#fff}.color-palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.color-palette button{height:23px;min-height:23px;padding:0;border:1px solid #aab5be;border-radius:4px}.context-appearance #objectGeometry,.context-geometry #objectAppearance{display:none!important}.context-appearance [data-right-section="properties"]>form:not(#edit),.context-appearance [data-right-section="properties"]>button,.context-appearance [data-right-section="properties"]>details{display:none!important}
 .touch-camera{display:none;position:absolute;bottom:10px;right:10px;z-index:6;background:#34383f;color:#fff;padding:4px 6px;border-radius:6px}.touch-camera label{display:flex;align-items:center;gap:5px}.touch-camera select{width:auto;padding:4px;min-height:36px}@media(pointer:coarse),(any-pointer:coarse){.touch-camera{display:block}}.workspace-bar #undo,.workspace-bar #redo{font-size:19px;min-width:32px;padding:2px 7px}.property-step{display:grid;grid-template-columns:1fr 1fr;gap:3px;min-width:0}.property-step label{grid-column:1/-1;min-width:0}.property-step button{padding:1px;min-height:29px;font-size:17px}.property-step input{min-width:0}
 dialog[data-proview-decision]::backdrop{background:#081420a8}
 #solarDock{position:absolute;z-index:3;top:10px;left:50%;transform:translateX(-50%);background:#242931e0;border-radius:8px;padding:3px;display:flex;gap:6px;align-items:center}#solarPosition{accent-color:#f6bd5c;width:clamp(42px,8vw,104px)}#solarDock button{min-width:28px}
@@ -191,6 +191,10 @@ body:is(.quick-properties,.context-shape) .property-step button{min-height:24px;
 #quickObject [hidden],#layerStrip[hidden],#formTools[hidden],#cabinTools[hidden],#powerTools[hidden],#pvTools[hidden],body.context-appearance #pvTools,body.context-shape #pvTools{display:none!important}
 #pvTools select,#pvTools input[type=number],#pvTools input[type=range]{min-width:0;width:100%}
 #pvTools .row>*{min-width:0;flex:1}
+#pvTools .magnet-line{display:flex;align-items:center;gap:8px}
+#pvTools .magnet-line input{margin:0;width:16px;accent-color:#65dbc3}
+#pvTools #clampValue{display:inline;color:#91e6cd}
+#propertiesPanel,#libraryPanel{scroll-padding-top:92px}
 @media (any-pointer:coarse){#layerStrip{right:164px}#layerStrip button{min-height:34px}}
 #propertiesPanel #quickSummary{display:block;font-size:12px;color:#80e3ca;line-height:1.4;overflow-wrap:anywhere}
 #propertiesPanel #quickSummary:empty{display:none}
@@ -225,11 +229,11 @@ body:is(.quick-properties,.context-shape) .property-step button{min-height:24px;
 <div id="powerTools" class="stack" hidden><label>Potencia por panel (W)<input type="number" id="moduleWatts" list="pvExamples" min="10" max="1500" step="1"></label><datalist id="pvExamples"><option value="300"><option value="320"><option value="500"><option value="600"><option value="620"></datalist>
 <output id="powerReadout"></output><span class="caption">Al cambiar W se usa una ficha orientativa. Verifica medidas y datos eléctricos.</span></div>
 <div id="pvTools" class="stack" hidden>
-<label><input type="checkbox" id="frameMagnet" checked> Imán de marcos FV</label>
+<label class="magnet-line"><input type="checkbox" id="frameMagnet" checked> Imán de marcos FV</label>
 <div class="row"><label>Borde local<select id="frameEdge"><option value="+y">+Y</option><option value="-y">−Y</option><option value="+x">+X</option><option value="-x">−X</option></select></label>
 <label>Junta (mm)<input id="frameGap" type="number" min="0" max="200" value="20" step="1"></label></div>
 <button id="pvNeighbor">Añadir panel contiguo</button>
-<label>Presilla · <output id="clampValue">50 %</output><input type="range" id="clampPosition" min="0" max="100" value="50"></label>
+<label><span>Presilla · <output id="clampValue">50 %</output></span><input type="range" id="clampPosition" min="0" max="100" value="50"></label>
 <div class="row"><button id="pvEnd">Final</button><button id="pvMiddle">Intermedia</button></div>
 <small class="caption">Elige el borde del panel seleccionado. La intermedia encaja en juntas de 10 a 30 mm. Las piezas quedan independientes.</small></div>
 <div id="cabinTools" class="stack" hidden><label>Aberturas laterales<select id="cabinLayout"><option value="standard">Sin aberturas</option><option value="window">Ventana</option><option value="door">Puerta</option><option value="kiosk">Taquilla · ventanilla y repisa</option><option value="office">Puerta y ventana</option></select></label>
@@ -285,7 +289,7 @@ import {solarPosition,designAzimuth,cubaDaylight} from '../src/lib/proview/solar
 import {samplePanelShading,estimateDailyEnergy} from '../src/lib/proview/solar-analysis.js';
 import {shadowMask} from '../src/lib/proview/shadow-overlay.js';
 import {insertVertices,edgePairs,boundaries} from '../src/lib/proview/mesh-edit.js';
-import {scaleHandles,dragScale} from '../src/lib/proview/scale-handles.js';
+import {scaleHandles,dragScale,projectedScaleFactor} from '../src/lib/proview/scale-handles.js';
 import {modelVertices,moveVertex,templatePoints,widenLevel,assignLayer,layerName} from '../src/lib/proview/modeling.js';
 import {sizePack} from '../src/lib/proview/module-size.js';
 import workshopPack from '../../../docs/proview/taller.evp-materials.json';
@@ -471,7 +475,7 @@ const presetAngles={front:[0,0],back:[180,0],right:[90,0],left:[270,0],top:[0,90
 function setView(v){if(!canLeave(null,()=>setView(v))||materialBase)return;if(v==='axon'){if(placing)stopPlacement();planMode=false;planButton.textContent='Proyección de precisión'}if(calibration)stopCalibration();if(trace)stopTrace();draftForms.clear();cameraPreset=v;if(v!=='axon')$('referenceView').value=v;activeView=planMode&&v!=='axon'?v:'axon';const [a,e]=presetAngles[v];$('cameraAz').value=a;$('cameraEl').value=e;if(activeView==='axon')measureMode=false;measurePoints=[];measureClosed=false;render()}
 for(const v of ['axon',...VIEWS]){const b=document.createElement('button');b.type='button';b.textContent=labels[v];b.dataset.view=v;b.addEventListener('click',()=>setView(v));$('views').append(b)}
 const planButton=document.createElement('button');planButton.id='planMode';planButton.type='button';planButton.textContent='Proyección de precisión';planButton.addEventListener('click',()=>{if(!canLeave()||materialBase)return;planMode=!planMode;planButton.textContent=planMode?'Vista 3D libre':'Proyección de precisión';if(planMode){switchGpu(false);setView('top')}else{switchGpu(true);setView('axon')}});$('views').append(planButton);
-window.addEventListener('keydown',e=>{if((e.ctrlKey&&e.code!=='Numpad7')||e.metaKey||e.altKey||e.repeat||e.target.closest?.('input,textarea,select,[contenteditable]')||drag||transformGesture||materialBase)return;const v={Numpad1:'front',Numpad2:'back',Numpad3:'right',Numpad4:'left',Numpad7:e.ctrlKey?'bottom':'top',Numpad0:'axon'}[e.code];if(v){e.preventDefault();setView(v)}else{const id={u:'transformUniversal',g:'transformMove',r:'transformRotate',s:'transformScale',f:'fit'}[e.key.toLowerCase()];if(e.key.toLowerCase()==='b'){e.preventDefault();$('boxSelect').click()}else if(e.key.toLowerCase()==='f'&&e.shiftKey){e.preventDefault();$('fitSelection').click()}else if(id&&activeView==='axon'){e.preventDefault();$(id).click()}}});
+window.addEventListener('keydown',e=>{if((e.ctrlKey&&e.code!=='Numpad7')||e.metaKey||e.altKey||e.repeat||e.target.closest?.('input,textarea,select,[contenteditable]')||drag||transformGesture||materialBase)return;const v={Numpad1:'front',Numpad2:'back',Numpad3:'right',Numpad4:'left',Numpad7:e.ctrlKey?'bottom':'top',Numpad0:'axon'}[e.code];if(v){e.preventDefault();setView(v)}else{const id={u:'transformUniversal',g:'transformMove',r:'transformRotate',s:'transformScale',f:'fit'}[e.key.toLowerCase()];if(e.key.toLowerCase()==='b'){e.preventDefault();$('boxSelect').click()}else if(e.key.toLowerCase()==='f'&&e.shiftKey){e.preventDefault();$('fitSelection').click()}else if(id&&(activeView==='axon'||id==='transformScale')){e.preventDefault();$(id).click()}}});
 const shape=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el};
 
 let inventoryProposal=null,proposalRead=0;
@@ -1307,7 +1311,7 @@ function drawScaleGrips(svg,objects,matrix){
  }
  for(const h of [...grips].sort((a,b)=>depth(a)-depth(b))){
   const p=points[h.index],q=gripProjection(h.pivot);
-  if(Math.hypot(p.x-q.x,p.y-q.y)<.1*size)continue;
+  if(Math.hypot(p.x-q.x,p.y-q.y)*Math.abs(matrix.a)<1)continue;
   const corner=h.axis===-1,label=corner?'Escala proporcional desde la esquina opuesta':'Escalar cara '+['X','Y','Z'][h.axis];
   const marker=shape('rect',{x:p.x-size,y:p.y-size,width:2*size,height:2*size,rx:size*.35,fill:corner?'#ffe297':axisColors[['x','y','z'][h.axis]],stroke:'#18222e','stroke-width':1.5,'vector-effect':'non-scaling-stroke','pointer-events':'all',cursor:'move','data-size-grip':h.index,'aria-label':label});
   const title=shape('title',{});title.textContent=label;marker.append(title);g.append(marker);
@@ -1380,7 +1384,7 @@ drawing.addEventListener('pointermove',e=>{
   if(g.mode==='grip'){
    const dx=e.clientX-g.x,dy=e.clientY-g.y;
    if(Math.hypot(dx,dy)<2&&!g.preview)return;
-   const factor=Math.max(.001,1+(dx*g.dx+dy*g.dy)/(g.dx*g.dx+g.dy*g.dy));
+   const factor=projectedScaleFactor(g.dx,g.dy,dx,dy);
    const updated=dragScale(g.scene,g.ids,g.index,factor);
    for(const o of updated.objects)if(selection.has(o.id))checkContainerDimensions(o,o.dimensions);
    g.preview=updated;if(g.ids.length===1)reflectObject(updated.objects.find(o=>o.id===selected));
@@ -1946,7 +1950,7 @@ $('splitEdges').onclick=()=>subdivide({vertices:[...vertexSelection]});
 window.addEventListener('keydown',e=>{
  if(currentWorkspaceMode!=='shape'||e.repeat||transformGesture||e.target.closest?.('input,select,textarea,[contenteditable],dialog')||$('meshTools').hidden)return;
  if(e.key==='Escape'){insertMode='';vertexSelection.clear();render();return}
- if(e.shiftKey||e.altKey)return;
+ if(e.altKey||e.shiftKey&&e.key!=='+'||e.key==='+'&&(e.ctrlKey||e.metaKey))return;
  if(e.code==='KeyA'||e.key==='+'){
   e.preventDefault();e.stopImmediatePropagation();$(e.code==='KeyA'?'allVertices':'splitEdges').click();
  }
