@@ -1,5 +1,9 @@
 ## ProView y Studio · 18 de diciembre de 2026
 
+Se fija 7fbc717 para compilar las variantes principal y de contingencia en paralelo con la validación 50302352051. Ambos flujos están aislados de las escrituras en producción. Exigir el resultado de ambos antes de entregar.
+
+## ProView y Studio · 18 de diciembre de 2026
+
 La validación 50301994402 de 0824861 pasó sus cuatro trabajos, incluidas las presillas en Chromium. La simulación suma norte real desde +Y, recorrido solar diurno en hora de Cuba con fecha y coordenadas introducidas, control sobre la vista y guardado opcional del lugar. Posición geométrica aproximada sin refracción. 115/115 pruebas Node, pendiente la validación integrada de esta revisión.
 
 ## ProView y Studio · 18 de diciembre de 2026
