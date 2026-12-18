@@ -1,5 +1,9 @@
 ## ProView y Studio · 18 de diciembre de 2026
 
+Se fija b4768a0 para repetir la entrega a partir del código corregido. La validación independiente es 50302946928. El control de lectura de 50302412719 verificó que las dos entradas HTML seguían en 1e41e77 y que el flujo de GitHub carece de sesión de Pages. El envío necesita el lanzador local con Wrangler.
+
+## ProView y Studio · 18 de diciembre de 2026
+
 7fbc717 pasó los cuatro trabajos de validación 50302352051 y los cuatro de preparación 50302412719. Al revisar la captura de escala se detectó que una diagonal casi alineada con la cámara reducía el sólido a 1 mm en 66 px. Se limita la sensibilidad en diagonales cortas y se frena antes del ancla. Prueba nueva en una pieza girada 37°, más acceso S en precisión y tecla + con Mayús. 116/116 pruebas Node. Repetir la validación y generar los paquetes con la corrección. Ningún envío a Pages.
 
 ## ProView y Studio · 18 de diciembre de 2026
