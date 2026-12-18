@@ -1,5 +1,11 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Incidencia confirmada en la ruta real Expedientes → Abrir proyecto → Ingeniería civil → EV ProView. Comparativa 50402086819 con servidor simulado en Chromium táctil. Con b4768a0 el toque durante una consulta de revisión no inicia el visor ni avisa. Un segundo toque, una vez terminada la consulta, lo abre. Con ac69612108dfcacb844c51162719b485ecf74806 basta un toque y se conserva la comprobación de cambios pendientes. Ambas pruebas pasaron sin escrituras. Es una causa reproducida y queda por observar la sesión concreta del operador.
+
+Paquete preparado Bonaire-Publicar-Web-ac69612.zip, SHA-256 ca06f083db0ae5aef746adb27e12e39edd9397c06a2def27618aed112ee21109. Cotejados archivos principal (48) y contingencia (41), manifiestos y versión de origen b4768a0. Pasaron 16/16 pruebas del publicador extraído. Los dos HTML públicos coinciden con b4768a0 según la lectura 50401715702. Sin sesión de despliegue de Pages en Actions. Sin cambios en Pages, Workers, D1 o R2. Siguiente paso en el PC con Wrangler y edición guardada y cerrada, extraer el ZIP nuevo, abrir INICIAR.cmd, revisar condiciones, confirmar PUBLICAR y verificar los 24 recursos. Validar en sesión real tanto el botón de Ingeniería como el acceso directo desde la tarjeta. Quedan fuera de este parche las pasarelas, el carrito y las mejoras de renderizado.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 Candidato ac69612 validado por 50401686651 y 50401715702. Pasaron las 117 pruebas de motor, 75 de integración, 6 adicionales, el navegador y los dos paquetes. En Chromium táctil se recuperó el objeto guardado tras un error de lectura simulado, se exportó y se comprobó que no hubo escrituras. Se lanza una comparación con b4768a0 reteniendo una consulta de revisión al tocar el botón de Ingeniería civil. Pages sigue en b4768a0 y el flujo informa que falta sesión de despliegue. Preparar el ZIP local tras la comparación.
 
 ## Studio y Bonaire · 18 de diciembre de 2026
