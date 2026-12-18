@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Incidencia del operador tras usar el ZIP b4768a0. ProView no entra. Se inicia una lectura nueva de Pages. En 50400304222 el navegador, la geometría y las protecciones pasaron. Typecheck detectó las declaraciones pendientes de titleText y confirmedProject. Se actualizan ambas. Falta probar apertura por las dos rutas con el paquete productivo y proyecto nuevo.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 Lectura 50399710992 confirmó 24/24 recursos de 1e41e77, CSP y falta de sesión Pages. Se añaden menús de expediente y proyecto con resumen revisable para compartir, ajustes de estilos y confirmaciones en diálogo en Studio y su editor heredado. Guardar mantiene la cámara y la sesión del iframe tras un recibo confirmado. Guardar y salir recarga el editor original. Reintentar conserva el intento ante pérdida de respuesta. Falta validar en Chromium, completar vista de presentación y tienda. No desplegado.
 
 ## Studio y Bonaire · 18 de diciembre de 2026
