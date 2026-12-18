@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
+ const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
  import { onMount, untrack } from 'svelte';
  import { apiRequest } from '../lib/api';
  import StudioPublication from './StudioPublication.svelte';
@@ -43,7 +45,7 @@
  async function decide(choice:'remote'|'local'|'merge'){
   if(busy||reviewSeq==null||reviewRevision==null)return;
   let data:unknown;try{data=choice==='merge'?JSON.parse(merged):undefined;if(choice==='merge'&&(!data||typeof data!=='object'||Array.isArray(data)))throw Error('La combinación debe ser un objeto JSON.');}catch{error='Contenido combinado inválido. Corrige el JSON antes de confirmar.';return;}
-  if(!window.confirm('¿Confirmar la resolución de este conflicto con la revisión vigente?'))return;
+  if(!await askStudio('¿Confirmar la resolución de este conflicto con la revisión vigente?'))return;
   const run=++generation;busy=true;error='';
   try{await query('/api/studio/v1/admin/conflicts/'+reviewSeq+'/resolve',{choice,expectedRevision:reviewRevision,operationId:crypto.randomUUID(),...(data===undefined?{}:{data})});if(run===generation){reviewSeq=null;central=null;reviewRevision=null;await load()}}catch(e){if(run===generation){revokeIfDenied(e);error=(e as Error).message||'Decisión no confirmada. Vuelve a consultar.';reviewSeq=null;central=null;reviewRevision=null}}finally{if(run===generation)busy=false}
  }

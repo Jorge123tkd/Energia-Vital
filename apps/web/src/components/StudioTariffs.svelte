@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
+ const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
  import {onMount} from 'svelte';
  import {apiRequest} from '../lib/api';
  let {token}:{token:string}=$props();
@@ -18,7 +20,7 @@
  async function loadServices(more=false){if(accessDenied)return;const run=++serviceGeneration;serviceBusy=true;serviceError='';if(!more){services=[];serviceNext=null;}try{const p=new URLSearchParams({search:serviceSearch});if(more&&serviceNext)p.set('after',serviceNext);const r=await call(url+'/services?'+p);if(run!==serviceGeneration)return;if(!Array.isArray(r.services))throw Error('Respuesta incompleta de servicios.');const cursor=r.next==null?null:String(r.next);if(more&&cursor&&cursor===serviceNext)throw Error('Paginación de servicios inválida.');services=more?[...services,...r.services]:r.services;serviceNext=cursor}catch(e){if(run===serviceGeneration){if(denied(e)){revoke();error=(e as Error).message}else serviceError=(e as Error).message}}finally{if(run===serviceGeneration)serviceBusy=false}}
  function edit(r?:Row){if(accessDenied||!loaded)return;code=r?.code||'';revision=r?.revision||0;name=r?.name||'';category=r?.category||'labor';unit=r?.unit||'unit';serviceId=r?.service_id||null;sale=r?.sale_cents==null?'':String(r.sale_cents/100);cost=r?.cost_cents==null?'':String(r.cost_cents/100);conditions=r?.conditions||'';active=r?!!r.active:true;editing=true;error='';notice='';serviceSearch='';void loadServices()}
  function cents(v:string){if(!v.trim())return null;if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(v.trim()))throw Error('Introduce importes USD con hasta dos decimales.');return Math.round(Number(v)*100)}
- async function save(e:SubmitEvent){e.preventDefault();if(busy||accessDenied||!editing)return;error='';notice='';try{const body={code,expected_revision:revision,name,category,unit,service_id:serviceId,sale_cents:cents(sale),cost_cents:cents(cost),conditions,active};if(!window.confirm('¿Guardar esta revisión del tarifario? No modifica presupuestos ni existencias.'))return;busy=true;await call(url,body);editing=false;notice='Tarifa registrada. Las cotizaciones anteriores se conservan.';await load()}catch(e){if(denied(e))revoke();error=(e as Error).message}finally{busy=false}}
+ async function save(e:SubmitEvent){e.preventDefault();if(busy||accessDenied||!editing)return;error='';notice='';try{const body={code,expected_revision:revision,name,category,unit,service_id:serviceId,sale_cents:cents(sale),cost_cents:cents(cost),conditions,active};if(!await askStudio('¿Guardar esta revisión del tarifario? No modifica presupuestos ni existencias.'))return;busy=true;await call(url,body);editing=false;notice='Tarifa registrada. Las cotizaciones anteriores se conservan.';await load()}catch(e){if(denied(e))revoke();error=(e as Error).message}finally{busy=false}}
  onMount(()=>{void load()});
 </script>
 <section class="space-y-3" aria-label="Tarifario central">

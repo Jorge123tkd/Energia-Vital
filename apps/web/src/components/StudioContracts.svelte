@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
+ const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
  import {apiRequest} from '../lib/api';
  import {downloadApprovedQuoteZip} from '../lib/commercial-quote-zip';
  import {projectMaterialChoices,type ProjectMaterialChoice} from '../lib/quote-materials.js';
@@ -85,7 +87,7 @@
  async function protectLink(){
   if(!qaScope||!qaRegistrationRequired||!link||busy||!verified||error)return;
   const requestId=link.request_id,pid=projectId,run=loadSequence;
-  if(!window.confirm('¿Confirmas que la solicitud vinculada corresponde a este proyecto? Se conservará el registro de protección en Studio; no se creará otra solicitud.'))return;
+  if(!await askStudio('¿Confirmas que la solicitud vinculada corresponde a este proyecto? Se conservará el registro de protección en Studio; no se creará otra solicitud.'))return;
   busy=true;qaLinkNotice='';
   try{const result=await apiRequest(linkRoute()+qaQuery(),{method:'POST',headers:auth(),body:JSON.stringify({requestId})});if(run!==loadSequence)return;if(result.link?.project_id!==pid||result.link?.request_id!==requestId)throw Error('No se confirmó la vinculación protegida.');await load()}
   catch(e){if(run===loadSequence){qaLinkNotice=(e as Error).message;qaRegistrationRequired=false}}finally{if(run===loadSequence)busy=false}
@@ -98,7 +100,7 @@
   }catch(e){error=(e as Error).message}finally{busy=false}
  }
  async function linkRequest(row:Entry){
-  if(qaScope&&!qaLinkAllowed||busy||!verified||!missingLink||residentialOnly&&row.customer_type!=='persona'||!window.confirm('¿Vincular '+row.title+' ('+(row.customer_name||'Contacto sin cuenta')+') al proyecto '+projectName+'? Comprueba la identidad y ubicación.'))return;
+  if(qaScope&&!qaLinkAllowed||busy||!verified||!missingLink||residentialOnly&&row.customer_type!=='persona'||!await askStudio('¿Vincular '+row.title+' ('+(row.customer_name||'Contacto sin cuenta')+') al proyecto '+projectName+'? Comprueba la identidad y ubicación.'))return;
   busy=true;error='';
   try{
    if(!qaScope){try{await apiRequest('/api/studio/v1/projects',{method:'POST',headers:auth(),body:JSON.stringify({id:projectId,name:projectName})})}catch(e){if((e as Error&{status?:number}).status!==409)throw e}}

@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
+ const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
  import {onMount} from 'svelte';
  import {apiRequest} from '../lib/api';
  import DossierPanel from './DossierPanel.svelte';
@@ -38,7 +40,7 @@
    linked=id;pendingLink='';creating=false;notice='Solicitud original vinculada al proyecto.';selected=id;return true;
   }catch(e){error=(e as Error).message+' · La solicitud se conserva. Reintenta la misma vinculación, no crees otra.';return false}
  }
- async function choose(row:Entry){if(busy||saving||pendingLink||linked||['cancelled','completed'].includes(row.status))return;if(!window.confirm('¿Vincular esta solicitud existente al proyecto '+projectName+'? Comprueba cliente y ubicación.'))return;saving=true;try{await linkRequest(row.id)}finally{saving=false}}
+ async function choose(row:Entry){if(busy||saving||pendingLink||linked||['cancelled','completed'].includes(row.status))return;if(!await askStudio('¿Vincular esta solicitud existente al proyecto '+projectName+'? Comprueba cliente y ubicación.'))return;saving=true;try{await linkRequest(row.id)}finally{saving=false}}
  async function retryLink(){if(saving||!pendingLink)return;saving=true;try{await linkRequest(pendingLink)}finally{saving=false}}
  async function load(p=1){
   const run=++generation;busy=true;error='';listConfirmed=false;
@@ -57,7 +59,7 @@
  }
  async function create(e:SubmitEvent){
   e.preventDefault();if(saving||uncertain||pendingLink||linked||!verified||!listConfirmed)return;
-  if(!window.confirm('¿Registrar una nueva solicitud residencial? Confirma que no existe ya para este trabajo y cliente.'))return;
+  if(!await askStudio('¿Registrar una nueva solicitud residencial? Confirma que no existe ya para este trabajo y cliente.'))return;
   saving=true;error='';notice='';
   try{
    const r=await call('/requests',{customer_type:'persona',customer_id:customerId,contact_name:customerId?'':contactName,contact_phone:customerId?'':contactPhone,title,description,location,type:kind,status:'pending',payment_method:payment,payment_currency:currency,available_budget_usd:budget});
@@ -73,7 +75,7 @@
  <div class="rounded-2xl border bg-white p-4 space-y-3"><div class="flex flex-wrap justify-between gap-3"><div><h2 class="text-lg font-bold">Gestión comercial residencial</h2><p class="text-sm text-slate-600">{projectName||'Proyecto residencial'} · Vincula una solicitud original de Bonaire, sin duplicar el expediente técnico.</p></div><button type="button" class="rounded-lg bg-teal-800 px-4 py-2 text-white" disabled={saving||uncertain||!!pendingLink||!!linked||!verified||!listConfirmed||busy} onclick={()=>creating=!creating}>{creating?'Cerrar formulario':'+ Nueva solicitud para este proyecto'}</button></div>
  {#if linked}<div class="rounded-lg bg-teal-50 p-3"><p>Solicitud vinculada: {linked} {linkStatus?' · '+(status[linkStatus]||linkStatus):''}</p><button type="button" class="border rounded-lg px-3 py-2" onclick={()=>selected=linked}>Abrir expediente comercial original</button></div>{:else if verified&&!pendingLink}<form class="flex gap-2 flex-wrap" onsubmit={search}><input aria-label="Buscar expediente residencial" placeholder="Cliente, teléfono, asunto o referencia" bind:value={q} maxlength="120" class="flex-1 border rounded-lg p-2"/><button disabled={busy} class="border rounded-lg px-3">Buscar</button><button type="button" disabled={busy} onclick={()=>load(page)} class="border rounded-lg px-3">Actualizar</button></form>
  
- {#if uncertain}<button type="button" class="border rounded-lg p-2" disabled={!listConfirmed||busy} onclick={()=>{if(window.confirm('¿Has comprobado el listado y confirmado que la solicitud no se creó?'))uncertain=false}}>Confirmar revisión antes de reintentar</button>{/if}
+ {#if uncertain}<button type="button" class="border rounded-lg p-2" disabled={!listConfirmed||busy} onclick={async()=>{if(await askStudio('¿Has comprobado el listado y confirmado que la solicitud no se creó?'))uncertain=false}}>Confirmar revisión antes de reintentar</button>{/if}
  {#if busy}<p role="status">Consultando expedientes…</p>{:else}<p class="text-sm text-slate-600">{total} expedientes residenciales</p>{/if}
  {#each rows as row (row.id)}<article class="border-t pt-3 flex flex-wrap justify-between gap-2"><div><h3 class="font-semibold">{row.title}</h3><p class="text-sm">{row.customer_name||'Contacto sin cuenta'} · {row.phone||''} · {row.location||'Ubicación pendiente'}</p><p class="text-xs text-slate-600">{status[row.status]||row.status} · {row.id}</p></div><button type="button" class="border rounded-lg px-3 py-2 text-teal-800" disabled={saving||['completed','cancelled'].includes(row.status)} onclick={()=>choose(row)}>Vincular solicitud</button></article>{:else}{#if !busy&&!error}<p class="text-sm">Sin expedientes en esta búsqueda.</p>{/if}{/each}
  <div class="flex items-center gap-3"><button type="button" disabled={busy||page<=1} onclick={()=>load(page-1)}>Anterior</button><span>Página {page}</span><button type="button" disabled={busy||page*size>=total} onclick={()=>load(page+1)}>Siguiente</button></div>{:else if busy}<p role="status">Verificando proyecto…</p>{/if}

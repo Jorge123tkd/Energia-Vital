@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
+ const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
  import { onMount } from 'svelte';
  import { apiRequest,desktopStudioBridge } from '../lib/api';
  let {token,mode,project,projects,onSaved,projectScoped=false,scopeQuery=''}:{token:string;mode:string;project:string;projects:{id:string;name:string}[];onSaved:()=>Promise<void>;projectScoped?:boolean;scopeQuery?:string}=$props();
@@ -62,12 +64,12 @@
  const qty=(s:string)=>integerAmount(s,1000,1,1000000000);
  const money=(s:string,zero=false)=>integerAmount(s,100,zero?0:1,1000000000000);
  function close(){if(busy||pending)return;opened=false;ready=false;error='';message='';action=''}
- function resolveUnknown(){if(busy||!pending)return;if(window.confirm('Comprueba primero el registro central. ¿Deseas cerrar este intento sin volver a enviarlo? No se revertirá ninguna operación ya registrada.')){pending=null;close();void onSaved();}}
+ async function resolveUnknown(){if(busy||!pending)return;if(await askStudio('Comprueba primero el registro central. ¿Deseas cerrar este intento sin volver a enviarlo? No se revertirá ninguna operación ya registrada.')){pending=null;close();void onSaved();}}
  async function commit(path:string,body:Record<string,unknown>,withId=true){
   const fingerprint=JSON.stringify([path,body,withId]);
   if(pending&&pending.fingerprint!==fingerprint)throw Error('Hay una operación sin confirmación. Reintenta exactamente la misma solicitud.');
   if(!pending){
-   if(!window.confirm('¿Confirmar este registro administrativo en Bonaire? Comprueba cantidades, moneda y referencias.'))return;
+   if(!await askStudio('¿Confirmar este registro administrativo en Bonaire? Comprueba cantidades, moneda y referencias.'))return;
    const id=crypto.randomUUID();
    pending={fingerprint,id,body:withId?{...body,id}:body};
   }

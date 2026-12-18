@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
+ const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
  import {askEditor} from '../lib/proview/dialog.js';
  async function proviewDecision(message:string){
   const serial=proviewReadSerial,run=epoch,preview=proviewPreview,site=proviewSite,revision=scopedProjectRevision;
@@ -39,10 +41,10 @@
   if(!['contracts','residential'].includes(section))void onBusinessOpen?.(section);
  }
  function showEngineering(){if(teamLocked){workspaceError='Confirma o resuelve la operación de colaboración antes de salir.';return}initialBusiness=false;section='engineering';commercialProject='';writeRoute({kind:'engineering',route:engineeringRoute});}
- function requestRoute(next:StudioRoute){
+ async function requestRoute(next:StudioRoute){
   if(proviewExclusive||proviewOpening||routePending||operations||reportOutput||closePending||busy||teamLocked){restoreAddress();workspaceError='Termina la operación actual antes de cambiar de pantalla.';return}
-  if(section!=='engineering'&&next.kind!=='business'&&businessInputChanged&&!window.confirm('¿Salir de esta pantalla comercial? Los cambios de formulario sin guardar se perderán.')){restoreAddress();return}
-  if(section!=='engineering'&&next.kind==='business'&&(next.section!==section||next.project!==commercialProject)&&businessInputChanged&&!window.confirm('¿Cambiar de pantalla comercial? Los cambios de formulario sin guardar se perderán.')){restoreAddress();return}
+  if(section!=='engineering'&&next.kind!=='business'&&businessInputChanged&&!await askStudio('¿Salir de esta pantalla comercial? Los cambios de formulario sin guardar se perderán.')){restoreAddress();return}
+  if(section!=='engineering'&&next.kind==='business'&&(next.section!==section||next.project!==commercialProject)&&businessInputChanged&&!await askStudio('¿Cambiar de pantalla comercial? Los cambios de formulario sin guardar se perderán.')){restoreAddress();return}
   if(next.kind==='directory'&&directoryOpen){writeRoute(next,'replace');return}
   if(next.kind==='business'&&opened&&section===next.section&&commercialProject===next.project){writeRoute(next,'replace');return}
   if(!opened&&!directoryOpen){restoreAddress();return}
@@ -92,6 +94,13 @@
  let proviewOpening=$state(false),proviewExclusive=$state(false);
  let directProviewConsumed=false;
  let proviewSaving=$state(false),proviewSavePending=$state(false),proviewSaveBlocked=$state(false);
+ let exitAfterSave=false;
+ let saveInventory=$state('only');
+ function saveDialog(node:HTMLDialogElement){
+  saveInventory='only';node.showModal();
+  return {destroy(){node.close()}};
+ }
+ function cancelReview(){if(proviewSaving||proviewSavePending)return;proviewPreview=null;proviewError='';proviewNotice='';proviewFrame?.focus()}
  let proviewSaveChoice=false,proviewSyncChoice=false;
  let sharedCatalog:ReturnType<typeof import('../lib/proview/shared-catalog.js').createSharedCatalogSession>|null=null;
  let sharedCatalogBusy=$state(false),sharedCatalogPending=$state(false);
@@ -259,10 +268,11 @@
   await returnFromProview();
   proviewNotice=opened?'Revisión consultada nuevamente. Comprueba el diseño antes de repetir la operación.':'No se pudo consultar la revisión; conserva el respaldo.';
  }
- async function saveEmbeddedProview(include:boolean,syncExisting=false){
+ async function saveEmbeddedProview(include:boolean,syncExisting=false,exit=false){
   if(!proviewWriteAllowed()||!proviewExclusive||!embeddedCurrent()||!proviewPreview?.designRaw||proviewImportBusy||proviewSaving||proviewSaveBlocked||!inspection?.project)return;
   if(proviewSavePending&&(include!==proviewSaveChoice||syncExisting!==proviewSyncChoice))return;
-  if(!proviewSavePending&&!await proviewDecision(syncExisting?'¿Sincronizar las cantidades vinculadas al diseño? Las partidas retiradas quedarán en cero, sin borrar sus precios. Las partidas manuales y presupuestos emitidos se conservan.':include?'¿Guardar diseño e incorporar únicamente las partidas nuevas? Los precios y cantidades existentes no se modificarán.':'¿Guardar únicamente este diseño en la instalación seleccionada?'))return;
+  if(!proviewSavePending&&include&&!await proviewDecision(syncExisting?'¿Sincronizar las cantidades vinculadas al diseño? Las partidas retiradas quedarán en cero, sin borrar sus precios. Las partidas manuales y presupuestos emitidos se conservan.':include?'¿Guardar diseño e incorporar únicamente las partidas nuevas? Los precios y cantidades existentes no se modificarán.':'¿Guardar únicamente este diseño en la instalación seleccionada?'))return;
+  if(!proviewSavePending)exitAfterSave=exit;
   const serial=proviewReadSerial,rev=scopedProjectRevision,run=epoch,site=proviewSite,raw=proviewPreview.designRaw;
   const scope={dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site};
   const current=()=>serial===proviewReadSerial&&run===epoch&&site===proviewSite&&rev===scopedProjectRevision&&proviewExclusive&&embeddedCurrent()&&proviewWriteAllowed()&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token;
@@ -286,6 +296,16 @@
    const receipt=await proviewSaveSession.save(raw,{includeNewMaterials:include,syncExisting});
    if(!current())return;
    proviewSaving=false;proviewSavePending=false;
+   if(!exitAfterSave&&!receipt.conflict){
+    // Advance the acknowledged revision without replacing the iframe, camera or undo history.
+    const project=proviewSaveSession.confirmedProject();
+    const embedded=proviewEmbedded!;
+    resetProviewSave();scopedProjectSource=project;scopedProjectRevision=receipt.revision;
+    proviewEmbedded={...embedded,revision:receipt.revision,raw:proviewPreview.scopedRaw};
+    proviewPreview=null;proviewError='';proviewNotice='';
+    proviewFrame?.contentWindow?.postMessage({type:'proview-saved',site},location.origin);
+    proviewFrame?.focus();return;
+   }
    await returnFromProview();
    proviewNotice=!opened?'Guardado confirmado; no se pudo reabrir Studio. Reintenta la conexión.':receipt.conflict?'Guardado confirmado. Se ha consultado la revisión más reciente de Studio.':'Guardado confirmado. Studio recargado desde el servidor.';
   }catch(e){
@@ -457,10 +477,10 @@
   projectCatalogRevision='';projectCatalogPending='';projectCatalogBusy=false;projectCatalogBlocked=false;scopedProjectSource=null;scopedProjectRevision='';clearProviewPreview();proviewSites=[];proviewSite='';scopedEditPending=null;scopedAlternativePending=null;scopedEditBusy=false;scopedOutputBusy=false;closeOutput({opened:false,approved:false,state:'cancelled'});clearTimeout(closeTimer);attachmentCache=createCache();epoch++;port?.close();port=null;connected=false;firstRead=null;opened=false;loads=0;operations=0;closePending=false;
   clearTimeout(routeTimer);routePending=null;businessInputChanged=false;teamLocked=false;initialBusiness=false;section='engineering';commercialProject='';
  }
- function requestClose(action:'exit'|'logout'='exit'){
+ async function requestClose(action:'exit'|'logout'='exit'){
   if(proviewExclusive||proviewOpening){if(proviewOpening){cancelProviewSwitch();return}closeEmbeddedProview();return}
   if(closePending||reportOutput||routePending)return;if(teamLocked){workspaceError='Confirma o resuelve la operación de colaboración antes de cerrar.';return}closeAction=action;
-  if(businessInputChanged&&!window.confirm('¿Salir? Los cambios de formulario comercial que no hayas guardado se perderán.'))return;
+  if(businessInputChanged&&!await askStudio('¿Salir? Los cambios de formulario comercial que no hayas guardado se perderán.'))return;
   if(operations){workspaceError='Hay una lectura o guardado en curso. Espera su confirmación antes de cerrar.';return}
   if(port){closePending=true;port.postMessage({type:'check-close'});closeTimer=setTimeout(()=>{closePending=false;workspaceError='No se pudo verificar el guardado. Intenta de nuevo.'},8000);return}
   finishClose();
@@ -533,7 +553,7 @@
    if(data.type==='close-state'&&closePending){
     clearTimeout(closeTimer);closePending=false;
     if(data.pending===false&&operations===0){finishClose();return}
-    if(inspection&&operations===0&&window.confirm('¿Cerrar la inspección y descartar las modificaciones sin confirmar de esta sesión?')){finishClose();return}
+    if(inspection&&operations===0&&await askStudio('¿Cerrar la inspección y descartar las modificaciones sin confirmar de esta sesión?')){finishClose();return}
     workspaceError='Hay cambios sin confirmar. Guárdalos o descarga un respaldo antes de salir.';
     return;
    }
@@ -556,10 +576,10 @@
     if(data.section==='proview'){requestProviewOpen();return}
     if(data.section==='exit'||data.section==='logout'){requestClose(data.section);return}
     if(inspection&&data.section!=='engineering'){
-     if(['contracts','residential','inventory','finance','team','publication'].includes(data.section)&&inspection.projectEdits&&inspection.project&&(data.projectId===inspection.project||(['inventory','finance','team','publication'].includes(data.section)&&data.projectId===undefined))&&!operations&&!scopedEditPending&&!scopedAlternativePending&&!projectCatalogPending&&scopedProjectRevision&&account.role==='admin'&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token){if(section===data.section)return;if(section!=='engineering'&&businessInputChanged&&!window.confirm('¿Cambiar de pantalla? Comprueba que guardaste los cambios comerciales.'))return;businessInputChanged=false;showBusiness({section:data.section,project:inspection.project});return}
+     if(['contracts','residential','inventory','finance','team','publication'].includes(data.section)&&inspection.projectEdits&&inspection.project&&(data.projectId===inspection.project||(['inventory','finance','team','publication'].includes(data.section)&&data.projectId===undefined))&&!operations&&!scopedEditPending&&!scopedAlternativePending&&!projectCatalogPending&&scopedProjectRevision&&account.role==='admin'&&sessionStorage.getItem(ADMIN_TOKEN_KEY)===token){if(section===data.section)return;if(section!=='engineering'&&businessInputChanged&&!await askStudio('¿Cambiar de pantalla? Comprueba que guardaste los cambios comerciales.'))return;businessInputChanged=false;showBusiness({section:data.section,project:inspection.project});return}
      workspaceError=inspection.production?'Esta operación requiere un proyecto autorizado y guardado.':'Operación comercial no habilitada en esta inspección QA.';return
     }
-    if(section!=='engineering'&&businessInputChanged&&!window.confirm('¿Cambiar de pantalla? Comprueba que guardaste los cambios comerciales.'))return;
+    if(section!=='engineering'&&businessInputChanged&&!await askStudio('¿Cambiar de pantalla? Comprueba que guardaste los cambios comerciales.'))return;
     businessInputChanged=false;
     if(data.section==='residential'||data.section==='contracts'){if(account.role!=='admin'||typeof data.projectId!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(data.projectId))return;showBusiness({section:data.section,project:data.projectId});return}
     if(data.section==='engineering'){showEngineering();return}
@@ -686,18 +706,33 @@
  {#if proviewOpening}<span>Verificando cambios del editor original…</span>{/if}
  {#if proviewImportBusy}<span>Validando diseño…</span>{/if}
  {#if proviewExclusive&&!proviewEmbedded&&!proviewImportBusy}<button type="button" onclick={returnFromProview}>Volver al editor original</button>{/if}
- {#if proviewError}<span role="alert">{proviewError}</span>{/if}
- {#if proviewNotice}<span role="status">{proviewNotice}</span>{/if}
+ {#if proviewError&&!proviewPreview}<span role="alert">{proviewError}</span>{/if}
+ {#if proviewNotice&&!proviewPreview}<span role="status">{proviewNotice}</span>{/if}
  {#if proviewPreview&&proviewPreview.revision===scopedProjectRevision&&proviewPreview.site===proviewSite}
- <details class="ev-proview-preview" open><summary>Propuesta preliminar: {proviewPreview.added.length} nuevas · {proviewPreview.changed.length} cambios · {proviewPreview.removed.length} retiradas · {proviewPreview.unchanged.length} iguales</summary>
+ <dialog use:saveDialog class="ev-proview-preview" aria-labelledby="save-design-heading" oncancel={e=>{e.preventDefault();cancelReview()}}>
+ <h2 id="save-design-heading">{proviewExclusive?'Guardar diseño':'Revisar materiales'}</h2>
+ {#if proviewError}<p role="alert">{proviewError}</p>{/if}
+ <p>Inventario · {proviewPreview.added.length} nuevas · {proviewPreview.changed.length} cambios · {proviewPreview.removed.length} retiradas · {proviewPreview.unchanged.length} iguales</p>
  <p>Revisión preliminar. Los precios, cantidades existentes y presupuestos no se modifican automáticamente.</p>{#if proviewPreview.inventoryError}<p role="alert">Inventario no disponible: {proviewPreview.inventoryError}. Puedes guardar solo el diseño si tienes permiso.</p>{/if}
- {#each proviewPreview.added as row}<p>Nueva: {row.name} — {row.qty} {row.unit}</p>{/each}
+ <div class="ev-lines"> {#each proviewPreview.added as row}<p>Nueva: {row.name} — {row.qty} {row.unit}</p>{/each}
  {#each proviewPreview.changed as row}<p>Cambio propuesto: {row.name||'Material'} — {row.previousQty} {row.previousUnit} → {row.proposedQty} {row.proposedUnit}</p>{/each}
  {#each proviewPreview.removed as row}<p>Retirada propuesta: {row.name}</p>{/each}
- {#if proviewWriteAllowed()&&proviewExclusive&&proviewPreview.designRaw}{#if proviewSavePending}<button type="button" disabled={proviewSaving} onclick={()=>saveEmbeddedProview(proviewSaveChoice,proviewSyncChoice)}>{proviewLabel('Reintentar guardado')}</button><button type="button" disabled={proviewSaving} onclick={abandonProviewPending}>Consultar revisión y cerrar intento</button>{:else}<button type="button" disabled={proviewSaving||proviewSaveBlocked} onclick={()=>saveEmbeddedProview(false)}>{proviewLabel('Guardar diseño')}</button><button type="button" disabled={proviewSaving||proviewSaveBlocked||!proviewPreview.added.length} onclick={()=>saveEmbeddedProview(true)}>{proviewLabel('Guardar diseño y nuevas partidas')}</button><button type="button" disabled={proviewSaving||proviewSaveBlocked||!!proviewPreview.inventoryError||!(proviewPreview.added.length+proviewPreview.changed.length+proviewPreview.removed.length)} onclick={()=>saveEmbeddedProview(true,true)}>{proviewLabel('Guardar y sincronizar inventario')}</button>{/if}<button type="button" onclick={exportProviewRecovery}>Descargar respaldo del diseño</button>{#if proviewSaving}<p role="status">Confirmando guardado…</p>{/if}{:else if proviewPreview.rehearsed}<p role="status">Ensayo confirmado. Ninguna escritura realizada; guardado remoto pendiente de autorización y certificación.</p>{:else}<button type="button" disabled={!proviewPreview.added.length||proviewImportBusy} onclick={confirmProviewPreview}>Confirmar ensayo local</button>{/if} <button type="button" disabled={proviewSaving||proviewSavePending} onclick={()=>{proviewPreview=null;proviewError=''}}>Cerrar revisión</button></details>{/if}
+ </div>
+ {#if proviewWriteAllowed()&&proviewExclusive&&proviewPreview.designRaw}{#if proviewSavePending}<button type="button" disabled={proviewSaving} onclick={()=>saveEmbeddedProview(proviewSaveChoice,proviewSyncChoice)}>{proviewLabel('Reintentar guardado')}</button><button type="button" disabled={proviewSaving} onclick={abandonProviewPending}>Consultar revisión y cerrar intento</button>{:else}
+ <label class="ev-transfer">Materiales del proyecto
+ <select bind:value={saveInventory} disabled={proviewSaving||proviewSaveBlocked}>
+ <option value="only">Solo diseño · mantener el inventario</option>
+ <option value="new" disabled={!proviewPreview.added.length}>Añadir solo las partidas nuevas</option>
+ <option value="sync" disabled={!!proviewPreview.inventoryError||!(proviewPreview.added.length+proviewPreview.changed.length+proviewPreview.removed.length)}>Sincronizar las partidas de ProView</option></select></label>
+ <div class="ev-save-actions">
+ <button type="button" class="ev-primary" disabled={proviewSaving||proviewSaveBlocked} onclick={()=>saveEmbeddedProview(saveInventory!=='only',saveInventory==='sync')}>Guardar</button>
+ <button type="button" class="ev-primary" disabled={proviewSaving||proviewSaveBlocked} onclick={()=>saveEmbeddedProview(saveInventory!=='only',saveInventory==='sync',true)}>Guardar y salir</button></div>
+ {/if}<button type="button" onclick={exportProviewRecovery}>Descargar respaldo del diseño</button>{#if proviewSaving}<p role="status">Confirmando guardado…</p>{/if}{:else if proviewPreview.rehearsed}<p role="status">Ensayo confirmado. Ninguna escritura realizada; guardado remoto pendiente de autorización y certificación.</p>{:else}<button type="button" disabled={!proviewPreview.added.length||proviewImportBusy} onclick={confirmProviewPreview}>Confirmar ensayo local</button>{/if} <button type="button" disabled={proviewSaving||proviewSavePending} onclick={cancelReview}>Cancelar</button>
+ {#if proviewSavePending||proviewSaveBlocked}<button type="button" onclick={closeEmbeddedProview}>Cerrar editor</button>{/if}
+ </dialog>{/if}
  {/if}<button class="ev-inspection-exit" type="button" onclick={()=>requestClose('exit')}>{inspection.production?'Volver a expedientes':'Salir de inspección'}</button></div>{/if}
  {#if proviewEmbedded&&proviewExclusive}
- <section class="ev-proview-embedded" aria-label={proviewLabel("ProView integrado")}><header><strong>ProView · instalación {proviewSite}</strong><button type="button" onclick={closeEmbeddedProview}>Cerrar editor</button></header>
+ <section class="ev-proview-embedded" aria-label={proviewLabel("ProView integrado")}><header><strong>ProView · instalación {proviewSite}</strong><button type="button" hidden={!!proviewPreview} onclick={closeEmbeddedProview}>Cerrar editor</button></header>
  <iframe inert={!proviewInitialized||!embeddedCurrent()||!!proviewPreview||proviewSaving||proviewSavePending} bind:this={proviewFrame} onload={initializeProviewFrame} title={proviewLabel("ProView")} src={proviewEmbedded.url} referrerpolicy="no-referrer" allow="fullscreen" allowfullscreen={true}></iframe></section>
  {/if}
  <div class="ev-workspace-body" class:ev-proview-suspended={proviewExclusive&&!!proviewEmbedded}>
@@ -707,7 +742,7 @@
   {#if !proviewExclusive}<iframe inert={!!reportOutput||proviewOpening} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-web-navigation-2" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>{/if}
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
-      <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={()=>{if(!businessInputChanged||window.confirm('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>
+      <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={async()=>{if(!businessInputChanged||await askStudio('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>Volver a Bonaire</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>
       <main class="ev-business-main" oninput={markBusinessInput} onchange={markBusinessInput}><div class="ev-business-title"><p>ENERGÍA VITAL · GESTIÓN EMPRESARIAL</p><h1 class="text-2xl sm:text-3xl font-bold">{names[section]}</h1></div>{#if inspection?.project&&['contracts','residential','inventory','finance','team','publication'].includes(section)}{#key section+commercialProject}<StudioContracts {token} projectId={commercialProject} residentialOnly={section==='residential'} focus={section==='inventory'?'materials':section==='finance'?'finance':section==='team'?'team':section==='publication'?'publication':'commercial'} qaScope={{dossier:inspection.dossier,generation:inspection.generation,revision:scopedProjectRevision}} onTeamLock={(locked)=>teamLocked=locked}/>{/key}{:else}{@render business(section,commercialProject)}{/if}</main>
     </section>
   {/if}
@@ -724,7 +759,17 @@
  .ev-workspace-body.ev-proview-suspended{flex:0;min-height:0}.ev-workspace-body{position:relative;flex:1;min-height:0;overflow:hidden}
   .ev-inspection{position:relative;flex:none;z-index:5;background:#fff3d8;border-bottom:1px solid #c9a260;color:#583b0a;padding:7px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px;min-height:40px;flex-wrap:wrap}.ev-inspection button{border:1px solid #a48750;border-radius:6px;padding:4px 8px;background:white}
  .ev-production-bar{background:#fff;border-bottom:1px solid #d9e5e4;color:#18323a;min-height:36px;padding:4px 12px}.ev-production-bar button{border-color:#cadbd8}.ev-production-bar .ev-proview-preview{border-color:#d9e5e4}.ev-production-bar [role="alert"]{color:#9b331d}.ev-production-bar .ev-inspection-context{font-weight:600}
- .ev-proview-embedded{display:flex;flex-direction:column;flex:1;min-height:0;background:white;overflow:hidden}.ev-proview-embedded header{display:flex;align-items:center;justify-content:space-between;padding:8px}.ev-proview-embedded iframe{width:100%;flex:1;min-height:0;border:0}.ev-proview-preview{flex-basis:100%;max-height:220px;overflow:auto;padding:8px;background:white;border:1px solid #a48750;border-radius:6px}
+ .ev-proview-embedded{display:flex;flex-direction:column;flex:1;min-height:0;background:white;overflow:hidden}.ev-proview-embedded header{display:flex;align-items:center;justify-content:space-between;padding:8px}.ev-proview-embedded iframe{width:100%;flex:1;min-height:0;border:0}dialog.ev-proview-preview{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(94vw,540px);max-height:90dvh;overflow:auto;padding:22px;background:white;color:#18323a;border:1px solid #cadbd8;border-radius:16px;box-shadow:0 18px 72px #06272c50;font:14px/1.5 system-ui}
+ dialog.ev-proview-preview::backdrop{background:#102f3699}
+ dialog.ev-proview-preview h2{font-size:21px;font-weight:750}
+ .ev-transfer{display:grid;gap:6px;margin-block:12px;font-weight:600}
+ .ev-transfer select{min-width:0;width:100%;padding:10px;background:#f5f9f9;border:1px solid #cadbd8;border-radius:8px}
+ .ev-lines{margin:12px 0;overflow:auto;max-height:28dvh;overflow-wrap:anywhere;color:#4a676d}
+ .ev-save-actions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+ dialog.ev-proview-preview button{color:#14584f;border:1px solid #b8d2cd;min-height:42px;padding:9px 12px;border-radius:8px;background:#fff;margin:2px;font-weight:650}
+ dialog.ev-proview-preview button.ev-primary{background:#08735f;color:#fff;flex:1;border-color:#08735f}
+ dialog.ev-proview-preview button:disabled{opacity:.55}
+ dialog.ev-proview-preview [role=alert]{color:#a03222}
  .ev-proview-lab{border:1px solid #a48750;border-radius:6px;padding:4px 8px;background:white;color:#18323a;text-decoration:none;font-weight:600}
  .ev-workspace iframe{display:block;width:100%;height:100%;border:0}
  .ev-business{position:absolute;inset:0 0 0 246px;overflow:auto;background:#f1f6f5}

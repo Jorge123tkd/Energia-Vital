@@ -83,7 +83,7 @@ window.EVProUpdater=(()=>{
    if(shared&&me?.role!=='admin')return stage(0,'Solo el administrador puede actualizar el servidor.');
    busy=true;if(button)button.disabled=true;
    try{const {buf,man,entries}=await verify(file);
-     if(!confirm('¿Aplicar '+man.version+'? Se respaldarán los archivos y recargará la página.')){stage(0,'Operación cancelada.');return}
+     if(!await engineeringDecision('¿Aplicar '+man.version+'? Se respaldarán los archivos y recargará la página.')){stage(0,'Operación cancelada.');return}
      if(shared){const info=await installServer(buf);stage(98,'Instalado '+info.version+'. Recargando…');setTimeout(()=>location.reload(),900)}else if(window.EVProDesktop?.platform==='windows-electron'){await installDesktop(buf,man)}else await installLocal(entries,man);
    }catch(e){stage(0,'No se actualizó: '+(e?.message||String(e)));console.error(e)}finally{busy=false;if(button)button.disabled=false}
  }

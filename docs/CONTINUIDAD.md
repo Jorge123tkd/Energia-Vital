@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Lectura 50399710992 confirmó 24/24 recursos de 1e41e77, CSP y falta de sesión Pages. Se añaden menús de expediente y proyecto con resumen revisable para compartir, ajustes de estilos y confirmaciones en diálogo en Studio y su editor heredado. Guardar mantiene la cámara y la sesión del iframe tras un recibo confirmado. Guardar y salir recarga el editor original. Reintentar conserva el intento ante pérdida de respuesta. Falta validar en Chromium, completar vista de presentación y tienda. No desplegado.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 Inventario de proyectos nuevos y copias técnicas. Se detectó que normalize de Ingeniería heredaba autoMaterials=true si faltaba el indicador. newScopedProject ahora establece false de forma explícita. Cada sede conserva listas independientes. Las ya guardadas no se migran. Prueba de regresión local y caso de dos sedes en Chromium. Se añade b4768a0 a la verificación pública de solo lectura antes de preparar la siguiente versión. Pendientes interfaz Studio, presentación 3D y tienda.
 
 ## ProView y Studio · 18 de diciembre de 2026

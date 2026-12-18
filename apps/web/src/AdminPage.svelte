@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as askStudioDialog} from './lib/proview/dialog.js';
+ const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api, apiRequest, ADMIN_TOKEN_KEY, clearAdminSession, logoutCurrentSession, onAdminTokenUpdated, loginAdminBrowser, restoreAdminBrowserAccess, browserAdminAvailable } from './lib/api';
   import {adminPaths,studioGatedTabForPath,type AdminTab} from './lib/admin-navigation';
@@ -114,7 +116,7 @@
   let telegramSetupBusy=$state(false),telegramSetupStatus=$state('');
   async function activateTelegramWebhook(){
     if(staffRole!=='admin'||telegramSetupBusy)return;
-    if(!window.confirm('¿Activar o actualizar el webhook de Telegram? Hazlo después de aplicar las migraciones requeridas (incluida 024) y configurar los dos secretos privados de Telegram en Cloudflare.'))return;
+    if(!await askStudio('¿Activar o actualizar el webhook de Telegram? Hazlo después de aplicar las migraciones requeridas (incluida 024) y configurar los dos secretos privados de Telegram en Cloudflare.'))return;
     telegramSetupBusy=true;telegramLinkError='';telegramSetupStatus='';
     try{
       const r=await api.setupTelegramWebhook(token);
@@ -159,7 +161,7 @@
     finally{telegramLinkBusy=false;}
   }
   async function unlinkTelegram(){
-    if(!window.confirm('¿Desvincular tu Telegram de la cuenta de personal Bonaire?'))return;
+    if(!await askStudio('¿Desvincular tu Telegram de la cuenta de personal Bonaire?'))return;
     telegramLinkBusy=true;telegramLinkError='';
     try{await api.deleteTelegramStaffLink(token);telegramStatus={configured:true,linked:false,reminders_enabled:false};telegramLinkCode='';}
     catch(e){telegramLinkError=e instanceof Error?e.message:'No se pudo desvincular Telegram.';}
@@ -413,7 +415,7 @@
   }
   async function removeRequest(r:any){
     if(requestActionBusy||staffRole!=='admin')return;
-    if(!window.confirm('¿Eliminar DEFINITIVAMENTE la solicitud «'+r.title+'» (Ref. '+r.id+')? Se perderán sus fotos y la solicitud dejará de estar disponible para el cliente. Esta operación no se puede deshacer.'))return;
+    if(!await askStudio('¿Eliminar DEFINITIVAMENTE la solicitud «'+r.title+'» (Ref. '+r.id+')? Se perderán sus fotos y la solicitud dejará de estar disponible para el cliente. Esta operación no se puede deshacer.'))return;
     requestActionBusy=true;error='';message='';
     try{
       await api.deleteAdminRequest(token,r.id);

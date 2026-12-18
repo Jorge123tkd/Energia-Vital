@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
+ const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
  import {onMount} from 'svelte';
  import {createCatalogSession,type CatalogKind,type CatalogState,type CatalogRow} from '../lib/studio-v2-catalog.js';
  let {generation,request,onClose,production=false,initialKind='library',navigationLocked=$bindable(false)}:{generation:string;request:(path:string,method?:string,payload?:unknown)=>Promise<any>;onClose:()=>void;production?:boolean;initialKind?:CatalogKind;navigationLocked?:boolean}=$props();
@@ -26,11 +28,11 @@
   if(kind==='templates'&&!previous)Object.assign(row,{type:'Personalizado',modules:['Fotovoltaica'],criteria:{}});
   view=session.edit(kind,mode,row);mode=null;notice='Cambios pendientes. Pulsa Guardar catálogo.';error='';offset=0;
  }catch(e){report(e)}}
- function remove(row:CatalogRow){if(row.proviewFormat==='ev-proview-shared-v1'||locked||mode||!window.confirm('¿Eliminar '+String(row.name||row.id)+' del catálogo? No modifica los proyectos existentes.'))return;try{view=session.edit(kind,'delete',row.id);offset=Math.min(offset,Math.max(0,Math.floor((rows.length-2)/25)*25));notice='Eliminación pendiente de guardar.';error=''}catch(e){report(e)}}
+ async function remove(row:CatalogRow){if(row.proviewFormat==='ev-proview-shared-v1'||locked||mode||!await askStudio('¿Eliminar '+String(row.name||row.id)+' del catálogo? No modifica los proyectos existentes.'))return;try{view=session.edit(kind,'delete',row.id);offset=Math.min(offset,Math.max(0,Math.floor((rows.length-2)/25)*25));notice='Eliminación pendiente de guardar.';error=''}catch(e){report(e)}}
  async function save(){if(busy||mode||denied||view.blocked||!view.dirty)return;busy=true;error='';notice='';try{if(!session.prepare())return;view=session.inspect();view=await session.send();notice='Catálogo guardado correctamente.'}catch(e){report(e)}finally{if(active)busy=false}}
  function backup(){if(busy||denied||!view.dirty)return;const url=URL.createObjectURL(new Blob([JSON.stringify({generation,revision:view.revision,value:view.value,pendingOperation:view.pendingOperation},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='catalogo-v2-borrador-privado.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
  function close(){if(busy||mode||view.dirty||view.pendingOperation)return;onClose()}
- function discard(){if(busy||mode||denied||!window.confirm('¿Descartar los cambios locales del catálogo? Si hubo un envío sin confirmar, consulta la revisión del servidor al volver a abrir.'))return;onClose()}
+ async function discard(){if(busy||mode||denied||!await askStudio('¿Descartar los cambios locales del catálogo? Si hubo un envío sin confirmar, consulta la revisión del servidor al volver a abrir.'))return;onClose()}
  onMount(()=>{const guard=(e:BeforeUnloadEvent)=>{if(view.dirty||view.pendingOperation||mode||busy){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);void load();return()=>{active=false;session.close();window.removeEventListener('beforeunload',guard)}});
 </script>
 <section class="bg-white border rounded-xl p-4 space-y-4" class:ev-v2-catalog={production} aria-label={production?"Biblioteca técnica y plantillas":"Catálogo selectivo QA"}>

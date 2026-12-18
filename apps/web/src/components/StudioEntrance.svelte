@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
+ const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import '../lib/studio-visual.css';
   import { apiRequest } from '../lib/api';
@@ -68,7 +70,7 @@
   }
   async function registerAll(section:string){
     if(registrationBusy||businessLoading||businessError||engineeringError||nextProject||!isAdministrator||!unregistered.length)return;
-    if(!window.confirm('¿Vincular todos los expedientes guardados pendientes? Se registran sus identificadores, sin compartir datos técnicos, costos ni archivos.'))return;
+    if(!await askStudio('¿Vincular todos los expedientes guardados pendientes? Se registran sus identificadores, sin compartir datos técnicos, costos ni archivos.'))return;
     registrationBusy=true;registrationError='';registrationMessage='';
     let completed=0;
     try{

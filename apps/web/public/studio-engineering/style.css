@@ -317,3 +317,16 @@ input,select,textarea{scroll-margin-top:110px}button.open{border-color:var(--lin
 .ev-discipline-card>summary:focus-visible{outline:3px solid #79c6b5;outline-offset:3px}
 .ev-discipline-card:not([open])>summary .ev-discipline-chevron{transform:rotate(-90deg)}
 .ev-discipline-card>.ev-discipline-shortcuts{margin-top:12px}
+
+/* Shared controls for civil, electrical and reporting pages. */
+@media screen {
+ dialog.ev-decision{max-width:min(420px,92vw);margin:auto;padding:22px;border:1px solid #ccdfdc;border-radius:16px;background:white;color:#153a3b}
+ dialog.ev-decision::backdrop{background:#0e2e37aa}
+ dialog.ev-decision p{white-space:pre-line;line-height:1.55;margin:15px 0;overflow-wrap:anywhere}
+ dialog.ev-decision .actions{display:flex;justify-content:flex-end;gap:9px}
+ :is(#main,#top,dialog) button:not(.small):not(.icon):not(.glyph){min-height:38px;border-radius:9px;font-weight:650}
+ :is(#main,#top,dialog) button.secondary{background:white;border:1px solid #b9d4ce;color:#105e52}
+ :is(#main,#top,dialog) button.danger{background:#fff5f4;border:1px solid #efcac6;color:#a32c25}
+ :is(#main,#top,dialog) button:focus-visible{outline:3px solid #67d8bb;outline-offset:2px}
+ :is(#main,#top,dialog) button:disabled{opacity:.55}
+}

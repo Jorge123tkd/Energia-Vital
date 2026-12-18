@@ -63,6 +63,10 @@ export function createStudioDesignAssetSession({scope,schema,request,authorize,q
  async function call(method,path,body){guard();const value=await request(method,path,body);guard();return value}
  async function exclusive(fn){guard();if(busy)throw Error('Operación en curso');busy=true;try{return await fn()}finally{busy=false}}
  return {
+  confirmedProject(){
+   guard();if(!current||busy||pending||blocked)throw Error('El proyecto aún no está confirmado');
+   return structuredClone(current.project);
+  },
   status:()=>({busy,blocked,pending:!!pending,revision:current?.revision??null}),
   close(){closed=true;current=null;pending=null;blocked=true},
   async load(){return exclusive(async()=>{

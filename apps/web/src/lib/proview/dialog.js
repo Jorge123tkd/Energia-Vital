@@ -1,10 +1,10 @@
 // Keep the decision in the active document, including fullscreen editors.
-export function askEditor(message,{choices=null,initial='',input=false,accept='Continuar'}={}){
+export function askEditor(message,{choices=null,initial='',input=false,accept='Continuar',titleText='EV ProView'}={}){
  if(document.querySelector('dialog[data-proview-decision][open]'))return Promise.resolve(null);
  const dialog=document.createElement('dialog'),form=document.createElement('form');
  dialog.setAttribute('aria-labelledby','proview-question');dialog.dataset.proviewDecision='';
  dialog.style.cssText='width:min(380px,92vw);padding:22px;border:1px solid #56636e;border-radius:12px;background:#292f36;color:#f1f6f7;box-shadow:0 16px 60px #0009;font:15px/1.5 system-ui';
- const title=document.createElement('strong');title.textContent='EV ProView';title.style.color='#87e2cb';
+ const title=document.createElement('strong');title.textContent=titleText;title.style.color='#87e2cb';
  const question=document.createElement('p');question.id='proview-question';question.textContent=message;
  form.append(title,question);
  const control=choices?document.createElement('select'):input?document.createElement('input'):null;
@@ -30,6 +30,6 @@ export function askEditor(message,{choices=null,initial='',input=false,accept='C
   dialog.addEventListener('close',()=>finish(false),{once:true});
   cancel.onclick=()=>finish(false);
   form.onsubmit=e=>{e.preventDefault();if(!input||control.value.trim())finish(true)};
-  document.body.append(dialog);dialog.showModal();(control??cancel).focus();
+  (document.fullscreenElement?.tagName==='IFRAME'?document.body:document.fullscreenElement||document.body).append(dialog);dialog.showModal();(control??cancel).focus();
  });
 }

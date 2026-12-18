@@ -109,3 +109,18 @@
  .ev-studio-v2-production .ev-v2-catalog-tabs button:last-child{margin-left:0}
  .ev-v2-management-dialog{padding:15px}
 }
+
+/* Shared Studio actions. Preserve the dark editor, compact icon controls and destructive intent. */
+.ev-studio-business :is(.ev-v2-panel,.ev-business-main,.ev-v2-management-dialog,.ev-v2-detail-actions,.ev-original-record,.ev-business-session) button:is(.rounded,.rounded-lg,.rounded-xl,.ev-original-open){
+ min-height:40px;border-radius:9px;font-weight:650;line-height:1.35;transition:background-color .15s,color .15s
+}
+.ev-studio-business :is(.ev-v2-panel,.ev-business-main,.ev-v2-management-dialog,.ev-v2-detail-actions,.ev-original-record,.ev-business-session) button:is(.border,.rounded,.rounded-lg):not([class*="bg-"]):not([class*="red-"]):not([aria-pressed=true]){
+ background:#fff;color:#145e52;border:1px solid #b5cec8
+}
+.ev-studio-business :is(button.bg-teal-800,button.bg-teal-700,button.ev-original-open,button[type="submit"].bg-teal-800){background:#086b59;color:white;border:1px solid #086b59}
+.ev-studio-business button:not(:disabled):hover{filter:brightness(.95)}
+.ev-studio-business button:disabled{opacity:.55;cursor:not-allowed}
+.ev-studio-business :is(.ev-v2-panel,.ev-v2-management-dialog) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea){min-width:0;max-width:100%;border-radius:8px;border-color:#c6d9d6}
+.ev-studio-business :is(.ev-v2-panel,.ev-v2-management-dialog) :is(input[type=checkbox],input[type=radio]){accent-color:#086b59;width:17px;height:17px}
+.ev-studio-business .ev-v2-project-actions button{min-width:0;overflow-wrap:anywhere}
+@media(max-width:620px){.ev-studio-business .ev-v2-detail-actions>button,.ev-studio-business .ev-v2-management-actions>button{flex:1 1 135px;min-width:0}}

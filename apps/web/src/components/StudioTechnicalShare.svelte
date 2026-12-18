@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
+ const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
  import {onMount} from 'svelte';
  import {apiRequest,ADMIN_TOKEN_KEY,isDesktopStudio} from '../lib/api';
  import {savedProjects,previewTechnicalRows,reviewTeamChanges,applyTeamChanges,v2ShareSource,scopedTeamEdits,type TeamChange} from '../lib/studio-technical-share.js';
@@ -41,7 +43,7 @@
  }
  $effect(()=>{onLock?.(!!scopeQuery&&(busy||!!mergePending))});
  onMount(()=>{void load();return()=>onLock?.(false)});
- function abandonPending(){if(!mergePending||busy||!window.confirm('La incorporación podría haberse guardado. ¿Abandonar el reintento y volver a consultar el proyecto?'))return;mergePending=null;reopenRequired=true;changes=[];approved=[];acceptReview=false;error='';message='Resultado anterior no confirmado. Regresa al directorio y comprueba la revisión guardada antes de continuar.';}
+ async function abandonPending(){if(!mergePending||busy||!await askStudio('La incorporación podría haberse guardado. ¿Abandonar el reintento y volver a consultar el proyecto?'))return;mergePending=null;reopenRequired=true;changes=[];approved=[];acceptReview=false;error='';message='Resultado anterior no confirmado. Regresa al directorio y comprueba la revisión guardada antes de continuar.';}
  async function preview(){
   if(busy||!selected||mergePending||reopenRequired)return;busy=true;error='';message='';rows=[];checked=[];skipped=[];reviewed=false;existing=[];
   try{

@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
+ const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
  import {onMount,tick} from 'svelte';
  import '../lib/studio-visual.css';
  import {provinces,municipalities,withExisting,sectors} from '../lib/cuba-territories';
@@ -156,7 +158,39 @@
   finally{clearTimeout(timer);if(active&&sequence===assetSequence){assetController=null;assetLoading=false}}
  }
  function leave(action:()=>void){if(catalogNavigationLocked||busy||dirty||pending||mutationPending||modal?.open||historyOpen){error='Hay cambios pendientes. Guarda o conserva una copia antes de salir.';return}action()}
- function discard(){if(busy||!selected||mutationPending||historyOpen)return;closeHistory();if((dirty||pending)&&!window.confirm('¿Salir sin confirmar los cambios? Conserva primero una copia privada.'))return;const back=individualProject?selected:null;clearEditor();error='';notice='';if(needsRefresh)void page('','',query,[]);else if(back)void projectPage(back,'','',[],true)}
+ async function discard(){if(busy||!selected||mutationPending||historyOpen)return;closeHistory();if((dirty||pending)&&!await askStudio('¿Salir sin confirmar los cambios? Conserva primero una copia privada.'))return;const back=individualProject?selected:null;clearEditor();error='';notice='';if(needsRefresh)void page('','',query,[]);else if(back)void projectPage(back,'','',[],true)}
+ let actions:HTMLDialogElement,actionRow=$state.raw<Row|null>(null),actionProject=$state.raw<any>(null),summaryText=$state(''),shareResult=$state('');
+ function openActions(row:Row,p:any=null){
+  if(busy||mutationPending||pending||dirty||historyOpen)return;
+  actionRow=row;actionProject=p;summaryText='';shareResult='';actions.showModal();
+ }
+ async function dossierAction(action:Mode|'open'|'share'|'backup'|'history'|'proview'){
+  const row=actionRow,p=actionProject;if(!row||busy)return;
+  actions.close();
+  if(!selected){navigation='dossiers';await open(row)}
+  if(!active||selected?.id!==row.id||!snapshot||busy||dirty||pending||mutationPending)return;
+  if(action==='open'||action==='proview'){if(p)openSavedProject(p,action==='proview');return}
+  if(action==='history'){await showHistory(row.id);return}
+  if(action==='backup'){backup();return}
+  if(action==='share'){
+   // Never give a sharing app the private project, links, contacts or budgets.
+   const list=p?[p]:snapshot.projects;
+   summaryText=[p?'Proyecto · '+p.name:'Expediente · '+snapshot.company.name,...list.map((item:any)=>(p?'':item.name+' · ')+(item.status||'Borrador')+' · '+item.sites.length+' instalación(es)')].join('\n');
+   actions.showModal();return;
+  }
+  if(action==='project-remove'&&p)checked=[p.id];
+  await showManagement(action,p?.id||'');
+ }
+ async function shareSummary(copy=false){
+  try{
+   if(!copy&&navigator.share){await navigator.share({title:'Energía Vital',text:summaryText});shareResult='Se cerró el menú de envío.'}
+   else{await navigator.clipboard.writeText(summaryText);shareResult='Resumen copiado.'}
+  }catch(err){shareResult=(err as Error).name==='AbortError'?'Envío cancelado.':'Selecciona el texto para copiarlo manualmente.'}
+ }
+ async function manualSave(){
+  if(!await askStudio('¿Guardar los cambios en '+(individualProject?'el proyecto':'el expediente')+' seleccionado?'))return;
+  await save();
+ }
  function backup(){if(!snapshot||busy)return;try{verify();download((individualProject?'proyecto-v2-'+projectId:'expediente-v2-'+selected?.id)+'.json',new Blob([JSON.stringify(individualProject?{generation,revision,dossier:selected?.id,project,pending}:{generation,revision,snapshot,pending,mutationPending},null,2)],{type:'application/json'}));notice='Copia de datos y referencias descargada; no incluye archivos adjuntos.'}catch(e){report(e)}}
 
  function toggleProject(id:string,checkedValue:boolean){checked=checkedValue?[...new Set([...checked,id])]:checked.filter(x=>x!==id)}
@@ -238,7 +272,7 @@
  function closeHistory(){if(busy||mutationPending)return;historyOpen=false;historyList=null;historyDetail=null;historyChecked=[];historyError=''}
  async function restoreHistory(){
   if(busy||dirty||pending||!historyDetail||(!historyDetail.deleted&&!historyChecked.length)||(historyDetail.deleted&&historyDetail.revision!==historyDetail.currentRevision)||denied)return;
-  if(!mutationPending&&!window.confirm(historyDetail.deleted?'¿Recuperar el expediente completo?':'¿Recuperar los proyectos seleccionados sin modificar los activos?'))return;
+  if(!mutationPending&&!await askStudio(historyDetail.deleted?'¿Recuperar el expediente completo?':'¿Recuperar los proyectos seleccionados sin modificar los activos?'))return;
   busy=true;historyError='';error='';notice='';
   try{
    if(!mutationPending)mutationPending={dossier:historyDossier,payload:prepareRestore(historyDetail.currentRevision,historyDetail.revision,historyChecked)};
@@ -288,7 +322,7 @@
  {#if !production&&catalogQa&&generation&&!denied&&!historyOpen}<button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending||!!modal?.open} onclick={()=>{closeProjectDirectory();catalogKind="library";navigation="library";catalogOpen=true}}>{production?'Biblioteca técnica':'Abrir biblioteca V2'}</button>{/if}
  {#if indexRevision!==null}<div class="flex flex-wrap gap-2">{#if !production||navigation!=='home'}<button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={!canManage} onclick={()=>showManagement('create')}>Nuevo expediente</button>{/if}<button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>{navigation="retired";void showHistory()}}>Expedientes retirados</button></div>{/if}
  <form class="flex flex-wrap gap-2" class:ev-original-directory-toolbar={production} onsubmit={e=>{e.preventDefault();void page('','',search,[])}}><input aria-label={production?'Buscar expedientes':'Buscar expediente V2'} placeholder="Buscar por nombre o tipo de expediente" maxlength="80" class="min-w-0 flex-1 border rounded-lg p-2" bind:value={search} disabled={busy}/><button class="border rounded-lg px-3 py-2" type="submit" disabled={busy}>Buscar</button><button class="border rounded-lg px-3 py-2" type="button" disabled={busy} onclick={()=>page('','',query,[])}>Actualizar directorio</button></form>
- <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{#each rows as r (r.id)}<article class="bg-white border rounded-xl p-3 min-w-0 break-words" class:ev-original-record={production}>{#if production}<span class="ev-original-glyph" aria-hidden="true">▦</span>{/if}<h2 class="font-bold">{r.name}</h2>{#if production}<span class="ev-original-chip">{r.archived?'Archivado':r.type}</span><p class="ev-original-detail">{r.projectCount} proyectos</p>{:else}<p>{r.type} · {r.projectCount} proyectos {r.archived?'· Archivado':''}</p>{/if}<button class="border rounded-lg px-3 py-2 mt-2" class:ev-original-open={production} type="button" disabled={busy||denied||historyOpen} onclick={()=>{navigation="dossiers";void open(r)}}>Abrir expediente</button>{#if !production||entryMode==='proview'}<button class="border rounded-lg px-3 py-2 mt-2 ml-1" type="button" disabled={busy||denied||historyOpen} aria-label={'Consultar proyectos: '+r.name} onclick={()=>{navigation="projects";void projectPage(r,"","",[],true)}}>Consultar proyectos</button>{/if}</article>{/each}</div>
+ <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{#each rows as r (r.id)}<article class="bg-white border rounded-xl p-3 min-w-0 break-words" class:ev-original-record={production}>{#if production}<div class="ev-card-cap"><span class="ev-original-glyph" aria-hidden="true">▦</span><button type="button" class="ev-more" aria-haspopup="dialog" aria-label={'Opciones del expediente '+r.name} onclick={()=>openActions(r)}>•••</button></div>{/if}<h2 class="font-bold">{r.name}</h2>{#if production}<span class="ev-original-chip">{r.archived?'Archivado':r.type}</span><p class="ev-original-detail">{r.projectCount} proyectos</p>{:else}<p>{r.type} · {r.projectCount} proyectos {r.archived?'· Archivado':''}</p>{/if}<button class="border rounded-lg px-3 py-2 mt-2" class:ev-original-open={production} type="button" disabled={busy||denied||historyOpen} onclick={()=>{navigation="dossiers";void open(r)}}>Abrir expediente</button>{#if !production||entryMode==='proview'}<button class="border rounded-lg px-3 py-2 mt-2 ml-1" type="button" disabled={busy||denied||historyOpen} aria-label={'Consultar proyectos: '+r.name} onclick={()=>{navigation="projects";void projectPage(r,"","",[],true)}}>Consultar proyectos</button>{/if}</article>{/each}</div>
  {#if projectDirectory}
  <section class="bg-white border rounded-xl p-4 space-y-3 ev-v2-panel" aria-label="Índice de proyectos V2">
   <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-bold">Proyectos · {projectDirectory.name}</h2><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={closeProjectDirectory}>Cerrar proyectos</button></div>
@@ -302,16 +336,16 @@
  {#if !rows.length&&!busy&&!error}<p>No hay expedientes en esta página.</p>{/if}
  <div class="flex gap-2"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!previous.length} onclick={()=>page(previous.at(-1)||'',generation,query,previous.slice(0,-1))}>Anterior</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!next} onclick={()=>next&&page(next,generation,query,[...previous,cursor])}>Siguiente</button></div>
  {:else}
- <div class="flex flex-wrap gap-2 items-center ev-v2-detail-actions"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||historyOpen} onclick={discard}>{individualProject?'Volver a proyectos':'Volver al directorio'}</button><button type="button" class="bg-teal-800 text-white rounded-lg px-3 py-2" disabled={busy||assetLoading||historyOpen||!dirty||conflict||!online} onclick={save}>{pending?'Reintentar mismo guardado':individualProject?'Guardar proyecto':'Guardar expediente'}</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={backup}>Descargar copia de datos</button><span class="text-sm">{conflict?'Conflicto · volver a consultar':pending?'Guardado sin confirmar':dirty?'Cambios pendientes':'Revisión confirmada: '+revision}</span></div>
+ <div class="flex flex-wrap gap-2 items-center ev-v2-detail-actions"><button type="button" class="border rounded-lg px-3 py-2" disabled={busy||historyOpen} onclick={discard}>{individualProject?'Volver a proyectos':'Volver al directorio'}</button><button type="button" class="bg-teal-800 text-white rounded-lg px-3 py-2" disabled={busy||assetLoading||historyOpen||!dirty||conflict||!online} onclick={manualSave}>{pending?'Reintentar mismo guardado':individualProject?'Guardar proyecto':'Guardar expediente'}</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={backup}>Descargar copia de datos</button><span class="text-sm">{conflict?'Conflicto · volver a consultar':pending?'Guardado sin confirmar':dirty?'Cambios pendientes':'Revisión confirmada: '+revision}</span></div>
 
  {#if individualProject}<div class="flex flex-wrap gap-3 items-center border rounded-lg p-3"><label class="flex items-center gap-2"><input type="checkbox" bind:checked={autoSave}/>Autoguardado del proyecto</label><span class="text-sm">{conflict?'Autoguardado bloqueado por conflicto':autoBlocked?'Guardado detenido · reintenta manualmente o recupera la conexión':!online?'Guardado pendiente de conexión':busy?'Operación en curso':autoSave&&dirty?'Autoguardado pendiente':autoSave?'Autoguardado activado':'Autoguardado desactivado'}</span></div><p class="text-sm">Edición individual · {selected.name}. La gestión estructural del expediente se realiza desde el directorio.</p>{/if}
  {#if !individualProject&&indexRevision!==null}
  {#if production}<section class="bg-white border rounded-xl p-4 space-y-3 ev-v2-panel ev-v2-contact" aria-label="Información de contacto"><h2 class="font-bold text-lg">Información de contacto</h2><div class="ev-v2-contact-grid">{#each [['Tipo','type'],['Nombre comercial','commercial'],['Representante','contact'],['Cargo','role'],['Identificación fiscal','tax'],['Teléfono','phone'],['Correo','email'],['Provincia','province'],['Municipio','municipality'],['Dirección','address']] as [label,key]}<div class="ev-v2-contact-field"><small class="text-slate-500">{label}</small><p class="break-words">{snapshot.company[key]||'Por registrar'}</p></div>{/each}</div>{#if Array.isArray(snapshot.company.contacts)&&snapshot.company.contacts.length}<h3 class="font-semibold">Contactos adicionales</h3><div class="ev-v2-contact-list">{#each snapshot.company.contacts as contact}<div><strong>{contact.name||'Contacto'}</strong><small>{contact.role||''}</small><span>{contact.contact||''}</span></div>{/each}</div>{/if}</section>{/if}
  <section class="bg-white border rounded-xl p-4 space-y-3 ev-v2-panel ev-v2-dossier-management" aria-label="Gestión del expediente">
-  <div class="ev-v2-panel-heading"><h2 class="font-bold text-lg">Gestión del expediente</h2></div><div class="flex flex-wrap gap-2 ev-v2-management-actions"><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('rename')}>Editar expediente</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('dossier-copy')}>Duplicar diseños</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showHistory(selected?.id||'')}>Historial y recuperación</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('archive')}>{snapshot.company.archived?'Reactivar expediente':'Archivar expediente'}</button><button type="button" class="border border-red-300 text-red-800 rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('delete')}>Eliminar expediente</button></div>
+  <div class="ev-v2-panel-heading"><h2 class="font-bold text-lg">Gestión del expediente</h2>{#if production}<button type="button" class="ev-more" aria-label="Opciones del expediente" aria-haspopup="dialog" disabled={!canManage} onclick={()=>selected&&openActions(selected)}>•••</button>{/if}</div><div class="flex flex-wrap gap-2 ev-v2-management-actions"><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('rename')}>Editar expediente</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('dossier-copy')}>Duplicar diseños</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showHistory(selected?.id||'')}>Historial y recuperación</button><button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('archive')}>{snapshot.company.archived?'Reactivar expediente':'Archivar expediente'}</button><button type="button" class="border border-red-300 text-red-800 rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('delete')}>Eliminar expediente</button></div>
   <div class="flex flex-wrap justify-between items-center gap-2 ev-v2-project-heading"><h2 class="font-bold">Proyectos asociados · {snapshot.projects.length}</h2><button type="button" class="bg-teal-800 text-white rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>showManagement('project-add')}>Nuevo proyecto</button></div>
   <label class="flex items-center gap-2 text-sm ev-v2-selection"><input type="checkbox" checked={snapshot.projects.length>0&&checked.length===snapshot.projects.length} disabled={!canManage||!snapshot.projects.length} onchange={e=>checked=e.currentTarget.checked?snapshot.projects.map((p:any)=>p.id):[]}/>Seleccionar todos los proyectos</label>
-  <div class:ev-original-project-grid={production}>{#each snapshot.projects as p (p.id)}<article class="border-t py-2 flex flex-wrap items-center justify-between gap-2" class:ev-original-record={production} class:ev-v2-project-card={production}>{#if production}<span class="ev-original-glyph" aria-hidden="true">▤</span>{/if}<label class="flex gap-2 items-center min-w-0"><input type="checkbox" aria-label={'Seleccionar '+p.name} checked={checked.includes(p.id)} disabled={!canManage} onchange={e=>toggleProject(p.id,e.currentTarget.checked)}/><span class="break-words font-semibold ev-v2-project-name">{p.name} <small class="text-slate-600">{p.status||'Sin estado'}</small></span></label>{#if production}<p class="ev-original-detail">{p.type||'Personalizado'} · {p.version||'Revisión 1'}<br/>{p.sites.length} instalación(es) · {p.sites.reduce((sum:number,s:any)=>sum+(Number(s.panels)||0)*(Number(s.watts)||0)/1000,0).toLocaleString('es',{maximumFractionDigits:2})} kWp FV</p>{/if}<div class="ev-v2-project-actions"><button type="button" class="border rounded px-3 py-1" disabled={!canManage} aria-label={'Editar proyecto '+p.name} onclick={()=>showManagement('project-edit',p.id)}>Editar datos</button>{#if production&&onOpenTechnical}<button type="button" class="bg-teal-800 text-white rounded px-3 py-2" disabled={!canManage} onclick={()=>openSavedProject(p,false)}>Abrir proyecto</button>{/if}<button type="button" class="border rounded px-3 py-1" disabled={!canManage} aria-label={'Duplicar '+p.name} onclick={()=>showManagement('project-copy',p.id)}>Duplicar</button><button type="button" class="border rounded px-3 py-1" disabled={!canManage} aria-label={'Alternativa '+p.name} onclick={()=>showManagement('project-variant',p.id)}>Alternativa</button></div></article>{/each}</div>
+  <div class:ev-original-project-grid={production}>{#each snapshot.projects as p (p.id)}<article class="border-t py-2 flex flex-wrap items-center justify-between gap-2" class:ev-original-record={production} class:ev-v2-project-card={production}>{#if production}<div class="ev-card-cap"><span class="ev-original-glyph" aria-hidden="true">▤</span><button type="button" class="ev-more" disabled={!canManage} aria-haspopup="dialog" aria-label={'Opciones del proyecto '+p.name} onclick={()=>selected&&openActions(selected,p)}>•••</button></div>{/if}<label class="flex gap-2 items-center min-w-0"><input type="checkbox" aria-label={'Seleccionar '+p.name} checked={checked.includes(p.id)} disabled={!canManage} onchange={e=>toggleProject(p.id,e.currentTarget.checked)}/><span class="break-words font-semibold ev-v2-project-name">{p.name} <small class="text-slate-600">{p.status||'Sin estado'}</small></span></label>{#if production}<p class="ev-original-detail">{p.type||'Personalizado'} · {p.version||'Revisión 1'}<br/>{p.sites.length} instalación(es) · {p.sites.reduce((sum:number,s:any)=>sum+(Number(s.panels)||0)*(Number(s.watts)||0)/1000,0).toLocaleString('es',{maximumFractionDigits:2})} kWp FV</p>{/if}<div class="ev-v2-project-actions"><button type="button" class="border rounded px-3 py-1" disabled={!canManage} aria-label={'Editar proyecto '+p.name} onclick={()=>showManagement('project-edit',p.id)}>Editar datos</button>{#if production&&onOpenTechnical}<button type="button" class="bg-teal-800 text-white rounded px-3 py-2" disabled={!canManage} onclick={()=>openSavedProject(p,false)}>Abrir proyecto</button>{/if}<button type="button" class="border rounded px-3 py-1" disabled={!canManage} aria-label={'Duplicar '+p.name} onclick={()=>showManagement('project-copy',p.id)}>Duplicar</button><button type="button" class="border rounded px-3 py-1" disabled={!canManage} aria-label={'Alternativa '+p.name} onclick={()=>showManagement('project-variant',p.id)}>Alternativa</button></div></article>{/each}</div>
   <div class="flex flex-wrap justify-between items-center gap-2 ev-v2-selection-footer"><span class="text-sm">{checked.length} seleccionados</span><button type="button" class="border border-red-300 text-red-800 rounded-lg px-3 py-2" disabled={!canManage||!checked.length} onclick={()=>showManagement('project-remove')}>Eliminar selección</button></div>
  </section>
  {/if}
@@ -330,6 +364,32 @@
  </main>
  </div>
 </section>
+<dialog bind:this={actions} class="ev-action-sheet" aria-labelledby="ev-sheet-title">
+ <div class="ev-card-cap"><strong id="ev-sheet-title">{summaryText?'Revisar antes de enviar':actionProject?.name||actionRow?.name||'Opciones'}</strong><button type="button" aria-label="Cerrar opciones" onclick={()=>actions.close()}>×</button></div>
+ {#if summaryText}
+ <p>Solo se comparte este resumen. No incluye adjuntos, contactos, costos ni notas internas.</p>
+ <textarea aria-label="Resumen para enviar" rows="6" readonly value={summaryText}></textarea>
+ {#if typeof navigator!=='undefined'&&typeof navigator.share==='function'}<button type="button" onclick={()=>shareSummary()}>Compartir…</button>{/if}
+ <button type="button" onclick={()=>shareSummary(true)}>Copiar resumen</button><span role="status">{shareResult}</span>
+ {:else if actionRow}
+ <button type="button" onclick={()=>dossierAction('open')}>{actionProject?'Abrir en Ingeniería':'Ver proyectos del expediente'}</button>
+ {#if actionProject}
+ <button type="button" onclick={()=>dossierAction('proview')}>Abrir ProView</button>
+ <button type="button" onclick={()=>dossierAction('project-edit')}>Editar datos</button>
+ <button type="button" onclick={()=>dossierAction('project-copy')}>Duplicar proyecto</button>
+ <button type="button" onclick={()=>dossierAction('project-variant')}>Crear alternativa</button>
+ {:else}
+ <button type="button" onclick={()=>dossierAction('project-add')}>Crear proyecto</button>
+ <button type="button" onclick={()=>dossierAction('rename')}>Editar datos del expediente</button>
+ <button type="button" onclick={()=>dossierAction('dossier-copy')}>Duplicar diseños</button>
+ <button type="button" onclick={()=>dossierAction('history')}>Historial y recuperación</button>
+ <button type="button" onclick={()=>dossierAction('backup')}>Descargar copia privada</button>
+ <button type="button" onclick={()=>dossierAction('archive')}>{actionRow.archived?'Reactivar':'Archivar'}</button>
+ {/if}
+ <button type="button" onclick={()=>dossierAction('share')}>{actionProject?'Enviar resumen del proyecto':'Enviar resumen del expediente'}</button>
+ <button type="button" class="danger" onclick={()=>dossierAction(actionProject?'project-remove':'delete')}>{actionProject?'Eliminar este proyecto':'Eliminar este expediente'}</button>
+ {/if}
+</dialog>
 <dialog bind:this={modal} class:ev-v2-management-dialog={production} class:dossier-create={production&&(mode==='create'||mode==='rename')} class="rounded-xl border shadow-xl p-5 w-[min(94vw,560px)] max-h-[90dvh] overflow-auto backdrop:bg-slate-900/50 text-slate-900" aria-labelledby="v2-management-title" oncancel={e=>{e.preventDefault();closeManagement()}}>
  <form class="space-y-4" onsubmit={e=>{e.preventDefault();void applyManagement()}}>
   <h2 id="v2-management-title" class="text-xl font-bold">{modalTitle}</h2>
@@ -396,6 +456,17 @@
 </dialog>
 
 <style>
+ .ev-card-cap{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
+ .ev-card-cap strong{overflow-wrap:anywhere;font-size:18px}
+ .ev-more{min-width:44px;letter-spacing:2px;background:#ecf7f3;color:#086751;border-radius:10px;border:1px solid #cee5dc;padding:5px 9px}
+ .ev-action-sheet{position:fixed;margin:auto;inset:0;max-height:89dvh;overflow:auto;width:min(94vw,410px);border:1px solid #cbded9;border-radius:16px;padding:18px;background:white;color:#12373a}
+ .ev-action-sheet[open]{display:grid;gap:7px}
+ .ev-action-sheet::backdrop{background:#102f3688}
+ .ev-action-sheet button{min-height:40px;padding:8px 13px;text-align:left;font-weight:600;border:1px solid #d6e5e1;border-radius:9px;background:#f7fbfa}
+ .ev-action-sheet button:hover,.ev-action-sheet button:focus-visible{background:#dff4ed}
+ .ev-action-sheet .danger{color:#9a3129}
+ .ev-action-sheet textarea{width:100%;padding:10px;border:1px solid #cbded9;border-radius:8px}
+
  dialog.dossier-create {width:min(94vw,760px);max-height:92dvh}
  .dossier-create legend {font-weight:700;color:#136058;padding:0 6px}
  .dossier-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}

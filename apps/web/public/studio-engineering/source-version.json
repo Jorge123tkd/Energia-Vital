@@ -52,6 +52,16 @@
       "releaseGate": "D1 36/36, binding table and four immutable-history triggers",
       "status": "Web/API typecheck and validation passed; QA code-check and Chromium audits passed; Worker CI rerun pending runner; remote migration and deployment not executed; Windows deferred.",
       "scope": "Quote versions bind to exact verified project/dossier/generation/revision; server rejects stale approval, issuance and contract actions; draft-only rebinding; contract and quote history show origin. Civil takeoff quantities are disabled when stale, duplicated or out of scope."
+    },
+    "studioDialogs": {
+      "scope": "Web only. In-document confirmations and shared controls.",
+      "files": {
+        "app.js": "a50f1bc9ee69faef6c8f31a5b0dc3636f868bd91",
+        "business-menu.js": "b5b42ac06bbd2b09b19f5884d5ff2f0deb7e705f",
+        "updater.js": "94a1db553f3a0ae4a1a76fe605fb699fbfafae8d",
+        "style.css": "92a63733965766947e2948021fb7dac7345b4c5e",
+        "index.html": "f22a1ff87989851bbb71d077e113e98dddfc685e"
+      }
     }
   }
 }

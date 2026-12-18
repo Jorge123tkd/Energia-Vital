@@ -70,7 +70,8 @@ try{
  console.log('PASS dossier fields, 168 municipalities and cancellation without mutation');
  const nav=page.getByRole('complementary',{name:'Navegación de EV Pro Studio'});
  await nav.getByRole('button',{name:'Expedientes',exact:true}).click();
- await page.getByRole('button',{name:'Abrir expediente',exact:true}).click();
+ await page.getByRole('button',{name:'Opciones del expediente Expediente sintético'}).click();
+ await page.locator('.ev-action-sheet[open]').getByText('Ver proyectos del expediente').click();
  const detail=page.locator('.ev-v2-detail-hero');
  await detail.waitFor();
  assert.match(await detail.innerText(),/Expediente sintético/);
@@ -82,6 +83,12 @@ try{
  assert.equal(await cards.count(),1);
  assert.ok(await cards.first().locator('.ev-v2-project-actions').evaluate(el=>getComputedStyle(el).display==='grid'));
  if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-dossier-detail.png',fullPage:true});}
+ await page.locator('.ev-v2-project-card .ev-more').click();
+ await page.locator('.ev-action-sheet[open]').getByText('Enviar resumen del proyecto').click();
+ const share=page.locator('.ev-action-sheet[open]');
+ const summary=await share.locator('textarea').inputValue();
+ assert.ok(summary.includes(project.name)&&!summary.includes('5550100')&&!summary.includes('Contacto inicial'));
+ await share.getByLabel('Cerrar opciones').click();
  await page.getByRole('button',{name:'Abrir proyecto',exact:true}).click();
  const legacy=page.frameLocator('iframe[title="EV Pro Ingeniería original"]');
  await legacy.getByRole('heading',{name:project.name,exact:true}).waitFor({timeout:45000});

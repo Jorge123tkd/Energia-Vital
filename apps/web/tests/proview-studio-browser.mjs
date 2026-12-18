@@ -115,7 +115,9 @@ try{
  await child.locator('#visualPartColor').fill('#2967a3');await child.locator('#applyPartColor').click();
 
  await child.locator('#rightContextTabs [data-context=inventory]').click();await child.locator('#sendInventory').click();
- await page.getByRole('button',{name:'Guardar diseño y nuevas partidas QA'}).click();
+ const review=page.locator('dialog.ev-proview-preview[open]');
+ await review.locator('select').selectOption('new');
+ await review.getByRole('button',{name:'Guardar y salir',exact:true}).click();
  await page.locator('dialog[data-proview-decision] [type=submit]').click();
  const retry=page.getByRole('button',{name:'Reintentar guardado QA'});
  await retry.waitFor();assert.equal(writes,1);assert.equal(assets.size,1);
@@ -180,6 +182,16 @@ try{
  await child.locator('body').evaluate(()=>window.scrollTo(0,0));
 
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/proview-studio-mobile.png'});
+ await child.locator('body').evaluate(el=>el.dataset.preserve='yes');
+ await child.locator('#workspaceFile').click();await child.locator('#studioReview').click();
+ await review.locator('select').waitFor();
+ assert.equal(await review.locator('select').inputValue(),'only');
+ if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-save-modal.png'});
+ await review.getByRole('button',{name:'Guardar',exact:true}).click();
+ await review.waitFor({state:'detached'});
+ await child.getByText('Diseño guardado en Studio',{exact:true}).waitFor();
+ assert.equal(await child.locator('body').getAttribute('data-preserve'),'yes');
+ assert.equal(writes,2);assert.equal(state.project.sites[0].materials.length,3);
  // Real large editor round-trip against the isolated transport, not merely a parser benchmark.
  await page.setViewportSize({width:1440,height:900});
  const schema=JSON.parse(await readFile(new URL('../../../docs/proview/material-package.schema.json',import.meta.url),'utf8'));
@@ -194,20 +206,19 @@ try{
  assert.equal(await child.locator('#drawing polygon[data-id]').count(),1000);
  const renderMs=performance.now()-start;
  await child.locator('#workspaceFile').click();await child.locator('#studioReview').click();
- await page.getByRole('button',{name:'Guardar diseño QA',exact:true}).waitFor();
+ await review.waitFor();
  // Another operator advances the revision before this save.
  state={...state,revision:'concurrent-r2'};
- await page.getByRole('button',{name:'Guardar diseño QA',exact:true}).click();
- await page.locator('dialog[data-proview-decision] [type=submit]').click();
+ await review.getByRole('button',{name:'Guardar',exact:true}).click();
  await page.getByText(/Revisión desactualizada/).waitFor();
- assert.equal(writes,1);
+ assert.equal(writes,2);
  const download=page.waitForEvent('download');
  await page.getByRole('button',{name:'Descargar respaldo del diseño'}).click();
  assert.equal(JSON.parse(JSON.parse(await readFile(await (await download).path(),'utf8')).design).scene.objects.length,1000);
  await page.getByRole('button',{name:'Cerrar editor',exact:true}).click();
  await page.locator('dialog[data-proview-decision] [type=submit]').click();
  await legacy.getByText('Renderer listo concurrent-r2').waitFor();
- assert.equal(writes,1);
+ assert.equal(writes,2);
  console.log('PROVIEW_BROWSER_SCALE '+JSON.stringify({objects:1000,importAndRenderMs:Math.round(renderMs),bytes:Buffer.byteLength(large),concurrentWriteBlocked:true}));
  assert.deepEqual(errors,[]);
  console.log('PASS real Studio parent + ProView: exclusive switch, atomic inventory save, lost ACK, reload and lazy reopen (synthetic API only)');

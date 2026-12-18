@@ -5,7 +5,7 @@
   const menu=document.getElementById('nav');if(!menu||menu.dataset.evBusinessInstalled)return;
   menu.dataset.evBusinessInstalled='true';
   const entries=web?[...items,['exit','←','Volver a Bonaire']]:items;
-  function notify(e){if(typeof toast==='function')toast(String(e.message||e));else alert(String(e.message||e))}
+  function notify(e){if(typeof toast==='function')toast(String(e.message||e));else if(typeof engineeringDecision==='function')void engineeringDecision(String(e.message||e))}
   function dispatch(section){Promise.resolve().then(()=>send(section)).catch(notify)}
   function decorate(){
    if(!menu.querySelector('.brand')||menu.querySelector('#ev-business-nav'))return;
