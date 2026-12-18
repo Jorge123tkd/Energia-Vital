@@ -5,6 +5,7 @@ import type { Env } from './types';
 import type { JwtPayload } from './auth';
 import { requireCustomerAuth } from './middleware';
 import { publicRoutes } from './routes/public';
+import { shopRoutes, checkBankOrders } from './routes/shop';
 import { privateRoutes } from './routes/private';
 import { assistantRoutes } from './routes/assistant';
 import { authRoutes } from './routes/auth';
@@ -74,6 +75,7 @@ export default {
       }
       await next();
     });
+    app.route('/api', shopRoutes);
     app.route('/api/public', publicRoutes);
     app.route('/api/public/extras', publicExtrasRoutes);
     app.route('/api/private/extras', privateExtrasRoutes);
@@ -107,6 +109,7 @@ export default {
   async scheduled(controller,env,ctx) {
     const at=new Date(controller.scheduledTime);
     if(controller.cron==='*/15 * * * *'){
+      ctx.waitUntil(checkBankOrders(env));
       ctx.waitUntil(runTelegramCustomerNotifications(env,at));
       ctx.waitUntil(cleanTelegramOnboarding(env,at));
     }

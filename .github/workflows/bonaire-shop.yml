@@ -1,0 +1,26 @@
+name: Bonaire - pedidos y verificación de pagos
+on:
+  push:
+    branches: [feat/proview-touch-compact]
+    paths: ['.github/workflows/bonaire-shop.yml','apps/api/**','apps/web/src/**','apps/web/tests/shop*.mjs']
+permissions:
+  contents: read
+jobs:
+  shop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck --workspace=apps/api
+      - run: node --test apps/api/tests/shop.test.mjs
+      - name: Hono and an empty local database
+        run: |
+          ./node_modules/.bin/esbuild apps/api/tests/shop-integration.mjs --bundle --platform=node --format=esm --outfile="$RUNNER_TEMP/shop.mjs"
+          node "$RUNNER_TEMP/shop.mjs"

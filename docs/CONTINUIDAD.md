@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Publicación previa comprobada por 50403713568. Los 24 recursos y CSP de ac69612 están activos. Sin sesión de Wrangler en CI. Se añade en la rama la migración opcional 037 de pedidos y métodos de cobro apagados inicialmente. Incluye reserva de unidades, idempotencia, confirmación manual de ingreso solo por administrador y conciliación por servicio privado. No contiene credenciales ni pasarela real conectada. Tres pruebas locales pasaron. Pendiente integrar interfaz, ejecutar pruebas en Hono y revisar el procedimiento de despliegue. No se ha migrado D1 ni publicado el Worker.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 Se retoma el alcance comercial y visual de Bonaire. El paquete ac69612 atendió el acceso a Studio y al visor. El carrito, los controles de cobro y la unificación del resto de la web requieren cambios adicionales. Se amplía la comprobación de Pages para identificar la base activa sin tocar datos. Para el comercio cubano se mantienen inactivos PayPal y Stripe. Se preparan transferencia con revisión humana y conexión bancaria por servicio privado con verificación del importe. Pendiente configurar proveedor real. Sin cobros ni cambios de producción.
 
 ## Studio y Bonaire · 18 de diciembre de 2026

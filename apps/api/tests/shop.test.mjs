@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {readCart,quote,bankResult,replay} from '../src/shop.ts';
+const sql=readFileSync(new URL('../migrations/037_bonaire_checkout.sql',import.meta.url),'utf8');
+const product={id:'panel',name:'Panel',price:10.25,currency:'CUP',stock_status:'in_stock',is_active:1,stock_quantity:4};
+const cart={attempt:crypto.randomUUID(),currency:'CUP',method:'transfer',version:1,items:[{id:'panel',qty:3,unit:1025}]};
+const sample={...quote(cart,[product]),id:'a',currency:'CUP',method:'transfer'};
+test('prices are checked in minor units against active products and stock',()=>{
+ assert.equal(quote(readCart(cart),[product]).amount,3075);
+ for(const change of [{price:null},{price:10},{currency:'USD'},{stock_quantity:2},{is_active:0},{stock_status:'on_order'}])assert.throws(()=>quote(cart,[{...product,...change}]));
+ assert.throws(()=>quote(cart,[]));assert.throws(()=>readCart({...cart,items:[...cart.items,...cart.items]}));
+ for(const qty of [0,-1,2.4,'3',100])assert.throws(()=>readCart({...cart,items:[{...cart.items[0],qty}]}));
+ assert.equal(replay(sample,cart),sample);assert.throws(()=>replay(sample,{...cart,method:'bank'}));
+});
+test('payment confirmation requires the exact order, amount, currency and verified origin',()=>{
+ const o={...sample,method:'bank'},origin='https://bank.example',r={order:'a',status:'paid',amount:3075,currency:'CUP',transaction:'A1234'};
+ assert.equal(bankResult(o,r,origin).status,'paid');
+ for(const change of [{order:'b'},{amount:1},{currency:'USD'},{transaction:null},{status:'success'}])assert.throws(()=>bankResult(o,{...r,...change},origin));
+ for(const url of ['https://bank.example.bad.invalid','javascript:bad','https://u@bank.example','http://bank.example'])assert.throws(()=>bankResult(o,{...r,status:'pending',url},origin));
+ assert.equal(bankResult(o,{...r,status:'pending',url:origin+'/pay'},origin).payUrl,origin+'/pay');
+});
+test('atomic holds, stale price/stock, cancellation, duplicate payment and immutable final state',()=>{
+ const db=new DatabaseSync(':memory:');db.exec("CREATE TABLE customers(id TEXT PRIMARY KEY);INSERT INTO customers VALUES('c'),('d');CREATE TABLE products(id TEXT PRIMARY KEY,name,price,currency,is_active,stock_status,stock_quantity,updated_at);INSERT INTO products VALUES('panel','Panel',10.25,'CUP',1,'in_stock',4,'');");
+ db.exec(sql);const add=db.prepare("INSERT INTO shop_orders(id,customer_id,attempt,method,currency,amount,lines,settings_version,instructions,created_at,updated_at) VALUES(?,?,?,'transfer','CUP',3075,?,1,'valid','today','today')");
+ const insert=(id,customer)=>add.run(id,customer,id,sample.lines),stock=()=>db.prepare('SELECT stock_quantity FROM products').get().stock_quantity;
+ assert.throws(()=>insert('a','c'),/shop_off/);
+ db.exec("UPDATE shop_settings SET version=1,manual=1,instructions='valid';UPDATE products SET price=11;");
+ assert.throws(()=>insert('a','c'),/shop_stale/);db.exec('UPDATE products SET price=10.25');
+ insert('a','c');assert.equal(stock(),1);assert.throws(()=>insert('b','d'),/shop_stale/);assert.throws(()=>db.exec('DELETE FROM products'),/shop_pending_product/);
+ db.exec("UPDATE shop_orders SET status='cancelled' WHERE id='a'");assert.equal(stock(),4);
+ assert.throws(()=>db.exec("UPDATE shop_orders SET status='cancelled' WHERE id='a'"));
+ insert('b','d');db.exec("UPDATE shop_orders SET status='review',customer_ref='A1234' WHERE id='b'");
+ db.exec("UPDATE shop_orders SET status='paid',bank_ref='A1234',verified_by='admin' WHERE id='b'");
+ assert.throws(()=>db.exec("UPDATE shop_orders SET status='cancelled' WHERE id='b'"));assert.equal(stock(),1);
+ db.exec('UPDATE products SET stock_quantity=5');insert('c','c');
+ assert.throws(()=>db.exec("UPDATE shop_orders SET status='paid',bank_ref='A1234',verified_by='admin' WHERE id='c'"),/UNIQUE/);
+ db.close();
+});
