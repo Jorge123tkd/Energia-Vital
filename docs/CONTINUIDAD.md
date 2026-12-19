@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Se fija la compilación web a 9906af08bd9879f6ff093e9b653050526822cfe3 para probar navegación por el expediente y visor con API sintética. Se prueban las variantes principal y de contingencia. Pendiente cotejar con 50440319870. Sin envío a Pages.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 Compilación 50439903294 superada en ambas variantes. Probado resumen anual USD 900 cobrados y 580 de costos en datos sintéticos, con Excel 320. Se revisaron las capturas. Se recupera el Catálogo comercial con el componente anterior de Studio. Se quitan de la navegación de proyecto las llamadas a backup y catalog no admitidas y el segundo retorno, además de Sincronizar sin función en el editor selectivo. Se separan contratos, materiales y finanzas del proyecto. El test de contrato ahora exige la misma decisión protegida mediante modal en vez de window.confirm. Se ensaya el carrito móvil. Pendiente repetir CI y cotejar los archivos del paquete. Producción intacta.
 
 ## Studio y Bonaire · 18 de diciembre de 2026
