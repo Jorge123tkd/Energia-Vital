@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+Se preparan los paquetes de prueba principal y contingencia sobre cf9f08c0a10b1cd42aec105c4f1d42900dbf59b7. Validación aislada con navegador y revisión de la versión pública. No despliega. Pendiente cotejar resultados y documentar la continuación.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 El ensayo 50444470821 de D1 temporal con 38 migraciones, permisos, retirada, borrado, concurrencia y limpieza diferida pasó. Se preparó el panel de credenciales para banco, PayPal y Stripe. Requiere una clave maestra de servidor y conectores privados que confirmen las credenciales, nunca devuelve las claves guardadas. La conexión al banco no se rota mientras haya cobros pendientes o siga activo. No se habilitan pagos de PayPal ni Stripe. Próximo paso, validar en GitHub el ciclo con credenciales simuladas y el recorrido de administrador.
 
 ## Studio y Bonaire · 19 de diciembre de 2026
