@@ -66,9 +66,10 @@
     "dossierNavigation": {
       "scope": "Abrir ProView exclusivamente desde un proyecto en Ingeniería.",
       "files": {
-        "app.js": "250abf8e7553f5290e62f90ed6561bb80e7f6a77",
-        "bridge.js": "54ef47515c2fecd7ce93c560efb23b00e32f5b0b",
-        "index.html": "48fedd76a5d8065530ee42ceba5ba4311ce7716b"
+        "app.js": "77b301f37d237cf316f3815b8736b27d04e9cde6",
+        "business-menu.js": "05d92ac95cfb09e8e644fab27005a43d956f7d37",
+        "bridge.js": "b0d8e0a6ea4b3b08603caaac93c124cfa5a323ad",
+        "index.html": "3bf48cca974bd117df55a191f727fa4d8e51f88d"
       }
     }
   }

@@ -1,11 +1,12 @@
 'use strict';
 // The shared EV renderer receives only a workspace capability, never JWTs.
 (()=>{
- const waiting=new Map();let nextId=0,port=null,resolveConnection,readyTimer,verifiedAccount=null,managedRoute=null;
+ const waiting=new Map();let designAccess=false,nextId=0,port=null,resolveConnection,readyTimer,verifiedAccount=null,managedRoute=null;
  const connected=new Promise(resolve=>{resolveConnection=resolve});
  const expectedParentOrigin=new URL(location.href).origin;
  function receive(event){
   if(port||event.source!==parent||event.origin!==expectedParentOrigin||event.data?.type!=='evpro-engineering-connect-v1'||event.ports.length!==1)return;
+  designAccess=event.data.canDesign===true;
   const identity=event.data.account;
   if(identity&&typeof identity.email==='string'&&identity.email.trim()&&['admin','worker'].includes(identity.role))verifiedAccount=Object.freeze({email:identity.email,role:identity.role,mode:'online',platform:'web'});
   managedRoute=typeof event.data.route==='string'&&event.data.route.startsWith('#/')&&event.data.route.length<=600?event.data.route:null;
@@ -20,7 +21,7 @@
    if(response.ok)pending.resolve(response.result);
    else pending.reject(Object.assign(Error(response.error||'No se confirmó el guardado online'),{conflict:response.status===409,code:response.status}));
   };
-  port.start();resolveConnection();installMenu();installAccountControls();
+  port.start();resolveConnection();installMenu(event.data.projectOnly===true);installAccountControls();
  }
  // The shared renderer normally draws this block. Keep an authenticated fallback
  // in the SAME top bar if an older renderer or a failed account RPC omits it.
@@ -44,7 +45,7 @@
   }
   new MutationObserver(decorate).observe(top,{childList:true,subtree:true});decorate();
  }
- function installMenu(){globalThis.EVBusinessMenu?.install(section=>{if(port)port.postMessage({type:'studio-navigation',section})},{web:true})}
+ function installMenu(projectOnly){globalThis.EVBusinessMenu?.install(section=>{if(port)port.postMessage({type:'studio-navigation',section})},{web:true,projectOnly})}
  window.addEventListener('message',receive);
  const signal=()=>{if(!port)parent.postMessage({type:'evpro-engineering-ready-v2'},expectedParentOrigin)};
  signal();readyTimer=setInterval(signal,500);
@@ -59,7 +60,7 @@
   });
  }
  Object.defineProperty(window,'EVStudioRoute',{value:Object.freeze({initial:()=>managedRoute,publish:route=>{if(managedRoute===null||!port||typeof route!=='string'||route.length>600)return;managedRoute=route;port.postMessage({type:'studio-route',route})}}),writable:false,configurable:false});
- Object.defineProperty(window,'EVProviewProject',{value:Object.freeze({open:site=>{if(verifiedAccount?.role!=='admin'||!port)throw Error('Diseñador no autorizado');port.postMessage({type:'studio-navigation',section:'proview',site})}}),writable:false,configurable:false});
+ Object.defineProperty(window,'EVProviewProject',{value:Object.freeze({get available(){return designAccess},open:site=>{if(!designAccess||verifiedAccount?.role!=='admin'||!port)throw Error('Diseñador no autorizado');port.postMessage({type:'studio-navigation',section:'proview',site})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVContractProject',{value:Object.freeze({open:id=>{if(verifiedAccount?.role!=='admin'||!port||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id))throw Error('Proyecto no autorizado');port.postMessage({type:'studio-navigation',section:'contracts',projectId:id})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVResidentialProject',{value:Object.freeze({open:id=>{if(!port||typeof id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(id))throw Error('Proyecto no confirmado');port.postMessage({type:'studio-navigation',section:'residential',projectId:id})}}),writable:false,configurable:false});
  Object.defineProperty(window,'EVEngineeringAccount',{value:Object.freeze({info:()=>call('account'),action:async action=>{if(!['logout','exit'].includes(action))throw Error('Acción no disponible');if(!port)throw Error('Sesión no conectada');port.postMessage({type:'studio-navigation',section:action})}}),writable:false,configurable:false});

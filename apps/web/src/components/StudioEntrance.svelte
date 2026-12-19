@@ -180,7 +180,7 @@
     </main>
   </section>
 {:else if ready&&isAdministrator&&(scopedWorkspaceQa||scopedWorkspaceProduction)}
-  <StudioV2Workspace {token} {account} {onExit} {onLogout} production={scopedWorkspaceProduction}/>
+  <StudioV2Workspace {token} {account} {onExit} {onLogout} production={scopedWorkspaceProduction} {business} onCatalog={()=>refreshBusiness("catalog")}/>
 {:else if ready&&isAdministrator}
   <StudioEngineeringFrame {token} {business} {onExit} {onLogout} {account} quickDirectory={true} urlRouting={true} onBusinessOpen={refreshBusiness}/>
 {:else if ready}

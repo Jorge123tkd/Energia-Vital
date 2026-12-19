@@ -24,3 +24,15 @@ jobs:
         run: |
           ./node_modules/.bin/esbuild apps/api/tests/shop-integration.mjs --bundle --platform=node --format=esm --outfile="$RUNNER_TEMP/shop.mjs"
           node "$RUNNER_TEMP/shop.mjs"
+      - name: Verify mobile cart with simulated transfers
+        env:
+          VITE_API_URL: 'https://energia-vital-api.astrustrus.workers.dev'
+          VITE_QA_MODE: 'false'
+          VITE_STUDIO_UI_ENABLED: 'true'
+          VITE_STUDIO_V2_PRODUCTION_ENABLED: 'true'
+          VITE_PROVIEW_PRODUCTION_ENABLED: 'true'
+        run: |
+          npm run build --workspace=apps/web
+          npm install --prefix "$RUNNER_TEMP/shop-check" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/shop-check/node_modules/.bin/playwright" install --with-deps chromium
+          EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node apps/web/tests/shop-browser.mjs

@@ -124,3 +124,11 @@
 .ev-studio-business :is(.ev-v2-panel,.ev-v2-management-dialog) :is(input[type=checkbox],input[type=radio]){accent-color:#086b59;width:17px;height:17px}
 .ev-studio-business .ev-v2-project-actions button{min-width:0;overflow-wrap:anywhere}
 @media(max-width:620px){.ev-studio-business .ev-v2-detail-actions>button,.ev-studio-business .ev-v2-management-actions>button{flex:1 1 135px;min-width:0}}
+
+.ev-studio-v2-production .ev-v2-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ev-studio-v2-production .ev-packet-links{margin:14px 0}
+.ev-studio-v2-production .ev-packet-links>button{font-size:13px;font-weight:650;min-height:40px;border:1px solid #b7d4ce;color:#0c554e;background:#f0f9f6;padding:9px 13px;border-radius:10px}
+.ev-studio-v2-production .ev-packet-links>button:hover{background:#dceee8}
+.ev-studio-v2-production .ev-v2-project-actions button{grid-column:1/-1}
+.ev-studio-v2-production .ev-studio-directory-links>button:not([aria-current=page]){color:#dae8e6}
+.ev-studio-v2-production .ev-v2-project-card .ev-card-cap{display:flex;align-items:center;justify-content:space-between}

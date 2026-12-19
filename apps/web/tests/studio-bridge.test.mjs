@@ -654,7 +654,9 @@ test('contract center presents a staged workflow and keeps the exact protected a
  for(const label of ['Identificación y objeto','Términos y condiciones','Garantías y pago','Resumen del contrato','Estado del documento','Paso 4 · Entrega y firma'])assert.ok(editor.includes(label),label);
  for(const action of ['advance','approve','deleteDraft','sendContract','upload','downloadSigned','downloadPdf','recordAcceptance'])assert.match(editor,new RegExp('(?:onsubmit|onclick)=\\{'+action+'\\}'));
  assert.match(editor,/function advance\(e:SubmitEvent\)[\s\S]*?for\(let i=0;i<5;i\+\+\)[\s\S]*?void create\(e\)/);
- assert.match(editor,/if\(historyOnly\|\|busy\|\|!modelValid\|\|!window.confirm/);
+ assert.match(editor,/if\(historyOnly\|\|busy\|\|!modelValid\|\|!await confirmAction\(/);
+ assert.match(editor,/confirmAction=.+=>bnDecision\(/);
+ assert.doesNotMatch(editor,/window\.confirm\(/);
  assert.match(editor,/expected_edit_token/);
  assert.match(editor,/!data\.approved/);
  assert.match(editor,/data\.quote\.customer_decision!=='accept'/);

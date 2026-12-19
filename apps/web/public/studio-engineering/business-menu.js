@@ -1,10 +1,10 @@
 'use strict';
 (function(root){
  const items=Object.freeze([['team','♙','Colaboración y permisos','projects'],['catalog','▥','Catálogo comercial','library'],['backup','↧','Copias de secciones compartidas','backups'],['inventory','▦','Almacén y compras'],['finance','＄','Finanzas y compromisos'],['publication','↗','Publicaciones comerciales']]);
- function install(send,{web=false}={}){
+ function install(send,{web=false,projectOnly=false}={}){
   const menu=document.getElementById('nav');if(!menu||menu.dataset.evBusinessInstalled)return;
   menu.dataset.evBusinessInstalled='true';
-  const entries=web?[...items,['exit','←','Volver a Bonaire']]:items;
+  const entries=projectOnly?items.filter(([id])=>['team','inventory','finance','publication'].includes(id)):web?[...items,['exit','←','Volver a Bonaire']]:items;
   function notify(e){if(typeof toast==='function')toast(String(e.message||e));else if(typeof engineeringDecision==='function')void engineeringDecision(String(e.message||e))}
   function dispatch(section){Promise.resolve().then(()=>send(section)).catch(notify)}
   function decorate(){

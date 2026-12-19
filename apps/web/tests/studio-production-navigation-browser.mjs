@@ -39,6 +39,7 @@ try{
    if(p==='/api/quotes/contracts/project/'+projectId)return reply({project_id:projectId,request_id:'qa'});
    if(p==='/api/finance/requests/qa')return reply({request_id:'qa',summary:{report_count:1},truncated:{reports:false},reports:[{id:'a',request_id:'qa',amount_usd_cents:90000,reported_on:'2026-01-07',verification_status:'verified_manual'}]});
    if(p==='/api/quotes/requests/qa')return reply({request_id:'qa',truncated:false,versions:[{request_id:'qa',currency:'USD',total_cents:150000,version_no:1,status:'approved_internal',created_at:'2026-01-02T00:00:00Z',reviewed_at:'2026-01-03T00:00:00Z'}]});
+   if(p==='/api/studio/v1/catalog')return reply({products:[{id:'web-demo',name:'Panel comercial QA',brand:'Solar',model:'QA-600'}],hasMore:false});
    if(p==='/api/auth/admin/me'||p==='/api/studio/v1/me')return reply({user});
    if(p==='/api/studio/v2/engineering/globals/catalog'&&m==='GET')return reply({generation,kind:'catalog',revision:'catalog-r1',value:catalog});
    if(asset&&m==='GET'&&p==='/api/studio/v1/engineering/assets/'+asset.hash)return unavailable?reply({error:'Adjunto temporalmente inaccesible'},503):reply({data:asset.data});
@@ -97,6 +98,8 @@ try{
  if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-annual.png'});}
  const savedCosts=page.waitForEvent('download');await annual.getByRole('button',{name:'Guardar costos en archivo'}).click();assert.equal(JSON.parse(await readFile(await (await savedCosts).path(),'utf8')).entries.length,1);
  console.log('PASS annual USD, 900 verified less 580 outflows, local export');
+ await nav.getByRole('button',{name:'Catálogo comercial',exact:true}).click();
+ await page.getByText('Panel comercial QA',{exact:true}).waitFor();
  await nav.getByRole('button',{name:'Tarifas y precios',exact:true}).click();
  await page.getByText(/Montaje · hour/).waitFor();
  await page.getByRole('button',{name:'Nueva tarifa'}).click();
@@ -125,6 +128,10 @@ try{
  await page.getByRole('button',{name:'Abrir proyecto',exact:true}).click();
  const legacy=page.frameLocator('iframe[title="EV Pro Ingeniería original"]');
  await legacy.getByRole('heading',{name:project.name,exact:true}).waitFor({timeout:45000});
+ await legacy.locator('#ev-business-nav').waitFor();
+ assert.deepEqual(await legacy.locator('[data-studio-section]').evaluateAll(els=>els.map(el=>el.dataset.studioSection)),['team','inventory','finance','publication']);
+ assert.equal(await legacy.getByRole('button',{name:'Todos los proyectos'}).count(),0);
+ assert.equal(await legacy.locator('button[onclick="openIntegratedProview()"]').count(),process.env.PACKAGE_VARIANT==='contingencia'?0:1);
  assert.ok(await legacy.getByText('Ingeniería eléctrica',{exact:true}).first().isVisible());
  if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-original-project.png'});}
  await legacy.locator('[aria-controls="discipline-nav-commercial"]').click();
