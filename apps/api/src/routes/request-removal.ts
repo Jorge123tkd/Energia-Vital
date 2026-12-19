@@ -52,12 +52,12 @@ export async function cleanRequestAssets(env:Env,receipt:string){
 }
 removalRoutes.get('/requests/:id/removal',requireAdminAuth,async c=>{
  c.header('Cache-Control','private, no-store');
- const preview=await inspect(c.env.DB,c.req.param('id'));
+ const preview=await inspect(c.env.DB,c.req.param('id')||'');
  return preview?c.json(preview.plan):c.json({error:'Solicitud no encontrada.'},404);
 });
 removalRoutes.post('/requests/:id/removal',requireAdminAuth,async c=>{
  c.header('Cache-Control','private, no-store');
- const db=c.env.DB,id=c.req.param('id'),actor=c.get('user').user_id;
+ const db=c.env.DB,id=c.req.param('id')||'',actor=c.get('user').user_id;
  const body=await c.req.json().catch(()=>null);
  if(!body||!['hide','restore','remove','cascade'].includes(body.scope)||typeof body.version!=='string'||body.confirm!==true)return c.json({error:'Confirma el alcance de la operación.'},400);
  const preview=await inspect(db,id);

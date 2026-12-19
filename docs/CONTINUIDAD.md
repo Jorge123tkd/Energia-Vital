@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+La primera comprobación de API 50444419729 encontró dos errores TS2345. Se normaliza el parámetro opcional de ruta antes de inspeccionar la solicitud. Repetir las pruebas de tipos, SQLite y navegador. Sin operación en servicios reales.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 API y panel preparados para revisar vínculos antes de eliminar. Nueva migración aditiva 038, dependiente de 037. Permite retirar y recuperar de la bandeja, borrar definitivamente solicitudes con archivos, actividades y citas si no hay historial protegido, y reintentar la limpieza de archivos después de confirmar D1. El borrado exige escribir ELIMINAR. Prueba aislada de Hono/SQLite preparada para concurrencia, permisos, cobros protegidos y recuperación. Falta comprobar CI. Ningún dato real modificado.
 
 ## Studio y Bonaire · 19 de diciembre de 2026
