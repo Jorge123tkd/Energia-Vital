@@ -365,3 +365,12 @@ test('Survey, design and day plan can be saved together without widening file, p
  assert.ok(controls.length>80);
  for(const field of controls)assert.ok(scopedSiteKeys.includes(field),field+' not persisted');
 });
+
+test('Day plan includes ongoing jobs, excludes wrong dates and escapes activity names',()=>{
+ const entries=source.slice(source.indexOf('function agendaRows('),source.indexOf('function addAgendaTask('));
+ const list=vm.runInNewContext(entries+'\nagendaRows',{E:value=>String(value).replaceAll('<','&lt;')});
+ const tasks=[{name:'<Montaje>',start:'2026-12-19',end:'2026-12-21'},{name:'Otro día',start:'2026-12-23'},{name:'Incompleta',start:''}];
+ const html=list({tasks},'2026-12-20');
+ assert.match(html,/&lt;Montaje/);assert.doesNotMatch(html,/<Montaje|Otro día/);assert.match(html,/Revisa las fechas/);
+ assert.match(list({tasks},'2026-12-23'),/Otro día/);
+});

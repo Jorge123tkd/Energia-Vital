@@ -2,7 +2,7 @@
  import CompactCategory from "./CompactCategory.svelte";
  import {askEditor as bnDecision} from '../lib/proview/dialog.js';
  const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
-  import { onMount } from 'svelte';
+  import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import SharePublication from './SharePublication.svelte';
   import Pagination from './Pagination.svelte';
@@ -337,7 +337,10 @@
     finally { uploadingSlide = false; }
   }
   let linksText = $state('');
+  let extraReady=$state(false),extraPending=$state(false);
   async function loadExtra() {
+    if(extraReady||extraPending)return;
+    extraPending=true;
     try {
       const [g, cfg, cats] = await Promise.all([
         api.getAdminGallery(token), api.getAdminConfig(token), api.listAdminGalleryCategories(token)
@@ -380,9 +383,13 @@
           if (next.home_subtitle) slides[0].subtitle = next.home_subtitle;
         }
       } catch { slides = defaultSlides(); }
+      extraReady=true;
     } catch (e) { error = e instanceof Error ? e.message : 'No se pudo cargar la configuración.'; }
+    finally{extraPending=false}
   }
-  onMount(() => { void loadExtra(); });
+  $effect(() => {
+    if(tab==='site'||tab==='gallery')untrack(()=>{void loadExtra()});
+  });
 
   async function saveGallery(event: SubmitEvent) {
     event.preventDefault();
@@ -436,6 +443,7 @@
   }
   async function saveSite(event: SubmitEvent) {
     event.preventDefault();
+    if(!extraReady)return;
     await execute(async () => {
       if (editingSlide !== null) throw new Error('Aplica o cancela la edición antes de publicar.');
       const links = linksText.split('\n').map(s => s.trim()).filter(Boolean).map(line => {
@@ -467,7 +475,6 @@
           <p class="text-sm text-slate-500 mt-1">Crea y edita sin abandonar el catálogo. Las fichas se abren en ventanas independientes.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button type="button" class="admin-secondary" onclick={newCategory}>+ Nueva categoría</button>
           <button type="button" class="admin-primary" onclick={() => { resetProduct(); modal = 'product'; error = ''; }}>+ Nuevo equipo</button>
           <button type="button" class="admin-secondary border border-teal-200" onclick={() => showPurchaseModal = true}>★ Compras y valoraciones</button>
         </div>
@@ -578,6 +585,12 @@
       <Pagination page={Math.min(servicePage,servicePageCount)} total={services.length} perPage={itemPageSize}
         label="servicios" onPage={n => servicePage = n} />
       {#if services.length === 0}<p class="text-slate-500">Aún no hay servicios publicados.</p>{/if}
+    </section>
+  {:else if (tab==='gallery'||tab==='site')&&!extraReady}
+    <section class="bg-white rounded-2xl border p-4" aria-live="polite">
+      {#if extraPending}Cargando la configuración guardada…
+      {:else}<p>No se cargó la configuración. Vuelve a intentarlo antes de editar.</p>
+       <button class="admin-secondary" type="button" onclick={()=>{error='';void loadExtra()}}>Reintentar</button>{/if}
     </section>
   {:else if tab === 'gallery'}
     <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm space-y-5 min-w-0">

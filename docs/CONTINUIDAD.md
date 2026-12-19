@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+53fc156 superó 50489070698, 50489070712 y 50489079260. La revisión visual encontró dos acciones para crear categoría, lecturas de galería y configuración al entrar en Productos y un campo de fecha que ocupaba toda la fila. Se elimina la segunda acción, se difieren las lecturas a las pantallas que las necesitan y se impide editar valores predeterminados si falla la carga. El entorno de prueba ahora simula también las rutas de configuración. 26 pruebas de disciplina correctas. Volver a comprobar ambos paquetes y documentar la entrega web sin desplegar.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 Se preparan los paquetes de prueba principal y contingencia sobre 53fc1563c3036f1b027dc2133cb9cdb95dbf2e6d. Validación aislada con navegador y revisión de la versión pública. No despliega. Pendiente cotejar resultados y documentar la continuación.
 
 ## Studio y Bonaire · 19 de diciembre de 2026

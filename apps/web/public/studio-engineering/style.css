@@ -337,7 +337,7 @@ input,select,textarea{scroll-margin-top:110px}button.open{border-color:var(--lin
 .ev-fold[open]>summary{border-bottom:1px solid var(--line);background:#f0f8f5;border-radius:14px 14px 0 0}
 .ev-fold>div,.ev-fold>p{padding:14px 16px;margin:0}
 .ev-agenda{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
-.ev-agenda input{max-width:100%;width:auto;min-width:0}
+.ev-agenda input[type=date]{max-width:100%;width:auto;min-width:0}
 .ev-agenda-item{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px;padding:12px 8px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .ev-agenda-item span:last-child{font-weight:650;color:var(--accent)}
 @media(max-width:630px){.ev-agenda-item{grid-template-columns:1fr;gap:3px}.ev-agenda>*{flex:1 1 42%;font-size:13px;white-space:normal}}

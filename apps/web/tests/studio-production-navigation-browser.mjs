@@ -37,6 +37,9 @@ try{
    if(m==='GET'&&p.endsWith('/removal'))return reply({title:'Revisión',version:'revision',hidden:false,related:[{label:'Citas',n:1}],locked:p.includes('protegida')?[{label:'Presupuestos',n:1}]:[]});
    if(m==='GET'&&p==='/api/quotes/contracts/quoteQA')return reply({quote:{id:'quoteQA',request_id:'qa',status:'approved_internal'},draft:{},issued:null,signed:null,approved:null});
    if(m==='GET'&&['/api/admin/extras/request-categories','/api/admin/categories'].includes(p))return reply({categories:[{id:'sx',name:'Solar demo',legacy_type:'installation',is_active:1,sort_order:1},{id:'sy',name:'Eólica demo',legacy_type:'repair',is_active:0,sort_order:2}]});
+   if(m==='GET'&&p==='/api/admin/gallery')return reply({gallery:[]});
+   if(m==='GET'&&p==='/api/admin/settings')return reply({settings:[]});
+   if(m==='GET'&&p==='/api/admin/extras/gallery/categories')return reply({categories:[]});
    if(m==='GET'&&p==='/api/admin/products')return reply({products:[]});
    if(m==='GET'&&p==='/api/admin/services')return reply({services:[]});
    if(m==='GET'&&p==='/api/admin/checkout')return reply({version:1,currency:'USD',online:false,manual:false,connected:false});
@@ -351,6 +354,10 @@ try{
   await page.locator('article').getByText('Solar demo',{exact:true}).first().click();
   assert.equal(await page.getByRole('group',{name:'Acciones de Eólica demo'}).count(),0);
   if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/bonaire-'+screen+'.png'});
+  if(screen==='productos'){
+   assert.equal(await page.locator('button').filter({hasText:/Nueva categoría|Crear categoría/}).count(),1);
+   assert.equal(calls.slice(firstCount).filter(c=>c.p==='/api/admin/gallery'||c.p==='/api/admin/settings').length,0);
+  }
   if(screen==='solicitudes'){
    for(const id of ['simple','protegida']){
     await page.locator('article').filter({has:page.getByRole('heading',{name:'Solicitud '+id,exact:true})}).getByRole('button',{name:'Eliminar',exact:true}).click();
@@ -373,6 +380,7 @@ try{
  await page.getByRole('link',{name:'EV Pro VidCut'}).click();
  await page.locator('#vidcut').waitFor();
  await page.goto(host+'/admin/mi-sitio-web');
+ await page.getByRole('heading',{name:'Personalizar la web'}).waitFor();
  await page.getByRole('button',{name:'Cambiar credenciales'}).click();
  const connection=page.getByRole('dialog',{name:'Configurar API'});
  assert.equal(await connection.getByLabel('Clave secreta nueva').inputValue(),'');
