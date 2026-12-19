@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Se fija la compilación web a b01311a157a6adf7bf7e21bbb3b3194623d1d67d para probar navegación por el expediente y visor con API sintética. Se prueban las variantes principal y de contingencia. Pendiente cotejar con 50439528424. Sin envío a Pages.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 El usuario precisa USD, por trabajo y por año. Añadido informe privado sobre índices paginados, solicitudes y cobros de la API 036. Las erogaciones del año se revisan por proyecto y se conservan en archivo privado del administrador. Sin adjuntos ni escritura en expedientes. 5 pruebas locales superadas. CI 50439528424 abrió ProView, recuperó proyecto táctil y verificó tarifas. Se corrige coincidencia parcial Marcar/Desmarcar en la prueba y tipado de pedidos detectado en 50439432522. Pendiente repetir compilación y validar exportación en Chromium. Sin despliegue.
 
 ## Studio y Bonaire · 18 de diciembre de 2026
