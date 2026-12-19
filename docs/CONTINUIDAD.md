@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+El usuario amplió el alcance de EV Pro VidCut. Primera edición de navegador en apps/web/public/evpro/vidcut/ con varios videos locales, recorte y división, vista previa, formatos sociales, texto delante o detrás con máscaras y marcas de posición, estilos, subtítulos SRT, archivo de proyecto y grabación según códecs disponibles. Mi cuenta abre el editor. Descargas conserva Studio. Se prepara prueba con video y audio generados para verificar 720, 1080 y 1440. El ensayo previo 50486362122 detectó un selector de prueba ambiguo entre opción y texto de tarjeta. Se acotó la prueba a la tarjeta. Pendiente revisar resultados. Sin cambios en producción.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 Se preparan los paquetes de prueba principal y contingencia sobre 45e66b1131d518c2b022672cb9855652188ee07e. Validación aislada con navegador y revisión de la versión pública. No despliega. Pendiente cotejar resultados y documentar la continuación.
 
 ## Studio y Bonaire · 19 de diciembre de 2026

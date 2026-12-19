@@ -2,7 +2,7 @@ name: Bonaire - pedidos y verificación de pagos
 on:
   push:
     branches: [feat/proview-touch-compact]
-    paths: ['.github/workflows/bonaire-shop.yml','apps/api/**','apps/web/src/**','apps/web/tests/shop*.mjs']
+    paths: ['.github/workflows/bonaire-shop.yml','apps/api/**','apps/web/src/**','apps/web/tests/shop*.mjs','apps/web/public/evpro/**']
 permissions:
   contents: read
 jobs:
@@ -36,3 +36,12 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/shop-check" --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/shop-check/node_modules/.bin/playwright" install --with-deps chromium
           EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node apps/web/tests/shop-browser.mjs
+      - name: Verify VidCut using synthetic video and sound
+        run: EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node apps/web/tests/shop-vidcut.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vidcut-check
+          path: ${{ runner.temp }}/vidcut
+          retention-days: 3
+          if-no-files-found: ignore

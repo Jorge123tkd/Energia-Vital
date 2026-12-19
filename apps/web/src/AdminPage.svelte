@@ -518,7 +518,7 @@
                  <button type="button" onclick={() => {calendarOpen=true;accountMenu=false;}}
                    class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">🗓️ Calendario del equipo</button>
                 {#if studioUiEnabled}<button type="button" onclick={() => chooseTab('studio')} class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-bold text-teal-800 hover:bg-teal-50">EV Pro Studio</button>{/if}
-          <a href="/evpro/downloads.html#vidcut" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">EV Pro VidCut</a>
+          <a href="/evpro/vidcut/" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">EV Pro VidCut</a>
                 <a href="/evpro/downloads.html" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">Descargas</a>
                 <a href="/" class="block px-3 py-2.5 rounded-lg text-sm text-slate-700 hover:bg-slate-50">Ver sitio público</a>
                 <button type="button" onclick={()=>{accountMenu=false;void openTelegramLink();}}
@@ -557,7 +557,7 @@
            <button type="button" onclick={() => {calendarOpen=true;mobileMenu=false;}}
              class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-semibold text-teal-800">🗓️ Calendario</button>
           {#if studioUiEnabled}<button type="button" onclick={() => chooseTab('studio')} class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-bold text-teal-800">EV Pro Studio</button>{/if}
-          <a href="/evpro/downloads.html#vidcut" class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-teal-800 text-center">EV Pro VidCut</a>
+          <a href="/evpro/vidcut/" class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-teal-800 text-center">EV Pro VidCut</a>
           <a href="/evpro/downloads.html" class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-teal-800 text-center">Descargas</a>
           <a href="/" class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 text-center">Ver sitio público</a>
           <button type="button" onclick={()=>{mobileMenu=false;void openTelegramLink();}}

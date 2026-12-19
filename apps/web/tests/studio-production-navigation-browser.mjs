@@ -62,7 +62,7 @@ try{
    unexpected.push(p);return reply({error:'Synthetic route unavailable'},404);
   }
   if(url.origin!==host)return route.abort('blockedbyclient');
-  let file=p==='/'||p==='/admin'||p.startsWith('/admin/')?resolve(root,'index.html'):resolve(root,'.'+decodeURIComponent(p));
+  let file=p==='/evpro/vidcut/'?resolve(root,'evpro/vidcut/index.html'):p==='/'||p==='/admin'||p.startsWith('/admin/')?resolve(root,'index.html'):resolve(root,'.'+decodeURIComponent(p));
   assert.ok(file.startsWith(resolve(root)+sep),'Static path outside dist');
   try{return await route.fulfill({status:200,headers:p.startsWith('/proview/')?{'content-security-policy':csp}:{},contentType:types[extname(file)]||'application/octet-stream',body:await readFile(file)})}catch{return route.fulfill({status:404,body:'Not found'})}
  });
@@ -336,13 +336,13 @@ try{
   await options.click();
   await page.getByRole('button',{name:'Opciones de Eólica demo'}).click();
   await menu.waitFor({state:'hidden'});
-  await page.getByText('Solar demo',{exact:true}).click();
+  await page.locator('article').getByText('Solar demo',{exact:true}).first().click();
   assert.equal(await page.getByRole('group',{name:'Acciones de Eólica demo'}).count(),0);
   if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/bonaire-'+screen+'.png'});
  }
  await page.setViewportSize({width:1380,height:900});
  await page.getByRole('button',{name:/Mi cuenta/}).click();
- assert.equal(await page.getByRole('link',{name:'EV Pro VidCut'}).getAttribute('href'),'/evpro/downloads.html#vidcut');
+ assert.equal(await page.getByRole('link',{name:'EV Pro VidCut'}).getAttribute('href'),'/evpro/vidcut/');
  await page.getByRole('link',{name:'EV Pro VidCut'}).click();
  await page.locator('#vidcut').waitFor();
  await page.goto(host+'/admin/mi-sitio-web');
