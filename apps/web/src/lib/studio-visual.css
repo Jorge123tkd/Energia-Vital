@@ -132,3 +132,32 @@
 .ev-studio-v2-production .ev-v2-project-actions button{grid-column:1/-1}
 .ev-studio-v2-production .ev-studio-directory-links>button:not([aria-current=page]){color:#dae8e6}
 .ev-studio-v2-production .ev-v2-project-card .ev-card-cap{display:flex;align-items:center;justify-content:space-between}
+
+/* Mesas de trabajo de Studio. Solo afectan al directorio y la gestión del proyecto. */
+.ev-studio-business :is(.ev-module-card,.ev-purpose,.ev-v2-catalog-form,.ev-v2-catalog-toolbar){
+  min-width:0;padding:clamp(14px,2vw,24px);border-radius:16px;border:1px solid #d5e3e1;
+  background:white;color:#193739;box-shadow:0 2px 6px #113d3406;overflow-wrap:anywhere
+}
+.ev-studio-business .ev-purpose{line-height:1.55;border-left:4px solid #19796a}
+.ev-studio-business .ev-purpose :is(p,summary){color:#405f65;font-size:14px}
+.ev-studio-business .ev-purpose summary{cursor:pointer;font-weight:650;padding-block:8px}
+.ev-studio-business .ev-purpose .ev-quote-lines{padding:5px 14px;background:#f2f8f6;border-radius:10px;margin-top:10px}
+.ev-studio-business .ev-quote-lines p{border-top:1px solid #d3e3de;padding-block:9px;font-variant-numeric:tabular-nums}
+.ev-studio-business :is(.ev-module-card,.ev-v2-catalog,.ev-purpose) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea){
+  border:1px solid #bed4d2;background:#fff;min-height:42px;font-size:14px;line-height:1.45;padding:9px 12px;max-width:100%;min-width:0;border-radius:10px;color:#14373a
+}
+.ev-studio-business :is(.ev-module-card,.ev-v2-catalog,.ev-purpose) button{
+  padding:9px 14px;border:1px solid #bdd5d1;border-radius:10px;min-height:40px;font-size:14px;font-weight:650;line-height:1.35;overflow-wrap:anywhere
+}
+.ev-studio-business :is(.ev-module-card,.ev-v2-catalog) button:not([class*="bg-teal"]):not([class*="bg-red"]):not([aria-pressed=true]){background:#f6faf9;color:#145e53}
+.ev-studio-business .ev-module-card :is(article,.border-t){border:1px solid #d8e6e4;padding:13px 16px;margin-top:10px;border-radius:12px;background:#f9fbfb}
+.ev-studio-business .ev-module-card form{background:#f5f9f8;border-color:#c7ddd8;padding:17px}
+.ev-studio-business .ev-module-card form label{font-weight:600;font-size:14px}
+.ev-studio-business .ev-v2-catalog-grid .ev-original-record{border:1px solid #d6e5e2;box-shadow:0 2px 5px #113d3408;align-content:start}
+.ev-studio-business .ev-v2-catalog-count{color:#48645f;font-weight:600}
+.ev-studio-v2-production .ev-v2-content .annual button.primary:not(:disabled):hover{color:#fff;background:#094942}
+@media(max-width:640px){
+ .ev-studio-business .ev-module-card article>div{width:100%;min-width:0}
+ .ev-studio-business :is(.ev-v2-catalog-form,.ev-module-card form) :is(input:not([type=checkbox]),select){width:100%;font-size:16px}
+ .ev-studio-business .ev-v2-catalog-toolbar input{flex-basis:100%}
+}

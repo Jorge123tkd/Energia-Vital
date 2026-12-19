@@ -369,7 +369,7 @@
  </section>
  {/if}
  {#if production&&navigation==='products'&&account.role==='admin'&&business&&!denied}
- {@render business('catalog','')}
+ <div class="ev-module-card ev-commercial-list">{@render business('catalog','')}</div>
  {:else if production&&navigation==='annual'&&account.role==='admin'&&!denied}
  {#key generation+account.email}<StudioAnnual owner={account.email} {request} {generation} bind:locked={catalogNavigationLocked}/>{/key}
  {:else if production&&navigation==='tariffs'&&account.role==='admin'&&!denied}

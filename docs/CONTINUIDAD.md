@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+Las validaciones de d709ff3 terminaron correctamente, 50443905223 y 50443905219. En el editor las alternativas se confirman en el expediente mediante projectAlternative. Se aclaran los textos, el presupuesto privado lleva a la propuesta del cliente y la transición al contrato ofrece guardar primero. El inventario separa recomendaciones y partidas fijadas y permite ocultar recomendaciones. Revisados estilos y descripciones de operaciones. Se mantiene la comprobación de permisos. Pendiente comprobar los recorridos compilados. Al inventariar las 37 migraciones se encontraron protecciones de borrado para pagos, presupuestos, expedientes vinculados, movimientos y trabajos. Próximo paso, retirar de la lista y definir el borrado explícito con límites y pruebas.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 Bonaire c0ee12e compilado y flujo de tienda 50443602786 correcto. Studio actualiza el fragmento de la URL con expediente, proyecto y generación. Al recargar confirma la pertenencia con lectura selectiva, sin manifiesto global. Resultados anuales conserva por administrador y año en la pestaña la consulta y los costos hasta el cierre de sesión, conserva las cifras al actualizar y distingue las partidas aprobadas de montaje de los desembolsos a trabajadores. Revisión manual de partidas en presupuestos mixtos. Cuatro pruebas locales del informe. Pendientes compilación, recorrido de navegador y validación de permisos reales. Sin despliegue.
 
 ## Studio y Bonaire · 19 de diciembre de 2026
