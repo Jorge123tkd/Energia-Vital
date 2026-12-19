@@ -1,3 +1,4 @@
+import {connectionStatus,saveConnection,bankCredentials} from '../payment-connections';
 import {Hono,type Context} from 'hono';
 import type {Env} from '../types';
 import type {JwtPayload} from '../auth';
@@ -44,6 +45,8 @@ const safe=(fn:(c:C)=>Promise<Response>)=>async(c:C)=>{
  }
 };
 shopRoutes.get('/public/checkout',safe(async c=>c.json(config(await settings(c.env),c.env))));
+shopRoutes.get('/admin/checkout/connections',requireAdminAuth,safe(async c=>c.json(await connectionStatus(c.env))));
+shopRoutes.put('/admin/checkout/connections',requireAdminAuth,safe(async c=>c.json(await saveConnection(c.env,owner(c),await payload(c)))));
 shopRoutes.get('/admin/checkout',requireAdminAuth,safe(async c=>{
  const s=await settings(c.env);
  return c.json({...config(s,c.env),instructions:s.instructions,connected:available(c.env)});
@@ -55,8 +58,9 @@ shopRoutes.put('/admin/checkout',requireAdminAuth,safe(async c=>{
   !['CUP','MLC','USD'].includes(b.currency)||typeof b.instructions!=='string'||b.instructions.length>500||
   (b.manual&&b.instructions.trim().length<10))throw new ShopError('Revisa la moneda y las instrucciones de transferencia.');
  if(b.online&&!available(c.env))throw new ShopError('Conecta primero el servicio bancario del comercio.',409);
- const r=await c.env.DB.prepare('UPDATE shop_settings SET manual=?, online=?, currency=?, instructions=?, version=version+1, changed_by=?, changed_at=? WHERE id=1 AND version=?')
-  .bind(+b.manual,+b.online,b.currency,b.instructions.trim(),owner(c),now(),b.version).run();
+ if(b.online)await bankCredentials(c.env);
+ const r=await c.env.DB.prepare('UPDATE shop_settings SET manual=?, online=?, currency=?, instructions=?, version=version+1, changed_by=?, changed_at=? WHERE id=1 AND version=? AND (?=0 OR NOT EXISTS(SELECT 1 FROM shop_connections WHERE provider=\'bank\' AND encrypted IS NULL))')
+  .bind(+b.manual,+b.online,b.currency,b.instructions.trim(),owner(c),now(),b.version,+b.online).run();
  if(r.meta.changes!==1)throw new ShopError('La configuración cambió. Actualiza antes de guardar.',409);
  return c.json({ok:true,version:b.version+1});
 }));
@@ -125,8 +129,9 @@ shopRoutes.post('/private/orders/:id/bank',requireCustomerAuth,bank(false));
 shopRoutes.post('/admin/orders/:id/bank',requireAdminAuth,bank(true));
 
 async function reconcile(env:Env,o:Order,action:'start'|'status'){
+ const credentials=await bankCredentials(env);
  const result=await env.BONAIRE_BANK!.fetch('https://bank.internal/'+action,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
-  headers:{'Content-Type':'application/json','Idempotency-Key':o.id},body:JSON.stringify({order:o.id,amount:o.amount,currency:o.currency,returnUrl:'https://bnergiv.com/carrito'})});
+  headers:{'Content-Type':'application/json','Idempotency-Key':o.id},body:JSON.stringify({credentials,order:o.id,amount:o.amount,currency:o.currency,returnUrl:'https://bnergiv.com/carrito'})});
  if(!result.ok)throw new ShopError('El banco todavía no confirmó la operación.',503);
  const verified=bankResult(o,await result.json(),env.BANK_CHECKOUT_ORIGIN!);
  if(verified.status!=='pending'){

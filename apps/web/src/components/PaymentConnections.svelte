@@ -1,0 +1,73 @@
+<script lang="ts">
+ import {onMount} from 'svelte';
+ import {checkout,confirmShop,modal} from '../lib/shop';
+ let {token}:{token:string}=$props();
+ const labels={bank:'Banco en línea',paypal:'PayPal',stripe:'Stripe'};
+ type Provider=keyof typeof labels;
+ type Connection={provider:Provider;revision:number;configured:boolean;connected:boolean;changed:string};
+ type State={enabled:boolean;providers:Connection[]};
+ let state=$state<State|null>(null),current=$state<Connection|null>(null);
+ let busy=$state(false),message=$state(''),error=$state(''),editError=$state('');
+ const path='admin/checkout/connections';
+ async function refresh(){
+  if(busy)return;
+  busy=true;message='';error='';
+  try{state=await checkout(path,undefined,token)}
+  catch{state=null;error='Para editar credenciales hace falta habilitar la gestión de conexiones en la API.'}
+  finally{busy=false}
+ }
+ onMount(()=>{void refresh()});
+ async function change(row:Connection,form?:HTMLFormElement){
+  if(busy)return;
+  if(!form&&!await confirmShop('¿Quitar las credenciales guardadas de '+labels[row.provider]+'?','Quitar credenciales'))return;
+  busy=true;error='';editError='';message='';
+  try{
+   const body={provider:row.provider,revision:row.revision,action:form?'replace':'remove',
+    ...(form?{identifier:String(new FormData(form).get('identifier')).trim(),secret:String(new FormData(form).get('secret')).trim()}:{})};
+   form?.reset();
+   state=await checkout(path,body,token,'PUT');current=null;
+   message=form?'El conector verificó las nuevas credenciales. Los métodos activos no han cambiado.':'Credenciales retiradas.';
+  }catch(e){if(form)editError=(e as Error).message;else error=(e as Error).message}
+  finally{busy=false}
+ }
+</script>
+<section class="connections" aria-label="Conexiones de pago">
+ <div class="shop-heading"><h3>Conexiones de pago</h3><button type="button" class="shop-link" disabled={busy} onclick={refresh}>Actualizar</button></div>
+ <small>La transferencia con revisión manual usa las instrucciones del banco. Las API se gestionan por separado.</small>
+ {#if error}<p role="alert" class="shop-warning">{error}</p>{/if}
+ {#if message}<p role="status" class="shop-instructions">{message}</p>{/if}
+ {#if state&&!state.enabled}<p class="shop-warning">Falta configurar la clave privada del servidor para guardar credenciales.</p>{/if}
+ {#each state?.providers||[] as row (row.provider)}
+  <article>
+   <strong>{labels[row.provider]}</strong>
+   <small>{row.configured?'Clave guardada · revisión '+row.revision:'Sin credenciales guardadas'}{row.connected?'':' · Conector pendiente'}</small>
+   {#if row.provider!=='bank'}<small>Cobro directo aún desactivado.</small>{/if}
+   <div class="shop-heading">
+    <button type="button" class="shop-btn" disabled={busy||!state?.enabled||!row.connected} onclick={()=>{editError='';current=row}}>{row.configured?'Cambiar credenciales':'Configurar API'}</button>
+    {#if row.configured}<button type="button" class="shop-btn danger" disabled={busy} onclick={()=>void change(row)}>Quitar clave</button>{/if}
+   </div>
+  </article>
+ {/each}
+</section>
+{#if current}
+ {@const row=current}
+ <dialog use:modal class="bonaire-modal" aria-label="Configurar API" oncancel={e=>{if(busy)e.preventDefault();else current=null}}>
+  <h2>API de {labels[row.provider]}</h2>
+  <p>Los datos se validan con el conector privado. Las claves anteriores no se muestran. Introduce únicamente credenciales de comercio.</p>
+  {#if row.provider==='bank'}<small>Desactiva el cobro bancario en línea y concilia los pedidos pendientes antes de cambiar la conexión.</small>{/if}
+  <form autocomplete="off" onsubmit={e=>{e.preventDefault();void change(row,e.currentTarget)}}>
+   <label>{row.provider==='paypal'?'ID de cliente':row.provider==='stripe'?'Clave pública':'Identificador del comercio'}<input autocomplete="off" name="identifier" required minlength="2" maxlength="256" spellcheck="false"/></label>
+   <label>Clave secreta nueva<input name="secret" type="password" required minlength="8" maxlength="2048" autocomplete="new-password" spellcheck="false"/></label>
+   {#if editError}<p role="alert" class="shop-warning">{editError}</p>{/if}
+   <div class="shop-heading"><button type="button" class="shop-btn" disabled={busy} onclick={()=>current=null}>Cancelar</button>
+    <button type="submit" class="shop-btn solid" disabled={busy}>{busy?'Validando…':'Validar y guardar'}</button></div>
+  </form>
+ </dialog>
+{/if}
+<style>
+ .connections,article,form{display:grid;gap:10px;min-width:0}
+ .connections,article{border-top:1px solid #dbe5e5;padding-top:16px}
+ article small{color:#476465}
+ form label{display:grid;gap:6px;font-weight:600}
+ input{min-width:0;max-width:100%;border-radius:10px;border:1px solid #c5d9d6;padding:11px}
+</style>

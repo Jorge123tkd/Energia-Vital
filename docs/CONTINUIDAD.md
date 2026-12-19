@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+El ensayo 50444470821 de D1 temporal con 38 migraciones, permisos, retirada, borrado, concurrencia y limpieza diferida pasó. Se preparó el panel de credenciales para banco, PayPal y Stripe. Requiere una clave maestra de servidor y conectores privados que confirmen las credenciales, nunca devuelve las claves guardadas. La conexión al banco no se rota mientras haya cobros pendientes o siga activo. No se habilitan pagos de PayPal ni Stripe. Próximo paso, validar en GitHub el ciclo con credenciales simuladas y el recorrido de administrador.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 La primera comprobación de API 50444419729 encontró dos errores TS2345. Se normaliza el parámetro opcional de ruta antes de inspeccionar la solicitud. Repetir las pruebas de tipos, SQLite y navegador. Sin operación en servicios reales.
 
 ## Studio y Bonaire · 19 de diciembre de 2026

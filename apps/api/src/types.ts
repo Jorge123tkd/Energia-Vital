@@ -203,6 +203,9 @@ export interface AuditLog {
 
 export interface Env {
   BONAIRE_BANK?: Fetcher;
+  BONAIRE_PAYMENT_MASTER?: string;
+  BONAIRE_PAYPAL?: Fetcher;
+  BONAIRE_STRIPE?: Fetcher;
   BANK_CHECKOUT_ORIGIN?: string;
   DB: D1Database;
   BUCKET: R2Bucket;

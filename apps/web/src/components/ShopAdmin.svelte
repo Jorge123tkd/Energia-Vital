@@ -1,4 +1,5 @@
 <script lang="ts">
+ import PaymentConnections from './PaymentConnections.svelte';
  import {onMount} from 'svelte';
  import {checkout,confirmShop,money,modal,orderState,type Order,type Settings} from '../lib/shop';
  let {token}:{token:string}=$props();
@@ -80,9 +81,7 @@
     <label class="shop-check"><input type="checkbox" disabled/>Transferencia bancaria</label>
     <label class="shop-check"><input type="checkbox" disabled/>Banco en línea · CUP</label>
    {/if}
-   <label class="shop-check"><input type="checkbox" disabled/>PayPal</label>
-   <label class="shop-check"><input type="checkbox" disabled/>Stripe</label>
-   <small>Sin cobertura para este comercio en Cuba. No se solicitan credenciales de estas plataformas.</small>
+   {#if settings}<PaymentConnections {token}/>{:else}<small>Las API de banco, PayPal y Stripe requieren habilitar el servicio de conexiones.</small>{/if}
   </section>
  </div>
  {#if selected}{@const o=selected}

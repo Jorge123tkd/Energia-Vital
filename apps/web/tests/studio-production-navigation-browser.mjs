@@ -33,6 +33,13 @@ try{
   if(p.startsWith('/api/')){
    calls.push({p,m});const reply=(json,status=200)=>route.fulfill({status,json,headers:{'access-control-allow-origin':host,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,OPTIONS'}});
    if(m==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':host,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,OPTIONS'}});
+   if(m==='GET'&&p==='/api/admin-customers/requests')return reply({requests:[],total:0,pending_count:0});
+   if(m==='GET'&&['/api/admin/extras/request-categories','/api/admin/categories'].includes(p))return reply({categories:[{id:'sx',name:'Solar demo',legacy_type:'installation',is_active:1,sort_order:1},{id:'sy',name:'Eólica demo',legacy_type:'repair',is_active:0,sort_order:2}]});
+   if(m==='GET'&&p==='/api/admin/products')return reply({products:[]});
+   if(m==='GET'&&p==='/api/admin/services')return reply({services:[]});
+   if(m==='GET'&&p==='/api/admin/checkout')return reply({version:1,currency:'USD',online:false,manual:false,connected:false});
+   if(m==='GET'&&p==='/api/admin/orders')return reply({orders:[],more:false});
+   if(m==='GET'&&p==='/api/admin/checkout/connections')return reply({enabled:true,providers:[{provider:'bank',configured:true,revision:1,connected:true}]});
    if(p==='/api/warehouse/procurement/suppliers'&&m==='GET')return reply({suppliers:[],next:null});
    if(p==='/api/quotes/tariffs/manage'&&m==='GET')return reply({tariffs:[{code:'labor',revision:1,name:'Montaje',unit:'hour',sale_cents:2000,cost_cents:700,active:1}],next:null});
    if(p==='/api/quotes/tariffs/manage/services')return reply({services:[],next:null});
@@ -317,4 +324,33 @@ try{
  assert.equal(calls.filter(x=>x.p.includes('/globals/catalog')&&x.m!=='GET').length,0);
  assert.deepEqual(errors,[]);
  console.log('PASS styled dossier, catalog cards, search, templates and mobile layout without catalog writes');
+ const firstCount=calls.length;
+ for(const screen of ['solicitudes','productos']){
+  await page.goto(host+'/admin/'+screen);
+  const options=page.getByRole('button',{name:'Opciones de Solar demo'});
+  await options.click();
+  const menu=page.getByRole('group',{name:'Acciones de Solar demo'});
+  await menu.getByRole('button',{name:'Eliminar',exact:true}).waitFor();
+  await page.keyboard.press('Escape');
+  await menu.waitFor({state:'hidden'});
+  await options.click();
+  await page.getByRole('button',{name:'Opciones de Eólica demo'}).click();
+  await menu.waitFor({state:'hidden'});
+  await page.getByText('Solar demo',{exact:true}).click();
+  assert.equal(await page.getByRole('group',{name:'Acciones de Eólica demo'}).count(),0);
+  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/bonaire-'+screen+'.png'});
+ }
+ await page.setViewportSize({width:1380,height:900});
+ await page.getByRole('button',{name:/Mi cuenta/}).click();
+ assert.equal(await page.getByRole('link',{name:'EV Pro VidCut'}).getAttribute('href'),'/evpro/downloads.html#vidcut');
+ await page.getByRole('link',{name:'EV Pro VidCut'}).click();
+ await page.locator('#vidcut').waitFor();
+ await page.goto(host+'/admin/mi-sitio-web');
+ await page.getByRole('button',{name:'Cambiar credenciales'}).click();
+ const connection=page.getByRole('dialog',{name:'Configurar API'});
+ assert.equal(await connection.getByLabel('Clave secreta nueva').inputValue(),'');
+ await connection.getByRole('button',{name:'Cancelar'}).click();
+ assert.equal(calls.slice(firstCount).filter(x=>!['OPTIONS','GET'].includes(x.m)).length,0);
+ assert.deepEqual(errors,[]);
+ console.log('PASS compact admin categories, outside tap, Escape, VidCut and payment form, zero changes');
 }finally{await browser.close()}
