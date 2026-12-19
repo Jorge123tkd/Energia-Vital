@@ -18,7 +18,7 @@ const project={id:projectId,companyId:dossier,name:'Proyecto sintético',type:'P
 const index={generation,indexRevision:0,items:[{id:dossier,name:company.name,type:company.type,archived:0,projectCount:1}],next:null};
 const calls=[],errors=[],unexpected=[],mutations=[];
  const catalog={library:[{id:'material-demo',name:'Inversor de prueba',family:'Inversores',brand:'Marca demo',model:'INV-5',unit:'ud',verified:true},{id:'material-demo-2',name:'Perfil de prueba',family:'Estructuras',brand:'Marca civil',model:'PF-3',unit:'m',verified:false},{id:'shared-protected',name:'ProView privado de prueba',proviewFormat:'ev-proview-shared-v1'}],templates:[{id:'template-demo',name:'Solar híbrido de prueba',type:'Solar híbrido',modules:['Fotovoltaica','Baterías']}]};
-let projectRevision='r1';let dossierRevision='r1',dossierSnapshot={company,projects:[project]};
+let engineeringEdit=false,saveCount=0;let projectRevision='r1';let dossierRevision='r1',dossierSnapshot={company,projects:[project]};
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff2':'font/woff2'};
 const csp=(await readFile(resolve(root,'_headers'),'utf8')).split('/proview/*').at(-1).match(/Content-Security-Policy: (.+)/)?.[1];
 assert.ok(csp?.includes("script-src 'self'"));
@@ -33,7 +33,9 @@ try{
   if(p.startsWith('/api/')){
    calls.push({p,m});const reply=(json,status=200)=>route.fulfill({status,json,headers:{'access-control-allow-origin':host,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,OPTIONS'}});
    if(m==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':host,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,OPTIONS'}});
-   if(m==='GET'&&p==='/api/admin-customers/requests')return reply({requests:[],total:0,pending_count:0});
+   if(m==='GET'&&p==='/api/admin-customers/requests')return reply({requests:['simple','protegida'].map(id=>({id,title:'Solicitud '+id,description:'Evaluación sintética',type:'installation',created_at:'2026-01-01T10:00:00Z',status:'pending',name:'Prueba'})),total:2,pending_count:2});
+   if(m==='GET'&&p.endsWith('/removal'))return reply({title:'Revisión',version:'revision',hidden:false,related:[{label:'Citas',n:1}],locked:p.includes('protegida')?[{label:'Presupuestos',n:1}]:[]});
+   if(m==='GET'&&p==='/api/quotes/contracts/quoteQA')return reply({quote:{id:'quoteQA',request_id:'qa',status:'approved_internal'},draft:{},issued:null,signed:null,approved:null});
    if(m==='GET'&&['/api/admin/extras/request-categories','/api/admin/categories'].includes(p))return reply({categories:[{id:'sx',name:'Solar demo',legacy_type:'installation',is_active:1,sort_order:1},{id:'sy',name:'Eólica demo',legacy_type:'repair',is_active:0,sort_order:2}]});
    if(m==='GET'&&p==='/api/admin/products')return reply({products:[]});
    if(m==='GET'&&p==='/api/admin/services')return reply({services:[]});
@@ -55,6 +57,14 @@ try{
    if(asset&&m==='GET'&&p==='/api/studio/v1/engineering/assets/'+asset.hash)return unavailable?reply({error:'Adjunto temporalmente inaccesible'},503):reply({data:asset.data});
    if(p==='/api/studio/v2/engineering/dossiers')return reply(index);
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects')return reply({...index,items:[{id:projectId,name:project.name,status:project.status}]});
+   if(m==='PUT'&&engineeringEdit&&p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects/'+projectId){
+    const change=req.postDataJSON();
+    assert.equal(change.expected,projectRevision);assert.equal(change.project.id,projectId);
+    assert.equal(change.project.companyId,dossier);
+    assert.deepEqual(change.project.sites[0].proview,project.sites[0].proview);
+    projectRevision=change.revision;Object.assign(project,change.project);saveCount++;
+    return reply({ok:true,revision:projectRevision,currentRevision:projectRevision})
+   }
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects/'+projectId)return reply({generation,dossier,revision:projectRevision,project,...(url.searchParams.get('view')==='commercial'?{company}:{})});
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/mutations'&&m==='POST'){const op=req.postDataJSON();assert.equal(op.expected,dossierRevision);assert.equal(op.action,'update');assert.equal(op.snapshot.company.id,dossier);mutations.push(op);dossierRevision=op.revision;dossierSnapshot=op.snapshot;return reply({ok:true,revision:op.revision,currentRevision:op.revision,deleted:false})}
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier)return reply({generation,revision:dossierRevision,snapshot:dossierSnapshot});
@@ -159,6 +169,7 @@ try{
  await page.reload();
  await legacy.getByRole('heading',{name:project.name,exact:true}).waitFor({timeout:45000});
  await legacy.locator('#ev-business-nav').waitFor();
+ const deepProject=page.url();
  console.log('PASS reload dossier and project with validated scoped reference');
  assert.deepEqual(await legacy.locator('[data-studio-section]').evaluateAll(els=>els.map(el=>el.dataset.studioSection)),['team','inventory','finance','publication']);
  assert.equal(await legacy.getByRole('button',{name:'Todos los proyectos'}).count(),0);
@@ -331,6 +342,7 @@ try{
   await options.click();
   const menu=page.getByRole('group',{name:'Acciones de Solar demo'});
   await menu.getByRole('button',{name:'Eliminar',exact:true}).waitFor();
+  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/menu-'+screen+'.png'});
   await page.keyboard.press('Escape');
   await menu.waitFor({state:'hidden'});
   await options.click();
@@ -339,6 +351,21 @@ try{
   await page.locator('article').getByText('Solar demo',{exact:true}).first().click();
   assert.equal(await page.getByRole('group',{name:'Acciones de Eólica demo'}).count(),0);
   if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/bonaire-'+screen+'.png'});
+  if(screen==='solicitudes'){
+   for(const id of ['simple','protegida']){
+    await page.locator('article').filter({has:page.getByRole('heading',{name:'Solicitud '+id,exact:true})}).getByRole('button',{name:'Eliminar',exact:true}).click();
+    const review=page.getByRole('dialog',{name:'Revisar solicitud'});
+    await review.getByText('Retirar y conservar datos').waitFor();
+    const permanent=review.getByRole('button',{name:/Eliminar solicitud/});
+    if(id==='simple'){
+     assert.ok(await permanent.isDisabled());await review.getByLabel(/Escribe ELIMINAR/).fill('ELIMINAR');assert.ok(await permanent.isEnabled());
+    }else{
+     await review.getByText('Historial protegido').waitFor();assert.equal(await permanent.count(),0);
+    }
+    if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/revisar-'+id+'.png'});
+    await review.getByRole('button',{name:'Cancelar'}).click()
+   }
+  }
  }
  await page.setViewportSize({width:1380,height:900});
  await page.getByRole('button',{name:'Abrir menú de mi cuenta',exact:true}).click();
@@ -349,8 +376,62 @@ try{
  await page.getByRole('button',{name:'Cambiar credenciales'}).click();
  const connection=page.getByRole('dialog',{name:'Configurar API'});
  assert.equal(await connection.getByLabel('Clave secreta nueva').inputValue(),'');
+ if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/pagos.png'});
  await connection.getByRole('button',{name:'Cancelar'}).click();
  assert.equal(calls.slice(firstCount).filter(x=>!['OPTIONS','GET'].includes(x.m)).length,0);
  assert.deepEqual(errors,[]);
  console.log('PASS compact admin categories, outside tap, Escape, VidCut and payment form, zero changes');
+ // Start from the confirmed project URL. Only this local fixture accepts a project PUT.
+ engineeringEdit=true;project.sites[0].autoMaterials=true;project.sites[0].panels=5;
+ await page.goto(deepProject);await legacy.locator('#ev-business-nav').waitFor();
+ const focusPage=async(group,name)=>{
+  const toggle=legacy.locator('[aria-controls="discipline-nav-'+group+'"]');
+  if(await toggle.getAttribute('aria-expanded')!=='true')await toggle.click();
+  await legacy.locator('#discipline-nav-'+group).getByRole('button',{name,exact:false}).click();
+ };
+ const snapshot=async name=>{if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-'+name+'.png'})};
+ await focusPage('civil','Levantamiento y diseño civil');
+ await legacy.getByLabel('Largo útil (m)',{exact:true}).fill('8.25');
+ assert.equal(await legacy.getByLabel('Número de fases').count(),0);
+ await focusPage('electrical','Levantamiento eléctrico');
+ await legacy.getByLabel('Número de fases').selectOption('2');
+ await legacy.getByText('Mediciones guiadas de red',{exact:true}).click();
+ await legacy.locator('input[oninput*="vLN1"]').fill('111');
+ await snapshot('levantamiento');
+ await focusPage('electrical','Diseño eléctrico');
+ await legacy.locator('input[oninput*="dcPerInverter"]').first().fill('40');
+ await focusPage('electrical','Estudio de cargas');
+ assert.equal(await legacy.getByRole('button',{name:/Agregar equipo/}).count(),1);
+ await focusPage('electrical','Inventario eléctrico');
+ const auto=legacy.getByRole('checkbox',{name:/Incluir TODAS/});
+ assert.equal(await auto.isChecked(),true);await auto.uncheck();
+ await legacy.getByText(/0 automáticas/).waitFor();
+ assert.equal(await legacy.getByRole('button',{name:/Añadir material manual/}).count(),1);
+ assert.equal(await legacy.getByRole('button',{name:/Traer del catálogo/}).count(),1);
+ await focusPage('development','Coordinación y cronograma');
+ await legacy.getByLabel('Día de trabajo').fill('2026-12-31');
+ await legacy.getByRole('button',{name:'Día siguiente'}).click();
+ assert.equal(await legacy.getByLabel('Día de trabajo').inputValue(),'2027-01-01');
+ await legacy.getByRole('button',{name:/Actividad del día/}).click();
+ await legacy.getByLabel('Actividad',{exact:true}).fill('Montar paneles');
+ await legacy.locator('#agendaList').getByText('Montar paneles').waitFor();await snapshot('agenda');
+ await focusPage('commercial','Presupuesto privado');
+ await legacy.getByRole('button',{name:'Ver presupuesto del cliente'}).click();
+ await legacy.getByRole('button',{name:'Guardar y continuar',exact:true}).click();
+ await page.waitForTimeout(900);
+ console.log('Saving changes',saveCount,await legacy.locator('#saveStatus').textContent({timeout:2000}).catch(()=>'-'),errors);
+ await page.getByText('Estado contractual verificado',{exact:true}).waitFor({timeout:8000});
+ assert.equal(saveCount,1);const confirmedSite=project.sites[0];
+ assert.equal(confirmedSite.civilEngineering.length,8.25);assert.equal(confirmedSite.phases,2);assert.equal(confirmedSite.vLN1,111);assert.equal(confirmedSite.dcPerInverter,40);
+ assert.equal(confirmedSite.tasks[0].start,'2027-01-01');assert.equal(confirmedSite.tasks[0].end,'2027-01-01');
+ assert.equal(confirmedSite.autoMaterials,false);assert.equal(confirmedSite.materials.length,1);assert.equal(confirmedSite.materials[0].id,'rfq-material');
+ const proposal=page.locator('.ev-quote-lines');await proposal.locator('summary').click();
+ assert.match(await proposal.innerText(),/Montaje/);assert.doesNotMatch(await proposal.innerText(),/NaN|undefined/);
+ await snapshot('contrato');await page.goto(deepProject);await legacy.locator('#ev-business-nav').waitFor();
+ await focusPage('electrical','Levantamiento eléctrico');assert.equal(await legacy.getByLabel('Número de fases').inputValue(),'2');
+ assert.equal(await legacy.locator('input[oninput*="vLN1"]').inputValue(),'111');
+ await focusPage('development','Coordinación y cronograma');
+ assert.equal(await legacy.getByLabel('Actividad',{exact:true}).inputValue(),'Montar paneles');
+ assert.equal(saveCount,1);assert.deepEqual(errors,[]);
+ console.log('PASS one scoped save from civil, electrical, design, inventory and agenda, linked quote and contract and reload');
 }finally{await browser.close()}

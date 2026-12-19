@@ -349,3 +349,19 @@ test('supplier workbook and ZIP use the same reviewed projection, with inert tex
  assert.deepEqual(bundle.get('materiales.xlsx'),result.xlsx);
  assert.equal(new TextDecoder().decode(bundle.get('solicitud.html')),result.html);
 });
+
+test('Survey, design and day plan can be saved together without widening file, price or project permissions',()=>{
+ const original={id:'p',sites:[{id:'s',materials:[{id:'a',qty:2}],proview:{__evAsset:'a'.repeat(64)}},{id:'t',phases:3}]};
+ const edit=(key,value)=>({site:'s',key,value});
+ const entries={vLN1:111,roomTemperature:-2,phases:2,dcPerInverter:40,designLoad:'Solo P1 críticas',designPF:.92,
+  dataSources:{vLN1:{status:'Medido',source:'Prueba',value:111}},tasks:[{id:'t1',start:'2026-12-19',end:'2026-12-20',name:'Techo',progress:40}],autoMaterials:false,
+  pvAssignments:[{unit:1,mppt:2,strings:1,series:10}],grounding:{earthOhms:5}};
+ const next=applyScopedEdits(original,Object.entries(entries).map(([k,v])=>edit(k,v)));
+ assert.deepEqual(next.sites[0],{...original.sites[0],...entries});assert.deepEqual(next.sites[1],original.sites[1]);
+ for(const [k,v] of [['phases','2'],['roomHumidity',101],['vLN1',NaN],['dataSources',{vLN1:{status:'Medido',value:100,source:''}}],
+  ['pvAssignments',[{series:-2}]],['designCircuits',[{__evAsset:'a'.repeat(64)}]],['grounding',{field:'data:fake'}],['commercialOffers',[]],['proview',null],['companyId','other']])
+   assert.throws(()=>applyScopedEdits(original,[edit(k,v)]));
+ const controls=source.split('\n').filter(line=>line.includes('formDesign(s,[')).flatMap(line=>[...line.matchAll(/\['(\w+)','[^']+','/g)].map(x=>x[1]));
+ assert.ok(controls.length>80);
+ for(const field of controls)assert.ok(scopedSiteKeys.includes(field),field+' not persisted');
+});

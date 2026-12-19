@@ -30,11 +30,25 @@ export function validateDossier(result,dossier,generation){
 export const fields={work:{label:'Demanda laboral (kW)',min:0,max:1000000},rest:{label:'Demanda fuera de horario (kW)',min:0,max:1000000},hours:{label:'Horas laborales',min:0,max:24},panels:{label:'Cantidad de paneles',min:0,max:1000000,integer:true},watts:{label:'Potencia por panel (W)',min:0,max:10000},inverter:{label:'Potencia de inversores (kW)',min:0,max:1000000},battery:{label:'Capacidad de baterías (kWh)',min:0,max:10000000},sun:{label:'Horas solares pico',min:0,max:24}};
 const scopedDocKeys=['Levantamiento técnico','Memoria descriptiva','Ingeniería y protecciones','Cargas prioritarias','Plan de ejecución','Seguridad industrial','Monitorización','Garantías y mantenimiento','Pruebas y entrega','Ampliaciones y límites','Memoria de cálculo'];
 // QA-only additional site fields. Structural changes and issued commercial records are separate operations.
-const scopedNumbers={start:[0,23],restDay:[0,1000000,true],simStart:[0,23,true],simHours:[1,168],startWeekday:[0,6],pr:[0,100],dod:[0,100],eff:[1,100],chargeEff:[1,100],soc:[0,100],gridLimit:[0,1000000],gridCharge:[0,1000000],outStart:[0,23],outHours:[0,24],generator:[0,1000000],ev:[0,1000000],evStart:[0,23],evHours:[0,24],bpower:[0,1000000,true],bcharge:[0,1000000,true],bdischarge:[0,1000000,true],voltage:[0,100000,true],phases:[1,3],frequency:[0,1000],autonomy:[0,168],designMargin:[0,1000],unitInverter:[0,1000000,true],unitBattery:[0,1000000,true],reserve:[0,100],strings:[0,1000000],mppt:[0,1000000],pvImp:[0,50],pvVmp:[0,150],pvVoc:[0,200],pvIsc:[0,60],pvSeries:[0,100],pvParallel:[0,3000],pvMppt:[0,3000],pvMpptA:[0,500],pvMpptIsc:[0,500],pvMpptMin:[0,2000],pvMpptMax:[0,2000],pvMaxVoc:[0,2000],pvDcMax:[0,5000],pvShape:[0.25,12],pvDawn:[0,23],pvDusk:[1,24],pvGmax:[100,1400],pvAmbient:[-30,70],pvNoct:[20,80],pvCold:[-40,50],pvGamma:[-2,0],pvVmpCoeff:[-2,0],pvVocCoeff:[-2,0],pvLoss:[0,100],pvConversion:[0,100],pvCoupled:[0,1],inverterCount:[0,1000000,true],mpptPerInverter:[0,1000000,true],inventoryWork:[0,1000000,true],inventoryRest:[0,1000000,true],genMaxHours:[0,24],genSocStart:[0,100],genSocStop:[0,100],genChargeLimit:[0,1000000]};
-const scopedBooleans=['useLoads','loadCalendarMode','evOnRest','autoMaterials','detailedBOM','optimize','genEnabled','genOnlyOutage'];
-const scopedEnums={restMode:['included','additional'],pvMode:['legacy','advanced','hourly'],genMode:['deficit','schedule'],genTarget:['loads','battery','both']};
-const scopedTexts=['location','gridNotes','roof','risks','notes','compatibility','surveyStatus'];
-const scopedCollections=['loads','materials','tasks','budget','outages','scenarios','genIntervals','workDays','pvHourly','pvHourlyTemp','modules','overrides','materialCosts','privateFinance'];
+const scopedNumbers={start:[0,23],restDay:[0,1000000,true],simStart:[0,23,true],simHours:[1,168],startWeekday:[0,6],pr:[0,100],dod:[0,100],eff:[1,100],chargeEff:[1,100],soc:[0,100],gridLimit:[0,1000000],gridCharge:[0,1000000],outStart:[0,23],outHours:[0,24],generator:[0,1000000],ev:[0,1000000],evStart:[0,23],evHours:[0,24],bpower:[0,1000000,true],bcharge:[0,1000000,true],bdischarge:[0,1000000,true],voltage:[0,100000,true],phases:[1,3],frequency:[0,1000],autonomy:[0,168],designMargin:[0,1000],unitInverter:[0,1000000,true],unitBattery:[0,1000000,true],reserve:[0,100],strings:[0,1000000],mppt:[0,1000000],pvImp:[0,50],pvVmp:[0,150],pvVoc:[0,200],pvIsc:[0,60],pvSeries:[0,100],pvParallel:[0,3000],pvMppt:[0,3000],pvMpptA:[0,500],pvMpptIsc:[0,500],pvMpptMin:[0,2000],pvMpptMax:[0,2000],pvMaxVoc:[0,2000],pvDcMax:[0,5000,true],pvShape:[0.25,12],pvDawn:[0,23],pvDusk:[1,24],pvGmax:[100,1400],pvAmbient:[-30,70],pvNoct:[20,80],pvCold:[-40,50],pvGamma:[-2,0],pvVmpCoeff:[-2,0],pvVocCoeff:[-2,0],pvLoss:[0,100],pvConversion:[0,100],pvCoupled:[0,1],inverterCount:[0,1000000,true],mpptPerInverter:[0,1000000,true],inventoryWork:[0,1000000,true],inventoryRest:[0,1000000,true],genMaxHours:[0,24],genSocStart:[0,100],genSocStop:[0,100],genChargeLimit:[0,1000000]};
+// Solo parámetros del formulario de ingeniería. No autorizar el objeto de instalación completo.
+const technicalQuantities=[
+ 'vLN1','vLN2','vLN3','vLL12','vLL23','vLL31','gridVmin','gridVmax','mainBreakerA','mainBreakerV','mainBreakerPoles','mainBreakerKA','earthOhms',
+ 'roofLength','roofWidth','acDistance','dcDistance','dcPerInverter','optimizerCount','bmsChargeKW','bmsDischargeKW','auxKW','customLoad',
+ 'hotCell','batteryMinV','batteryMaxV','designDrop','panelLength','panelWidth','panelsPerRow','rowGap','pathway','shortCircuit','reservePanels','reserveProtection','reserveConnectors',
+ 'genKva','genFuel25','genFuel50','genFuel75','genFuel100','genTank','genAvailableFuel','genFuelIdle','genWarmup','genCooldown','genFuelCost',
+ 'microCount','microAC','microInputs','microMaxV','microMaxIsc','microMinV','microMpptMax','microIslandKW','mountModuleGap','mountTilt','mountRailsPerRow','mountRailEnd'
+];
+for(const k of technicalQuantities)scopedNumbers[k]=[0,1e9,true];
+for(const k of ['batterySOH','shadeLoss','voltageMargin','genMinLoad','roomHumidity'])scopedNumbers[k]=[0,100,true];
+for(const k of ['designPF','genPF'])scopedNumbers[k]=[0,1,true];
+scopedNumbers.roomTemperature=[-273.15,1000,true];
+const scopedBooleans=['acGroupDispatch','useLoads','loadCalendarMode','evOnRest','autoMaterials','detailedBOM','optimize','genEnabled','genOnlyOutage'];
+const scopedEnums={acDemandMode:['Porcentaje','Equipos por tablero'],designLoad:['Toda la demanda','Solo P1 críticas','P1 y P2 esenciales','Potencia personalizada'],restMode:['included','additional'],pvMode:['legacy','advanced','hourly'],genMode:['deficit','schedule'],genTarget:['loads','battery','both']};
+const scopedTexts=['location','gridNotes','roof','risks','notes','compatibility','surveyStatus',
+ 'gridTopology','designSource','inverterModel','inverterTechnology','inverterIsolation','acConnection','batteryConnection','bmsProtocol','anchorPlan','windData','earthDesign','factoryConfirmation','confirmedBy','optimizerMode','microIslandMode','genBrand','genModel','mainBreaker','mainBreakerModel','mainBreakerCondition','earthingType','accessNotes','mountOrientation','mountReview','mountSystem','genFuelMode'];
+const technicalMaps=['dataSources','grounding','catalogEnergyRefs'];
+const scopedCollections=[...technicalMaps,'pvAssignments','designCircuits','acGroups','auxProtections','previousCatalogOverrides','loads','materials','tasks','budget','outages','scenarios','genIntervals','workDays','pvHourly','pvHourlyTemp','modules','overrides','materialCosts','privateFinance'];
 const disciplineSchemas={
  disciplineScope:{electrical:'boolean',civil:'boolean',development:'boolean'},
  civilEngineering:{length:10000,width:10000,height:1000,obstacles:'text',support:'text',anchorage:'text',wind:'text',corrosion:'text',source:'text',review:'review'},
@@ -66,6 +80,23 @@ function checkScopedCollection(key,value,previous){
  plainScopedData(value);
  // A legacy binary nested in a collection cannot be silently dropped by a metadata update.
  if(previous!==undefined)plainScopedData(previous);
+ if(technicalMaps.includes(key)){
+  if(!record(value))throw Error('Ficha de ingeniería inválida');
+  for(const [name,row] of Object.entries(value)){
+   if(key==='grounding'){
+    if(row!==null&&!['string','number'].includes(typeof row))throw Error('Valor de tierra inválido');
+    continue;
+   }
+   if(!record(row))throw Error('Registro técnico inválido');
+   if(key==='dataSources'){
+    const proof=['Medido','De ficha','Confirmado OEM','Verificado por especialista'];
+    if(!['Pendiente','Supuesto preliminar','Calculado preliminar',...proof].includes(row.status)||
+       (row.value!==null&&!['string','boolean','number'].includes(typeof row.value))||
+       typeof row.source!=='string'||(proof.includes(row.status)&&(!row.source.trim()||row.value==null||row.value==='')))throw Error('Revisa la fuente de '+name);
+   }else if(!['Módulo fotovoltaico','Inversor / PCS','Batería / BESS'].includes(name)||typeof row.catalogId!=='string'||!record(row.values))throw Error('Referencia de catálogo inválida');
+  }
+  return;
+ }
  if(['overrides','materialCosts','privateFinance'].includes(key)){
   if(!record(value))throw Error('Mapa inválido');
   if(key==='privateFinance'){for(const k of ['freight','insurance','importDuty','localDelivery','labor','other','contingency','markup'])if(value[k]!=null&&(typeof value[k]!=='number'||value[k]<0))throw Error('Costo privado inválido');if(value.confirmed!==undefined&&typeof value.confirmed!=='boolean')throw Error('Confirmación inválida')}
@@ -77,6 +108,11 @@ function checkScopedCollection(key,value,previous){
  if(key==='modules'){if(value.length>20||new Set(value).size!==value.length||value.some(n=>typeof n!=='string'||n.length>100))throw Error('Módulos inválidos');return}
  if(['pvHourly','pvHourlyTemp'].includes(key)){if(value.length>168||value.some(n=>n!==null&&typeof n!=='number'))throw Error('Perfil inválido');return}
  if(value.some(v=>!record(v)))throw Error('Fila inválida');
+ if(key==='pvAssignments'){
+  for(const row of value)for(const [key,n] of Object.entries(row)){
+   if(!['unit','mppt','series','strings','maxA','maxIsc','minV','maxV','maxVoc'].includes(key)||n!==null&&(typeof n!=='number'||n<0))throw Error('Asignación fotovoltaica inválida');
+  }
+ }
  if(key==='materials')validateDisciplineRows(previous,value);
  const ids=value.filter(v=>v.id!==undefined).map(v=>v.id);if(ids.some(v=>!id(v))||new Set(ids).size!==ids.length)throw Error('Identificador de fila inválido');
  const nonnegative={loads:['kw','qty','sim','start','hours'],materials:['qty','installed','spare','weightKg','cbm'],tasks:['progress','weight'],budget:['qty','cost'],outages:['start','hours'],genIntervals:['start','hours']};
@@ -133,7 +169,9 @@ export function applyScopedEdits(project,changes,grants=new Map()){
   if(seen.has(key))throw Error('Edición duplicada');seen.add(key);
   if(isDoc){if(Object.keys(c).sort().join(',')!=='document,key,site,value'||!scopedDocKeys.includes(c.document)||typeof c.value!=='string'||c.value.length>100000||s.docs!=null&&(typeof s.docs!=='object'||Array.isArray(s.docs)))throw Error('Documento técnico inválido');s.docs={...(s.docs||{}),[c.document]:c.value};continue}
   if(Object.keys(c).sort().join(',')!=='key,site,value')throw Error('Edición inválida');
-  validateScopedValue(c.key,c.value,s[c.key],grants.get(c.site+':'+c.key));s[c.key]=structuredClone(c.value);
+  try{validateScopedValue(c.key,c.value,s[c.key],grants.get(c.site+':'+c.key))}
+  catch(error){throw Error(error.message+' · '+c.key.slice(0,64))}
+  s[c.key]=structuredClone(c.value);
  }
  return next;
 }
