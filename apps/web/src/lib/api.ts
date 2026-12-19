@@ -210,6 +210,9 @@ export async function logoutCurrentSession(kind: 'customer' | 'admin'): Promise<
   if(browserAdmin)await browserLock(()=>browserSessionRequest('logout',scope));
 }
 export function clearAdminSession() {
+  if(typeof sessionStorage!=='undefined'){
+    try{for(const key of Object.keys(sessionStorage))if(key.startsWith('ev-annual-v2:'))sessionStorage.removeItem(key)}catch{}
+  }
   // Invalidar la memoria antes de cualquier petición de logout.
   adminRefresh = null;
   priorAdminAccess = null;

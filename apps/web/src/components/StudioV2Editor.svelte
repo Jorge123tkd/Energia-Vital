@@ -11,7 +11,7 @@
  import {apiRequest,ADMIN_TOKEN_KEY} from '../lib/api';
  import {fields,dossierPath,projectPath,validateProject,prepareProjectWrite,indexPath,validatePage,validateDossier,updateSite,attachmentRefs,loadAttachment,prepareWrite,confirmedWrite,mutationPath,prepareMutation,newDossier,newScopedProject,copyTechnicalProject,copyTechnicalDossier,historyPath,prepareRestore} from '../lib/studio-v2-editor.js';
  type TechnicalTarget={dossier:string;generation:string;project:string;companyName:string;startView?:'export'|'projectBackup'};
- let {token,account,onExit,onLogout,business,onCatalog,catalogQa=false,onOpenTechnical,production=false}:{token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;business?:import("svelte").Snippet<[string,string]>;onCatalog?:()=>Promise<void>;catalogQa?:boolean;production?:boolean;onOpenTechnical?:(target:TechnicalTarget)=>void}=$props();
+ let {activeProject='',token,account,onExit,onLogout,business,onCatalog,catalogQa=false,onOpenTechnical,production=false}:{activeProject?:string;token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;business?:import("svelte").Snippet<[string,string]>;onCatalog?:()=>Promise<void>;catalogQa?:boolean;production?:boolean;onOpenTechnical?:(target:TechnicalTarget)=>void}=$props();
  let catalogOpen=$state(false);
  let catalogNavigationLocked=$state(false);
  let navigation=$state<'home'|'dossiers'|'projects'|'library'|'templates'|'retired'|'tariffs'|'annual'|'products'>('home');
@@ -296,7 +296,44 @@
   }catch(e){const err=e as Error&{status?:number};if([401,403].includes(err.status||0)){report(e);return}if([400,409,413,422].includes(err.status||0)){mutationPending=null;historyDetail=null;historyChecked=[]}historyError=err.message||'Restauración no confirmada'}
   finally{if(active)busy=false}
  }
- onMount(()=>{online=navigator.onLine;const guard=(e:BeforeUnloadEvent)=>{if(dirty||pending||mutationPending||busy||fieldFocused||catalogNavigationLocked){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);window.addEventListener('online',networkChanged);window.addEventListener('offline',networkChanged);void page();return()=>{active=false;window.removeEventListener('beforeunload',guard);window.removeEventListener('online',networkChanged);window.removeEventListener('offline',networkChanged);clearEditor()}});
+ // The fragment stays on this device. Revalidate access and membership on every reload.
+ let addressReady=$state(false);
+ async function startDirectory(){
+  const href=location.href;
+  const route=new URLSearchParams(location.hash.slice(1));
+  await page();
+  if(!active||!production||denied||!generation||href!==location.href)return;
+  const dossier=route.get('expediente'),wanted=route.get('proyecto');
+  try{
+   if(!dossier&&!wanted)return;
+   navigation='dossiers';
+   if(!dossier||route.getAll('expediente').length!==1||route.getAll('proyecto').length>1||
+      !/^[A-Za-z0-9_-]{1,100}$/.test(dossier)||wanted!==null&&!/^[A-Za-z0-9_-]{1,100}$/.test(wanted))throw Error('El enlace del proyecto está incompleto.');
+   if(route.get('g')!==generation)throw Error('El enlace corresponde a otra generación. Selecciona el expediente actualizado.');
+   await open({id:dossier,name:'',type:'',archived:0,projectCount:0});
+   if(!active||!snapshot||selected?.id!==dossier)return;
+   const c=snapshot.company;
+   selected={id:dossier,name:c.name,type:c.type||'',archived:Number(!!c.archived),projectCount:snapshot.projects.length};
+   if(wanted){
+    const p=snapshot.projects.find((item:ProjectRow)=>item.id===wanted);
+    if(!p)throw Error('Este proyecto ya no pertenece al expediente. Elige otro proyecto.');
+    openSavedProject(p);
+   }
+  }catch(e){report(e)}
+  finally{if(active)addressReady=true}
+ }
+ $effect(()=>{
+  if(!production||!addressReady||busy||location.pathname!=='/admin/ev-pro-studio')return;
+  const next=new URL(location.href),params=new URLSearchParams();
+  if(selected&&!denied&&generation){
+   params.set('expediente',selected.id);
+   if(activeProject)params.set('proyecto',activeProject);
+   params.set('g',generation);
+  }
+  next.hash=params.toString();
+  if(next.href!==location.href)history.replaceState(history.state,'',next);
+ });
+ onMount(()=>{online=navigator.onLine;const guard=(e:BeforeUnloadEvent)=>{if(dirty||pending||mutationPending||busy||fieldFocused||catalogNavigationLocked){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);window.addEventListener('online',networkChanged);window.addEventListener('offline',networkChanged);void startDirectory();return()=>{active=false;window.removeEventListener('beforeunload',guard);window.removeEventListener('online',networkChanged);window.removeEventListener('offline',networkChanged);clearEditor()}});
 </script>
 <section class="ev-studio-business h-full min-h-screen overflow-auto" class:ev-studio-v2-production={production} aria-label={production?"EV Pro Studio":"Editor selectivo V2"}>
  <header class="ev-business-header-common sticky top-0 z-10 px-4 sm:px-6 py-3"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>{production?'EV Pro Studio':'Studio / Expedientes V2'}</span><div class="ev-business-session"><span class="ev-business-identity"><small>{production?'Administrador':'Administrador · QA'}</small>{account.email}</span><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={()=>leave(onExit)}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" disabled={busy} onclick={()=>leave(()=>void onLogout())}>Cerrar sesión</button></div></header>
@@ -325,6 +362,7 @@
  {#if historyOpen}
  <section class="bg-white border rounded-xl p-4 space-y-3 ev-v2-panel" aria-label="Historial V2">
  <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-bold">{historyDossier?'Historial y recuperación':'Expedientes retirados'}</h2><button data-bn-action="back" type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending} onclick={closeHistory}>Cerrar historial</button></div>
+ <p class="text-sm text-slate-600">{historyDossier?'Revisa los cambios confirmados y recupera proyectos retirados.':'Aquí aparecen los expedientes que se quitaron del directorio. Consulta la última revisión para recuperar uno completo. Los archivados siguen en Expedientes.'}</p>
  {#if historyError}<p role="alert" class="bg-amber-50 p-2 break-words">{historyError}</p>{/if}
  {#if historyList&&!historyDetail}{#each historyList.items as item}<div class="flex flex-wrap items-center justify-between border-t py-2 gap-2"><span class="break-all">{item.name||item.revision} {item.action?'· '+item.action:''}</span><button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={()=>inspectHistory(item.id||historyDossier,item.revision)}>Consultar revisión</button></div>{/each}{#if !historyList.items.length}<p>Sin registros.</p>{/if}{#if historyList.next}<button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={()=>showHistory(historyDossier,historyList.next)}>Más registros</button>{/if}{/if}
  {#if historyDetail}{#if historyDetail.deleted&&historyDetail.revision!==historyDetail.currentRevision}<p class="text-sm">Para recuperar el expediente completo, consulta su última revisión retirada.</p>{/if}<p class="font-semibold">{historyDetail.company.name} · revisión {historyDetail.revision}</p>{#each historyDetail.projects as p (p.id)}<label class="flex items-center gap-2 border-t py-2"><input type="checkbox" checked={historyChecked.includes(p.id)} disabled={busy||!!mutationPending||historyDetail.deleted||!p.retired} onchange={e=>historyChecked=e.currentTarget.checked?[...new Set([...historyChecked,p.id])]:historyChecked.filter(x=>x!==p.id)}/>{p.name} · {p.retired?'Retirado':'Activo'}</label>{/each}<p class="text-sm">La restauración se realiza desde una revisión verificada. Los proyectos activos no se sobrescriben.</p><div class="flex flex-wrap gap-2"><button type="button" class="border rounded px-3 py-2" disabled={busy||!!mutationPending} onclick={()=>{historyDetail=null;historyChecked=[];if(!historyList)void showHistory(historyDossier)}}>Volver a revisiones</button><button type="button" class="bg-teal-800 text-white rounded px-3 py-2" disabled={busy||(!historyDetail.deleted&&!historyChecked.length)||(historyDetail.deleted&&historyDetail.revision!==historyDetail.currentRevision)} onclick={restoreHistory}>{mutationPending?'Reintentar restauración':historyDetail.deleted?'Recuperar expediente completo':'Recuperar selección'}</button>{#if mutationPending}<button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={managementCopy}>Descargar operación pendiente</button>{/if}</div>{/if}
@@ -333,9 +371,9 @@
  {#if production&&navigation==='products'&&account.role==='admin'&&business&&!denied}
  {@render business('catalog','')}
  {:else if production&&navigation==='annual'&&account.role==='admin'&&!denied}
- <StudioAnnual {request} {generation} bind:locked={catalogNavigationLocked}/>
+ {#key generation+account.email}<StudioAnnual owner={account.email} {request} {generation} bind:locked={catalogNavigationLocked}/>{/key}
  {:else if production&&navigation==='tariffs'&&account.role==='admin'&&!denied}
- <section class="rounded-xl bg-white p-4"><StudioTariffs {token} bind:locked={catalogNavigationLocked}/></section>
+ <section class="ev-module-card"><StudioTariffs {token} bind:locked={catalogNavigationLocked}/></section>
  {:else if catalogOpen&&catalogQa}
  {#key generation+catalogKind}<StudioV2Catalog {generation} {request} {production} initialKind={catalogKind} bind:navigationLocked={catalogNavigationLocked} onClose={()=>{catalogOpen=false;catalogNavigationLocked=false;navigation="dossiers"}}/>{/key}
  {:else if !selected}

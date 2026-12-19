@@ -15,7 +15,7 @@
 {#snippet restrictedBusiness(_section:string,_project:string)}
  <p role="alert">Esta operación aún no está habilitada en el espacio integrado {production?'V2':'QA'}.</p>
 {/snippet}
-<div hidden={!!target} inert={!!target}><StudioV2Editor bind:this={editor} {business} {onCatalog} {token} {account} {onExit} {onLogout} catalogQa={true} {production} onOpenTechnical={openTechnical}/></div>
+<div hidden={!!target} inert={!!target}><StudioV2Editor bind:this={editor} activeProject={target?.project||''} {business} {onCatalog} {token} {account} {onExit} {onLogout} catalogQa={true} {production} onOpenTechnical={openTechnical}/></div>
 {#if target}
  {#key target.generation+'/'+target.dossier+'/'+target.project}
   <StudioEngineeringFrame {token} {account} business={restrictedBusiness} onExit={returnDirectory} {onLogout} inspection={{...target,projectEdits:true,projectOutputs:true,catalogWrites:true,production}}/>

@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+Bonaire c0ee12e compilado y flujo de tienda 50443602786 correcto. Studio actualiza el fragmento de la URL con expediente, proyecto y generación. Al recargar confirma la pertenencia con lectura selectiva, sin manifiesto global. Resultados anuales conserva por administrador y año en la pestaña la consulta y los costos hasta el cierre de sesión, conserva las cifras al actualizar y distingue las partidas aprobadas de montaje de los desembolsos a trabajadores. Revisión manual de partidas en presupuestos mixtos. Cuatro pruebas locales del informe. Pendientes compilación, recorrido de navegador y validación de permisos reales. Sin despliegue.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 Bonaire. Tipos de solicitud y categorías de producto comparten una tarjeta compacta con indicador de visibilidad, menú de dos acciones y cierre exterior, por foco y Escape. EV Pro VidCut aparece en Mi cuenta junto a Descargas, también en móvil, y enlaza al aviso en la página de descargas. No se creó el editor de video. Pendiente compilación y ensayo de interfaz, después direcciones de Studio y consulta anual.
 
 ## Studio y Bonaire · 19 de diciembre de 2026

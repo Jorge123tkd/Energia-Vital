@@ -1,8 +1,8 @@
 <script lang="ts">
- import {onDestroy} from 'svelte';
+ import {onMount,onDestroy} from 'svelte';
  import {askEditor} from '../lib/proview/dialog.js';
- import {cents,fields,fileCosts,loadYear,restoreCosts,totals,workbook,type AnnualRow,type Costs} from '../lib/studio-annual.js';
- let {request,generation,locked=$bindable(false)}:{request:Parameters<typeof loadYear>[0];generation:string;locked?:boolean}=$props();
+ import {installation,classification,classified,readSnapshot,cents,fields,fileCosts,loadYear,restoreCosts,totals,workbook,type AnnualRow,type Costs} from '../lib/studio-annual.js';
+ let {owner,request,generation,locked=$bindable(false)}:{owner:string;request:Parameters<typeof loadYear>[0];generation:string;locked?:boolean}=$props();
  const current=new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'America/Havana'}).format(new Date());
  const format=new Intl.NumberFormat('es-CU',{minimumFractionDigits:2,maximumFractionDigits:2});
  const money=(n:number|null)=>n==null?'—':format.format(n/100);
@@ -13,26 +13,64 @@
  let totalsYear=$derived(totals(data||[],costs));
  let visible=$derived((data||[]).filter(r=>(r.client+' '+r.project).toLowerCase().includes(query.trim().toLowerCase())&&(filter==='all'||(filter==='cash'?r.received>0:filter==='missing'?(r.received||r.approved!==null)&&!Object.hasOwn(costs,r.id):!r.request))));
  $effect(()=>{locked=dirty||busy||!!active;return()=>{locked=false}});
- onDestroy(()=>controller?.abort());
+ let date=$state(''),savedHere=$state(false),live=true;
+ let storedRows:AnnualRow[]|null=null;
+ const prefix=()=> 'ev-annual-v2:'+encodeURIComponent(owner)+':'+generation+':';
+ function forget(){
+  for(const k of Object.keys(sessionStorage))if(k.startsWith(prefix()))sessionStorage.removeItem(k);
+ }
+ function remember(){
+  if(!data||!live)return;
+  try{
+   sessionStorage.setItem(prefix()+year,JSON.stringify({schema:2,owner,generation,year,rows:data,date,privateFile:{kind:'studio-costs-v1',year,generation,entries:JSON.parse(fileCosts(data,costs,year,generation)).entries}}));
+   sessionStorage.setItem(prefix()+'last',year);
+   savedHere=true;stored=costs;storedRows=data;dirty=false;
+  }catch{savedHere=false;error='No hay espacio para guardar esta consulta en la pestaña. Descarga la copia privada antes de salir.'}
+ }
+ function recall(y:string){
+  if(!/^20[0-9]{2}$/.test(y)||Number(y)>Number(current))return;
+  year=y;data=null;storedRows=null;stored=Object.create(null);costs=stored;offset=0;query='';filter='all';error='';date='';savedHere=false;
+  try{
+   const saved=sessionStorage.getItem(prefix()+y);if(!saved)return;
+   const restored=readSnapshot(JSON.parse(saved),owner,generation,y);
+   data=storedRows=restored.rows;costs=stored=restored.costs;date=restored.date;savedHere=true;
+   sessionStorage.setItem(prefix()+'last',year);
+  }catch{error='No se pudo recuperar la consulta local. Vuelve a consultar el año.'}
+ }
+ onMount(()=>{try{recall(sessionStorage.getItem(prefix()+'last')||current)}catch{savedHere=false}});
+ onDestroy(()=>{live=false;controller?.abort()});
  async function run(){
   if(busy||dirty||!generation)return;
-  busy=true;error='';progress='Consultando expedientes…';data=null;offset=0;query='';filter='all';costs=Object.create(null);
+  busy=true;error='';progress='Consultando expedientes…';
   controller=new AbortController();
-  try{data=await loadYear(request,year,generation,controller.signal,v=>progress=v)}
-  catch(e){controller.abort();error=(e as Error).name==='AbortError'?'Consulta cancelada.':(e as Error).message}
-  finally{busy=false;progress=''}
+  try{
+   const fresh=await loadYear(request,year,generation,controller.signal,v=>progress=v);
+   if(!live)return;
+   const next=classified(fresh,classification(data||[]));
+   const checked=restoreCosts(JSON.parse(fileCosts(data||[],costs,year,generation)),next,year,generation);
+   data=next;costs=checked;offset=0;query='';filter='all';date=new Date().toISOString();remember();
+  }catch(e){
+   controller.abort();
+   if([401,403].includes((e as {status?:number}).status||0)){data=null;storedRows=null;costs=stored=Object.create(null);forget()}
+   error=((e as Error).name==='AbortError'?'Consulta cancelada.':(e as Error).message)+(data?' Se conserva la consulta anterior.':'');
+  }finally{busy=false;progress=''}
+ }
+ function markLabor(r:AnnualRow,index:number,checked:boolean){
+  if(!data||!r.lines||busy)return;
+  data=data.map(item=>item===r?{...r,lines:r.lines!.map((line,i)=>i===index?{...line,selected:checked}:line)}:item);
+  dirty=true;remember();
  }
  function edit(r:AnnualRow){
   formError='';active=r;form=fields.map((_,i)=>Object.hasOwn(costs,r.id)?(costs[r.id][i]/100).toFixed(2):'');dialog.showModal();
  }
  function apply(e:SubmitEvent){
   e.preventDefault();if(!active||!data)return;
-  try{const updated=Object.assign(Object.create(null),costs,{[active.id]:form.map(cents)});totals(data,updated);costs=updated;dirty=true;active=null;dialog.close();offset=0}
+  try{const updated=Object.assign(Object.create(null),costs,{[active.id]:form.map(cents)});totals(data,updated);costs=updated;dirty=true;active=null;dialog.close();offset=0;remember()}
   catch(e){formError=(e as Error).message}
  }
  async function undo(){
   if(!await askEditor('¿Descartar los cambios de costos de esta consulta?',{titleText:'Cierre anual',accept:'Descartar'}))return;
-  costs=stored;dirty=false;offset=0;
+  costs=stored;data=storedRows;dirty=false;offset=0;
  }
  let stored:Costs=Object.create(null);
  function save(name:string,blob:Blob){
@@ -41,7 +79,7 @@
  function download(json=false){
   if(!data)return;error='';
   try{
-   if(json){save('costos-privados.json',new Blob([fileCosts(data,costs,year,generation)],{type:'application/json'}));stored=costs;dirty=false}
+   if(json){save('costos-privados.json',new Blob([fileCosts(data,costs,year,generation)],{type:'application/json'}));stored=costs;storedRows=data;dirty=false}
    else save('resultado-USD.xlsx',new Blob([new Uint8Array(workbook(data,costs,year)).buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   }catch(e){error=(e as Error).message}
  }
@@ -50,16 +88,18 @@
   try{
    busy=true;error='';progress='Revisando copia privada…';
    if(f.size>5000000)throw Error('La copia de costos supera 5 MB.');
-   costs=restoreCosts(JSON.parse(await f.text()),data,year,generation);stored=costs;offset=0;
+   const json=JSON.parse(await f.text());
+   const restored=restoreCosts(json,data,year,generation);
+   data=classified(data,json.assembly);costs=restored;stored=costs;storedRows=data;offset=0;remember();
   }catch(e){error=(e as Error).message}finally{busy=false;progress=''}
  }
 </script>
 <section class="annual" aria-label="Resultados anuales en USD">
  <div class="toolbar">
-  <label>Año<select disabled={busy||dirty} bind:value={year} onchange={()=>{data=null;stored=Object.create(null);costs=stored;error=''}}>
+  <label>Año<select disabled={busy||dirty} value={year} onchange={e=>recall(e.currentTarget.value)}>
    {#each Array.from({length:+current-1999},(_,i)=>String(+current-i)) as y}<option>{y}</option>{/each}
   </select></label>
-  <button class="primary" disabled={busy||dirty||!generation} onclick={()=>{stored=Object.create(null);void run()}}>{data?'Volver a consultar':'Consultar año'}</button>
+  <button class="primary" disabled={busy||dirty||!generation} onclick={()=>void run()}>{data?'Volver a consultar':'Consultar año'}</button>
   {#if busy}<span role="status">{progress}</span><button onclick={()=>controller?.abort()}>Cancelar consulta</button>{/if}
   {#if data}
    <button disabled={busy} onclick={()=>download()}>Exportar Excel</button>
@@ -67,6 +107,7 @@
    <label class="file">Abrir costos<input type="file" disabled={dirty||busy} accept=".json" onchange={e=>readFile(e.currentTarget)}/></label>
   {/if}
  </div>
+ {#if data&&date}<p class="stamp" role="status">Consultado el {new Date(date).toLocaleString('es-CU',{timeZone:'America/Havana'})} · La Habana. {savedHere?'Guardado en esta pestaña hasta cerrar sesión.':''} Usa «Volver a consultar» para actualizar los cobros.</p>{/if}
  {#if error}<p class="warn" role="alert">{error}</p>{/if}
  {#if dirty}<div class="warn" role="status">Guarda la copia privada de costos para salir. <button onclick={undo}>Descartar cambios</button></div>{/if}
  {#if data}
@@ -77,6 +118,16 @@
    <article><span>Cobrado y verificado</span><b>{money(t.received)}</b><small>Por verificar · {money(t.pending)}</small></article>
    <article class="result"><span>Resultado de caja · USD</span><b>{t.balance===null?'Pendiente':money(t.balance)}</b><small>Cobros menos costos registrados</small></article>
   </div>
+  <details class="labor"><summary>Montaje y mano de obra aprobados · {money(t.classified?t.assembly:null)} USD</summary>
+   <p>Marca las partidas de servicio que corresponden a montaje. Se preseleccionan las que empiezan por «Montaje» o «Mano de obra». Comprueba las partidas mixtas. Se suman antes de descuentos e impuestos. El cobro se registra por proyecto y puede ser parcial.</p>
+   {#if !t.classified}<p>Sin partidas desglosadas en los presupuestos aprobados del año.</p>{/if}
+   {#each visible.slice(offset,offset+25) as r (r.id)}
+    {#if r.lines?.length}<h3>{r.client} · {r.project} · R{r.version} · {money(installation(r))} USD</h3>
+     {#each r.lines as line,i}<label><input type="checkbox" checked={line.selected} disabled={busy} onchange={e=>markLabor(r,i,e.currentTarget.checked)}/>{line.label} · {money(line.amount)} USD</label>{/each}
+    {/if}
+   {/each}
+   <small>Se muestran los proyectos de la página y filtro actuales. El total incluye el año completo.</small>
+  </details>
   <h2>Costos informados · USD</h2>
   <div class="breakdown">{#each fields as f,i}<div><span>{f}</span><strong>{money(t.expenses[i])}</strong></div>{/each}<div><span>Total</span><strong>{money(t.expenses.reduce((a,b)=>a+b,0))}</strong></div></div>
   {#if t.missing+t.incomplete}<p class="warn">{t.missing+t.incomplete} proyectos aprobados o cobrados necesitan una revisión de costos. El resultado queda pendiente.</p>{/if}
@@ -99,16 +150,22 @@
  <details open={!data}><summary>Qué incluye el cierre</summary>
   <p>Se revisan los proyectos del directorio de Studio, incluidos los archivados disponibles. Se toma la última versión de presupuesto creada en el año que no esté rechazada y la última aprobada internamente en el año por solicitud. Solo se suman cobros verificados manualmente, según la fecha informada del pago.</p>
   <p>Registra lo que pagaste en USD durante el año por cada trabajo, incluso si cobraste en otro año. Los importes de presupuesto son estimaciones. El resultado de caja depende de los costos registrados y no determina la utilidad contable.</p>
-  <p>Los costos de este cierre se conservan en tu archivo privado. Vuelve a abrirlo después de consultar el año. No se modifica el presupuesto del cliente.</p>
+  <p>Guarda la copia privada para conservar costos y partidas de montaje al cerrar sesión. Si cambia la versión del presupuesto, vuelve a revisar la selección. No se modifica el presupuesto del cliente.</p>
  </details>
 </section>
 <dialog bind:this={dialog} class="annual" aria-label="Costos reales en USD" oncancel={()=>active=null}>
  {#if active}<form onsubmit={apply}><h2>{active.project} · {year}</h2><p>Pagos efectivos en USD. Introduce 0 cuando no hubo gastos. Registra cada pago una sola vez.</p>
  {#each fields as f,i}<label>{f}<input required type="text" inputmode="decimal" bind:value={form[i]}/></label>{/each}
  {#if formError}<p role="alert" class="warn">{formError}</p>{/if}
- <div class="toolbar"><button type="button" onclick={()=>{dialog.close();active=null}}>Cancelar</button><button class="primary">Aplicar al cierre</button></div></form>{/if}
+ <div class="toolbar"><button type="button" onclick={()=>form=form.map(v=>v.trim()||'0')}>Completar vacíos con cero</button><button type="button" onclick={()=>{dialog.close();active=null}}>Cancelar</button><button class="primary">Aplicar al cierre</button></div></form>{/if}
 </dialog>
 <style>
+ .stamp{color:#385a5c;font-size:13px}
+ .labor{padding:14px 16px;border:1px solid #c9dfda;background:#f6fbfa;border-radius:12px}
+ .labor label{display:flex;align-items:center;padding:8px 0;gap:10px;font-weight:500}
+ .labor input{width:18px;height:18px;accent-color:#086b59}
+ .labor h3{font-weight:700;padding-top:8px}
+
  .annual{background:white;color:#163d41;min-width:0;max-width:100%;padding:clamp(14px,2vw,26px);border-radius:18px;border:1px solid #cfdfdf;font-size:14px}
  .annual>*+*,form>*+*{margin-top:16px}h2,summary{font-size:16px;font-weight:750}summary{cursor:pointer}
  .annual p{line-height:1.55;margin-block:10px}.toolbar,.breakdown{display:flex;gap:10px;flex-wrap:wrap;align-items:end}

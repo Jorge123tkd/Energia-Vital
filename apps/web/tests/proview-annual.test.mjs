@@ -41,3 +41,24 @@ test('Directorio de dos páginas, sin adjuntos ni escrituras, con control de dob
  const all=await load();assert.equal(all.length,2);assert.equal(totals(all,{}).unlinked,1);
  repeat=true;await assert.rejects(load(),/repetido/);
 });
+test('Montaje aprobado separado de piezas, jornada pagada, cobros parciales y sesión',async()=>{
+ const {readSnapshot,installation,classified,classification}=await import('../src/lib/studio-annual.js');
+ const q=structuredClone(quotes);
+ q.versions[1].items=[{description:'Montaje (hour)',line_total_usd_cents:85000},{description:'Kit de montaje',line_total_usd_cents:65000},{description:'Trabajo especial',line_total_usd_cents:50000}];
+ const row={...p,...activity(year,link,q,finance)};
+ assert.equal(installation(row),85000);
+ const first=structuredClone(row);
+ first.lines[2].selected=true;
+ const restored=classified([row],classification([first]));
+ assert.equal(totals(restored,{}).assembly,135000);
+ assert.equal(totals(restored,{}).received,100000);
+ assert.equal(installation(classified([{...row,version:3}],classification([first]))[0]),85000);
+ const file=JSON.parse(fileCosts(restored,{p:[0,32000,0,0,0]},year,generation));
+ const saved={owner:'admin',year,generation,schema:2,privateFile:file,date:new Date().toISOString(),rows:restored};
+ const copy=readSnapshot(saved,'admin',generation,year);
+ assert.equal(totals(copy.rows,copy.costs).balance,68000);
+ assert.throws(()=>readSnapshot(saved,'other',generation,year));
+ assert.throws(()=>readSnapshot(saved,'admin','x',year));
+ assert.throws(()=>readSnapshot({...saved,rows:[row,row]},'admin',generation,year));
+ assert.ok(Buffer.from(workbook(copy.rows,copy.costs,year)).includes('<v>1350</v>'));
+});

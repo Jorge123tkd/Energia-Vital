@@ -1,5 +1,5 @@
 import {indexPath,validatePage,annualWorkbook} from './studio-v2-editor.js';
-export const fields=['Materiales','Mano de obra','Transporte y logística','Otros gastos','Impuestos'];
+export const fields=['Materiales','Pagos a trabajadores','Transporte y logística','Otros gastos','Impuestos'];
 const ok=v=>Number.isSafeInteger(v)&&v>=0;
 function requireThat(v,message='Datos financieros incompletos. No se calcularon totales parciales.'){if(!v)throw Error(message)}
 const add=(a,b)=>{requireThat(ok(a)&&ok(b)&&ok(a+b));return a+b};
@@ -34,7 +34,12 @@ export function activity(year,link,quotes,finance){
   if(r.verification_status==='verified_manual')received=add(received,r.amount_usd_cents);
   if(r.verification_status==='reported')pending=add(pending,r.amount_usd_cents);
  }
- return {budget:latest?.total_cents??null,approved:approved?.total_cents??null,received,pending};
+ const lines=Array.isArray(approved?.items)?approved.items.map(item=>{
+  requireThat(typeof item.description==='string'&&ok(item.line_total_usd_cents),'La partida aprobada no tiene un importe válido.');
+  const label=item.description.trim();
+  return {label,amount:item.line_total_usd_cents,selected:/^(?:montaje|mano de obra)(?:$| [(-]| de | del | para )/i.test(label)};
+ }):[];
+ return {...(lines.length?{lines,version:approved.version_no}:{}),budget:latest?.total_cents??null,approved:approved?.total_cents??null,received,pending};
 }
 // No files, global manifests, or repository of client contacts. At most two requests in flight.
 export async function loadYear(request,year,generation,signal,progress){
@@ -76,10 +81,28 @@ export async function loadYear(request,year,generation,signal,progress){
  requireThat((check.indexRevision??null)===rev,'Cambió el directorio. Vuelve a consultar el año.');
  return rows;
 }
+export function installation(row){
+ return row.lines?.length?row.lines.reduce((n,line)=>line.selected?add(n,line.amount):n,0):null;
+}
+export function classification(rows){
+ return rows.filter(r=>r.lines?.length).map(r=>({id:r.id,request:r.request,version:r.version,lines:r.lines}));
+}
+export function classified(rows,saved=[]){
+ requireThat(Array.isArray(saved));
+ const selections=new Map(saved.map(r=>[r.id,r]));
+ return rows.map(r=>{
+  const prior=selections.get(r.id);
+  if(!r.lines||!prior||prior.request!==r.request||prior.version!==r.version||!Array.isArray(prior.lines)||
+   prior.lines.length!==r.lines.length||!r.lines.every((line,i)=>line.label===prior.lines[i]?.label&&line.amount===prior.lines[i]?.amount&&typeof prior.lines[i]?.selected==='boolean'))return r;
+  return {...r,lines:r.lines.map((line,i)=>({...line,selected:prior.lines[i].selected}))};
+ });
+}
 export function totals(rows,costs){
- const t={budget:0,approved:0,received:0,pending:0,expenses:fields.map(()=>0),missing:0,unlinked:0,count:0,incomplete:0,balance:null};
+ const t={assembly:0,classified:0,budget:0,approved:0,received:0,pending:0,expenses:fields.map(()=>0),missing:0,unlinked:0,count:0,incomplete:0,balance:null};
  for(const r of rows){
   if(!r.request)t.unlinked++;
+  const value=installation(r);
+  if(r.request&&value!==null){t.assembly=add(t.assembly,value);t.classified++}
   if(!r.request&&!Object.hasOwn(costs,r.id))continue;
   for(const k of ['budget','approved','received','pending'])t[k]=add(t[k],r[k]??0);
   const costsRow=Object.hasOwn(costs,r.id)?costs[r.id]:null;
@@ -104,15 +127,29 @@ export function restoreCosts(file,rows,year,generation){
  totals(rows,result);return result;
 }
 export function fileCosts(rows,costs,year,generation){
- return JSON.stringify({kind:'studio-costs-v1',year,generation,entries:rows.filter(r=>Object.hasOwn(costs,r.id)).map(r=>({id:r.id,dossier:r.dossier,request:r.request,values:costs[r.id]}))});
+ return JSON.stringify({kind:'studio-costs-v1',year,generation,assembly:classification(rows),entries:rows.filter(r=>Object.hasOwn(costs,r.id)).map(r=>({id:r.id,dossier:r.dossier,request:r.request,values:costs[r.id]}))});
 }
 export function workbook(rows,costs,year){
  const amount=n=>n==null?'':n/100;
- const t=totals(rows,costs),a=[['Año','Expediente','Proyecto','Estado','Presupuesto USD','Aprobado USD','Cobrado USD','Por verificar USD',...fields.map(x=>x+' USD'),'Resultado USD','Revisión']];
+ const t=totals(rows,costs),a=[['Año','Expediente','Proyecto','Estado','Presupuesto USD','Aprobado USD','Cobrado USD','Por verificar USD',...fields.map(x=>x+' USD'),'Resultado USD','Revisión','Montaje aprobado USD (incluido en aprobado)']];
  for(const r of rows){
   const values=Object.hasOwn(costs,r.id)?costs[r.id]:null;
-  a.push([year,r.client,r.project,r.status,...[r.budget,r.approved,r.received,r.pending,...(values||fields.map(()=>null)),values?r.received-values.reduce(add,0):null].map(amount),!r.request?'Sin vínculo':values?'Costos informados':r.received||r.approved!==null?'Revisar costos':'Sin cierre']);
+  a.push([year,r.client,r.project,r.status,...[r.budget,r.approved,r.received,r.pending,...(values||fields.map(()=>null)),values?r.received-values.reduce(add,0):null].map(amount),!r.request?'Sin vínculo':values?'Costos informados':r.received||r.approved!==null?'Revisar costos':'Sin cierre',amount(installation(r))]);
  }
- a.push([year,'TOTAL','Todos los proyectos','',...[t.budget,t.approved,t.received,t.pending,...t.expenses,t.balance].map(amount),t.balance==null?'Cierre pendiente':'Resultado de caja']);
+ a.push([year,'TOTAL','Todos los proyectos','',...[t.budget,t.approved,t.received,t.pending,...t.expenses,t.balance].map(amount),t.balance==null?'Cierre pendiente':'Resultado de caja',t.classified?amount(t.assembly):'']);
  return annualWorkbook(a);
+}
+
+// Restore only a complete, internally consistent report. Cached amounts never authorize payments.
+export function readSnapshot(snapshot,owner,generation,year){
+ const {rows,date,privateFile}=snapshot;
+ requireThat(snapshot.schema===2&&snapshot.owner===owner&&snapshot.year===year&&snapshot.generation===generation&&Array.isArray(rows)&&Number.isFinite(Date.parse(date)));
+ const ids=new Set(),links=new Set();
+ for(const r of rows){
+  requireThat(r.id&&!ids.has(r.id)&&['id','project','client','dossier','request','status'].every(k=>typeof r[k]==='string')&&(!r.request||!links.has(r.request)));
+  ids.add(r.id);links.add(r.request);
+  requireThat(ok(r.received)&&ok(r.pending)&&[r.budget,r.approved].every(n=>n===null||ok(n)));
+  requireThat(r.lines===undefined||Array.isArray(r.lines)&&r.lines.every(l=>typeof l.label==='string'&&typeof l.selected==='boolean'&&ok(l.amount)));
+ }
+ return {rows,date,costs:restoreCosts(privateFile,rows,year,generation)};
 }
