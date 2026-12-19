@@ -804,8 +804,7 @@
  .ev-inspection.ev-transient{position:fixed;z-index:120;left:50%;bottom:18px;transform:translateX(-50%);max-width:min(680px,95vw);max-height:65dvh;overflow:auto;border:1px solid #b6cfcc;border-radius:14px;box-shadow:0 8px 28px #123a4140;background:white;color:#143f43;padding:14px}
  .ev-transient:has(dialog){background:transparent;border:0;padding:0}
  .ev-transient [role=alert]{color:#94331f}.ev-transient button{min-height:40px;border-color:#9cbfba}
- .ev-transient button.ev-open-design{background:#076861;color:white;border-color:#076861;min-height:36px;padding:6px 14px;font-weight:700}.ev-production-bar [role="alert"]{max-width:100%;overflow-wrap:anywhere}
- .ev-production-bar{background:#fff;border-bottom:1px solid #d9e5e4;color:#18323a;min-height:36px;padding:4px 12px}.ev-production-bar button{border-color:#cadbd8}.ev-production-bar .ev-proview-preview{border-color:#d9e5e4}.ev-production-bar [role="alert"]{color:#9b331d}.ev-production-bar .ev-inspection-context{font-weight:600}
+ .ev-transient button.ev-open-design{background:#076861;color:white;border-color:#076861;min-height:36px;padding:6px 14px;font-weight:700}.ev-transient [role="alert"]{max-width:100%;overflow-wrap:anywhere}
  .ev-proview-embedded{display:flex;flex-direction:column;flex:1;min-height:0;background:white;overflow:hidden}.ev-proview-embedded header{display:flex;align-items:center;justify-content:space-between;padding:8px}.ev-proview-embedded iframe{width:100%;flex:1;min-height:0;border:0}dialog.ev-proview-preview{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(94vw,540px);max-height:90dvh;overflow:auto;padding:22px;background:white;color:#18323a;border:1px solid #cadbd8;border-radius:16px;box-shadow:0 18px 72px #06272c50;font:14px/1.5 system-ui}
  dialog.ev-proview-preview::backdrop{background:#102f3699}
  dialog.ev-proview-preview h2{font-size:21px;font-weight:750}
@@ -824,8 +823,6 @@
  .ev-business-main{max-width:1540px;margin:auto;padding:30px 34px 60px}
  .ev-error{position:absolute;bottom:12px;left:258px;right:12px;border:1px solid #e7c889;border-radius:9px;z-index:3}
  @media(max-width:850px){
- .ev-inspection-compact{min-height:0;padding:4px 8px;gap:4px;font:11px/1.35 system-ui,sans-serif}
- .ev-inspection-compact .ev-inspection-context,.ev-inspection-compact .ev-proview-site-picker,.ev-inspection-compact .ev-inspection-exit{display:none}
  .ev-proview-embedded header{padding:4px 8px;gap:6px;font:12px/1.4 system-ui,sans-serif}
  .ev-proview-embedded header strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
  .ev-proview-embedded header button{flex:none;border:1px solid #cadbd8;border-radius:6px;background:white;padding:5px 8px;font:inherit}

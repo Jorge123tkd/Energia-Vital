@@ -43,9 +43,11 @@ try{
  assert.equal(await page.getByRole('button',{name:'Confirmar pedido'}).count(),0);
  active=true;await page.reload();await page.getByRole('radio',{name:'Transferencia con verificación'}).check();
  await click('Confirmar pedido');await page.locator('dialog[data-proview-decision] [type=submit]').click();
+ const acknowledge=()=>page.getByRole('dialog',{name:'Estado del pedido'}).getByRole('button',{name:'Aceptar'}).click();
+ await acknowledge();
  await page.getByLabel('Referencia de la transferencia').fill('REF123');
  await click('Enviar referencia');await page.locator('dialog[data-proview-decision] [type=submit]').click();
- await page.getByRole('heading',{name:'En revisión bancaria'}).waitFor();
+ await acknowledge();await page.getByRole('heading',{name:'En revisión bancaria'}).waitFor();
  assert.equal(writes.length,2);assert.deepEqual(writes[0].items,[{id:'p',qty:2,unit:12500}]);assert.equal(writes[1].reference,'REF123');assert.deepEqual(errors,[]);
  console.log('PASS mobile guest basket, account return, legacy API fallback, signed-in checkout and unverified reference. Isolated fixtures.');
 }finally{await browser.close()}

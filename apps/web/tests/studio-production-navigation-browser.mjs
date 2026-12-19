@@ -38,14 +38,17 @@ try{
    if(p==='/api/quotes/tariffs/manage/services')return reply({services:[],next:null});
    if(p==='/api/quotes/contracts/project/'+projectId)return reply({project_id:projectId,request_id:'qa'});
    if(p==='/api/finance/requests/qa')return reply({request_id:'qa',summary:{report_count:1},truncated:{reports:false},reports:[{id:'a',request_id:'qa',amount_usd_cents:90000,reported_on:'2026-01-07',verification_status:'verified_manual'}]});
-   if(p==='/api/quotes/requests/qa')return reply({request_id:'qa',truncated:false,versions:[{request_id:'qa',currency:'USD',total_cents:150000,version_no:1,status:'approved_internal',created_at:'2026-01-02T00:00:00Z',reviewed_at:'2026-01-03T00:00:00Z'}]});
+   if(p==='/api/quotes/requests/qa')return reply({request_id:'qa',truncated:false,versions:[{request_id:'qa',currency:'USD',total_cents:150000,id:'quoteQA',title:'Presupuesto de prueba',version_no:1,status:'approved_internal',created_at:'2026-01-02T00:00:00Z',reviewed_at:'2026-01-03T00:00:00Z'}]});
    if(p==='/api/studio/v1/catalog')return reply({products:[{id:'web-demo',name:'Panel comercial QA',brand:'Solar',model:'QA-600'}],hasMore:false});
+   if(p==='/api/quotes/contracts/project/'+projectId+'/capabilities')return reply({project_id:projectId,mode:'v2',request_id:'qa',can_edit_drafts:false,can_deliver:false});
+   if(p==='/api/studio/v1/admin/members')return reply({members:[],next:null});
+   if(p==='/api/admin/users')return reply({users:[]});
    if(p==='/api/auth/admin/me'||p==='/api/studio/v1/me')return reply({user});
    if(p==='/api/studio/v2/engineering/globals/catalog'&&m==='GET')return reply({generation,kind:'catalog',revision:'catalog-r1',value:catalog});
    if(asset&&m==='GET'&&p==='/api/studio/v1/engineering/assets/'+asset.hash)return unavailable?reply({error:'Adjunto temporalmente inaccesible'},503):reply({data:asset.data});
    if(p==='/api/studio/v2/engineering/dossiers')return reply(index);
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects')return reply({...index,items:[{id:projectId,name:project.name,status:project.status}]});
-   if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects/'+projectId)return reply({generation,dossier,revision:projectRevision,project});
+   if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/projects/'+projectId)return reply({generation,dossier,revision:projectRevision,project,...(url.searchParams.get('view')==='commercial'?{company}:{})});
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier+'/mutations'&&m==='POST'){const op=req.postDataJSON();assert.equal(op.expected,dossierRevision);assert.equal(op.action,'update');assert.equal(op.snapshot.company.id,dossier);mutations.push(op);dossierRevision=op.revision;dossierSnapshot=op.snapshot;return reply({ok:true,revision:op.revision,currentRevision:op.revision,deleted:false})}
    if(p==='/api/studio/v2/engineering/dossiers/'+dossier)return reply({generation,revision:dossierRevision,snapshot:dossierSnapshot});
    if(p.startsWith('/api/admin/requests'))return reply({requests:[],total:0,pending_count:0});
@@ -134,6 +137,16 @@ try{
  assert.equal(await legacy.locator('button[onclick="openIntegratedProview()"]').count(),process.env.PACKAGE_VARIANT==='contingencia'?0:1);
  assert.ok(await legacy.getByText('Ingeniería eléctrica',{exact:true}).first().isVisible());
  if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-original-project.png'});}
+ for(const [section,name] of [['team','Colaboración y permisos'],['inventory','Almacén y compras'],['finance','Finanzas y compromisos'],['publication','Publicaciones comerciales']]){
+  await legacy.locator('[data-studio-section="'+section+'"]').click();
+  const business=page.locator('.ev-business');
+  await business.getByRole('heading',{name,exact:true}).waitFor();
+  await business.getByRole('heading',{name:/Proyecto sintético/}).waitFor();
+  assert.equal(await business.getByRole('navigation',{name:'Flujo comercial'}).count(),0);
+  await business.getByRole('button',{name:'Volver a ingeniería'}).click();
+  await business.waitFor({state:'hidden'});
+ }
+ console.log('PASS project tools and return route in a read-only session');
  await legacy.locator('[aria-controls="discipline-nav-commercial"]').click();
  await legacy.locator('#discipline-nav-commercial').getByRole('button',{name:'Presentación y ZIP',exact:false}).click();
  await legacy.getByLabel('Tipo de informe privado',{exact:true}).selectOption('technical');

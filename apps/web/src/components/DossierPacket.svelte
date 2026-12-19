@@ -1,5 +1,5 @@
 <script lang="ts">
- import {onMount} from 'svelte';
+ import {onMount,untrack} from 'svelte';
  import {dossierOutput,dossierBackupZip,dossierPath,validateDossier,validateProject,projectPath} from '../lib/studio-v2-editor.js';
  import {unpack} from '../lib/engineering-assets.js';
  import {askEditor} from '../lib/proview/dialog.js';
@@ -8,16 +8,16 @@
  type Supplier={id:string;name:string;country:string;contact:string|null;active:number};
  let {token,snapshot,revision,generation,initial,mode,request,onClose}:{token:string;snapshot:any;revision:string;generation:string;initial:string[];mode:Mode;request:(path:string,method?:string,payload?:unknown)=>Promise<any>;onClose:()=>void}=$props();
  const titles={rfq:'Solicitud conjunta a proveedor',summary:'Resumen integral ZIP',supplier:'Proveedores',integral:'Respaldo integral del expediente',contracts:'Contratos con clientes'};
- const projects:any[]=snapshot.projects;
+ const projects:any[]=untrack(()=>snapshot.projects);
  const key=(p:any,s:any)=>p.id+'|'+s.id;
  const keys=(p:any):string[]=>p.sites.map((s:any)=>key(p,s));
- let selected=$state<string[]>(projects.filter(p=>initial.includes(p.id)).flatMap(keys));
+ let selected=$state<string[]>(untrack(()=>projects.filter(p=>initial.includes(p.id)).flatMap(keys)));
  let count=$derived(projects.filter(p=>keys(p).some(k=>selected.includes(k))).length);
  let dialog:HTMLDialogElement,output=$state.raw<ReturnType<typeof dossierOutput>|null>(null);
  let busy=$state(false),error=$state(''),info=$state(''),progress=$state(''),group=$state(false),agreed=$state(false);
  let code=$state('RFQ_'+new Date().toISOString().slice(0,10).replaceAll('-','')),recipient=$state(''),supplier=$state(''),suppliers=$state.raw<Supplier[]>([]);
- let name=$state(''),country=$state('Cuba'),contact=$state(''),registration=$state(mode==='supplier'),unavailable=$state(''),pending=$state.raw<any>(null);
- let pid=$state(initial[0]||projects[0]?.id||''),scope=$state.raw<{dossier:string;generation:string;revision:string}|null>(null),locked=$state(false);
+ let name=$state(''),country=$state('Cuba'),contact=$state(''),registration=$state(untrack(()=>mode==='supplier')),unavailable=$state(''),pending=$state.raw<any>(null);
+ let pid=$state(untrack(()=>initial[0]||projects[0]?.id||'')),scope=$state.raw<{dossier:string;generation:string;revision:string}|null>(null),locked=$state(false);
  const base='/api/warehouse/procurement/suppliers';
  function report(e:unknown){error=e instanceof Error?e.message:'No se completó la operación.'}
  async function current(){

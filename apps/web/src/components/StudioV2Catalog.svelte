@@ -1,16 +1,16 @@
 <script lang="ts">
  import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
  const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
- import {onMount} from 'svelte';
+ import {onMount,untrack} from 'svelte';
  import {createCatalogSession,type CatalogKind,type CatalogState,type CatalogRow} from '../lib/studio-v2-catalog.js';
  let {generation,request,onClose,production=false,initialKind='library',navigationLocked=$bindable(false)}:{generation:string;request:(path:string,method?:string,payload?:unknown)=>Promise<any>;onClose:()=>void;production?:boolean;initialKind?:CatalogKind;navigationLocked?:boolean}=$props();
  let active=true;
- const session=createCatalogSession({generation,request:(path,options)=>{
+ const session=createCatalogSession({generation:untrack(()=>generation),request:(path,options)=>{
   if(!active)throw Error('Sesión de catálogo cerrada');
   return request('/api/studio'+path,options.method,options.body===undefined?undefined:JSON.parse(options.body));
  }});
  let view=$state.raw<CatalogState>(session.inspect()),busy=$state(false),error=$state(''),notice=$state(''),denied=$state(false);
- let kind=$state<CatalogKind>(initialKind),query=$state(''),offset=$state(0),editing=$state(''),name=$state(''),family=$state(''),unit=$state('ud'),mode=$state<'create'|'update'|null>(null);
+ let kind=$state<CatalogKind>(untrack(()=>initialKind)),query=$state(''),offset=$state(0),editing=$state(''),name=$state(''),family=$state(''),unit=$state('ud'),mode=$state<'create'|'update'|null>(null);
  let rows=$derived((view.value?.[kind]||[]).filter(r=>r.proviewFormat!=='ev-proview-shared-v1'&&[r.name,r.family,r.brand,r.model,r.type].map(v=>typeof v==='string'?v:'').join(' ').toLocaleLowerCase('es').includes(query.trim().toLocaleLowerCase('es'))));
  function displayField(value:unknown,fallback=''){return typeof value==='string'&&value.trim()?value:fallback}
  let visible=$derived(rows.slice(offset,offset+25));

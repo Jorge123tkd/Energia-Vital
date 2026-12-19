@@ -37,7 +37,7 @@
  });
  let indexRevision=$state<number|null>(null),needsRefresh=$state(false),checked=$state<string[]>([]),mutationPending=$state.raw<{dossier:string;payload:any}|null>(null);
  type Mode='create'|'rename'|'archive'|'project-add'|'project-edit'|'project-remove'|'delete'|'project-copy'|'project-variant'|'dossier-copy';
- let modal:HTMLDialogElement,mode=$state<Mode>('create'),formName=$state(''),formType=$state('Residencial'),formStatus=$state('Borrador'),formProject=$state(''),formError=$state('');
+ let modal=$state<HTMLDialogElement>(undefined!),mode=$state<Mode>('create'),formName=$state(''),formType=$state('Residencial'),formStatus=$state('Borrador'),formProject=$state(''),formError=$state('');
  const contactFields=[['commercial','Nombre comercial'],['category','Categoría empresarial'],['tax','Identificación fiscal'],['contact','Representante'],['role','Cargo'],['phone','Teléfono / WhatsApp'],['email','Correo'],['province','Provincia'],['municipality','Municipio'],['address','Dirección'],['notes','Observaciones internas']] as const;
  let formContact=$state<Record<string,string>>({});
  type Contact={name:string;role:string;contact:string};
