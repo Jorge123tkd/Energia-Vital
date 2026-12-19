@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+Se preparan los paquetes de prueba principal y contingencia sobre 0e02809d1af4f9621eb6e3d80acb9cc4137cffc1. Validación aislada con navegador y revisión de la versión pública. No despliega. Pendiente cotejar resultados y documentar la continuación.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 Bonaire y Studio. Se contrastó el HTML público de 50487844413 con 2e8e8fd. Se encontraron campos visibles de levantamiento y diseño ausentes en la validación de guardado, y fases enviada como texto. Se amplían los parámetros técnicos validados, se separan los formularios de civil y electricidad, se unifican los botones de equipos, materiales y optimizadores y se agrega agenda diaria. Se corrigen los importes ausentes del desglose. 25 pruebas de disciplinas y 6 de cierre/directorio aprobadas localmente. La copia parcial carece de siete recursos para la prueba de puentes, se repetirá con el repositorio completo. Se añaden pruebas de solicitudes con vínculos y de guardado antes de abrir el contrato. Ningún cambio en producción.
 
 ## Studio y Bonaire · 19 de diciembre de 2026
