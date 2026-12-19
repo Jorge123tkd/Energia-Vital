@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Se fija la compilación web a 2e8e8fd2628747cdc07fc482995f0400ce271175 para probar navegación por el expediente y visor con API sintética. Se prueban las variantes principal y de contingencia. Pendiente cotejar con 50440570980. Sin envío a Pages.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 Web 9906af0 superó las dos variantes y la comprobación de 75 pruebas de puente y disciplinas. En el recorrido comercial se detuvo la prueba ante el nuevo modal de pedido registrado. Se confirma su cierre explícito antes de simular el envío de referencia. Se retiran los selectores CSS de la barra eliminada y se añaden recorridos de ida y vuelta para las cuatro acciones de gestión visibles en Ingeniería con permisos de solo lectura. Pendientes revisión y empaquetado. Sin despliegue.
 
 ## Studio y Bonaire · 18 de diciembre de 2026
