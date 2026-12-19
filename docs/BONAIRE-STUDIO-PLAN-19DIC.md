@@ -29,3 +29,30 @@ Citas, brigadas, clientes, fichas de productos, servicios, taller y galería que
 ## Seguimiento
 
 Actualizar este apartado y CONTINUIDAD con los cambios comprobados, sus límites, los resultados de las pruebas y la próxima acción. Contrastar el estado con GitHub al retomar.
+
+### Estado técnico de la revisión
+
+| Bloque | Implementación | Límites y trabajo pendiente |
+|---|---|---|
+| Tarjetas y cuenta | CompactCategory reúne el estado y el menú de dos acciones. En Mi cuenta se conservan Studio, EV Pro VidCut y Descargas. | Verificar el tacto y las ventanas emergentes en iPad real. |
+| Expedientes y proyectos | El fragmento de la dirección conserva identificadores y generación, sin nombres ni teléfonos. En la recarga se verifica sesión, generación y pertenencia. La lectura de adjuntos sigue bajo demanda. | Vuelve al proyecto y a su resumen. Queda pendiente recordar también la pestaña de ingeniería y la cámara. No recupera ediciones locales sin confirmar al servidor. |
+| Inventarios | Las sugerencias pendientes quedan recogidas en una sección aparte al desactivar la incorporación automática. Se permite ocultar una recomendación o restablecer las exclusiones. Se conserva lo confirmado manualmente. | Revisar expedientes antiguos y salidas de compra por disciplina. No borrar en masa las partidas fijadas, incluso si empezaron como recomendación. |
+| Presupuesto y contrato | Se quitaron etiquetas de prueba visibles, se añadió el paso de guardar y continuar, se detalla el campo incompatible y el acceso al presupuesto emitido desde Presupuesto privado. Contratos muestra el desglose disponible de las versiones. | La etiqueta QA era de controles de prueba. Las alternativas técnicas se crean por revisión dentro del expediente. Las partidas de venta no se deben copiar como costos reales. Falta comprobar el formulario, los PDF finales y la emisión autorizada con un flujo residencial y otro de empresa. El sistema no salta controles de permisos. |
+| Operaciones | Se explica qué hacen las cuatro áreas empresariales y qué documentos se pueden recuperar. Hay ajustes de estilos de tarjetas, formularios, biblioteca, plantillas, catálogo, tarifas y resumen. | Completar revisión de levantamiento, diseño eléctrico, cálculo de carga, documentación, presentación y cronograma con proyectos representativos. |
+| Cierre en USD | La última consulta se conserva en la pestaña por usuario, año y generación. Se puede volver a consultar y descargar los costos y la clasificación. Al salir de la cuenta se limpia el almacenamiento temporal. | La sincronización permanente de los costos entre equipos queda pendiente. Guardar el archivo privado para otra sesión. Conciliar las partidas adicionales de ganancia cuando la dirección de la empresa indique cuáles son. |
+| EV Pro VidCut | La petición posterior amplió la de crear solo el enlace. Ya hay una primera versión web en apps/web/public/evpro/vidcut/. El menú de Descargas sigue reservado para los instaladores. | Consultar la guía de VidCut. No se ha construido el instalador, la transcripción automática ni la segmentación automática de personas. |
+
+### Cómo interpretar el cierre anual
+
+En **Resultados anuales**, consultar el año una vez. Revisar los proyectos sin vínculo y los pagos pendientes. El importe de montaje es un desglose de la versión aprobada. Inicialmente se detectan conceptos que empiezan por «Montaje» o «Mano de obra». Comprobar las casillas de cada versión y corregirlas cuando corresponda. Los equipos o kits que incluyen piezas en una misma partida se deben revisar. Se suma el subtotal de las partidas marcadas antes de descuentos e impuestos. No se suma otra vez a las ventas. Cuando cambia la revisión deben revisarse las selecciones.
+
+**Pagos a trabajadores** recoge dinero efectivamente desembolsado. **Resultado de caja** resta del cobro verificado los pagos a trabajadores, materiales, transporte, otros gastos e impuestos. Una tarifa aprobada puede cobrarse solo en parte o en otro año. El importe de montaje aprobado tampoco determina la utilidad contable.
+
+### Solicitudes y cobros
+
+El nuevo Worker comercial usa las migraciones 037 y 038. La segunda crea tablas para retirada, confirmación, limpieza de archivos y conexiones privadas. Aplicar primero en pruebas y revisar la compatibilidad del proceso de publicación con la cantidad de migraciones. Pages por sí sola no habilita las nuevas operaciones.
+
+1. En **Solicitudes** se revisan los datos asociados antes de actuar. **Retirar** oculta la solicitud en la bandeja de administración. El cliente conserva el acceso y las citas y documentos permanecen. **Retiradas** permite recuperarla. No cambia el estado en otros módulos.
+2. Para el borrado definitivo se escribe ELIMINAR. Si hay citas, notas, reservas, imágenes, documentos, ficha y actividades, se informa su alcance. El lote comprueba de nuevo las referencias antes de borrar. Si hay historial financiero, cotizaciones, proyectos, brigadas o levantamientos protegidos, solo se permite retirar. No se elimina la cuenta del cliente ni el proyecto de ingeniería. La limpieza de objetos se realiza después de la confirmación y admite reintentos.
+3. En **Mi sitio web → Pedidos y pagos → Conexiones de pago** se valida la clave con el servicio privado correspondiente. El listado solo expone el estado y la revisión. La transferencia de revisión manual usa instrucciones. La rotación del banco exige desactivar primero el cobro y resolver los pedidos pendientes.
+4. Configuración del servidor mediante secretos y enlaces de servicio. BONAIRE_PAYMENT_MASTER representa 32 bytes codificados en Base64 y se conserva fuera del repositorio. El servicio requiere BONAIRE_BANK, BONAIRE_PAYPAL o BONAIRE_STRIPE según el proveedor. Cada servicio debe admitir una comprobación privada POST /credentials/check y devolver valid y provider sin reenviar datos sensibles. Solo el adaptador bancario tiene recorrido de cobro y conciliación y necesita BANK_CHECKOUT_ORIGIN. Los demás adaptadores requieren implementación y verificación comercial antes de cualquier cobro. Guardar claves no activa pagos. No enviar secretos por chat.

@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+En 6813f1d la prueba 50487428139 exportó y reprodujo WebM con audio en 720 × 1280, 1920 × 1080 y 1440 × 1440. El recorrido 50487434293 avanzó hasta el selector de Mi cuenta, se ajusta al nombre accesible. Esta revisión incorpora interpolación de vértices para contornos en movimiento y amplía la comprobación al HTML portátil y la reapertura del proyecto. Ver docs/BONAIRE-STUDIO-PLAN-19DIC.md. Pendientes resultados y pruebas reales. Ningún cambio en producción.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 Se preparan los paquetes de prueba principal y contingencia sobre 6813f1df913ad10713adbe91675132d3446f7daf. Validación aislada con navegador y revisión de la versión pública. No despliega. Pendiente cotejar resultados y documentar la continuación.
 
 ## Studio y Bonaire · 19 de diciembre de 2026

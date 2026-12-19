@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdir,readFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).href);
 const browser=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required']});
@@ -9,7 +9,17 @@ const page=await browser.newPage({viewport:{width:1320,height:850},acceptDownloa
 let errors=[];page.on('pageerror',e=>{console.log('ERROR',e.stack);errors.push(e.message)});
 page.setDefaultTimeout(12000);
 try{
- await page.goto(new URL('../dist/evpro/vidcut/index.html',import.meta.url).href);
+ const base=new URL('../dist/evpro/vidcut/',import.meta.url);
+ const read=name=>readFile(new URL(name,base),'utf8');
+ const css=await read('vidcut.css');
+ let html=(await read('index.html')).replace('<link href="vidcut.css" rel="stylesheet">',()=>'<style>'+css+'</style>');
+ const standalone=output+'/EV-Pro-VidCut.html';
+ for(const tag of html.matchAll(/<script src="(\w+\.js)"><\/script>/g)){
+  const src=await read(tag[1]);html=html.replace(tag[0],()=>'<script>\n'+src+'\n</script>')
+ }
+ assert.equal(html.includes('script src'),false);
+ await writeFile(standalone,html);
+ await page.goto(pathToFileURL(standalone).href);
  await page.waitForTimeout(350);
  await page.screenshot({path:output+'/vidcut.png'});
  assert.deepEqual(errors,[]);
@@ -25,7 +35,7 @@ try{
   const done=new Promise(resolve=>rec.onstop=resolve);
   rec.start();for(let i=0;i<55;i++){c.fillStyle='#224455';c.fillRect(0,0,480,270);c.fillStyle='#ff9900';c.fillRect(160+i*2,12,74,245);await new Promise(r=>setTimeout(r,40))}
   rec.stop();await done;osc.stop();await ac.close();stream.getTracks().forEach(x=>x.stop());
-  const dt=new DataTransfer();dt.items.add(new File(parts,'original.webm',{type:'video/webm'}));document.querySelector('#pick').files=dt.files;document.querySelector('#pick').dispatchEvent(new Event('change'))
+  const dt=new DataTransfer();dt.items.add(new File(parts,'original.webm',{type:'video/webm'}));window.originalFiles=dt.files;document.querySelector('#pick').files=dt.files;document.querySelector('#pick').dispatchEvent(new Event('change'))
  });
  await page.getByText('original.webm',{exact:true}).first().waitFor();
  await page.waitForFunction(()=>!loading);
@@ -40,11 +50,26 @@ try{
   const r=await page.locator('#screen').boundingBox();await page.mouse.click(r.x+r.width*x,r.y+r.height*y)
  }
  await page.click('#draw');assert.equal(await page.evaluate(()=>state.mask.points.length),4);
+ const box=await page.locator('#screen').boundingBox();
+ await page.mouse.move(box.x+.38*box.width,box.y+.05*box.height);await page.mouse.down();
+ await page.mouse.move(box.x+.49*box.width,box.y+.18*box.height,{steps:4});await page.mouse.up();
+ const shape=()=>page.evaluate(()=>[.9,1.3,1.7].map(time=>handles(maskAt(time))[1].x));
+ const [a,b,c]=await shape();
+ assert.ok(Math.abs(a-.38)<.01&&Math.abs(c-.49)<.01&&Math.abs(b-(a+c)/2)<.005);
  await page.click('nav [data-tab=captions]');
  await page.setInputFiles('#srt',{name:'texto.srt',mimeType:'text/plain',buffer:Buffer.from('1\n00:00:00,200 --> 00:00:01,900\nEnergía para hoy')});
  await page.waitForFunction(()=>state.captions.length===1);await page.fill('#copy','Texto corregido');
  const srt=page.waitForEvent('download');await page.click('#outSrt');assert.ok((await readFile(await (await srt).path(),'utf8')).includes('Texto corregido'));
  console.log('PASS import, split, undo, title behind person, polygon mask, two keyframes and corrected SRT');
+ await page.click('#file');const saved=page.waitForEvent('download');await page.click('#saveProj');
+ const projectFile=await saved;
+ await page.click('#file');await page.setInputFiles('#project',await projectFile.path());
+ await page.waitForSelector('#relink');
+ await page.evaluate(()=>{const input=document.querySelector('#relink');input.files=window.originalFiles;input.dispatchEvent(new Event('change'))});
+ await page.waitForFunction(()=>!document.querySelector('#popup').open);
+ assert.deepEqual(await shape(),[a,b,c]);
+ assert.equal(await page.evaluate(()=>state.captions[0].text),'Texto corregido');
+ console.log('PASS offline HTML, keyframed polygon vertices, project save, reopen and original video relink');
  await page.click('nav [data-tab=layout]');await page.click('[data-fmt="1"]');
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(250);await page.screenshot({path:output+'/mobile.png'});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

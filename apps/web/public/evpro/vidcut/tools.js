@@ -44,8 +44,8 @@ function panelMask(){
  for(let k of ['front','behind'])$(k).onclick=()=>{checkpoint();q.behind=k==='behind';refresh()};
  if(isDemo()){ui.insertAdjacentHTML('beforeend','<p>El ejemplo tiene una silueta animada independiente. Importa tu video para trazar el contorno y marcar su movimiento.</p>');return}
  ui.insertAdjacentHTML('beforeend',`<h3>Máscara compartida</h3><div class="line"><button id="ellipse">Óvalo</button><button id="draw" class="${drawShape?'active':''}">${drawShape?'Cerrar contorno':'Trazar a mano'}</button></div>
- ${drawShape?'<p>Toca alrededor de la persona y cierra el contorno con tres puntos o más.</p><div class="line"><button id="unpoint">Quitar punto</button><button id="cancelTrace">Cancelar</button></div>':''}
- <p>En cada momento clave, mueve el contorno. El visor interpola las posiciones entre las marcas. Al reproducir se ocultan las guías.</p>
+ ${drawShape?'<p>Toca alrededor de la persona y cierra con tres puntos o más. Un trazado nuevo reemplaza la forma de todas las marcas. Para ajustar solo esta posición, cancela y mueve los vértices.</p><div class="line"><button id="unpoint">Quitar punto</button><button id="cancelTrace">Cancelar</button></div>':''}
+ <p>En cada momento clave, mueve el contorno. Se animan el centro y cada vértice entre marcas. Al reproducir se ocultan las guías.</p>
  <label><input type="checkbox" id="follow" ${q.follow?'checked':''}> Mover el texto con la máscara</label>
  <button class="wide" id="key">◇ Marcar posición actual</button>
  <div id="keys">${state.mask.keys.map((k,i)=>`<div class="line" style="margin-top:6px"><button data-go="${i}">${stamp(k.t)}</button><button class="danger" data-remove="${i}">Quitar</button></div>`).join('')}</div>`);
@@ -57,6 +57,7 @@ function panelMask(){
   if(drawPoints.length<3)return notify('Faltan puntos.');
   checkpoint();
   let x=drawPoints.map(p=>p.x),y=drawPoints.map(p=>p.y),cx=(Math.min(...x)+Math.max(...x))/2,cy=(Math.min(...y)+Math.max(...y))/2,w=Math.max(.01,Math.max(...x)-Math.min(...x)),h=Math.max(.01,Math.max(...y)-Math.min(...y));
+  for(const key of state.mask.keys)delete key.points;
   state.mask.shape='polygon';state.mask.points=drawPoints.map(p=>({x:(p.x-cx)/w,y:(p.y-cy)/h}));putKey({x:cx,y:cy,w,h});drawShape=false;q.behind=true;refresh()
  };
  if(drawShape){$('unpoint').onclick=()=>{drawPoints.pop();render()};$('cancelTrace').onclick=()=>{drawShape=false;refresh()}}
@@ -80,7 +81,10 @@ canvas.onpointermove=e=>{
  if(drag.q){drag.q.x=clamp(drag.x+dx,0,1);drag.q.y=clamp(drag.y+dy,0,1)}
  else{let m={...drag.m},i=drag.i;
   if(!i){m.x=clamp(m.x+dx,0,1);m.y=clamp(m.y+dy,0,1)}
-  else if(state.mask.shape==='polygon')state.mask.points[i-1]={x:(p.x-m.x)/m.w,y:(p.y-m.y)/m.h};
+  else if(state.mask.shape==='polygon'){
+   m.points=[...(m.points??state.mask.points)];
+   m.points[i-1]={x:(p.x-m.x)/m.w,y:(p.y-m.y)/m.h}
+  }
   else if(i===1)m.w=clamp(Math.abs(p.x-m.x)*2,.015,2);else m.h=clamp(Math.abs(p.y-m.y)*2,.015,2);
   putKey(m)
  }render()

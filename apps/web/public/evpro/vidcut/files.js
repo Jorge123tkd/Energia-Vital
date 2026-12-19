@@ -59,7 +59,12 @@ function validate(s,refs){
  }
  for(let c of s.clips){if(!Number.isFinite(c.a)||!Number.isFinite(c.b)||c.a<0||c.b<=c.a||typeof c.src!=='string'||(c.src==='scene'?c.b>12:!refs.some(r=>r.id===c.src)))bad();c.id=uid()}
  for(let p of [...s.mask.points,...s.mask.keys])if(!Number.isFinite(p.x)||!Number.isFinite(p.y))bad();
- for(let k of s.mask.keys)if(![k.t,k.w,k.h].every(Number.isFinite)||k.w<=0||k.h<=0)bad();
+ let last=-1;
+ for(let k of s.mask.keys){
+  if(![k.t,k.w,k.h].every(Number.isFinite)||k.w<=0||k.h<=0||k.t<0||k.t<=last)bad();
+  if(k.points!==undefined&&(!Array.isArray(k.points)||k.points.length!==s.mask.points.length||!k.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))))bad();
+  last=k.t
+ }
  for(let f of refs)if(typeof f.name!=='string'||!Number.isSafeInteger(f.size)||typeof f.id!=='string'||f.id==='scene')bad()
 }
 $('project').onchange=async e=>{

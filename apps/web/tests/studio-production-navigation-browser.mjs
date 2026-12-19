@@ -341,7 +341,7 @@ try{
   if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/bonaire-'+screen+'.png'});
  }
  await page.setViewportSize({width:1380,height:900});
- await page.getByRole('button',{name:/Mi cuenta/}).click();
+ await page.getByRole('button',{name:'Abrir menú de mi cuenta',exact:true}).click();
  assert.equal(await page.getByRole('link',{name:'EV Pro VidCut'}).getAttribute('href'),'/evpro/vidcut/');
  await page.getByRole('link',{name:'EV Pro VidCut'}).click();
  await page.locator('#vidcut').waitFor();

@@ -42,16 +42,21 @@ function maskAt(time){
  let k=state.mask.keys;if(!k.length)return {x:.5,y:.51,w:.24,h:.7};
  const i=k.findIndex(a=>a.t>=time);if(i<=0)return {...(i===0?k[0]:k.at(-1))};
  let a=k[i-1],b=k[i],r=(time-a.t)/(b.t-a.t);
- return Object.fromEntries(['x','y','w','h'].map(p=>[p,a[p]*(1-r)+b[p]*r]))
+ const m=Object.fromEntries(['x','y','w','h'].map(p=>[p,a[p]*(1-r)+b[p]*r]));
+ if(state.mask.shape==='polygon'&&(a.points||b.points)){
+  const start=a.points??state.mask.points,end=b.points??state.mask.points;
+  m.points=start.map((p,j)=>({x:p.x*(1-r)+end[j].x*r,y:p.y*(1-r)+end[j].y*r}))
+ }
+ return m
 }
 function putKey(m){state.mask.keys=state.mask.keys.filter(k=>Math.abs(k.t-t)>.016);state.mask.keys.push({...m,t:rnd(t)});state.mask.keys.sort((a,b)=>a.t-b.t)}
 function contour(c,m){
  const w=c.canvas.width,h=c.canvas.height;c.beginPath();
- if(state.mask.shape==='polygon'&&state.mask.points.length>=3){state.mask.points.forEach(p=>c.lineTo((m.x+p.x*m.w)*w,(m.y+p.y*m.h)*h));c.closePath()}
+ if(state.mask.shape==='polygon'&&state.mask.points.length>=3){(m.points??state.mask.points).forEach(p=>c.lineTo((m.x+p.x*m.w)*w,(m.y+p.y*m.h)*h));c.closePath()}
  else c.ellipse(m.x*w,m.y*h,m.w*w/2,m.h*h/2,0,0,Math.PI*2)
 }
 function handles(m){
- const points=state.mask.shape==='polygon'?state.mask.points.map(p=>({x:m.x+p.x*m.w,y:m.y+p.y*m.h})):[{x:m.x+m.w/2,y:m.y},{x:m.x,y:m.y+m.h/2}];
+ const points=state.mask.shape==='polygon'?(m.points??state.mask.points).map(p=>({x:m.x+p.x*m.w,y:m.y+p.y*m.h})):[{x:m.x+m.w/2,y:m.y},{x:m.x,y:m.y+m.h/2}];
  return [{x:m.x,y:m.y},...points]
 }
 function origin(q,time){let x=q.x,y=q.y;if(q.follow){let m=maskAt(time),a=maskAt(q.start);x+=m.x-a.x;y+=m.y-a.y}return {x,y}}
