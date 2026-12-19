@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+Bonaire. Tipos de solicitud y categorías de producto comparten una tarjeta compacta con indicador de visibilidad, menú de dos acciones y cierre exterior, por foco y Escape. EV Pro VidCut aparece en Mi cuenta junto a Descargas, también en móvil, y enlaza al aviso en la página de descargas. No se creó el editor de video. Pendiente compilación y ensayo de interfaz, después direcciones de Studio y consulta anual.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 Se registraron los requisitos de la nueva revisión en [Bonaire y Studio](BONAIRE-STUDIO-PLAN-19DIC.md) a partir de aa82894. Primer diagnóstico en el código de Studio. El directorio conserva la selección solo en memoria, el componente anual se desmonta al salir y el aviso de contratos contiene la etiqueta QA. Pendiente implementar y probar. Sin publicación ni operaciones con datos de clientes.
 
 ## Studio y Bonaire · 18 de diciembre de 2026

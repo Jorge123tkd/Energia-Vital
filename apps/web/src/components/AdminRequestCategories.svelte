@@ -1,4 +1,5 @@
 <script lang="ts">
+ import CompactCategory from "./CompactCategory.svelte";
  import {askEditor as bnDecision} from '../lib/proview/dialog.js';
  const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
@@ -54,16 +55,9 @@
   {#if notice}<p role="status" class="rounded-xl bg-emerald-50 text-emerald-800 p-3 text-sm">{notice}</p>{/if}
   <div class="grid sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2.5">
     {#each categories as cat (cat.id)}
-      <article class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-3">
-        <div><strong class="text-sm text-slate-900">{cat.name}</strong>
-          <p class="text-xs text-slate-500 mt-1">{legacyLabels.find(t=>t.id===cat.legacy_type)?.label||'Consulta'} · Orden {cat.sort_order}</p>
-          <p class="text-xs mt-1 {cat.is_active?'text-emerald-700':'text-orange-700'}">{cat.is_active?'Visible':'Oculta'}{cat.requires_image?' · Requiere foto':''}</p>
-        </div>
-        <div class="flex gap-2">
-          <button type="button" class="flex-1 rounded-lg bg-white border border-teal-200 text-teal-700 text-xs font-bold px-3 py-2" onclick={()=>edit(cat)}>Editar</button>
-          <button type="button" disabled={busy} class="rounded-lg bg-white border border-red-200 text-red-700 text-xs font-bold px-3 py-2" onclick={()=>remove(cat)}>Eliminar</button>
-        </div>
-      </article>
+      <CompactCategory name={cat.name} visible={!!cat.is_active} {busy}
+        detail={(legacyLabels.find(t=>t.id===cat.legacy_type)?.label||'Consulta')+' · Orden '+cat.sort_order+(cat.requires_image?' · Foto':'')}
+        edit={()=>edit(cat)} remove={()=>void remove(cat)}/>
     {/each}
   </div>
 </section>

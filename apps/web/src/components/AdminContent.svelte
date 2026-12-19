@@ -1,4 +1,5 @@
 <script lang="ts">
+ import CompactCategory from "./CompactCategory.svelte";
  import {askEditor as bnDecision} from '../lib/proview/dialog.js';
  const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
@@ -486,26 +487,9 @@
         {:else}
           <div class="grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2.5">
             {#each categories as cat (cat.id)}
-              <article class="min-w-0 flex flex-col justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3">
-                <div class="min-w-0">
-                  <div class="flex items-start justify-between gap-2">
-                    <strong class="text-sm text-slate-900 break-words">{cat.name}</strong>
-                    <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold {cat.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
-                      {cat.is_active ? 'Visible' : 'Oculta'}
-                    </span>
-                  </div>
-                  <p class="mt-1 text-xs text-slate-500 line-clamp-2">{cat.description || 'Sin descripción'}</p>
-                </div>
-                <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-                  <span class="text-[11px] text-slate-500">{products.filter((p: any) => p.category_id === cat.id).length} equipos · Orden {cat.sort_order ?? 0}</span>
-                  <div class="flex gap-1.5 shrink-0">
-                    <button type="button" class="text-xs rounded-lg border border-teal-200 bg-teal-50 text-teal-800 font-bold px-3 py-2 hover:bg-teal-100"
-                      onclick={() => editCategory(cat)} aria-label={'Editar categoría ' + cat.name}>✎ Editar</button>
-                    <button type="button" disabled={busy} class="text-xs rounded-lg border border-red-200 bg-red-50 text-red-700 font-bold px-3 py-2 hover:bg-red-100"
-                      onclick={() => removeCategory(cat)} aria-label={'Eliminar categoría ' + cat.name}>✕</button>
-                  </div>
-                </div>
-              </article>
+              <CompactCategory name={cat.name} visible={!!cat.is_active} {busy} description={cat.description||''}
+                detail={products.filter((p:any)=>p.category_id===cat.id).length+' equipos · Orden '+(cat.sort_order??0)}
+                edit={()=>editCategory(cat)} remove={()=>void removeCategory(cat)}/>
             {/each}
           </div>
         {/if}
