@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+Entrega web preparada, sin publicar. Ver docs/BONAIRE-STUDIO-PLAN-19DIC.md, segunda revisión. Candidato 6a873b9, validaciones 50489317705, 50489317745 y 50489324035 correctas. Web pública aún coincidente con 2e8e8fd en las dos páginas consultadas. Se entregan Bonaire-Publicar-Web-6a873b9.zip y la guía gráfica. Paquetes y 17 ensayos locales de control verificados. Queda validar sesión real, contrato y PDF de ambos tipos de cliente, conciliación anual, servidor de solicitudes y pagos con las migraciones 037 y 038. No hay publicación, migración ni cambio de Windows.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 Se preparan los paquetes de prueba principal y contingencia sobre 6a873b903cd48c5ff9242916c8f90fa50676efb2. Validación aislada con navegador y revisión de la versión pública. No despliega. Pendiente cotejar resultados y documentar la continuación.
 
 ## Studio y Bonaire · 19 de diciembre de 2026
