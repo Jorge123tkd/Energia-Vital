@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+0e02809 pasó el ensayo integrado 50488838588. Una sola escritura simulada conservó dimensiones civiles, fases, tensión, diseño, agenda y material manual, desactivando recomendaciones y abriendo el contrato vinculado. También se probaron ambos escenarios del modal de retirada sin ejecutar eliminaciones. En 50488833868 la validación de tipos encontró una colisión de nombres en PaymentConnections. Se corrige y se extiende Guardar y continuar a presentación, copia privada, cotización al proveedor, informes y alternativas. La cancelación se comprueba sin enviar cambios. 31 pruebas locales aprobadas. Pendiente repetir la validación completa. Sin publicación.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 Se preparan los paquetes de prueba principal y contingencia sobre 0e02809d1af4f9621eb6e3d80acb9cc4137cffc1. Validación aislada con navegador y revisión de la versión pública. No despliega. Pendiente cotejar resultados y documentar la continuación.
 
 ## Studio y Bonaire · 19 de diciembre de 2026

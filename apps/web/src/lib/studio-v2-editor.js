@@ -29,7 +29,7 @@ export function validateDossier(result,dossier,generation){
 }
 export const fields={work:{label:'Demanda laboral (kW)',min:0,max:1000000},rest:{label:'Demanda fuera de horario (kW)',min:0,max:1000000},hours:{label:'Horas laborales',min:0,max:24},panels:{label:'Cantidad de paneles',min:0,max:1000000,integer:true},watts:{label:'Potencia por panel (W)',min:0,max:10000},inverter:{label:'Potencia de inversores (kW)',min:0,max:1000000},battery:{label:'Capacidad de baterías (kWh)',min:0,max:10000000},sun:{label:'Horas solares pico',min:0,max:24}};
 const scopedDocKeys=['Levantamiento técnico','Memoria descriptiva','Ingeniería y protecciones','Cargas prioritarias','Plan de ejecución','Seguridad industrial','Monitorización','Garantías y mantenimiento','Pruebas y entrega','Ampliaciones y límites','Memoria de cálculo'];
-// QA-only additional site fields. Structural changes and issued commercial records are separate operations.
+// Additional site fields. Structural changes and issued commercial records are separate operations.
 const scopedNumbers={start:[0,23],restDay:[0,1000000,true],simStart:[0,23,true],simHours:[1,168],startWeekday:[0,6],pr:[0,100],dod:[0,100],eff:[1,100],chargeEff:[1,100],soc:[0,100],gridLimit:[0,1000000],gridCharge:[0,1000000],outStart:[0,23],outHours:[0,24],generator:[0,1000000],ev:[0,1000000],evStart:[0,23],evHours:[0,24],bpower:[0,1000000,true],bcharge:[0,1000000,true],bdischarge:[0,1000000,true],voltage:[0,100000,true],phases:[1,3],frequency:[0,1000],autonomy:[0,168],designMargin:[0,1000],unitInverter:[0,1000000,true],unitBattery:[0,1000000,true],reserve:[0,100],strings:[0,1000000],mppt:[0,1000000],pvImp:[0,50],pvVmp:[0,150],pvVoc:[0,200],pvIsc:[0,60],pvSeries:[0,100],pvParallel:[0,3000],pvMppt:[0,3000],pvMpptA:[0,500],pvMpptIsc:[0,500],pvMpptMin:[0,2000],pvMpptMax:[0,2000],pvMaxVoc:[0,2000],pvDcMax:[0,5000,true],pvShape:[0.25,12],pvDawn:[0,23],pvDusk:[1,24],pvGmax:[100,1400],pvAmbient:[-30,70],pvNoct:[20,80],pvCold:[-40,50],pvGamma:[-2,0],pvVmpCoeff:[-2,0],pvVocCoeff:[-2,0],pvLoss:[0,100],pvConversion:[0,100],pvCoupled:[0,1],inverterCount:[0,1000000,true],mpptPerInverter:[0,1000000,true],inventoryWork:[0,1000000,true],inventoryRest:[0,1000000,true],genMaxHours:[0,24],genSocStart:[0,100],genSocStop:[0,100],genChargeLimit:[0,1000000]};
 // Solo parámetros del formulario de ingeniería. No autorizar el objeto de instalación completo.
 const technicalQuantities=[
@@ -140,7 +140,7 @@ function checkedAssetMetadata(value,previous,grants=new Map(),images=false){
 function validateScopedValue(key,value,previous,grants){
  if(key==='images'||key==='files'){checkedAssetMetadata(value,previous,grants,key==='images');return}
  if(Object.hasOwn(fields,key)){const rule=fields[key];if(typeof value!=='number'||!Number.isFinite(value)||value<rule.min||value>rule.max||rule.integer&&!Number.isInteger(value))throw Error('Parámetro técnico inválido');return}
- if(Object.hasOwn(scopedNumbers,key)){const [min,max,nullable]=scopedNumbers[key];if(value===null&&nullable)return;if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max)throw Error('Parámetro técnico inválido');return}
+ if(Object.hasOwn(scopedNumbers,key)){const [min,max,nullable]=scopedNumbers[key];if(value===null&&nullable)return;if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max||key==='phases'&&!Number.isInteger(value))throw Error('Parámetro técnico inválido');return}
  if(scopedBooleans.includes(key)&&typeof value==='boolean'||Object.hasOwn(scopedEnums,key)&&scopedEnums[key].includes(value)||scopedTexts.includes(key)&&typeof value==='string'&&value.length<=100000&&!/^data:/i.test(value))return;
  if(Object.hasOwn(disciplineSchemas,key)){
   const schema=disciplineSchemas[key];if(!record(value)||Object.keys(value).some(k=>!Object.hasOwn(schema,k)))throw Error('Registro de disciplina inválido');
@@ -156,7 +156,7 @@ function validateScopedValue(key,value,previous,grants){
   return;
  }
  if(scopedCollections.includes(key)){checkScopedCollection(key,value,previous);return}
- throw Error('Campo fuera del alcance QA');
+ throw Error('Campo no editable desde este proyecto');
 }
 // Apply explicit deltas to the original server object, not a normalized legacy snapshot.
 export function applyScopedEdits(project,changes,grants=new Map()){
@@ -285,7 +285,7 @@ export function validateScopedHistory(value,generation){
 // Uncompressed ZIP with fixed private names and CRC32, bounded to the existing output limit.
 export function privateProjectZip(json){
  if(!(json instanceof Uint8Array)||!json.length||json.length>200*1024*1024)throw Error('Copia privada superior al límite ZIP');
- const enc=new TextEncoder(),files=[['LEEME.txt',enc.encode('EV Pro Studio — QA. Copia privada de un proyecto confirmado, incluye datos confidenciales. No entregar a clientes. No es un respaldo de expediente completo ni un formato de restauración aprobado.\n')],['Proyecto_privado.json',json]];
+ const enc=new TextEncoder(),files=[['LEEME.txt',enc.encode('EV Pro Studio. Copia privada de un proyecto confirmado, incluye datos confidenciales. No entregar a clientes. No es un respaldo de expediente completo ni un formato de restauración aprobado.\n')],['Proyecto_privado.json',json]];
  return privateOutputZip(files);
 }
 function privateOutputZip(files){
@@ -322,7 +322,7 @@ export function privateDisciplineReport(project,revision,filter){
   }
   sections.push('<section><h2>'+esc(site.name||'Instalación')+'</h2><p>'+(site.autoMaterials!==false?'Modo automático: las sugerencias no confirmadas no se incluyen.':'Inventario guardado.')+'</p><table><thead><tr>'+heading.slice(1).map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+lines.join('')+'</tbody></table></section>');
  }
- const warning='QA · COPIA TÉCNICA PRIVADA · NO AUTORIZADA PARA ENTREGA';
+ const warning='COPIA TÉCNICA PRIVADA · NO AUTORIZADA PARA ENTREGA';
  const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Informe interno por disciplina</title><style>body{font:14px Arial;color:#173840;margin:20px}h1,h2{color:#10343b}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #cad8d6;padding:7px;overflow-wrap:anywhere;text-align:left}th{background:#e5f1ee}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4;margin:15mm}</style></head><body><h1>Informe interno por disciplina</h1><p><b>'+warning+'</b></p><p>Proyecto: '+esc(project.name)+' · Revisión: '+esc(revision)+' · '+esc(filter==='all'?'Consolidado':privateDisciplineLabels[filter])+'</p><p>Solo partidas guardadas. No incluye sugerencias automáticas sin confirmar, costos, notas ni adjuntos. Las cantidades no constituyen una aprobación técnica.</p>'+sections.join('')+'</body></html>';
  const enc=new TextEncoder(),csv=enc.encode('\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')),htmlBytes=enc.encode(html);
  if(htmlBytes.length+csv.length>30*1024*1024)throw Error('Informe superior a 30 MiB');

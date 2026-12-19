@@ -191,7 +191,26 @@ async function saveSelectiveEdits(){
  }catch(e){selectiveAutoBlocked=true;selectiveAutoRetryable=!!selectivePending&&(!e.code||e.code===408||e.code===429||e.code>=500);if(e.conflict){selectiveConflict=true;selectivePending=null}else if([400,401,403,413,422].includes(e.code))selectivePending=null;status(selectiveProduction?('Guardado pendiente · '+String(e.message||'Reintenta manualmente').slice(0,165)):'Guardado QA no confirmado · reintento manual');toast(e.message)}
  finally{selectiveBusy=false;if(autoSaveEnabled&&dirty&&!selectiveAutoBlocked&&!selectiveConflict)scheduleOfflineSave()}
 }
+async function confirmPendingEngineering(action){
+ const id=project()?.id;
+ if(!id)return false;
+ commitVisualInput();
+ if(!dirty&&!selectivePending&&!scopedCatalogDirty&&!scopedCatalogPending)return true;
+ if(!selectiveProduction||!selectiveEdits){toast('Se requiere una revisión guardada.');return false}
+ if(selectiveBusy||manualSaveBusy||scopedCatalogBusy||selectiveCatalogBusy){toast('Hay un guardado en curso. Espera a que termine.');return false}
+ if(selectiveConflict||collision||offlineConflict){toast('Hay una revisión posterior. Conserva tus cambios antes de volver a abrir.');return false}
+ if(selectiveAlternativePending){toast('Confirma primero la alternativa pendiente.');return false}
+ if(!navigator.onLine){toast('Sin conexión. Mantén abierta esta pestaña.');return false}
+ if(!await engineeringDecision('¿Guardar los cambios del proyecto antes de '+action+'?','Guardar y continuar')||project()?.id!==id)return false;
+ try{
+  if(scopedCatalogDirty||scopedCatalogPending)await saveScopedCatalog();
+  if(dirty||selectivePending)await saveSelectiveEdits();
+  if(project()?.id!==id||!engineeringCanLeave()||selectiveConflict){toast(lastSave||'Revisa los cambios pendientes.');return false}
+  return true;
+ }catch(error){toast(error.message);return false}
+}
 async function selectivePrivateCopy(format='json'){
+ if(selectiveAssets&&selectiveOutputs&&!await confirmPendingEngineering('descargar la copia'))return;
  if(!selectiveOutputs||selectiveBusy||selectivePending||selectiveAlternativePending||scopedCatalogDirty||scopedCatalogBusy||dirty||selectiveConflict)return toast('Guarda los cambios admitidos antes de solicitar la copia confirmada.');
  selectiveBusy=true;try{await globalThis.EVEngineeringStore.projectBackup(format)}catch(e){toast(e.message)}finally{selectiveBusy=false}
 }
@@ -200,7 +219,8 @@ function privateReportConfig(p){if(!privateReportDraft||privateReportDraft.proje
 function setPrivateReport(key,value){if(!selectiveOutputs||selectiveBusy||!project())return;const c=privateReportConfig(project());if(key==='mode'&&!['executive','technical'].includes(value)||key==='orientation'&&!['portrait','landscape'].includes(value))return;if(!['mode','orientation'].includes(key))return;c[key]=value}
 function togglePrivateReport(key,id,checked){if(!selectiveOutputs||selectiveBusy||!project())return;const c=privateReportConfig(project()),allowed=key==='sections'?REPORT_SECTIONS:key==='scenarios'?REPORT_SCENARIOS:null;if(!allowed?.some(([k])=>k===id))return;const next=checked?[...new Set([...c[key],id])]:c[key].filter(k=>k!==id);if(!next.length){toast('Mantén al menos una opción.');render();return}c[key]=next}
 function privateReportPanel(p){const c=privateReportConfig(p);return panel('01 · Configurar informe técnico privado',`<div class="fields"><label class="field">Tipo de informe<select aria-label="Tipo de informe privado" onchange="setPrivateReport('mode',this.value)"><option value="executive" ${c.mode==='executive'?'selected':''}>Resumen ejecutivo</option><option value="technical" ${c.mode==='technical'?'selected':''}>Informe técnico completo</option></select></label><label class="field">Formato de impresión<select aria-label="Formato de impresión privado" onchange="setPrivateReport('orientation',this.value)"><option value="portrait" ${c.orientation==='portrait'?'selected':''}>A4 vertical</option><option value="landscape" ${c.orientation==='landscape'?'selected':''}>A4 horizontal</option></select></label></div><details open><summary>Escenarios</summary><div class="fields">${REPORT_SCENARIOS.map(([k,t])=>`<label class="check"><input type="checkbox" ${c.scenarios.includes(k)?'checked':''} onchange="togglePrivateReport('scenarios','${k}',this.checked)">${E(t)}</label>`).join('')}</div></details><details open><summary>Contenido</summary><div class="fields">${REPORT_SECTIONS.filter(([k])=>k!=='docs').map(([k,t])=>`<label class="check"><input type="checkbox" ${c.sections.includes(k)?'checked':''} onchange="togglePrivateReport('sections','${k}',this.checked)">${E(t)}</label>`).join('')}</div></details><p class="muted">Configuración temporal de esta revisión; no modifica el proyecto. Se incluyen únicamente las imágenes autorizadas y no se incorporan archivos externos.</p>`)}
-function scopedSupplierDialog(){
+async function scopedSupplierDialog(){
+ if(selectiveAssets&&selectiveOutputs&&!await confirmPendingEngineering('solicitar la cotización al proveedor'))return;
  if(!selectiveOutputs||!project()||selectiveBusy||selectivePending||selectiveAlternativePending||scopedCatalogDirty||scopedCatalogBusy||dirty||selectiveConflict)return toast('Guarda el proyecto confirmado antes de preparar la solicitud');
  const p=project(),revision=offlineRev;
  modal('Solicitud de cotización para proveedor (RFQ)', '<p class="muted">Selecciona instalaciones. Se utilizan únicamente partidas guardadas, sin precios internos ni documentos privados. Revisa los nombres y especificaciones antes de descargar.</p>'+p.sites.map(s=>'<label class="check"><input name="rfqSite" type="checkbox" value="'+E(s.id)+'" checked>'+E(s.name)+'</label>').join(''),async f=>{
@@ -212,6 +232,7 @@ function scopedSupplierDialog(){
  },'Preparar vista previa');
 }
 async function selectiveReportPreview(format='preview'){
+ if(selectiveAssets&&selectiveOutputs&&!await confirmPendingEngineering('preparar el informe'))return;
  if(!selectiveOutputs||selectiveBusy||selectivePending||selectiveAlternativePending||scopedCatalogDirty||scopedCatalogBusy||dirty||selectiveConflict||!project())return toast('Guarda el proyecto antes de preparar el informe.');
  selectiveBusy=true;try{
   const p=copy(project()),revision=offlineRev,c=copy(privateReportConfig(p));c.images={};c.sections=c.sections.filter(k=>k!=='docs');let size=0;
@@ -234,7 +255,8 @@ async function loadSelectiveCatalog(){
   if(selectiveCatalogWritable)scopedCatalogRevision=result.revision;selectiveCatalogLoaded=true;render();toast(selectiveCatalogWritable?'Biblioteca consultada · guardado separado':'Biblioteca consultada · solo lectura');
  }catch(e){toast(e.message)}finally{selectiveCatalogBusy=false}
 }
-function selectiveAlternativeDialog(){
+async function selectiveAlternativeDialog(){
+ if(selectiveAssets&&!selectiveAlternativePending&&!await confirmPendingEngineering('crear la alternativa'))return;
  if(!selectiveEdits||selectiveBusy||selectivePending||scopedCatalogDirty||scopedCatalogBusy||dirty||selectiveConflict||!project())return toast('Guarda el proyecto antes de crear una alternativa técnica.');
  const prior=selectiveAlternativePending;
  modal('Nueva alternativa técnica','<p>Copia independiente de parámetros técnicos. No copia costos, ofertas, contratos, documentos ni fotografías. La operación consulta la estructura del expediente, sin recuperar sus archivos.</p>'+mfield('Nombre','name',prior?.name||project().name.slice(0,165)+' · alternativa','text',true),async f=>{
@@ -782,6 +804,7 @@ function disciplineReportCsvRows(p,filter){
  return rows;
 }
 async function exportScopedDiscipline(format){
+ if(selectiveAssets&&selectiveOutputs&&!await confirmPendingEngineering('exportar las partidas'))return;
  if(!selectiveOutputs||!canSeeFinance()||!project()||selectiveBusy||selectivePending||selectiveAlternativePending||scopedCatalogDirty||scopedCatalogBusy||dirty||selectiveConflict)return toast('Guarda el proyecto confirmado antes de preparar la copia privada.');
  selectiveBusy=true;try{await globalThis.EVEngineeringStore.projectPreview({revision:offlineRev,discipline:disciplineReportFilter,format})}catch(e){toast(e.message)}finally{selectiveBusy=false}
 }
@@ -807,14 +830,15 @@ async function exportDisciplineZip(){
 }
 function disciplineReportPanel(){
  if(!canSeeFinance()||selectiveAssets&&!selectiveOutputs)return '';
- return panel('Informe interno por disciplina','<p class="notice">Resumen técnico preliminar de todas las instalaciones del proyecto. No sustituye informes aprobados ni se incluye en el ZIP comercial.</p><label class="field">Alcance del informe<select aria-label="Alcance del informe interno" onchange="setDisciplineReportFilter(this.value)">'+disciplineFilterOptions(disciplineReportFilter)+'</select></label>'+B('Vista previa interna por disciplina','previewDisciplineReport()','secondary')+(selectiveAssets?'<p class="muted">QA: PDF y ZIP privados de partidas guardadas; las sugerencias automáticas no confirmadas no se incluyen.</p>':'')+B(selectiveAssets?'PDF privado por disciplina QA':'Imprimir / guardar PDF interno','exportDisciplinePdf()','secondary')+B(selectiveAssets?'ZIP privado por disciplina QA':'Descargar ZIP interno por disciplina','exportDisciplineZip()','secondary'))
+ return panel('Informe interno por disciplina','<p class="notice">Resumen técnico preliminar de todas las instalaciones del proyecto. No sustituye informes aprobados ni se incluye en el ZIP comercial.</p><label class="field">Alcance del informe<select aria-label="Alcance del informe interno" onchange="setDisciplineReportFilter(this.value)">'+disciplineFilterOptions(disciplineReportFilter)+'</select></label>'+B('Vista previa interna por disciplina','previewDisciplineReport()','secondary')+(selectiveAssets?'<p class="muted">El PDF y el ZIP privados incluyen las partidas guardadas. Las sugerencias pendientes quedan fuera.</p>':'')+B(selectiveAssets?'PDF privado por disciplina':'Imprimir / guardar PDF interno','exportDisciplinePdf()','secondary')+B(selectiveAssets?'ZIP privado por disciplina':'Descargar ZIP interno por disciplina','exportDisciplineZip()','secondary'))
 }
 async function previewDisciplineReport(){
+ if(selectiveAssets&&selectiveOutputs&&!await confirmPendingEngineering('revisar el informe de la disciplina'))return;
  if(!canSeeFinance()||!project()||selectiveAssets&&!selectiveOutputs)return toast('Informe interno no disponible');
  const p=copy(project()),filter=disciplineReportFilter;
  if(selectiveOutputs){
   if(selectiveBusy||selectivePending||selectiveAlternativePending||scopedCatalogDirty||scopedCatalogBusy||dirty||selectiveConflict)return toast('Guarda el proyecto confirmado antes de consultar el informe.');
-  selectiveBusy=true;try{const revision=offlineRev,html=clientPage('Informe interno por disciplina · QA',disciplineReportBody(p,filter),false);await globalThis.EVEngineeringStore.projectPreview({revision,html,format:'preview'})}catch(e){toast(e.message)}finally{selectiveBusy=false}return
+  selectiveBusy=true;try{const revision=offlineRev,html=clientPage('Informe interno por disciplina',disciplineReportBody(p,filter),false);await globalThis.EVEngineeringStore.projectPreview({revision,html,format:'preview'})}catch(e){toast(e.message)}finally{selectiveBusy=false}return
  }
  if(dirty)return toast('Guarda los cambios antes de preparar el informe interno.');
  return openPrintable(clientPage('Informe interno por disciplina',disciplineReportBody(p,filter),false),false,{name:'INTERNO_'+slug(p.name),approved:false})
@@ -1759,7 +1783,7 @@ function getOfflineJournal(){if(globalThis.EVEngineeringStore?.scope==='online')
 function clearOfflineJournal(rev){try{let j=getOfflineJournal();if(j&&j.target===rev)localStorage.removeItem(OFF_JOURNAL)}catch{}}
 function journalOffline(next){try{let j={target:next.rev,patches:[{base:offlineRev,changes:offlineDiff(offlineCommitted,next.state)}]};if(offlineInFlight&&offlineInFlight.rev!==next.rev)j.patches.push({base:offlineInFlight.rev,changes:offlineDiff(offlineInFlight.state,next.state)});localStorage.setItem(OFF_JOURNAL,JSON.stringify(j));return true}catch{return false}}
 function offlineWrite(snap,expected,rev){if(globalThis.EVEngineeringStore?.scope==='online')return writeManagedOnline(snap,expected,rev);if(globalThis.EVEngineeringStore)return globalThis.EVEngineeringStore.write({snapshot:snap,expected,rev});return new Promise((resolve,reject)=>{let t=db.transaction('data','readwrite'),st=t.objectStore('data'),r=st.get(OFF_META),err;r.onsuccess=()=>{if((r.result||'')!==expected){err=Error('Otra pestaña cambió esta base. Descarga un respaldo y cierra las otras pestañas.');err.conflict=true;t.abort();return}st.put(snap,'workspace');st.put(rev,OFF_META)};t.oncomplete=resolve;t.onabort=t.onerror=()=>reject(err||t.error||Error('Escritura interrumpida'))})}
-function queueOfflineSave(){if(selectiveAssets){if(selectiveEdits&&autoSaveEnabled&&!selectiveAutoBlocked&&!selectiveConflict)scheduleOfflineSave();else status('QA · utiliza Guardar ahora para los cambios admitidos');return}if(scopedCatalogRevision){status('Inspección QA · expediente y preferencias no guardados');return}if(!offlineReady)return;clearTimeout(offlineSaveTimer);offlineSaveTimer=null;if(offlineConflict){status('Conflicto local · descarga un respaldo');return}const snap=copy(state);if(globalThis.EVEngineeringStore){separateLegacyReportHistory(snap);snap.__evStudioCalc=copy(calcSite);snap.__evStudioPrefs={autoSaveEnabled,defaults:centralDefaults}}const next={state:snap,rev:offlineEpoch+':'+(++offlineSeq),editVersion:offlineEditVersion};offlinePending=next;offlineJournalOK=globalThis.EVEngineeringStore?false:journalOffline(next);dirty=true;if(!db&&!globalThis.EVEngineeringStore){status(offlineJournalOK?'Cambios en diario local · descarga un respaldo':'Sin almacenamiento · descarga un respaldo');return}status('Guardando…');void flushOffline()}
+function queueOfflineSave(){if(selectiveAssets){if(selectiveEdits&&autoSaveEnabled&&!selectiveAutoBlocked&&!selectiveConflict)scheduleOfflineSave();else status('Cambios pendientes · utiliza Guardar ahora');return}if(scopedCatalogRevision){status('Inspección QA · expediente y preferencias no guardados');return}if(!offlineReady)return;clearTimeout(offlineSaveTimer);offlineSaveTimer=null;if(offlineConflict){status('Conflicto local · descarga un respaldo');return}const snap=copy(state);if(globalThis.EVEngineeringStore){separateLegacyReportHistory(snap);snap.__evStudioCalc=copy(calcSite);snap.__evStudioPrefs={autoSaveEnabled,defaults:centralDefaults}}const next={state:snap,rev:offlineEpoch+':'+(++offlineSeq),editVersion:offlineEditVersion};offlinePending=next;offlineJournalOK=globalThis.EVEngineeringStore?false:journalOffline(next);dirty=true;if(!db&&!globalThis.EVEngineeringStore){status(offlineJournalOK?'Cambios en diario local · descarga un respaldo':'Sin almacenamiento · descarga un respaldo');return}status('Guardando…');void flushOffline()}
 async function flushOffline(){if(offlineRunning)return offlineRunning;if(!offlinePending||(!db&&!globalThis.EVEngineeringStore)||offlineConflict)return false;offlineRunning=(async()=>{while(offlinePending&&!offlineConflict){let n=offlinePending;offlineInFlight=n;try{await offlineWrite(n.state,offlineRev,n.rev);offlineInFlight=null;offlineCommitted=n.state;offlineRev=n.rev;if(offlinePending===n){offlinePending=null;dirty=offlineEditVersion!==n.editVersion;clearOfflineJournal(n.rev);offlineJournalOK=false;if(dirty){if(autoSaveEnabled)scheduleOfflineSave();else pendingStatus()}else status((globalThis.EVEngineeringStore?.scope==='online'?'Guardado online confirmado · ':globalThis.EVEngineeringStore?'Guardado cifrado local · ':'Guardado local · ')+new Date().toLocaleTimeString()+(!autoSaveEnabled?' · manual':''))}else{offlineJournalOK=globalThis.EVEngineeringStore?false:journalOffline(offlinePending);status('Guardando…')}}catch(e){offlineInFlight=null;offlineConflict=!!e.conflict;dirty=true;status(offlineConflict?'Conflicto local · descarga respaldo':'NO guardado · descarga respaldo');toast(e.message);return false}}return !dirty})().finally(()=>{offlineRunning=null});return offlineRunning}
 async function manualOfflineSave(){if(!offlinePending&&dirty)queueOfflineSave();let ok=await flushOffline();if(!dirty&&(db||globalThis.EVEngineeringStore))toast(globalThis.EVEngineeringStore?.scope==='online'?'Guardado online confirmado':'Guardado local confirmado');else if(!ok)toast('No se confirmó el guardado. Descarga un respaldo general.');}
 function saveOfflineCalculator(force=false){let snap=JSON.stringify(calcSite);calculatorDirty=snap!==calculatorBaseline;if(!calculatorDirty)return;if(scopedCatalogRevision){status('Inspección QA · cálculo no guardado');return}if(!autoSaveEnabled&&!force){pendingStatus();return}if(globalThis.EVEngineeringStore){calculatorBaseline=snap;calculatorDirty=false;queueOfflineSave();return}try{localStorage.setItem(OFF_CALC,snap);calculatorBaseline=snap;calculatorDirty=false}catch{status('Calculadora no guardada · almacenamiento no disponible')}}

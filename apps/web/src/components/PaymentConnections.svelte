@@ -6,14 +6,14 @@
  type Provider=keyof typeof labels;
  type Connection={provider:Provider;revision:number;configured:boolean;connected:boolean;changed:string};
  type State={enabled:boolean;providers:Connection[]};
- let state=$state<State|null>(null),current=$state<Connection|null>(null);
+ let connections=$state<State|null>(null),current=$state<Connection|null>(null);
  let busy=$state(false),message=$state(''),error=$state(''),editError=$state('');
  const path='admin/checkout/connections';
  async function refresh(){
   if(busy)return;
   busy=true;message='';error='';
-  try{state=await checkout(path,undefined,token)}
-  catch{state=null;error='Para editar credenciales hace falta habilitar la gestión de conexiones en la API.'}
+  try{connections=await checkout(path,undefined,token)}
+  catch{connections=null;error='Para editar credenciales hace falta habilitar la gestión de conexiones en la API.'}
   finally{busy=false}
  }
  onMount(()=>{void refresh()});
@@ -25,7 +25,7 @@
    const body={provider:row.provider,revision:row.revision,action:form?'replace':'remove',
     ...(form?{identifier:String(new FormData(form).get('identifier')).trim(),secret:String(new FormData(form).get('secret')).trim()}:{})};
    form?.reset();
-   state=await checkout(path,body,token,'PUT');current=null;
+   connections=await checkout(path,body,token,'PUT');current=null;
    message=form?'El conector verificó las nuevas credenciales. Los métodos activos no han cambiado.':'Credenciales retiradas.';
   }catch(e){if(form)editError=(e as Error).message;else error=(e as Error).message}
   finally{busy=false}
@@ -36,14 +36,14 @@
  <small>La transferencia con revisión manual usa las instrucciones del banco. Las API se gestionan por separado.</small>
  {#if error}<p role="alert" class="shop-warning">{error}</p>{/if}
  {#if message}<p role="status" class="shop-instructions">{message}</p>{/if}
- {#if state&&!state.enabled}<p class="shop-warning">Falta configurar la clave privada del servidor para guardar credenciales.</p>{/if}
- {#each state?.providers||[] as row (row.provider)}
+ {#if connections&&!connections.enabled}<p class="shop-warning">Falta configurar la clave privada del servidor para guardar credenciales.</p>{/if}
+ {#each connections?.providers||[] as row (row.provider)}
   <article>
    <strong>{labels[row.provider]}</strong>
    <small>{row.configured?'Clave guardada · revisión '+row.revision:'Sin credenciales guardadas'}{row.connected?'':' · Conector pendiente'}</small>
    {#if row.provider!=='bank'}<small>Cobro directo aún desactivado.</small>{/if}
    <div class="shop-heading">
-    <button type="button" class="shop-btn" disabled={busy||!state?.enabled||!row.connected} onclick={()=>{editError='';current=row}}>{row.configured?'Cambiar credenciales':'Configurar API'}</button>
+    <button type="button" class="shop-btn" disabled={busy||!connections?.enabled||!row.connected} onclick={()=>{editError='';current=row}}>{row.configured?'Cambiar credenciales':'Configurar API'}</button>
     {#if row.configured}<button type="button" class="shop-btn danger" disabled={busy} onclick={()=>void change(row)}>Quitar clave</button>{/if}
    </div>
   </article>

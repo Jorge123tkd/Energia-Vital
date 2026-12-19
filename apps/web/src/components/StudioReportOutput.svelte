@@ -45,11 +45,11 @@
  </header>
  {#if request.kind==='preview'}
   <div class="output-actions">
-   {#if previewOnly}<p>Inspección QA · vista previa privada. No es una entrega aprobada; impresión y descargas deshabilitadas.</p>{:else}
-   <label><input type="checkbox" disabled={pdfBusy} bind:checked={approved}/> {privatePdf?'He revisado esta copia privada de prueba; no constituye una entrega al cliente.':internalPdf?'He revisado que este informe es interno y no contiene costos ni adjuntos.':'He revisado y autorizo los textos e imágenes de esta entrega.'}</label>
+   {#if previewOnly}<p>Vista previa privada. Para imprimir la copia interna, vuelve a Presentación y elige Imprimir / guardar PDF privado.</p>{:else}
+   <label><input type="checkbox" disabled={pdfBusy} bind:checked={approved}/> {privatePdf?'He revisado la copia privada para uso interno.':internalPdf?'He revisado que este informe es interno y no contiene costos ni adjuntos.':'He revisado y autorizo los textos e imágenes de esta entrega.'}</label>
    <div class="buttons">
-    <button type="button" class="primary" disabled={!approved||!ready||pdfBusy} onclick={printReport}>{privatePdf?'Imprimir / guardar PDF privado QA':internalPdf?'Imprimir / guardar PDF interno':'Imprimir / guardar PDF'}</button>
-    {#if pdfAvailable}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={savePDF}>{pdfBusy?'Generando PDF…':privatePdf?'Descargar PDF privado QA':internalPdf?'Descargar PDF interno':'Descargar PDF directo'}</button>{/if}
+    <button type="button" class="primary" disabled={!approved||!ready||pdfBusy} onclick={printReport}>{privatePdf?'Imprimir / guardar PDF privado':internalPdf?'Imprimir / guardar PDF interno':'Imprimir / guardar PDF'}</button>
+    {#if pdfAvailable}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={savePDF}>{pdfBusy?'Generando PDF…':privatePdf?'Descargar PDF privado':internalPdf?'Descargar PDF interno':'Descargar PDF directo'}</button>{/if}
     {#if !privatePdf&&!internalPdf}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={saveHTML}>Descargar HTML</button>
     {#if !privatePdf&&!internalPdf}{#each request.extraDownloads??[] as file}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={()=>saveExtra(file)}>{file.label}</button>{/each}{/if}
     <button data-bn-action="save" type="button" disabled={!approved||!ready||pdfBusy} onclick={close}>Confirmar revisión y volver</button>{/if}

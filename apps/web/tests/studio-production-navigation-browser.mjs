@@ -415,6 +415,10 @@ try{
  await legacy.getByRole('button',{name:/Actividad del día/}).click();
  await legacy.getByLabel('Actividad',{exact:true}).fill('Montar paneles');
  await legacy.locator('#agendaList').getByText('Montar paneles').waitFor();await snapshot('agenda');
+ await focusPage('commercial','Presentación y ZIP');
+ await legacy.getByRole('button',{name:'Vista previa técnica',exact:true}).last().click();
+ await legacy.getByRole('dialog').getByRole('button',{name:'Cancelar',exact:true}).click();
+ assert.equal(saveCount,0);
  await focusPage('commercial','Presupuesto privado');
  await legacy.getByRole('button',{name:'Ver presupuesto del cliente'}).click();
  await legacy.getByRole('button',{name:'Guardar y continuar',exact:true}).click();

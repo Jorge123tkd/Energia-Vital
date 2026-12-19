@@ -670,9 +670,9 @@
       scopedOutputBusy=true;
       try{
        const verify=async()=>{projectCapability(current,'outputs');const latest=validateProject(await apiRequest(projectPath(dossier,project!,generation),{headers:auth(),cache:'no-store',signal:AbortSignal.timeout(30000)}),dossier,project!,generation);projectCapability(current,'outputs');if(latest.revision!==revision||scopedProjectRevision!==revision)throw Error('La revisión cambió. Vuelve a abrir el proyecto antes de descargar.');return latest.project};
-       const confirmed=await verify(),report=privateDisciplineReport(confirmed,revision,discipline),name='QA-PRIVADO-disciplina-'+project+'-'+discipline;
+       const confirmed=await verify(),report=privateDisciplineReport(confirmed,revision,discipline),name='PRIVADO-disciplina-'+project+'-'+discipline;
        const job=format==='zip'?outputRequest('save-file',{name:name+'.zip',bytes:report.bytes,mime:'application/zip'}):outputRequest('preview',{html:report.html,options:{name,intent:'pdf',approved:false}});
-       if(job.kind==='preview')job.document=job.document.replace('<body>','<body><div style="position:fixed;bottom:0;left:0;right:0;text-align:center;font:bold 10pt Arial;color:#8a2000;background:white;border-top:1px solid #8a2000">QA · COPIA TÉCNICA PRIVADA · NO AUTORIZADA PARA ENTREGA</div>');
+       if(job.kind==='preview')job.document=job.document.replace('<body>','<body><div style="position:fixed;bottom:0;left:0;right:0;text-align:center;font:bold 10pt Arial;color:#8a2000;background:white;border-top:1px solid #8a2000">COPIA TÉCNICA PRIVADA · NO AUTORIZADA PARA ENTREGA</div>');
        verifyOutput=async()=>{await verify()};qaPreviewOnly=false;qaPrivatePdf=format==='pdf';
        const result=await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});reply({ok:true,result});return;
       }finally{if(current===epoch)scopedOutputBusy=false}
@@ -685,7 +685,7 @@
      if(reportOutput||scopedEditPending||scopedAlternativePending||scopedEditBusy||scopedOutputBusy)throw Error('El espacio cambió durante la verificación');
      const job=outputRequest('preview',{html:data.payload.html,options:{name:pdf?'PRIVADO-informe-'+inspection!.project:'Informe técnico privado',intent:pdf?'pdf':'preview',approved:false}});
      // A trusted label in the sanitized document, including on printed pages.
-     if(pdf&&job.kind==='preview')job.document=job.document.replace('<body>','<body><div style="position:fixed;bottom:0;left:0;right:0;text-align:center;font:bold 10pt Arial;color:#8a2000;background:white;border-top:1px solid #8a2000;z-index:2147483647">QA · COPIA TÉCNICA PRIVADA · NO AUTORIZADA PARA ENTREGA</div>');
+     if(pdf&&job.kind==='preview')job.document=job.document.replace('<body>','<body><div style="position:fixed;bottom:0;left:0;right:0;text-align:center;font:bold 10pt Arial;color:#8a2000;background:white;border-top:1px solid #8a2000;z-index:2147483647">COPIA TÉCNICA PRIVADA · NO AUTORIZADA PARA ENTREGA</div>');
      verifyOutput=()=>verifyPrivateRevision(current,revision);qaPreviewOnly=!pdf;qaPrivatePdf=pdf;const result=await new Promise<OutputResult>(resolve=>{finishOutput=resolve;reportOutput=job});reply({ok:true,result});return;
     }
     if(data.action==='asset-read'){
