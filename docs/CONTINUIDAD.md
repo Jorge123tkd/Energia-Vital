@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+API y panel preparados para revisar vínculos antes de eliminar. Nueva migración aditiva 038, dependiente de 037. Permite retirar y recuperar de la bandeja, borrar definitivamente solicitudes con archivos, actividades y citas si no hay historial protegido, y reintentar la limpieza de archivos después de confirmar D1. El borrado exige escribir ELIMINAR. Prueba aislada de Hono/SQLite preparada para concurrencia, permisos, cobros protegidos y recuperación. Falta comprobar CI. Ningún dato real modificado.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 Las validaciones de d709ff3 terminaron correctamente, 50443905223 y 50443905219. En el editor las alternativas se confirman en el expediente mediante projectAlternative. Se aclaran los textos, el presupuesto privado lleva a la propuesta del cliente y la transición al contrato ofrece guardar primero. El inventario separa recomendaciones y partidas fijadas y permite ocultar recomendaciones. Revisados estilos y descripciones de operaciones. Se mantiene la comprobación de permisos. Pendiente comprobar los recorridos compilados. Al inventariar las 37 migraciones se encontraron protecciones de borrado para pagos, presupuestos, expedientes vinculados, movimientos y trabajos. Próximo paso, retirar de la lista y definir el borrado explícito con límites y pruebas.
 
 ## Studio y Bonaire · 19 de diciembre de 2026

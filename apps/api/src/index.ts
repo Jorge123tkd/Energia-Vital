@@ -5,6 +5,7 @@ import type { Env } from './types';
 import type { JwtPayload } from './auth';
 import { requireCustomerAuth } from './middleware';
 import { publicRoutes } from './routes/public';
+import {retryRequestAssets} from './routes/request-removal';
 import { shopRoutes, checkBankOrders } from './routes/shop';
 import { privateRoutes } from './routes/private';
 import { assistantRoutes } from './routes/assistant';
@@ -110,6 +111,7 @@ export default {
     const at=new Date(controller.scheduledTime);
     if(controller.cron==='*/15 * * * *'){
       ctx.waitUntil(checkBankOrders(env));
+      ctx.waitUntil(retryRequestAssets(env));
       ctx.waitUntil(runTelegramCustomerNotifications(env,at));
       ctx.waitUntil(cleanTelegramOnboarding(env,at));
     }

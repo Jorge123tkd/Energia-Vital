@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { api, apiRequest, ADMIN_TOKEN_KEY, clearAdminSession, logoutCurrentSession, onAdminTokenUpdated, loginAdminBrowser, restoreAdminBrowserAccess, browserAdminAvailable } from './lib/api';
   import {adminPaths,studioGatedTabForPath,type AdminTab} from './lib/admin-navigation';
+  import {modal as requestDialog} from './lib/shop';
   import ShopAdmin from './components/ShopAdmin.svelte';
   import AdminContent from './components/AdminContent.svelte';
   import CatalogPage from './CatalogPage.svelte';
@@ -95,6 +96,9 @@
   }
 
   let requestPage = $state(1);
+  let withdrawn=$state(false);
+  let removal=$state<{id:string;title:string;version:string;hidden:boolean;related:{label:string;n:number}[];locked:{label:string;n:number}[];allowRemove:boolean}|null>(null);
+  let confirmTitle=$state(''),removalError=$state('');
   let appointmentPage = $state(1);
   let requestTotal = $state(0);
   let pendingRequests = $state(0);
@@ -231,7 +235,7 @@
   async function loadRequestPage(page = 1) {
     pagingBusy = true;error = '';
     try {
-      const data = await api.adminRequests(token, requestQuery, page, pageSize);
+      const data = await api.adminRequests(token, requestQuery, page, pageSize,withdrawn);
       requests = data.requests ?? []; requestTotal = data.total ?? requests.length;
       pendingRequests = data.pending_count ?? 0;requestPage = page;
     } catch (e) { error = e instanceof Error ? e.message : 'No se pudieron buscar las solicitudes.'; }
@@ -346,6 +350,7 @@
     finally { loading = false; }
   }
   function resetPrivateView(){
+    withdrawn=false;removal=null;confirmTitle='';
     viewGeneration++;sectionRun++;sectionLoading=false;loadedSections={};ownId='';
     mobileMenu=false;accountMenu=false;calendarOpen=false;
     customers=[];customerTotal=null;requests=[];appointments=[];products=[];services=[];categories=[];
@@ -363,7 +368,7 @@
     sectionLoading=true;
     try{
       if(selected==='requests'){
-        const r=await api.adminRequests(t,requestQuery,requestPage,pageSize);
+        const r=await api.adminRequests(t,requestQuery,requestPage,pageSize,withdrawn);
         if(active()){requests=r.requests??[];requestTotal=r.total??requests.length;pendingRequests=r.pending_count??0;loadedSections={...loadedSections,requests:true};}
       }else if(selected==='appointments'){
         const r=await api.adminAppointments(t,appointmentQuery,appointmentPage,pageSize);
@@ -413,18 +418,36 @@
     } catch(e){error=e instanceof Error?e.message:'No se pudo editar la solicitud.';}
     finally{requestActionBusy=false;}
   }
+  const removalUrl=(id:string)=>'/api/admin-customers/requests/'+encodeURIComponent(id)+'/removal';
   async function removeRequest(r:any){
     if(requestActionBusy||staffRole!=='admin')return;
-    if(!await askStudio('¿Eliminar DEFINITIVAMENTE la solicitud «'+r.title+'» (Ref. '+r.id+')? Se perderán sus fotos y la solicitud dejará de estar disponible para el cliente. Esta operación no se puede deshacer.'))return;
-    requestActionBusy=true;error='';message='';
+    requestActionBusy=true;error='';message='';confirmTitle='';removalError='';
+    const session=token;
     try{
-      await api.deleteAdminRequest(token,r.id);
-      if(requestPhotosOpen===r.id)requestPhotosOpen='';
-      const newPage=requests.length===1&&requestPage>1?requestPage-1:requestPage;
-      await loadRequestPage(newPage);
-      message='Solicitud eliminada definitivamente. La operación quedó registrada.';
-    } catch(e){error=e instanceof Error?e.message:'No se pudo eliminar la solicitud.';}
-    finally{requestActionBusy=false;}
+      const plan=await apiRequest(removalUrl(r.id),{headers:{Authorization:'Bearer '+session},cache:'no-store'});
+      if(session!==token)return;
+      if(!plan?.version||plan.hidden!==withdrawn||!Array.isArray(plan.related)||!Array.isArray(plan.locked))throw Error('Actualiza la lista y vuelve a revisar la solicitud.');
+      removal={...plan,id:r.id};
+    }catch(e){
+      if((e as {status?:number}).status===404&&!withdrawn&&token===session){
+        if(!await askStudio('La API actual solo puede eliminar solicitudes sin vínculos. ¿Eliminar definitivamente «'+r.title+'» y sus fotos? Si hay datos asociados se conservará la solicitud.'))return;
+        try{await api.deleteAdminRequest(session,r.id);await loadRequestPage(1);message='Solicitud eliminada.'}
+        catch(f){error=(f as Error).message+' La retirada con historial requiere actualizar la API.'}
+      }else error=(e as Error).message;
+    }finally{requestActionBusy=false}
+  }
+  async function applyRemoval(scope:'restore'|'hide'|'remove'|'cascade'){
+    const plan=removal;if(!plan||requestActionBusy||staffRole!=='admin')return;
+    if((scope==='remove'||scope==='cascade')&&confirmTitle!=='ELIMINAR')return;
+    requestActionBusy=true;removalError='';
+    try{
+      const result=await apiRequest(removalUrl(plan.id),{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({version:plan.version,scope,confirm:true})});
+      if(result.id!==plan.id||result.scope!==scope)throw Error('No se confirmó la operación. Actualiza la lista.');
+      removal=null;confirmTitle='';requestPhotosOpen='';
+      await loadRequestPage(requests.length===1&&requestPage>1?requestPage-1:requestPage);
+      message=scope==='hide'?'Solicitud retirada de la bandeja. Puedes recuperarla en Retiradas.':scope==='restore'?'Solicitud devuelta a la bandeja.':'Solicitud eliminada.'+(result.pending?' La limpieza de archivos sigue pendiente.':'');
+    }catch(e){removalError=(e as Error).message}
+    finally{requestActionBusy=false}
   }
   async function changeAppointment(id: string, status: string) {
     error = ''; message = '';
@@ -433,6 +456,32 @@
   }
 
 </script>
+{#if removal}
+ <dialog use:requestDialog aria-label="Revisar solicitud" class="request-removal" oncancel={e=>{if(requestActionBusy)e.preventDefault();else removal=null}}>
+  <h2 class="font-bold text-xl">{removal.hidden?'Recuperar solicitud':'Revisar antes de eliminar'}</h2>
+  <strong>{removal.title}</strong>
+  {#if removal.hidden}
+   <p>La solicitud volverá a la bandeja con su historial y estado originales.</p>
+   <button disabled={requestActionBusy} onclick={()=>void applyRemoval('restore')}>Recuperar</button>
+  {:else}
+   <p>Retirar la oculta en la bandeja de administración. Se conservan el historial, las citas y el acceso del cliente.</p>
+   <button disabled={requestActionBusy} onclick={()=>void applyRemoval('hide')}>Retirar y conservar datos</button>
+   {#if removal.related.length}<h3>Datos asociados</h3><ul>{#each removal.related as group}<li>{group.label} · {group.n}</li>{/each}</ul>{/if}
+   {#if removal.locked.length}
+    <h3>Historial protegido</h3>
+    <ul>{#each removal.locked as group}<li>{group.label} · {group.n}</li>{/each}</ul>
+    <p>Estos registros requieren conservar la solicitud. Puedes retirarla y recuperarla después.</p>
+   {:else}
+    <p>El borrado definitivo elimina la solicitud y los datos asociados indicados. Se conserva la cuenta del cliente. Esta operación es irreversible.</p>
+    <label>Escribe ELIMINAR para confirmar<input autocomplete="off" bind:value={confirmTitle}/></label>
+    <button class="danger" disabled={requestActionBusy||confirmTitle!=='ELIMINAR'} onclick={()=>void applyRemoval(removal?.allowRemove?'remove':'cascade')}>Eliminar solicitud{removal.related.length?' y datos asociados':''}</button>
+   {/if}
+  {/if}
+  {#if removalError}<p role="alert" class="text-red-800">{removalError}</p>{/if}
+  <button class="cancel" disabled={requestActionBusy} onclick={()=>removal=null}>Cancelar</button>
+ </dialog>
+{/if}
+
 
 {#if token && ownId && tab === 'studio' && studioUiEnabled}
   {#key ownId}<StudioEntrance {token} onExit={()=>chooseTab('requests')} onLogout={logout}/>{/key}
@@ -585,9 +634,10 @@
         {#if staffRole === 'admin'}<AdminRequestCategories {token}/>{/if}
         <section class="space-y-3">
           <div class="flex flex-wrap gap-3 items-center justify-between">
-            <div><h2 class="text-xl font-extrabold text-slate-900">Solicitudes recibidas ({requestTotal})</h2>
+            <div><h2 class="text-xl font-extrabold text-slate-900">{withdrawn?'Solicitudes retiradas':'Solicitudes recibidas'} ({requestTotal})</h2>
               <p class="text-sm text-slate-600 mt-1"><span class="font-bold text-red-700">{pendingRequests}</span> pendiente(s) por atender</p></div>
-            <button type="button" onclick={()=>{resetManualRequest();manualRequestOpen=true;}}
+            {#if staffRole==='admin'}<button type="button" class="rounded-xl border bg-white px-4 py-3 text-sm font-bold text-teal-800" disabled={pagingBusy||requestActionBusy||sectionLoading} onclick={()=>{withdrawn=!withdrawn;requestQuery='';requestPhotosOpen='';void loadRequestPage(1)}}>{withdrawn?'Volver a recibidas':'Retiradas'}</button>{/if}
+            <button type="button" disabled={withdrawn} onclick={()=>{resetManualRequest();manualRequestOpen=true;}}
               class="rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold px-4 py-3">
               ＋ Crear solicitud
             </button>
@@ -612,7 +662,7 @@
                       {copiedReference === r.id ? 'ID completo copiado ✓' : 'Copiar ID completo de solicitud'}
                     </button>
                   </div>
-                  <select aria-label={'Estado de '+r.title} value={r.status}
+                  <select disabled={withdrawn} aria-label={'Estado de '+r.title} value={r.status}
                     onchange={e=>void changeRequest(r.id,e.currentTarget.value)}
                     class="border border-slate-300 bg-slate-50 rounded-xl text-xs px-2 py-2">
                     {#each ['pending','quoted','approved','scheduled','completed','cancelled'] as status}
@@ -630,6 +680,9 @@
                   {#if r.customer_type}<p class="text-xs">Tipo declarado: {r.customer_type}</p>{/if}
                 </div>
                 <div class="flex gap-2 flex-wrap border-t border-slate-100 pt-3">
+                  {#if withdrawn}
+                   <button class="rounded-xl bg-teal-700 text-white font-bold text-xs px-3 py-2.5" disabled={requestActionBusy} onclick={()=>void removeRequest(r)}>Recuperar solicitud</button>
+                  {:else}
                   {#if staffRole==='admin'}
                     <button type="button" disabled={requestActionBusy} onclick={()=>openRequestEditor(r)}
                       class="rounded-xl border border-teal-200 text-teal-800 font-bold text-xs px-3 py-2.5 hover:bg-teal-50 disabled:opacity-50">✎ Editar</button>
@@ -654,6 +707,7 @@
                     class="rounded-xl border border-teal-200 text-teal-800 font-bold text-xs px-3 py-2.5 hover:bg-teal-50">
                     ▧ {requestPhotosOpen===r.id?'Ocultar fotos':'Ver fotos ('+(r.image_count||0)+')'}
                   </button>
+                  {/if}
                 </div>
                 {#if requestPhotosOpen===r.id}
                   <RequestPhotoGallery {token} staff requestId={r.id}/>
@@ -1011,3 +1065,15 @@
 {/if}
 
 {/if}
+
+<style>
+ .request-removal{width:min(93vw,490px);max-height:88dvh;overflow:auto;border:0;border-radius:18px;margin:auto;padding:24px;color:#18383a;font-size:14px;overflow-wrap:anywhere}
+ .request-removal::backdrop{background:#0a2838a6}
+ .request-removal>*{display:block;margin-top:12px}
+ .request-removal h3{font-weight:700}
+ .request-removal button,.request-removal input{padding:11px;border-radius:10px;width:100%;border:1px solid #bbcfc9}
+ .request-removal button{background:#086b59;color:white;font-weight:650}
+ .request-removal .cancel{background:white;color:#07574f}
+ .request-removal .danger{background:#ab2632}
+ .request-removal button:disabled{opacity:.45}
+</style>

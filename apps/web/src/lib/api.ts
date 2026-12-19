@@ -633,10 +633,10 @@ export const api = {
     location: string; preferred_date: string | null;
     available_budget_usd?:string; payment_method?:string; payment_currency?:string; customer_type?:string;
   }) => post('/api/admin-customers/requests', body, withAdmin(token)),
-  adminRequests: (token: string, q = '', page?: number, pageSize = 20) =>
+  adminRequests: (token: string, q = '', page?: number, pageSize = 20, withdrawn=false) =>
     apiRequest('/api/admin-customers/requests' +
       (page !== undefined || q ? '?' + new URLSearchParams({
-        q, page: String(page ?? 1), page_size: String(pageSize),
+        ...(withdrawn?{withdrawn:"1"}:{}),q, page: String(page ?? 1), page_size: String(pageSize),
       }).toString() : ''), withAdmin(token)),
   getStaffRequestImages: (token: string, id: string) =>
     apiRequest('/api/admin-customers/extras/requests/' + encodeURIComponent(id) + '/images', withAdmin(token)),

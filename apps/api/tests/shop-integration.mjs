@@ -48,4 +48,46 @@ assert.equal((await request('/private/orders/'+bank.order.id+'/bank','buyer',{ac
 await checkBankOrders(env);
 assert.equal((await request('/private/orders','buyer')).orders.find(o=>o.id===bank.order.id).status,'paid');
 assert.equal((await request('/admin/orders?history=1','owner')).orders.length,2);
-console.log('PASS shopping API, isolated SQLite, 37 migrations, permissions, transfer, idempotency, synthetic banking reconciliation');
+console.log('PASS shopping API, isolated SQLite, 38 migrations, permissions, transfer, idempotency, synthetic banking reconciliation');
+
+import {adminCustomersRoutes} from '../src/routes/admin-customers.ts';
+import {retryRequestAssets} from '../src/routes/request-removal.ts';
+async function inbox(path,user='owner',body,code=200){
+ const res=await adminCustomersRoutes.request('https://example.invalid/requests'+path,{method:body?'POST':'GET',
+  headers:{'Content-Type':'application/json',Authorization:'Bearer '+tokens[user]},body:body?JSON.stringify(body):undefined},env);
+ assert.equal(res.status,code,path);return res.json();
+}
+let race=false;
+env.DB.batch=async jobs=>{
+ if(race){race=false;db.exec("UPDATE requests SET updated_at='changed' WHERE id='rq'")}
+ db.exec('BEGIN');try{const receipts=[];for(const j of jobs)receipts.push(await j.run());db.exec('COMMIT');return receipts}
+ catch(e){db.exec('ROLLBACK');throw e}
+};
+db.exec(`INSERT INTO requests(id,title,type,customer_id) VALUES ('rq','Prueba','installation','buyer'),('linked','Protegida','repair','buyer');
+ INSERT INTO appointments(id,title,request_id,starts_at,ends_at) VALUES('appt','Visita','rq','2026','2027');
+ INSERT INTO appointments_notes(id,appointment_id,note) VALUES ('n','appt','detalle');
+ INSERT INTO request_images(id,request_id,customer_id,r2_key,content_type) VALUES ('img','rq','buyer','demo.jpg','image/jpeg');
+ INSERT INTO request_financial_declarations(id,request_id,actor_id,source,funding_stage,payment_method,notes,created_at)
+ VALUES ('money','linked','owner','customer_reported','not_confirmed','transfer','demo','2026');`);
+await inbox('/rq/removal','mod',undefined,403);
+const act=(id,scope,plan,code=200)=>inbox('/'+id+'/removal','owner',{scope,version:plan.version,confirm:true},code);
+const protectedPlan=await inbox('/linked/removal');
+assert.equal(protectedPlan.locked.length,1);
+await act('linked','cascade',protectedPlan,409);await act('linked','hide',protectedPlan);
+assert.equal((await inbox('?page=1')).total,1);
+assert.equal((await inbox('?page=1&withdrawn=1')).requests[0].id,'linked');
+await act('linked','restore',await inbox('/linked/removal'));
+const preview=await inbox('/rq/removal');
+assert.equal(preview.allowRemove,false);assert.equal(preview.related.length,3);
+await act('rq','remove',preview,409);
+race=true;await act('rq','cascade',preview,409);
+assert.equal(db.prepare('SELECT COUNT(*) n FROM appointments_notes').get().n,1);
+await act('rq','cascade',preview,409);
+const deleted=await act('rq','cascade',await inbox('/rq/removal'));
+assert.equal(deleted.pending,true);
+env.BUCKET={delete:async key=>assert.equal(key,'demo.jpg')};await retryRequestAssets(env);
+for(const t of ['request_asset_cleanup','appointments','appointments_notes','request_images'])assert.equal(db.prepare('SELECT COUNT(*) n FROM '+t).get().n,0);
+assert.equal(db.prepare('SELECT COUNT(*) n FROM request_financial_declarations').get().n,1);
+assert.ok(db.prepare("SELECT id FROM customers WHERE id='buyer'").get());
+assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
+console.log('PASS withdrawal, restore, protected records, concurrent update, deletion batch and deferred file removal');

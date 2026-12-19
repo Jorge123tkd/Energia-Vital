@@ -1,3 +1,4 @@
+import {removalRoutes} from './request-removal';
 import { Hono } from 'hono';
 import type { Env } from '../types';
 import { requireAdminAuth, requireStaffAuth } from '../middleware';
@@ -6,6 +7,7 @@ import { calendarMonthWindow } from '../staff-calendar';
 
 export const adminCustomersRoutes = new Hono<{ Bindings: Env; Variables: { user?: any } }>();
 adminCustomersRoutes.use('*', requireStaffAuth);
+adminCustomersRoutes.route('/',removalRoutes);
 
 function audit(c: any, action: string, customerId: string) {
   return c.env.DB.prepare(`INSERT INTO audit_logs (id, admin_user_id, action, entity_type, entity_id, created_at)
@@ -144,7 +146,9 @@ adminCustomersRoutes.get('/requests', async c => {
     OR instr(lower(COALESCE(cu.name,'')), ?) > 0
     OR instr(lower(COALESCE(cu.phone,'')), ?) > 0
     OR instr(lower(COALESCE(cu.email,'')), ?) > 0)` : '';
-  const filters=[...(residential?["ri.customer_type='persona'"]:[]),...(searchWhere?[searchWhere]:[])];
+  const hidden=c.req.query('withdrawn')==='1';
+  if(hidden&&!await c.env.DB.prepare("SELECT id FROM admin_users WHERE id=? AND is_active=1 AND role='admin'").bind(c.get('user')?.user_id).first())return c.json({error:'Solo administrador.'},403);
+  const filters=[(hidden?'':'NOT ')+'EXISTS (SELECT 1 FROM request_withdrawals rw WHERE rw.request_id=r.id)',...(residential?["ri.customer_type='persona'"]:[]),...(searchWhere?[searchWhere]:[])];
   const where=filters.length?' WHERE '+filters.join(' AND '):'';
   const args = q ? [q,q,q,q,q,q] : [];
   const joins = ` FROM requests r
@@ -159,7 +163,7 @@ adminCustomersRoutes.get('/requests', async c => {
     (SELECT COUNT(*) FROM request_images im WHERE im.request_id = r.id) AS image_count`
     + joins + where + ' ORDER BY r.created_at DESC LIMIT ? OFFSET ?';
   const {results} = await c.env.DB.prepare(query).bind(...args,advanced?pageSize:200,advanced?(page-1)*pageSize:0).all();
-  const pendingRow=await c.env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status='pending'").first<{n:number}>();
+  const pendingRow=await c.env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE status='pending' AND NOT EXISTS (SELECT 1 FROM request_withdrawals rw WHERE rw.request_id=requests.id)").first<{n:number}>();
   const pending_count=pendingRow?.n||0;
   if (!advanced) return c.json({requests:results||[],pending_count});
   const total = await c.env.DB.prepare('SELECT COUNT(*) AS n'+joins+where).bind(...args).first<{n:number}>();
