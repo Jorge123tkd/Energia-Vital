@@ -116,3 +116,7 @@ Probar una esquina casi alineada con la cámara y una pieza girada 37°. Un desp
 Una posible mejora es vincular presillas a los marcos para que sigan las ediciones posteriores. Debería preservar el montaje al mover una fila, detectar juntas que dejan de ser compatibles y evitar desplazamientos implícitos al retirar un panel. Por ahora las piezas son independientes.
 
 **b4768a0 preparado, pendiente de publicación.** Los cuatro trabajos de [validación](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50302946928) y los cuatro de [preparación](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50302984504) terminaron correctamente. Se revisaron en Chromium el crecimiento aproximado de 12 % sobre una pieza girada 37°, los marcos FV, la sombra y el formulario de expediente. Antes de reabrir la edición en producción se necesita la verificación del lanzador y la prueba autenticada.
+
+### 18 de diciembre de 2026 · Comprobación de integración
+
+2e8e8fd superó las [pruebas de navegación](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50440570980) y la [preparación de las dos variantes](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50440592117). Falta publicar y contrastar con una sesión real desde el dominio principal. Abrir un expediente y un proyecto conocidos, confirmar la instalación, entrar al visor por Ingeniería civil y volver al mismo proyecto sin alterar el diseño. Los recorridos simulados y sus límites se documentan en la [revisión de Studio](../STUDIO-REVISION-2026-12-18.md).

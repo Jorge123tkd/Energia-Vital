@@ -1,5 +1,11 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Preparación web 2e8e8fd2628747cdc07fc482995f0400ce271175 finalizada. [Revisión y plan](STUDIO-REVISION-2026-12-18.md) con la regresión del directorio selectivo, las acciones de expediente, la solicitud agrupada por proveedor, las tarifas y el cierre anual en USD. ProView se abre desde el proyecto en Ingeniería civil. Se conserva la carga de adjuntos bajo demanda. Los cobros verificados se agrupan por fecha de pago. Los costos efectivos se guardan en archivo privado por año. El resultado de caja requiere revisar los vínculos y completar los costos. La sincronización de gastos y la utilidad contable quedan pendientes.
+
+GitHub 50440570980, 50440570920 y 50440592117 superados, incluidas las dos variantes de Pages, navegación, tienda y pruebas con datos ficticios. Comprobación local del ZIP 16/16 desde una ruta con espacios. Bonaire-Publicar-Web-2e8e8fd.zip con SHA256 64cd5b38d6de50bf901f1fd067a3b30bb97ed9e819b16f9eb799aae4791b0dd6 y EV-Pro-Studio-Revision-y-Cierre-USD.html guardados. No se ha enviado a producción. Sin cambios en D1, R2, Workers ni Windows. El siguiente paso es comprobar el punto de retorno ac69612 y publicar únicamente Pages con el operador. Revisar luego el flujo real de un expediente, las tarifas y el cierre contra comprobantes. No hay una copia reciente verificada en este entorno. La migración 037 y el Worker de pedidos se prueban por separado antes de activar pagos.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 Se fija la compilación web a 2e8e8fd2628747cdc07fc482995f0400ce271175 para probar navegación por el expediente y visor con API sintética. Se prueban las variantes principal y de contingencia. Pendiente cotejar con 50440570980. Sin envío a Pages.
 
 ## Studio y Bonaire · 18 de diciembre de 2026
