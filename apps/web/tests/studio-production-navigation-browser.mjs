@@ -36,6 +36,9 @@ try{
    if(p==='/api/warehouse/procurement/suppliers'&&m==='GET')return reply({suppliers:[],next:null});
    if(p==='/api/quotes/tariffs/manage'&&m==='GET')return reply({tariffs:[{code:'labor',revision:1,name:'Montaje',unit:'hour',sale_cents:2000,cost_cents:700,active:1}],next:null});
    if(p==='/api/quotes/tariffs/manage/services')return reply({services:[],next:null});
+   if(p==='/api/quotes/contracts/project/'+projectId)return reply({project_id:projectId,request_id:'qa'});
+   if(p==='/api/finance/requests/qa')return reply({request_id:'qa',summary:{report_count:1},truncated:{reports:false},reports:[{id:'a',request_id:'qa',amount_usd_cents:90000,reported_on:'2026-01-07',verification_status:'verified_manual'}]});
+   if(p==='/api/quotes/requests/qa')return reply({request_id:'qa',truncated:false,versions:[{request_id:'qa',currency:'USD',total_cents:150000,version_no:1,status:'approved_internal',created_at:'2026-01-02T00:00:00Z',reviewed_at:'2026-01-03T00:00:00Z'}]});
    if(p==='/api/auth/admin/me'||p==='/api/studio/v1/me')return reply({user});
    if(p==='/api/studio/v2/engineering/globals/catalog'&&m==='GET')return reply({generation,kind:'catalog',revision:'catalog-r1',value:catalog});
    if(asset&&m==='GET'&&p==='/api/studio/v1/engineering/assets/'+asset.hash)return unavailable?reply({error:'Adjunto temporalmente inaccesible'},503):reply({data:asset.data});
@@ -81,6 +84,19 @@ try{
  console.log('PASS dossier fields, 168 municipalities and cancellation without mutation');
  const nav=page.getByRole('complementary',{name:'Navegación de EV Pro Studio'});
  assert.equal(await page.getByRole('button',{name:/ProView/i}).count(),0);
+ await nav.getByRole('button',{name:'Resultados anuales',exact:true}).click();
+ const annual=page.getByRole('region',{name:'Resultados anuales en USD'});
+ await annual.locator('select').first().selectOption('2026');
+ await annual.getByRole('button',{name:'Consultar año'}).click();
+ await annual.getByRole('button',{name:'Anotar costos'}).click();
+ const financial=page.getByRole('dialog',{name:'Costos reales en USD'});
+ for(const [i,v] of ['400','100','50','10','20'].entries())await financial.locator('input').nth(i).fill(v);
+ await financial.getByRole('button',{name:'Aplicar al cierre'}).click();
+ await annual.locator('.result b').filter({hasText:/320[.,]00/}).waitFor();
+ const excel=page.waitForEvent('download');await annual.getByRole('button',{name:'Exportar Excel'}).click();assert.ok((await readFile(await (await excel).path())).includes('<v>320</v>'));
+ if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-annual.png'});}
+ const savedCosts=page.waitForEvent('download');await annual.getByRole('button',{name:'Guardar costos en archivo'}).click();assert.equal(JSON.parse(await readFile(await (await savedCosts).path(),'utf8')).entries.length,1);
+ console.log('PASS annual USD, 900 verified less 580 outflows, local export');
  await nav.getByRole('button',{name:'Tarifas y precios',exact:true}).click();
  await page.getByText(/Montaje · hour/).waitFor();
  await page.getByRole('button',{name:'Nueva tarifa'}).click();
@@ -225,7 +241,7 @@ try{
  await packet.getByText(/2 de 2 proyectos · 3 instalaciones/).waitFor();
  await packet.getByRole('button',{name:'Desmarcar todos'}).click();
  await packet.getByText(/0 de 2 proyectos/).waitFor();
- await packet.getByRole('button',{name:'Marcar todos'}).click();
+ await packet.getByRole('button',{name:'Marcar todos',exact:true}).click();
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-supplier.png'});
  await packet.getByRole('button',{name:'Revisar entrega'}).click();
  await packet.getByLabel(/Revisé los proyectos/).check();

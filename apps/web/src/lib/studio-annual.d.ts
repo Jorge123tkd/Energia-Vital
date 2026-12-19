@@ -1,0 +1,9 @@
+export type AnnualRow={id:string;client:string;project:string;dossier:string;request:string;status:string;budget:number|null;approved:number|null;received:number;pending:number};
+export type Costs=Record<string,number[]>;
+export const fields:string[];
+export function cents(value:string):number;
+export function loadYear(request:(path:string,method?:string,payload?:unknown,signal?:AbortSignal)=>Promise<any>,year:string,generation:string,signal:AbortSignal,progress:(message:string)=>void):Promise<AnnualRow[]>;
+export function totals(rows:AnnualRow[],costs:Costs):{budget:number;approved:number;received:number;pending:number;expenses:number[];missing:number;unlinked:number;count:number;incomplete:number;balance:number|null};
+export function restoreCosts(file:unknown,rows:AnnualRow[],year:string,generation:string):Costs;
+export function fileCosts(rows:AnnualRow[],costs:Costs,year:string,generation:string):string;
+export function workbook(rows:AnnualRow[],costs:Costs,year:string):Uint8Array;

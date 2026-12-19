@@ -35,7 +35,8 @@
   try{
    const response=await checkout('admin/orders/'+o.id+(status==='status'?'/bank':'/decision'),
     status==='status'?{action:'status'}:{status,observed:o.status,checked,reference,amount:o.amount,currency:o.currency},token);
-   selected=null;notice=orderState[response.order.status];
+   const verified:Order=response.order;if(verified?.id!==o.id||!Object.hasOwn(orderState,verified.status))throw Error('Pedido no confirmado');
+   selected=null;notice=orderState[verified.status];
    try{await fetchOrders(1,false)}catch{error='Actualiza la lista de pedidos.'}
   }catch(e){reviewError=(e as Error).message}finally{busy=false}
  }

@@ -19,7 +19,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck --workspace=apps/api
-      - run: node --test apps/api/tests/shop.test.mjs
+      - run: node --test apps/api/tests/shop.test.mjs apps/web/tests/proview-dossier.test.mjs apps/web/tests/proview-annual.test.mjs
       - name: Hono and an empty local database
         run: |
           ./node_modules/.bin/esbuild apps/api/tests/shop-integration.mjs --bundle --platform=node --format=esm --outfile="$RUNNER_TEMP/shop.mjs"
