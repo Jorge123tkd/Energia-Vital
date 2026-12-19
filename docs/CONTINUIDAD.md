@@ -1,3 +1,7 @@
+## Studio y Bonaire · 19 de diciembre de 2026
+
+Se registraron los requisitos de la nueva revisión en [Bonaire y Studio](BONAIRE-STUDIO-PLAN-19DIC.md) a partir de aa82894. Primer diagnóstico en el código de Studio. El directorio conserva la selección solo en memoria, el componente anual se desmonta al salir y el aviso de contratos contiene la etiqueta QA. Pendiente implementar y probar. Sin publicación ni operaciones con datos de clientes.
+
 ## Studio y Bonaire · 18 de diciembre de 2026
 
 Preparación web 2e8e8fd2628747cdc07fc482995f0400ce271175 finalizada. [Revisión y plan](STUDIO-REVISION-2026-12-18.md) con la regresión del directorio selectivo, las acciones de expediente, la solicitud agrupada por proveedor, las tarifas y el cierre anual en USD. ProView se abre desde el proyecto en Ingeniería civil. Se conserva la carga de adjuntos bajo demanda. Los cobros verificados se agrupan por fecha de pago. Los costos efectivos se guardan en archivo privado por año. El resultado de caja requiere revisar los vínculos y completar los costos. La sincronización de gastos y la utilidad contable quedan pendientes.

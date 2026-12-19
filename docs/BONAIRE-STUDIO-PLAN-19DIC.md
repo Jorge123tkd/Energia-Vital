@@ -1,0 +1,31 @@
+# Bonaire y EV Pro Studio · Registro de trabajo del 19 de diciembre de 2026
+
+La versión web anterior se preparó a partir de 2e8e8fd. La revisión de esta sesión parte de aa82894 en feat/proview-touch-compact. Comprobar por separado el destino de Pages antes de preparar otra entrega. El hecho de que el operador vea cambios en pantalla no identifica la versión publicada.
+
+## Peticiones y criterios de prueba
+
+| Área | Trabajo que se conserva para continuar | Comprobación de aceptación |
+|---|---|---|
+| Solicitudes y Productos | Aligerar las tarjetas de tipos de solicitud y categorías de producto. Indicador verde de publicación y menú ⋯ con Editar y Eliminar. | Un solo menú, cierre al tocar fuera o pulsar Escape, legible en móvil y con teclado. |
+| Solicitudes con relaciones | Explicar qué impide borrar. Permitir elegir el alcance y confirmar con recuentos antes de eliminar. | Ensayar solicitud sencilla, asociada, cancelación, permisos, edición concurrente y fallo parcial. Proteger clientes y registros compartidos, conservar la trazabilidad y gestionar imágenes pendientes. Una solicitud y un tipo de solicitud son entidades diferentes. |
+| Mi sitio web → Pedidos y pagos | Alta y rotación de las credenciales de cada medio desde administración, estado, prueba y desconexión. Incluir transferencia, banco en línea, PayPal y Stripe. | Solo administración. Credenciales cifradas en el servidor, enmascaradas y sin retorno al cliente, sin registros de secretos, destinos autorizados y prueba previa a la activación. Separar de la publicación web las migraciones comerciales y el Worker. |
+| Mi cuenta | EV Pro Studio, EV Pro VidCut y Descargas en ese orden. | Únicamente el enlace de VidCut y su destino de próxima disponibilidad. No se ha pedido todavía construir un editor ni un instalador. Mantener las descargas existentes. |
+| Dirección de Studio | Identificar expediente y proyecto al abrir, conservarlos al actualizar y rechazar identificadores inválidos o retirados. | Probar recarga, vuelta a expediente, permisos y un expediente fuera de la primera página. Sin descargar todos los adjuntos ni abrir ProView fuera de proyecto. |
+| Guardados | Diagnosticar por qué queda pendiente al abrir contratos y cambiar de tarea. Mostrar estado, permitir guardar y continuar tras confirmación. | Separar cambios locales, operación en curso, falta de conexión y conflicto. Nunca descartar una revisión por abrir otra sección. |
+| Ingeniería civil | Revisar campos obligatorios y opcionales de levantamiento. Mantener galería, planos, propuesta y ProView. | Verificar el flujo sin campos irrelevantes para el trabajo. Conservar los datos ya capturados y el inventario manual. |
+| Ingeniería eléctrica | Revisar levantamiento, estudio de cargas, simulación y diseño. Conservar la entrada simple de equipos y revisar los datos omitidos con frecuencia. | Comprobar cantidades, potencia, horas, consumos, escenarios y compatibilidad sin hacer pasar estimaciones por mediciones. |
+| Inventarios | Empezar en cero. Al desmarcar la inclusión automática retirar las sugerencias de las sumas, listas y exportaciones. Diferenciar lo incorporado a mano, lo confirmado, lo excluido y lo procedente de ProView. | Probar marcar y desmarcar, guardar, actualizar y exportar en civil, eléctrico y consolidado. Evitar duplicados entre sugerencias y partidas confirmadas. |
+| Desarrollo de ingeniería | Cronograma diario, documentación técnica editable y alternativas versionadas en el proyecto. Investigar el texto oído como «Cuba» en alternativas y contratos. | Trazar almacenamiento y revisión al reabrir. Distinguir las etiquetas de QA, que indican pruebas, del país del proyecto. |
+| Gestión económica | Conciliar inventario consolidado, tarifas, solicitud a proveedor, presupuesto privado, presupuesto emitido al cliente y contrato. | Mostrar el origen y la versión de cada importe. Identificar proyectos sin vínculo. Conservar separados el costo interno y el precio de venta. Evitar presupuestos duplicados. |
+| Presupuesto y contrato | Revisar de principio a fin el acceso, los requisitos, la propuesta seleccionada, el formulario, la vista previa y el documento final. | Verificar cada campo en salida residencial y empresarial, explicar los faltantes, que nada se pierda al volver y que la información interna quede fuera del documento comercial. |
+| Presentación | Revisar presentación y generación de informes por disciplina, elementos inactivos y motivo de indisponibilidad. | Confirmar selección, vista previa, descarga y permisos. Evitar informes parciales si faltan archivos. |
+| Recuperación | Aclarar diferencia entre historial, recuperación, expedientes retirados, JSON y ZIP. | Explicar qué se puede recuperar y qué incluye cada descarga. Probar restauración solo con copias de prueba. |
+| Operaciones | Aclarar para qué sirven colaboración y permisos, almacén, finanzas y compromisos y publicaciones comerciales. Revisar funciones repetidas o inaccesibles. | Cada entrada debe explicar la tarea y su alcance. Conservar los permisos y distinguir pagos, compromisos futuros y publicaciones al cliente. |
+| Diseño | Revisar CSS de Biblioteca, Plantillas, Catálogo comercial, Tarifas y precios, Resultados anuales y las secciones del proyecto. | Unificar botones, estados, filtros, tarjetas y tablas adaptables. Revisar móvil y escritorio. |
+| Año en USD | Conservar la última consulta y los costos al volver, por administrador, año y generación. Actualización a petición. Separar la venta por montaje o mano de obra de lo pagado a operarios, materiales, transporte, otros gastos e impuestos. | Comparar presupuesto, aprobación, cobro comprobado y desembolsos con el Excel. Evitar confundir una tarifa de montaje con una pieza o con utilidad neta. Pendiente que la empresa identifique otras partidas que considera ingresos propios. |
+
+Citas, brigadas, clientes, fichas de productos, servicios, taller y galería quedan como están salvo las tarjetas de categorías indicadas. Mantener el acceso a ProView exclusivamente dentro del proyecto. No publicar ni eliminar datos reales con fines de prueba.
+
+## Seguimiento
+
+Actualizar este apartado y CONTINUIDAD con los cambios comprobados, sus límites, los resultados de las pruebas y la próxima acción. Contrastar el estado con GitHub al retomar.
