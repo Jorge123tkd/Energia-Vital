@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+Cierre verificado. Candidato web 8af4d87 con integración 50487844413 en principal y contingencia. En e4ecdef pasó 50487974515, incluida la reapertura del .vidcut con un selector nuevo, el aviso por video ausente, las coordenadas animadas, la corrección SRT y la reproducción de WebM en 720 × 1280, 1920 × 1080 y 1440 × 1440. Las tres pistas de audio Opus contienen señal. SHA-256 del HTML autónomo probado fa330ced2d6485f5ca822d163a24bfd16f75c931a6fc800ff1eac234e4ae8044. En la entrega portátil hay una plantilla de Reel y un SRT. Ver docs/EV-PRO-VIDCUT.md y docs/BONAIRE-STUDIO-PLAN-19DIC.md. Siguiente paso, probar MP4 real al caminar y Safari en iPad, luego cotejar contratos y resultados con expedientes representativos. Cambios en la rama, sin desplegar, migrar ni activar cobros.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 El flujo integrado 50487844413 de 8af4d87 pasó ambas variantes, incluido el menú compacto, enlace al editor, conexiones, Studio, resultados y recarga, con datos de prueba. En 50487838635 pasó el contorno animado. El comprobador reutilizó una lista de archivos vaciada al terminar la importación. Se comprueba ahora el aviso por archivo ausente y se vuelve a elegir el original conservado. Guía en docs/EV-PRO-VIDCUT.md. No se ha publicado.
 
 ## Studio y Bonaire · 19 de diciembre de 2026
