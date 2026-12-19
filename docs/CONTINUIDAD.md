@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+El flujo integrado 50487844413 de 8af4d87 pasó ambas variantes, incluido el menú compacto, enlace al editor, conexiones, Studio, resultados y recarga, con datos de prueba. En 50487838635 pasó el contorno animado. El comprobador reutilizó una lista de archivos vaciada al terminar la importación. Se comprueba ahora el aviso por archivo ausente y se vuelve a elegir el original conservado. Guía en docs/EV-PRO-VIDCUT.md. No se ha publicado.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 Se preparan los paquetes de prueba principal y contingencia sobre 8af4d87eb36e4837ca259e37dc06c7d27a5b8424. Validación aislada con navegador y revisión de la versión pública. No despliega. Pendiente cotejar resultados y documentar la continuación.
 
 ## Studio y Bonaire · 19 de diciembre de 2026

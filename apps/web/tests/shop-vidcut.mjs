@@ -35,7 +35,7 @@ try{
   const done=new Promise(resolve=>rec.onstop=resolve);
   rec.start();for(let i=0;i<55;i++){c.fillStyle='#224455';c.fillRect(0,0,480,270);c.fillStyle='#ff9900';c.fillRect(160+i*2,12,74,245);await new Promise(r=>setTimeout(r,40))}
   rec.stop();await done;osc.stop();await ac.close();stream.getTracks().forEach(x=>x.stop());
-  const dt=new DataTransfer();dt.items.add(new File(parts,'original.webm',{type:'video/webm'}));window.originalFiles=dt.files;document.querySelector('#pick').files=dt.files;document.querySelector('#pick').dispatchEvent(new Event('change'))
+  const dt=new DataTransfer();dt.items.add(new File(parts,'original.webm',{type:'video/webm'}));window.originalFile=dt.files[0];document.querySelector('#pick').files=dt.files;document.querySelector('#pick').dispatchEvent(new Event('change'))
  });
  await page.getByText('original.webm',{exact:true}).first().waitFor();
  await page.waitForFunction(()=>!loading);
@@ -65,7 +65,13 @@ try{
  const projectFile=await saved;
  await page.click('#file');await page.setInputFiles('#project',await projectFile.path());
  await page.waitForSelector('#relink');
- await page.evaluate(()=>{const input=document.querySelector('#relink');input.files=window.originalFiles;input.dispatchEvent(new Event('change'))});
+ await page.evaluate(()=>document.querySelector('#relink').dispatchEvent(new Event('change')));
+ assert.equal(await page.textContent('#trouble'),'Falta original.webm');
+ await page.evaluate(()=>{
+  const dt=new DataTransfer();dt.items.add(window.originalFile);
+  const input=document.querySelector('#relink');
+  input.files=dt.files;input.dispatchEvent(new Event('change'))
+ });
  await page.waitForFunction(()=>!document.querySelector('#popup').open);
  assert.deepEqual(await shape(),[a,b,c]);
  assert.equal(await page.evaluate(()=>state.captions[0].text),'Texto corregido');
