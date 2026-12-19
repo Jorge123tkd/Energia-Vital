@@ -3,7 +3,7 @@
   name:string;visible:boolean;detail:string;description?:string;busy?:boolean;
   edit:()=>void;remove:()=>void;
  }=$props();
- let root:HTMLElement,trigger:HTMLButtonElement,first:HTMLButtonElement;
+ let trigger:HTMLButtonElement,first=$state<HTMLButtonElement>();
  let opened=$state(false),above=$state(false);
  function close(focus=false){opened=false;if(focus)trigger.focus()}
  function toggle(){
@@ -13,13 +13,13 @@
  }
  $effect(()=>{
   if(!opened)return;
-  const outside=(e:Event)=>{if(!e.composedPath().includes(root))close()};
+  const outside=(e:Event)=>{if(!e.composedPath().includes(trigger)&&!first?.parentElement?.contains(e.target as Node))close()};
   const keyboard=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();close(true)}};
   document.addEventListener('pointerdown',outside,true);
   document.addEventListener('click',outside,true);
   document.addEventListener('focusin',outside,true);
   document.addEventListener('keydown',keyboard);
-  first.focus({preventScroll:true});
+  first?.focus({preventScroll:true});
   return ()=>{
    document.removeEventListener('pointerdown',outside,true);
    document.removeEventListener('click',outside,true);
@@ -29,7 +29,7 @@
  });
 </script>
 
-<article bind:this={root} class:opened>
+<article class:opened>
  <span class="dot" class:visible role="img" aria-label={visible?'Visible':'Oculta'} title={visible?'Visible':'Oculta'}></span>
  <div class="copy"><strong>{name}</strong>
   {#if description}<small title={description}>{description}</small>{/if}
@@ -52,7 +52,7 @@
  small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#516471;margin-top:2px;font-size:12px}
  button{min-height:40px;color:#0f6259;background:transparent;border-radius:9px;font-weight:700}
  .more{flex:none;width:40px;letter-spacing:1px}
- .actions{position:absolute;top:calc(50% + 21px);right:8px;width:min(155px,92%);padding:5px;background:white;border:1px solid #cbdeda;border-radius:12px;box-shadow:0 10px 30px #18393726}
+ .actions{position:absolute;top:calc(50% + 21px);right:52px;width:min(155px,calc(100% - 60px));padding:5px;background:white;border:1px solid #cbdeda;border-radius:12px;box-shadow:0 10px 30px #18393726}
  .actions.above{top:auto;bottom:calc(50% + 21px)}
  .actions button{display:block;text-align:left;padding:7px 12px;width:100%;font-size:14px}
  button:hover,button:focus-visible,.more[aria-expanded=true]{background:#ecf8f5}

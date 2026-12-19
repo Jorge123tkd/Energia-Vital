@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 19 de diciembre de 2026
 
+Pruebas 50444686460 correctas, incluidas activación bloqueada, cifrado, rotación y retirada de credenciales sintéticas. El ensayo 50444703588 pasó recarga del expediente y proyecto, caché anual, biblioteca, ProView y regreso. En móvil, Eliminar tapaba el menú de la siguiente categoría. Se desplaza el desplegable fuera de la columna de acciones y se incluye el texto de la propia tarjeta en el cierre exterior. Repetir las pruebas. Se registra subtitulado como nueva solicitud para VidCut pendiente de aclarar el alcance.
+
+## Studio y Bonaire · 19 de diciembre de 2026
+
 Se preparan los paquetes de prueba principal y contingencia sobre cf9f08c0a10b1cd42aec105c4f1d42900dbf59b7. Validación aislada con navegador y revisión de la versión pública. No despliega. Pendiente cotejar resultados y documentar la continuación.
 
 ## Studio y Bonaire · 19 de diciembre de 2026
