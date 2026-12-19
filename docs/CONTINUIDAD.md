@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Se fija la compilación web a ac2069432030d1f2fe00efeb7956d67f0fef8e3f para probar navegación por el expediente y visor con API sintética. Se prueban las variantes principal y de contingencia. Pendiente cotejar con 50439432522. Sin envío a Pages.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 Revisión de StudioEntrance, StudioV2Workspace y operaciones. La entrada selectiva de producción ff31615 sustituye la navegación anterior sin todo su menú administrativo. 59a074c introdujo los accesos paralelos. Se recuperan Tarifas y precios, menús de proyecto y expediente, paquetes por proveedor con selección por instalación y respaldo privado. Entrada única a ProView por Ingeniería civil, sin barra extra. Carrito y diálogos preparados, sin activar checkout. Pruebas locales de selección y privacidad 2/2. Pendiente prueba de navegación, resumen anual de ingresos y gastos efectivos USD y empaquetado Pages. Sin despliegue.
 
 ## Studio y Bonaire · 18 de diciembre de 2026

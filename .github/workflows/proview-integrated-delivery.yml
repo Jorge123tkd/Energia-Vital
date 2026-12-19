@@ -18,7 +18,7 @@ jobs:
           - variant: contingencia
             integrated: 'false'
     env:
-      CANDIDATE: 'ac69612108dfcacb844c51162719b485ecf74806'
+      CANDIDATE: 'ac2069432030d1f2fe00efeb7956d67f0fef8e3f'
       VITE_API_URL: 'https://energia-vital-api.astrustrus.workers.dev'
       VITE_QA_MODE: 'false'
       VITE_STUDIO_V2_QA_ENABLED: 'false'
@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'ac69612108dfcacb844c51162719b485ecf74806'
+          ref: 'ac2069432030d1f2fe00efeb7956d67f0fef8e3f'
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -68,7 +68,7 @@ jobs:
           assert.throws(()=>applyScopedEdits(p,[{site:'s',key:'proview',value:null}]));
           const source=readFileSync('apps/web/tests/studio-production-navigation-browser.mjs','utf8');
           const start=source.indexOf(` await legacy.locator('[aria-controls="discipline-nav-civil"]').click();`);
-          const end=source.indexOf(" await page.getByRole('button',{name:'Volver a expedientes',exact:true}).click();",start);
+          const end=source.indexOf(" // Dossier return",start);
           assert.ok(start>0&&end>start);
           const replacement=` await legacy.locator('[aria-controls="discipline-nav-civil"]').click();
            const button=legacy.locator('#discipline-nav-civil').getByRole('button',{name:'EV ProView · Diseño 2D/3D'});
@@ -90,16 +90,7 @@ jobs:
           JS
             TEST=apps/web/tests/proview-containment-generated.mjs
           else
-            # Only the test harness changes. Production files were built from the pinned checkout above.
-            node --input-type=module <<'JS'
-          import {readFileSync,writeFileSync} from 'node:fs';
-          import assert from 'node:assert/strict';
-          const test=readFileSync('apps/web/tests/studio-production-navigation-browser.mjs','utf8');
-          const close="await page.getByRole('button',{name:'Cerrar editor',exact:true}).click();";
-          assert.equal(test.split(close).length,2);
-          writeFileSync('apps/web/tests/proview-touch-navigation.mjs',test.replace(close,close+"\n await page.locator('dialog[data-proview-decision] [type=submit]').click();"));
-          JS
-            TEST=apps/web/tests/proview-touch-navigation.mjs
+            TEST=apps/web/tests/studio-production-navigation-browser.mjs
           fi
           EV_VISUAL_EVIDENCE="$RUNNER_TEMP/visual" EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/evpro-browser/node_modules/playwright/index.mjs" node "$TEST"
       - name: Stage immutable package without deployment
@@ -123,7 +114,7 @@ jobs:
           JS
       - uses: actions/upload-artifact@v4
         with:
-          name: proview-editor-${{ matrix.variant }}-ac69612
+          name: proview-editor-${{ matrix.variant }}-ac20694
           path: ${{ runner.temp }}/delivery/
           if-no-files-found: error
           retention-days: 14
