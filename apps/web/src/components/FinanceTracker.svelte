@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
 
@@ -118,7 +120,7 @@
     if(decision==='manual_verify'&&!independentlyChecked){
       error='Confirma que comprobaste la evidencia por un medio independiente.';return;
     }
-    if(!window.confirm(decision==='manual_verify'?
+    if(!await confirmAction(decision==='manual_verify'?
       '¿Registrar una comprobación administrativa MANUAL? No equivale a conciliación bancaria automática.':
       '¿Rechazar este reporte sin eliminarlo del historial?'))return;
     busy=true;error='';success='';

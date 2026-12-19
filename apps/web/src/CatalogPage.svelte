@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BuyButtons from './components/BuyButtons.svelte';
   import { onMount } from 'svelte';
   import { api } from './lib/api';
   import SharePublication from './components/SharePublication.svelte';
@@ -12,7 +13,7 @@
     id: string; name: string; category_id?: string; category_name?: string;
     brand?: string; model?: string; short_description?: string; description?: string;
     price?: number | null; currency?: string; primary_image_url?: string;
-    stock_status?: string; is_featured?: number | boolean;
+    stock_status?: string; stock_quantity?:number|null; is_featured?: number | boolean;
     specifications?: string; compatibility?: string; warranty_months?: number | null;
   };
   type Category = { id: string; name: string };
@@ -90,7 +91,7 @@
       : Number(product.price).toLocaleString('es-CU', { maximumFractionDigits: 2 }) + ' ' + (product.currency || 'USD');
   }
   function stockLabel(product: Product) {
-    if (product.stock_status === 'in_stock') return 'Disponible';
+    if (product.stock_status === 'in_stock') return product.stock_quantity===0?'Agotado':'Disponible';
     if (product.stock_status === 'out_of_stock') return 'Agotado';
     if (product.stock_status === 'on_order') return 'Bajo pedido';
     return '';
@@ -245,6 +246,7 @@
             <p class="text-xs text-slate-600 leading-relaxed mt-2 line-clamp-2 flex-1">{product.short_description || product.description || 'Consulta características, precio y compatibilidad con el equipo de Bonaire.'}</p>
             <div class="border-t border-slate-100 mt-4 pt-3">
               <p class="text-sm sm:text-base font-extrabold text-teal-800 break-words">{priceLabel(product)}</p>
+              <BuyButtons {product}/>
               <div class="mt-3">
                 {#if salesManagers.length===1}
                   <a href={salesWhatsAppLink(salesManagers[0],product)} target="_blank" rel="noopener noreferrer"
@@ -327,6 +329,7 @@
           {#if stockLabel(selected)}<p class="text-xs font-semibold text-slate-600">Estado: {stockLabel(selected)}</p>{/if}
           <div class="mt-auto border-t border-slate-200 pt-4">
             <p class="text-2xl font-extrabold text-teal-800">{priceLabel(selected)}</p>
+            <BuyButtons product={selected}/>
             {#if salesManagers.length===1}
               <a href={salesWhatsAppLink(salesManagers[0],selected)} target="_blank" rel="noopener noreferrer"
                 class="block w-full rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-extrabold px-5 py-3.5 mt-4 text-center">Comprar por WhatsApp →</a>

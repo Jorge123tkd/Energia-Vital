@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import Pagination from './Pagination.svelte';
@@ -37,7 +39,7 @@
   async function change(u: any, nextRole: 'admin' | 'operator' | null, nextActive: boolean | null) {
     if (busy) return;
     const description = nextRole ? 'cambiar el rol de ' + u.email : nextActive ? 'reactivar ' + u.email : 'desactivar ' + u.email;
-    if (!window.confirm('¿Confirmas ' + description + '? Se cerrarán sus sesiones existentes.')) return;
+    if (!await confirmAction('¿Confirmas ' + description + '? Se cerrarán sus sesiones existentes.')) return;
     error = ''; success = ''; busy = true;
     try {
       await api.updateStaff(token, u.id, nextRole ? { role: nextRole } : { is_active: Boolean(nextActive) });

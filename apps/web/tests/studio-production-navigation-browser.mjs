@@ -33,6 +33,9 @@ try{
   if(p.startsWith('/api/')){
    calls.push({p,m});const reply=(json,status=200)=>route.fulfill({status,json,headers:{'access-control-allow-origin':host,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,OPTIONS'}});
    if(m==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':host,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,OPTIONS'}});
+   if(p==='/api/warehouse/procurement/suppliers'&&m==='GET')return reply({suppliers:[],next:null});
+   if(p==='/api/quotes/tariffs/manage'&&m==='GET')return reply({tariffs:[{code:'labor',revision:1,name:'Montaje',unit:'hour',sale_cents:2000,cost_cents:700,active:1}],next:null});
+   if(p==='/api/quotes/tariffs/manage/services')return reply({services:[],next:null});
    if(p==='/api/auth/admin/me'||p==='/api/studio/v1/me')return reply({user});
    if(p==='/api/studio/v2/engineering/globals/catalog'&&m==='GET')return reply({generation,kind:'catalog',revision:'catalog-r1',value:catalog});
    if(asset&&m==='GET'&&p==='/api/studio/v1/engineering/assets/'+asset.hash)return unavailable?reply({error:'Adjunto temporalmente inaccesible'},503):reply({data:asset.data});
@@ -77,6 +80,12 @@ try{
  assert.equal(mutations.length,0);
  console.log('PASS dossier fields, 168 municipalities and cancellation without mutation');
  const nav=page.getByRole('complementary',{name:'Navegación de EV Pro Studio'});
+ assert.equal(await page.getByRole('button',{name:/ProView/i}).count(),0);
+ await nav.getByRole('button',{name:'Tarifas y precios',exact:true}).click();
+ await page.getByText(/Montaje · hour/).waitFor();
+ await page.getByRole('button',{name:'Nueva tarifa'}).click();
+ await page.getByLabel('Costo interno USD').fill('4.50');
+ await page.getByRole('button',{name:'Cancelar'}).click();
  await nav.getByRole('button',{name:'Expedientes',exact:true}).click();
  await page.getByRole('button',{name:'Opciones del expediente Expediente sintético'}).click();
  await page.locator('.ev-action-sheet[open]').getByText('Ver proyectos del expediente').click();
@@ -132,7 +141,7 @@ try{
  const designer=page.frameLocator('iframe[title="ProView"]');
  await designer.locator('#drawing').waitFor({timeout:45000});
  await page.locator('iframe[title="ProView"]:not([inert])').waitFor({timeout:35000});
- assert.match(await designer.locator('#scopeLabel').textContent(),/diseño de ingeniería/);
+ assert.match(await designer.locator('#scopeLabel').textContent(),/diseño de ingeniería/i);
  assert.equal(await page.locator('iframe[title="EV Pro Ingeniería original"]').count(),0);
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-integrated-proview.png'});
  assert.equal(calls.filter(x=>x.p.includes('/engineering/manifest')).length,0,'Must never load V1 global manifest');
@@ -142,7 +151,8 @@ try{
  console.log('PASS real production AdminPage: dashboard, dossier, original scoped editor, integrated civil ProView entry, zero V1 reads and zero writes; synthetic API.');
  // Confirm returning to the original dossier obtains its current revision, then edit
  // only synthetic contact and project records through the actual production UI.
- await page.getByRole('button',{name:'Cerrar editor',exact:true}).click();
+ await designer.getByRole('button',{name:'Cerrar editor',exact:true}).click();
+ await page.locator('dialog[data-proview-decision] [type=submit]').click();
  await legacy.getByRole('heading',{name:project.name,exact:true}).waitFor({timeout:45000});
  // A previous design must reopen from the real directory. Retry a failed asset GET without losing its reference.
  const schema=JSON.parse(await readFile(new URL('../../../docs/proview/material-package.schema.json',import.meta.url),'utf8'));
@@ -153,17 +163,26 @@ try{
  asset={hash:createHash('sha256').update(data).digest('hex'),data};
  project.sites[0].proview={__evAsset:asset.hash};unavailable=true;
  const tablet=await context.newPage();tablet.on('pageerror',e=>errors.push(e.message));
- await tablet.setViewportSize({width:1024,height:768});
+
  await tablet.goto(host+'/admin/ev-pro-studio?modo=proview');
- await tablet.getByRole('button',{name:'Consultar proyectos: '+company.name}).tap();
- await tablet.getByRole('button',{name:'Abrir proyecto: '+project.name}).tap();
+ await tablet.getByRole('heading',{name:'Panel principal',exact:true}).waitFor();
+ assert.equal(await tablet.getByRole('button',{name:/ProView/i}).count(),0);
+ await tablet.getByRole('button',{name:'Expedientes',exact:true}).tap();
+ await tablet.getByRole('button',{name:'Abrir expediente',exact:true}).tap();
+ await tablet.getByRole('button',{name:'Abrir proyecto',exact:true}).tap();
+ const touchProject=tablet.frameLocator('iframe[title="EV Pro Ingeniería original"]');
+ await touchProject.getByRole('heading',{name:project.name,exact:true}).waitFor();
+ assert.equal(await tablet.locator('.ev-production-bar,.ev-inspection').count(),0);
+ await touchProject.locator('[aria-controls="discipline-nav-civil"]').tap();
+ await touchProject.locator('#discipline-nav-civil').getByRole('button',{name:'EV ProView · Diseño 2D/3D'}).tap();
+ await tablet.setViewportSize({width:1024,height:768});
  await tablet.getByRole('alert').filter({hasText:'No se pudo abrir ProView'}).waitFor();
  assert.equal(await tablet.locator('iframe[title="ProView"]').count(),0);
  unavailable=false;
  await tablet.getByRole('button',{name:'Reintentar ProView'}).tap();
  await tablet.locator('iframe[title="ProView"]:not([inert])').waitFor();
  const recovered=tablet.frameLocator('iframe[title="ProView"]');
- assert.match(await recovered.locator('#scopeLabel').textContent(),/diseño de ingeniería/);
+ assert.match(await recovered.locator('#scopeLabel').textContent(),/diseño de ingeniería/i);
  const exported=tablet.waitForEvent('download');
  await recovered.locator('#saveProject').evaluate(b=>b.click());
  const copy=JSON.parse(await readFile(await (await exported).path(),'utf8'));
@@ -172,7 +191,8 @@ try{
  if(process.env.EV_VISUAL_EVIDENCE)await tablet.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-proview-touch-recovery.png'});
  await tablet.close();delete project.sites[0].proview;asset=null;
  console.log('PASS production touch entry, unavailable attachment, safe retry, saved object recovered and export verified, zero writes');
- await page.getByRole('button',{name:'Volver a expedientes',exact:true}).click();
+ // Dossier return
+ await legacy.getByRole('button',{name:/Volver al expediente/}).first().click();
  await page.getByRole('button',{name:'Editar expediente',exact:true}).waitFor({timeout:45000});
  assert.ok(calls.filter(x=>x.p==='/api/studio/v2/engineering/dossiers/'+dossier&&x.m==='GET').length>=2);
  await page.getByRole('button',{name:'Editar expediente',exact:true}).click();
@@ -200,6 +220,21 @@ try{
  assert.equal(added.type,'Aislado');assert.equal(added.objective,'Suministro independiente');assert.deepEqual(added.sites.map(s=>s.name),['Sede principal','Sucursal']);assert.notEqual(added.sites[0].id,added.sites[1].id);assert.ok(added.sites.every(s=>s.modules.includes('Obra civil')));assert.deepEqual(mutations[1].added,[added.id]);
  for(const s of added.sites){assert.deepEqual(s.materials,[]);assert.equal(s.autoMaterials,false);assert.deepEqual(s.budget,[])}
  assert.deepEqual(errors,[]);console.log('PASS restored dossier contact management and multi-installation project creation with synthetic revision receipts.');
+ await page.getByRole('button',{name:/Cotizar con proveedor · 2/}).click();
+ const packet=page.getByRole('dialog',{name:'Solicitud conjunta a proveedor'});
+ await packet.getByText(/2 de 2 proyectos · 3 instalaciones/).waitFor();
+ await packet.getByRole('button',{name:'Desmarcar todos'}).click();
+ await packet.getByText(/0 de 2 proyectos/).waitFor();
+ await packet.getByRole('button',{name:'Marcar todos'}).click();
+ if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-supplier.png'});
+ await packet.getByRole('button',{name:'Revisar entrega'}).click();
+ await packet.getByLabel(/Revisé los proyectos/).check();
+ for(const key of ['Excel','ZIP']){
+  const down=page.waitForEvent('download');await packet.getByRole('button',{name:'Descargar '+key}).click();
+  const file=await down,bytes=await readFile(await file.path());assert.equal(bytes.toString('ascii',0,2),'PK');
+  assert.ok(bytes.includes('Perfil QA'));assert.doesNotMatch(bytes.toString(),/PRIVATE_RFQ_TEST|5550100|Expediente sintético/);
+ }
+ await packet.getByRole('button',{name:'Cerrar'}).click();
  await page.getByRole('button',{name:'Volver al directorio',exact:true}).click();
  await nav.getByRole('button',{name:'Biblioteca técnica',exact:true}).click();
  const library=page.locator('.ev-v2-catalog');

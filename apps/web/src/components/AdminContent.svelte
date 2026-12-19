@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import SharePublication from './SharePublication.svelte';
@@ -40,6 +42,7 @@
     Math.min(productPage,productPages)*productPageSize));
   let modal = $state<'category' | 'product' | 'service' | 'gallery' | 'gallery-edit' | null>(null);
   let notice = $state('');
+  function resultDialog(node:HTMLDialogElement){node.showModal();return {destroy(){node.close()}}}
   let recentShare=$state<{kind:'producto'|'servicio'|'galeria';id:string;title:string}|null>(null);
   let error = $state('');
   let categoryName = $state('');
@@ -166,7 +169,7 @@
   }
 
   async function removeProduct(p: any) {
-    if (!confirm('¿Eliminar definitivamente el producto «'+p.name+'» y sus fotografías? Si tiene compras verificadas o reseñas, Bonaire impedirá el borrado.')) return;
+    if (!await confirmAction('¿Eliminar definitivamente el producto «'+p.name+'» y sus fotografías? Si tiene compras verificadas o reseñas, Bonaire impedirá el borrado.')) return;
     await execute(async () => {
       await api.deleteAdminProduct(token, p.id);
       await onRefresh();
@@ -174,7 +177,7 @@
     });
   }
   async function removeService(s: any) {
-    if (!confirm('¿Eliminar definitivamente el servicio «'+s.name+'» y sus fotografías? Si tiene citas vinculadas, Bonaire protegerá el historial.')) return;
+    if (!await confirmAction('¿Eliminar definitivamente el servicio «'+s.name+'» y sus fotografías? Si tiene citas vinculadas, Bonaire protegerá el historial.')) return;
     await execute(async () => {
       await api.deleteAdminService(token, s.id);
       await onRefresh();
@@ -182,7 +185,7 @@
     });
   }
   async function removeCategory(cat: any) {
-    if (!confirm('¿Eliminar la categoría «'+cat.name+'»? Solo se permitirá cuando no contenga equipos.')) return;
+    if (!await confirmAction('¿Eliminar la categoría «'+cat.name+'»? Solo se permitirá cuando no contenga equipos.')) return;
     await execute(async () => {
       await api.deleteAdminCategory(token, cat.id);
       await onRefresh();
@@ -300,9 +303,9 @@
     editingSlide = null; slideFile = null; error = '';
     notice = 'Cambio preparado. Pulsa «Guardar y publicar cambios del sitio» para publicarlo.';
   }
-  function removeSlide(index: number) {
+  async function removeSlide(index: number) {
     if (editingSlide !== null || slides.length <= 1) return;
-    if (!confirm('¿Quitar esta diapositiva? El cambio se publicará al guardar el sitio.')) return;
+    if (!await confirmAction('¿Quitar esta diapositiva? El cambio se publicará al guardar el sitio.')) return;
     slides = slides.filter((_, i) => i !== index);
     notice = 'Diapositiva retirada. Guarda los cambios para publicar.';
   }
@@ -424,7 +427,7 @@
     });
   }
   async function removeGallery(item: any) {
-    if (!window.confirm('¿Eliminar definitivamente este proyecto de la galería?')) return;
+    if (!await confirmAction('¿Eliminar definitivamente este proyecto de la galería?')) return;
     await execute(async () => {
       await api.deleteAdminGallery(token, item.id);
       gallery = (await api.getAdminGallery(token)).gallery ?? []; notice = 'Proyecto eliminado.';
@@ -454,7 +457,7 @@
 
 <div class="space-y-6">
   {#if error}<div role="alert" class="rounded-xl border border-red-200 bg-red-50 text-red-800 p-4">{error}</div>{/if}
-  {#if notice}<div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 p-4 flex items-center justify-between gap-3"><span>{notice}</span>{#if recentShare}<div class="flex items-center gap-2 text-sm font-semibold">Compartir ahora <SharePublication {...recentShare} /></div>{/if}</div>{/if}
+  {#if notice}<dialog class="bonaire-modal" use:resultDialog aria-label="Resultado del cambio" onclose={()=>notice=''}><h2>Bonaire</h2><p role="status">{notice}</p>{#if recentShare}<div class="flex items-center gap-2 text-sm font-semibold">Compartir ahora <SharePublication {...recentShare} /></div>{/if}<button class="shop-btn solid" type="button" onclick={()=>notice=''}>Aceptar</button></dialog>{/if}
 
   {#if tab === 'products'}
     <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">

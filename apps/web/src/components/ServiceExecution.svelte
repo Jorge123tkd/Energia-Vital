@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
  import {onMount} from 'svelte';
  import {apiRequest} from '../lib/api';
  import ServiceDelivery from './ServiceDelivery.svelte';
@@ -7,9 +9,9 @@
  const base=()=>'/api/quotes/contracts/execution/'+encodeURIComponent(quoteId);
  const call=(path:string,body?:unknown)=>apiRequest(path,{headers:{Authorization:'Bearer '+token},...(body===undefined?{}:{method:'POST',body:JSON.stringify(body)})});
  async function load(){busy=true;error='';try{data=await call(base());if(!data.order){reference='OT-'+quoteId.slice(0,24);scope=data.context.title||'';mode=data.residential_plan?.plan?.material_mode||'warehouse'}}catch(e){error=(e as Error).message}finally{busy=false}}
- async function authorize(e:SubmitEvent){e.preventDefault();if(busy||!window.confirm('¿Autorizar el trabajo según contrato firmado y materiales comprobados? No se descuentan existencias ni se asigna brigada.'))return;busy=true;error='';try{data=await call(base(),{reference,scope,readiness_note:note,material_mode:mode});notice='Orden autorizada.'}catch(e){error=(e as Error).message}finally{busy=false}}
+ async function authorize(e:SubmitEvent){e.preventDefault();if(busy||!await confirmAction('¿Autorizar el trabajo según contrato firmado y materiales comprobados? No se descuentan existencias ni se asigna brigada.'))return;busy=true;error='';try{data=await call(base(),{reference,scope,readiness_note:note,material_mode:mode});notice='Orden autorizada.'}catch(e){error=(e as Error).message}finally{busy=false}}
  async function check(){busy=true;error='';availability=null;brigade='';ack=false;try{availability=await call('/api/brigade-work/availability?date='+encodeURIComponent(date));brigade=availability.recommended_brigade_id||''}catch(e){error=(e as Error).message}finally{busy=false}}
- async function schedule(e:SubmitEvent){e.preventDefault();if(busy||availability?.date!==date||!window.confirm('¿Registrar esta asignación en la agenda técnica? Confirma la fecha con el cliente antes.'))return;busy=true;error='';try{const r=await call('/api/brigade-work',{brigade_id:brigade,request_id:data.context.request_id,work_date:date,estimated_minutes:Number(minutes),busy_acknowledged:ack,work_order_quote_id:quoteId});notice=r.message;availability=null;await load()}catch(e){error=(e as Error).message}finally{busy=false}}
+ async function schedule(e:SubmitEvent){e.preventDefault();if(busy||availability?.date!==date||!await confirmAction('¿Registrar esta asignación en la agenda técnica? Confirma la fecha con el cliente antes.'))return;busy=true;error='';try{const r=await call('/api/brigade-work',{brigade_id:brigade,request_id:data.context.request_id,work_date:date,estimated_minutes:Number(minutes),busy_acknowledged:ack,work_order_quote_id:quoteId});notice=r.message;availability=null;await load()}catch(e){error=(e as Error).message}finally{busy=false}}
  onMount(()=>{void load()});
 </script>
 <section class="border rounded-lg p-3 space-y-3">

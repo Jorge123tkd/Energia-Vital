@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   let { token }: { token: string } = $props();
@@ -33,7 +35,7 @@
     finally{busy=false;}
   }
   async function remove(cat:Category){
-    if(!confirm('¿Eliminar «'+cat.name+'»? Las categorías con solicitudes existentes no se pueden borrar.'))return;
+    if(!await confirmAction('¿Eliminar «'+cat.name+'»? Las categorías con solicitudes existentes no se pueden borrar.'))return;
     busy=true;error='';
     try{await api.deleteAdminRequestCategory(token,cat.id);notice='Categoría eliminada.';await load();}
     catch(e){error=e instanceof Error?e.message:'No se pudo eliminar';}

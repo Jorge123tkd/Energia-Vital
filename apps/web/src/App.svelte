@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from './lib/proview/dialog.js';
+
   import { onMount } from 'svelte';
   import Nav from './components/Nav.svelte';
   import NotificationsPage from './components/NotificationsPage.svelte';
@@ -8,6 +10,7 @@
   import CustomerProfile from './components/CustomerProfile.svelte';
   import MyRequests from './components/MyRequests.svelte';
   import HomePage from './HomePage.svelte';
+  import CartPage from './CartPage.svelte';
   import CatalogPage from './CatalogPage.svelte';
   import ServicesPage from './ServicesPage.svelte';
   import SolarAdvisorPage from './SolarAdvisorPage.svelte';
@@ -20,7 +23,7 @@
   import { api, customerToken, setCustomerToken, logoutCurrentSession, setCustomerRefreshToken, setAdminRefreshToken, clearAdminSession, ADMIN_TOKEN_KEY, restorePublicBrowserAccess } from './lib/api';
   import { isAssistantOpen, assistantSessionId, assistantMessages } from './lib/store';
 
-  const publicRoutes = new Set(['/', '/catalogo', '/servicios', '/galeria', '/asesor-solar']);
+  const publicRoutes = new Set(['/', '/carrito', '/catalogo', '/servicios', '/galeria', '/asesor-solar']);
   const LOGIN_ACTION_KEY = 'energia_vital_login_action';
   let currentRoute = $state(window.location.pathname || '/');
   let user: any = $state(null);
@@ -115,7 +118,7 @@
     const admin = sessionStorage.getItem(ADMIN_TOKEN_KEY);
     // logoutCurrentSession elimina las credenciales locales sin esperar la red.
     try{await logoutCurrentSession(admin ? 'admin' : 'customer');}
-    catch{window.alert('Se cerró el acceso en este navegador, pero no se pudo confirmar el cierre remoto. Comprueba tu conexión.');}
+    catch{void bnDecision('Se cerró el acceso en este navegador. No se pudo confirmar el cierre remoto. Comprueba tu conexión.',{infoOnly:true,titleText:'Sesión',accept:'Aceptar'});}
     user = null;
     assistantSessionId.set(null);
     assistantMessages.set([]);
@@ -143,6 +146,7 @@
       ? 'w-full h-[100dvh] max-w-none overflow-hidden m-0 p-0'
       : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 min-h-screen'}>
       {#if currentRoute === '/'}<HomePage onAssistant={openAssistant} />
+      {:else if currentRoute === '/carrito'}<CartPage {user} {navigate}/>
       {:else if currentRoute === '/catalogo'}<CatalogPage />
       {:else if currentRoute === '/servicios'}<ServicesPage />
       {:else if currentRoute === '/asesor-solar'}<SolarAdvisorPage />

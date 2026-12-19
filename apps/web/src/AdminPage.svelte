@@ -4,6 +4,7 @@
   import { onMount } from 'svelte';
   import { api, apiRequest, ADMIN_TOKEN_KEY, clearAdminSession, logoutCurrentSession, onAdminTokenUpdated, loginAdminBrowser, restoreAdminBrowserAccess, browserAdminAvailable } from './lib/api';
   import {adminPaths,studioGatedTabForPath,type AdminTab} from './lib/admin-navigation';
+  import ShopAdmin from './components/ShopAdmin.svelte';
   import AdminContent from './components/AdminContent.svelte';
   import CatalogPage from './CatalogPage.svelte';
   import ServicesPage from './ServicesPage.svelte';
@@ -37,8 +38,7 @@
   let error = $state('');
   let message = $state('');
   let tab = $state<AdminTab>(safeAdminTab(window.location.pathname));
-  let studioEntry = $state<'studio'|'proview'>(new URLSearchParams(window.location.search).get('modo')==='proview'?'proview':'studio');
-  function openStudio(mode:'studio'|'proview'){studioEntry=mode;chooseTab('studio');const url=new URL(window.location.href);if(mode==='proview')url.searchParams.set('modo','proview');else url.searchParams.delete('modo');history.replaceState(null,'',url.pathname+url.search+url.hash);}
+  function showResult(node:HTMLDialogElement){node.showModal();return {destroy(){node.close()}}}
   let mobileMenu = $state(false);
   let accountMenu = $state(false);
   let calendarOpen = $state(false);
@@ -435,7 +435,7 @@
 </script>
 
 {#if token && ownId && tab === 'studio' && studioUiEnabled}
-  {#key ownId}<StudioEntrance {token} entryMode={studioEntry} onExit={()=>chooseTab('requests')} onLogout={logout}/>{/key}
+  {#key ownId}<StudioEntrance {token} onExit={()=>chooseTab('requests')} onLogout={logout}/>{/key}
 {:else}
 <div class="w-full min-w-0 max-w-none mx-auto px-3 sm:px-5 xl:px-8 py-5 xl:py-7 min-h-screen bg-slate-50">
   <header class="sticky top-0 z-[90] -mx-3 sm:-mx-5 xl:-mx-8 -mt-5 xl:-mt-7 mb-6 border-b border-slate-200 bg-white/95 backdrop-blur shadow-sm">
@@ -468,15 +468,14 @@
                 <a href="/perfil" class="block px-3 py-2.5 rounded-lg text-sm text-slate-700 hover:bg-slate-50">Mi perfil</a>
                  <button type="button" onclick={() => {calendarOpen=true;accountMenu=false;}}
                    class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">🗓️ Calendario del equipo</button>
-                {#if studioUiEnabled}<button type="button" onclick={() => openStudio('studio')} class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-bold text-teal-800 hover:bg-teal-50">EV Pro Studio</button>{/if}
-          {#if studioUiEnabled&&staffRole==='admin'&&import.meta.env.VITE_PROVIEW_PRODUCTION_ENABLED==='true'}<button type="button" onclick={() => openStudio('proview')} class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-bold text-teal-800 hover:bg-teal-50">EV ProView</button>{/if}
+                {#if studioUiEnabled}<button type="button" onclick={() => chooseTab('studio')} class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-bold text-teal-800 hover:bg-teal-50">EV Pro Studio</button>{/if}
                 <a href="/evpro/downloads.html" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">Descargas EV Pro Studio</a>
                 <a href="/" class="block px-3 py-2.5 rounded-lg text-sm text-slate-700 hover:bg-slate-50">Ver sitio público</a>
                 <button type="button" onclick={()=>{accountMenu=false;void openTelegramLink();}}
                   class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">Vincular Telegram de equipo</button>
                 <button type="button" disabled={syncBusy} onclick={syncNow} class="block w-full text-left px-3 py-2.5 rounded-lg text-sm text-slate-700 hover:bg-slate-50">{syncBusy ? 'Sincronizando…' : '↻ Sincronizar datos'}</button>
                 <div class="border-t border-slate-100 my-1"></div>
-                <button type="button" onclick={logout} class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-red-700 hover:bg-red-50">Cerrar sesión</button>
+                <button data-bn-action="back" type="button" onclick={logout} class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-red-700 hover:bg-red-50">Cerrar sesión</button>
               </div>
             {/if}
           </div>
@@ -507,13 +506,12 @@
           <a href="/perfil" class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 text-center">Mi perfil</a>
            <button type="button" onclick={() => {calendarOpen=true;mobileMenu=false;}}
              class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-semibold text-teal-800">🗓️ Calendario</button>
-          {#if studioUiEnabled}<button type="button" onclick={() => openStudio('studio')} class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-bold text-teal-800">EV Pro Studio</button>{/if}
-          {#if studioUiEnabled&&staffRole==='admin'&&import.meta.env.VITE_PROVIEW_PRODUCTION_ENABLED==='true'}<button type="button" onclick={() => openStudio('proview')} class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-bold text-teal-800">EV ProView</button>{/if}
+          {#if studioUiEnabled}<button type="button" onclick={() => chooseTab('studio')} class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-bold text-teal-800">EV Pro Studio</button>{/if}
           <a href="/" class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 text-center">Ver sitio público</a>
           <button type="button" onclick={()=>{mobileMenu=false;void openTelegramLink();}}
             class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-semibold text-teal-800">Vincular Telegram</button>
           <button type="button" disabled={syncBusy} onclick={syncNow} class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700">{syncBusy ? 'Actualizando…' : '↻ Sincronizar'}</button>
-          <button type="button" onclick={logout} class="rounded-xl bg-red-50 border border-red-100 px-3 py-3 text-sm font-semibold text-red-700">Cerrar sesión</button>
+          <button data-bn-action="back" type="button" onclick={logout} class="rounded-xl bg-red-50 border border-red-100 px-3 py-3 text-sm font-semibold text-red-700">Cerrar sesión</button>
         </div>
       </nav>
     {/if}
@@ -539,10 +537,6 @@
   {:else}
     <div class="grid grid-cols-1 xl:grid-cols-[232px_minmax(0,1fr)] gap-5 xl:gap-7 items-start">
       <aside class="hidden xl:block sticky top-24 self-start max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3" aria-label="Navegación administrativa">
-        {#if studioUiEnabled}
-          <button type="button" onclick={()=>openStudio('studio')} class="w-full text-left rounded-xl bg-teal-800 px-3 py-3 text-white mb-3 hover:bg-teal-900"><span class="block text-sm font-bold">EV Pro Studio</span><span class="block text-xs text-teal-100">Ingeniería y operaciones</span></button>
-          {#if studioUiEnabled&&staffRole==='admin'&&import.meta.env.VITE_PROVIEW_PRODUCTION_ENABLED==='true'}<button type="button" onclick={()=>openStudio('proview')} class="w-full text-left rounded-xl bg-teal-800 px-3 py-3 text-white mb-3 hover:bg-teal-900"><span class="block text-sm font-bold">EV ProView</span><span class="block text-xs text-teal-100">Diseño 2D y 3D</span></button>{/if}
-        {/if}
         <nav aria-label="Secciones del panel" class="space-y-4">
           {#each visibleMenuGroups as group (group.title)}
             <div class="space-y-1">
@@ -578,7 +572,7 @@
       {/each}
     </section>{/if}
     {#if error}<p role="alert" class="rounded-xl border border-red-200 bg-red-50 text-red-800 p-3 mb-4 text-sm">{error}</p>{/if}
-    {#if message}<p role="status" class="text-green-700 mb-4">{message}</p>{/if}
+    {#if message}<dialog class="bonaire-modal" use:showResult aria-label="Resultado de la operación" onclose={()=>message=''}><h2>Bonaire</h2><p role="status">{message}</p><button class="shop-btn solid" onclick={()=>message=''}>Aceptar</button></dialog>{/if}
     {#if sectionLoading}<p role="status" class="mb-4 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600">Cargando la sección seleccionada…</p>{/if}
     {#if tab === 'customers'}
       <AdminCustomers {token} {customers} canManage={staffRole === 'admin'}
@@ -781,6 +775,7 @@
       <p class="rounded-xl bg-teal-50 border border-teal-100 p-3 mb-4 text-sm text-teal-900">Contenido público para compartir. La edición y publicación siguen reservadas a los administradores.</p>
       {#if tab==='products'}<CatalogPage />{:else if tab==='services'}<ServicesPage />{:else}<GalleryPage />{/if}
     {:else if staffRole === 'admin' && (tab === 'products' || tab === 'services' || tab === 'gallery' || tab === 'site')}
+      {#if tab==='site'}<ShopAdmin {token}/>{/if}
       <AdminContent {token} {tab} {products} {services} {categories} onRefresh={async () => { await reload(); }} />
       {#if tab==='services'}<details class="rounded-2xl border bg-white p-4 mt-4"><summary class="font-bold cursor-pointer">Tarifas y precios de instalación</summary><div class="mt-3"><StudioTariffs {token}/></div></details>{/if}
     {:else if staffRole === 'admin' && tab === 'staff'}

@@ -29,3 +29,5 @@ export function privateProjectZip(json:Uint8Array):Uint8Array;
 export function privateDisciplineReport(project:any,revision:string,filter:string):{html:string;bytes:Uint8Array;count:number};
 
 export function supplierRequestDraft(project:any,revision:string,siteIds:string[]):{count:number;html:string;xlsx:Uint8Array;bytes:Uint8Array};
+export function dossierOutput(snapshot:any,selected:string[],opts:{kind:'rfq'|'summary';code:string;recipient:string;group:boolean}):{html:string;xlsx?:Uint8Array;bytes:Uint8Array;count:number;missing:number};
+export function dossierBackupZip(bytes:Uint8Array):Uint8Array;

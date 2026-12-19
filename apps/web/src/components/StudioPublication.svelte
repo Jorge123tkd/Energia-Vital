@@ -103,7 +103,7 @@
   {#if materialLoading}<p role="status" class="text-sm">Consultando materiales compartidos…</p>{:else if materialError}<p role="alert" class="text-sm text-amber-900">{materialError}</p>{:else if project&&!materials.length}<p class="text-sm text-slate-600">{scopeQuery?'No hay materiales elegibles con identificador válido y sin ficha vinculada en esta revisión.':'No hay materiales elegibles. Comparte primero los materiales desde Colaboración y permisos.'}</p>{/if}
   <button type="button" disabled={!project||busy||materialLoading} class="text-sm underline" onclick={loadMaterials}>Actualizar materiales</button>
   {:else}<label class="block text-sm font-semibold">Referencia del consentimiento documentado<input required minlength="12" maxlength="200" placeholder="Documento firmado o autorización verificable" class="block w-full border rounded-lg p-2 mt-1" bind:value={consent}/></label>{/if}
-  <button type="submit" disabled={busy||!project||(kind==='catalog'&&(materialLoading||!source||!!materialError))} class="rounded-lg bg-teal-800 text-white font-semibold px-4 py-2">Guardar sugerencia interna</button>
+  <button data-bn-action="save" type="submit" disabled={busy||!project||(kind==='catalog'&&(materialLoading||!source||!!materialError))} class="rounded-lg bg-teal-800 text-white font-semibold px-4 py-2">Guardar sugerencia interna</button>
  </form>{/if}
  {#if error}<p role="alert" class="rounded-lg bg-amber-50 text-amber-900 p-3 text-sm">{error}</p>{/if}
  {#if message}<p role="status" class="rounded-lg bg-teal-50 text-teal-900 p-3 text-sm">{message}</p>{/if}

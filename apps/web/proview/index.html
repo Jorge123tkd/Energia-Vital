@@ -200,7 +200,7 @@ body:is(.quick-properties,.context-shape) .property-step button{min-height:24px;
 #propertiesPanel #quickSummary:empty{display:none}
 @media(pointer:coarse){#quickObject button{min-height:40px}}
 </style></head><body>
-<header><h1>EV ProView</h1><small id="scopeLabel">Laboratorio · modelo local · sin conexión a producción</small><button id="fullscreenToggle" class="fullscreen-toggle" type="button" aria-label="Pantalla completa" title="Pantalla completa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter-icon" d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><path class="exit-icon" d="M3 9h6V3m12 6h-6V3M9 21v-6H3m12 6v-6h6"/></svg></button></header>
+<header><h1>EV ProView</h1><small id="scopeLabel">Laboratorio · modelo local · sin conexión a producción</small><button type="button" hidden id="returnEngineering" aria-label="Cerrar editor" title="Volver a Ingeniería">‹ Ingeniería</button><button id="fullscreenToggle" class="fullscreen-toggle" type="button" aria-label="Pantalla completa" title="Pantalla completa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter-icon" d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><path class="exit-icon" d="M3 9h6V3m12 6h-6V3M9 21v-6H3m12 6v-6h6"/></svg></button></header>
 <div id="status" class="status" role="status" aria-live="polite">Escena de prueba</div>
 <nav class="mobile-nav" aria-label="Accesos del editor"><a href="#drawingPanel" data-panel="drawingPanel">Plano</a><a href="#libraryPanel" data-panel="libraryPanel">Materiales</a><a href="#propertiesPanel" data-panel="propertiesPanel">Propiedades</a></nav>
 <main>
@@ -1694,7 +1694,10 @@ if(embedded){
     if(drag||fieldPreview||draftForms.size||history.status().undo||materialBase)throw Error('Hay cambios locales; no se ha sustituido el diseño');
     status(e.data.production===true?'Diseño nuevo':'Diseño nuevo · QA');
    }
-   if(e.data.production===true&&import.meta.env.VITE_PROVIEW_PRODUCTION_ENABLED==='true')$('scopeLabel').textContent='Instalación '+localScope.site+' · diseño de ingeniería';
+   if(e.data.production===true&&import.meta.env.VITE_PROVIEW_PRODUCTION_ENABLED==='true'){
+    $('scopeLabel').textContent='Diseño de ingeniería';$('returnEngineering').hidden=false;
+    $('returnEngineering').onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();parent.postMessage({type:'proview-exit'},location.origin)};
+   }
    initialized=true;sharedAllowed=e.data.sharedCatalog===true;$('sharedLibrary').hidden=!sharedAllowed;sharedControls();
    window.parent.postMessage({type:'proview-initialized',nonce:e.data.nonce},location.origin);
   }catch(err){
@@ -2145,5 +2148,10 @@ for(const [key,apply] of Object.entries(liveGroups)){
  host.addEventListener('keydown',e=>{if(fieldPreview?.host===host&&['Enter','Escape'].includes(e.key)){e.preventDefault();e.stopPropagation();finishField(e.key==='Escape')}});
 }
 
-configureContext('object');switchGpu(true);render();
+if(import.meta.env.VITE_PROVIEW_PRODUCTION_ENABLED==='true'&&!embedded){
+ const entry=document.createElement('main');entry.style.cssText='display:block;padding:28px;max-width:560px;margin:auto;line-height:1.6';
+ const text=document.createElement('p');text.textContent='Abre un expediente y un proyecto en EV Pro Studio. Encontrarás ProView dentro de Ingeniería.';
+ const link=document.createElement('a');link.href='/admin/ev-pro-studio';link.textContent='Ir a EV Pro Studio';link.style.color='#7de4cb';
+ entry.append(text,link);document.body.replaceChildren(entry);
+}else{configureContext('object');switchGpu(true);render()}
 </script></body></html>

@@ -332,3 +332,69 @@ function supplierWorkbook(table){
  'xl/worksheets/sheet1.xml':sheet};
  return privateOutputZip(Object.entries(entries).map(([name,value])=>[name,enc.encode(value)]));
 }
+
+// A dossier request is independent of the currently open engineering project.
+// Keys include the project because installation IDs can be repeated in different projects.
+export function dossierOutput(snapshot,selected,{kind,code='RFQ',recipient='',group=false}){
+ if(!['rfq','summary'].includes(kind)||!Array.isArray(selected)||new Set(selected).size!==selected.length||!selected.length)throw Error('Selecciona al menos una instalación.');
+ if(!/^[a-zA-Z0-9_-]{1,35}$/.test(code))throw Error('Usa un código de 1 a 35 letras, cifras, guiones o guiones bajos.');
+ const value=v=>typeof v==='string'?v.trim():typeof v==='number'&&Number.isFinite(v)?String(v):'';
+ const esc=v=>value(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const c=snapshot.company,all=snapshot.projects,chosen=new Set(selected);
+ const groups=all.map(p=>({p,sites:p.sites.filter(t=>chosen.has(p.id+'|'+t.id))})).filter(x=>x.sites.length);
+ const sites=groups.flatMap(x=>x.sites);
+ if(sites.length!==selected.length)throw Error('La selección cambió. Reabre el expediente.');
+ const enc=new TextEncoder(),zip=files=>privateOutputZip(files.map(([n,v])=>[n,typeof v==='string'?enc.encode(v):v]));
+ const table=rows=>'<table>'+rows.map((r,i)=>'<tr>'+r.map(x=>i?'<td>'+esc(x)+'</td>':'<th>'+esc(x)+'</th>').join('')+'</tr>').join('')+'</table>';
+ const doc=(title,body)=>'<!doctype html><html lang="es"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>body{font:14px/1.5 Arial;color:#14383e;margin:24px}small{letter-spacing:2px;color:#066354}table{width:100%;border-collapse:collapse}td,th{border:1px solid #bed7d4;padding:7px;text-align:left;overflow-wrap:anywhere}th{background:#e6f5f1}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}</style></head><body><small>BONAIRE · ENERGÍA VITAL</small><h1>'+esc(title)+'</h1>'+body+'</body></html>';
+ if(kind==='summary'){
+  const matrix=[['Proyecto','Estado','Viabilidad','Instalaciones','Paneles','Potencia FV (kWp)']],files=[];
+  for(const {p,sites:subset} of groups){
+   const number=n=>Number.isFinite(Number(n))&&Number(n)>=0?Number(n):0;
+   const detail=[['Instalación','Paneles','W por panel','Batería (kWh)','Inversor (kW)'],...subset.map(t=>[t.name,t.panels,t.watts,t.battery,t.inverter])];
+   matrix.push([p.name,p.status,p.viability?.status||'Sin evaluar',subset.length,subset.reduce((a,t)=>a+number(t.panels),0),+(subset.reduce((a,t)=>a+number(t.panels)*number(t.watts),0)/1000).toFixed(3)]);
+   files.push(['proyecto-'+(files.length+1)+'.html',doc(p.name,table(detail))]);
+  }
+  const html=doc('Resumen integral · '+value(c.name),'<p>Proyectos seleccionados · '+groups.length+'</p>'+table(matrix)+'<p>Las alternativas son independientes. Revisa las magnitudes antes de presentar.</p>');
+  return {html,bytes:zip([['resumen.html',html],...files]),count:groups.length,missing:0};
+ }
+ const privateWords=[...new Set([c.name,c.commercial,c.tax,c.contact,c.phone,c.address,c.email,...(c.contacts||[]).flatMap(x=>[x.name,x.phone,x.email,x.contact,x.value]),...all.flatMap(p=>[p.name,p.objective,...p.sites.flatMap(t=>[t.name,t.location])])].map(value).filter(x=>x.length>=4))];
+ const mask=t=>t.replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,'[reservado]').replace(/(?:\+?53[ -]?)?\b\d{8}\b/g,'[reservado]');
+ const tokens=privateWords.sort((a,b)=>b.length-a.length);
+ if(tokens.join('').length>40000)throw Error('Hay demasiados nombres privados para preparar esta solicitud. Divide el expediente.');
+ const secrets=tokens.length?new RegExp(tokens.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'gi'):null;
+ const clean=v=>{const t=mask(value(v).slice(0,400));return secrets?t.replace(secrets,'[reservado]'):t};
+ const rows=[],index=new Map(),lots=[];let n=0;
+ for(const [i,t] of sites.entries()){
+  let count=0;
+  for(const m of t.materials||[]){
+   if(!m||m.dataStatus==='Retirado del diseño')continue;
+   if(++n>5000)throw Error('La solicitud supera 5000 partidas. Selecciona menos instalaciones.');
+   const label=clean(m.name),unit=clean(m.unit);
+   const specs=[['Marca',m.brand],['Modelo',m.model],['Potencia',m.power],['Tensión',m.voltage],['Corriente',m.amps],['Polos',m.poles],['Sección',m.section]].filter(([,v])=>value(v)).map(([k,v])=>k+' · '+clean(v)).join(' / ');
+   const qty=Number(m.qty);
+   const valid=['string','number'].includes(typeof m.qty)&&Number.isFinite(qty)&&qty>0&&qty<=1e9&&Math.abs(qty*1e6-Math.round(qty*1e6))<1e-4&&!civilTakeoffStale(t,m);
+   const k=JSON.stringify([m.name,m.unit,m.brand,m.model,m.power,m.voltage,m.amps,m.poles,m.section,m.family,m.specification,m.note,m.materialRef]);
+   const prior=group&&valid&&label&&unit&&index.get(k);
+   if(prior){
+    const sum=Math.round(Number(prior[4])*1e6)+Math.round(qty*1e6);
+    if(!Number.isSafeInteger(sum))throw Error('Cantidad acumulada demasiado grande.');
+    prior[4]=String(sum/1e6);
+   }else{
+    const row=[group?'Conjunto':'Lote '+(i+1),label||'Por identificar',specs,unit,valid?String(qty):'Por confirmar','','',''];
+    rows.push(row);if(group&&valid)index.set(k,row);
+   }
+   count++;
+  }
+  if(!count)lots.push(i+1);
+ }
+ if(!rows.length)throw Error('Las instalaciones seleccionadas aún no tienen materiales guardados.');
+ const matrix=[['Lote','Material','Datos técnicos','Unidad','Cantidad solicitada','Precio EXW','Peso bruto','Volumen embalado'],...rows];
+ const html=doc('Solicitud de cotización · '+clean(code),'<p>'+esc(clean(recipient))+' · '+groups.length+' proyectos · '+sites.length+' instalaciones</p>'+table(matrix)+'<p>Completar EXW, peso y volumen embalado. Esta solicitud no es una orden de compra.</p>');
+ const xlsx=supplierWorkbook(matrix);
+ return {html,xlsx,bytes:zip([['solicitud.html',html],['materiales.xlsx',xlsx]]),count:rows.length,missing:lots.length};
+}
+export function dossierBackupZip(bytes){
+ if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>200*1024*1024)throw Error('El respaldo supera 200 MiB.');
+ return privateOutputZip([['expediente-privado.json',bytes]]);
+}

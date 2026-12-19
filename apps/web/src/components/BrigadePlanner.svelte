@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount, untrack } from 'svelte';
   import { api } from '../lib/api';
 
@@ -116,7 +118,7 @@
     if(decision==='reject'&&reviewReason.trim().length<3){
       error='Escribe un motivo de rechazo antes de continuar.';return;
     }
-    if(!window.confirm((decision==='approve'?'¿Autorizar':'¿Rechazar')+
+    if(!await confirmAction((decision==='approve'?'¿Autorizar':'¿Rechazar')+
       ' el trabajo adicional para «'+w.brigade_name+'» el '+w.work_date+'?'))return;
     busy=true;error='';success='';
     try{
@@ -127,7 +129,7 @@
     finally{busy=false;}
   }
   async function cancel(w:Work){
-    if(busy||!window.confirm('¿Cancelar este trabajo? Quedará registrado en el historial.'))return;
+    if(busy||!await confirmAction('¿Cancelar este trabajo? Quedará registrado en el historial.'))return;
     busy=true;error='';success='';
     try{
       const r=await api.cancelBrigadeWork(token,w.id,cancelReason.trim());

@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api, authorizedImageBlob } from '../lib/api';
   type Work={id:string;title:string;work_date:string;status:string;brigade_name:string;
@@ -92,7 +94,7 @@
     if(reviewDecision==='accept'&&!evidenceChecked){
       error='Confirma que revisaste las evidencias del trabajo.';return;
     }
-    if(!window.confirm(reviewDecision==='accept'
+    if(!await confirmAction(reviewDecision==='accept'
       ?'¿Aceptar el informe y finalizar el trabajo? NO cierra la solicitud comercial ni genera cobro.'
       :'¿Rechazar esta propuesta de finalización y mantener el trabajo programado?'))return;
     busy=true;error='';success='';
@@ -115,7 +117,7 @@
     if(chiefReviewDecision==='accept'&&!chiefEvidenceChecked){
       error='Para aceptar, confirma la revisión de las evidencias.';return;
     }
-    if(!window.confirm(chiefReviewDecision==='accept'
+    if(!await confirmAction(chiefReviewDecision==='accept'
       ?'¿Aceptar el informe del jefe y cerrar este trabajo? No genera firma legal ni altera cobros.'
       :'¿Rechazar la propuesta del jefe, dejando el trabajo programado?'))return;
     busy=true;error='';success='';
@@ -154,7 +156,7 @@
   }
   async function closeCase(e:SubmitEvent){
     e.preventDefault();if(!canReview||busy||!closingId)return;
-    if(!window.confirm('¿Resolver administrativamente este caso? Una reclamación de garantía no implica cobertura aceptada.'))return;
+    if(!await confirmAction('¿Resolver administrativamente este caso? Una reclamación de garantía no implica cobertura aceptada.'))return;
     busy=true;error='';success='';
     try{
       const r=await api.resolveServiceCase(token,closingId,{

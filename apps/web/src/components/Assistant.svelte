@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount, tick } from 'svelte';
   import { api } from '../lib/api';
   import { assistantSessionId, assistantMessages, isAssistantOpen } from '../lib/store';
@@ -167,7 +169,7 @@
     finally{loading=false;}
   }
   async function remove(session:Session){
-    if(!confirm('¿Eliminar «'+session.title+'» y todos sus mensajes? No podrás recuperarlos.'))return;
+    if(!await confirmAction('¿Eliminar «'+session.title+'» y todos sus mensajes? No podrás recuperarlos.'))return;
     if(busy||loading)return;
     loading=true;loadError='';
     try{
@@ -371,7 +373,7 @@
         </label>
         <div class="flex justify-end gap-2">
           <button type="button" onclick={()=>renamed=null} class="rounded-xl border border-slate-200 p-3 text-sm font-bold">Cancelar</button>
-          <button type="submit" disabled={loading} class="rounded-xl bg-teal-700 text-white p-3 text-sm font-bold">Guardar</button>
+          <button data-bn-action="save" type="submit" disabled={loading} class="rounded-xl bg-teal-700 text-white p-3 text-sm font-bold">Guardar</button>
         </div>
       </form>
     </dialog>

@@ -18,7 +18,7 @@
   import StudioTechnicalShare from './StudioTechnicalShare.svelte';
   import StudioProjectReader from './StudioProjectReader.svelte';
   import {savedProjects} from '../lib/studio-technical-share.js';
-  let {token,onExit,onLogout,desktopSection='',desktopProject='',entryMode='studio'}: {token:string;onExit:()=>void;onLogout:()=>Promise<void>;desktopSection?:string;desktopProject?:string;entryMode?:'studio'|'proview'} = $props();
+  let {token,onExit,onLogout,desktopSection='',desktopProject=''}: {token:string;onExit:()=>void;onLogout:()=>Promise<void>;desktopSection?:string;desktopProject?:string} = $props();
   const names:Record<string,string>={residential:'Gestión comercial residencial',contracts:'Contratos con clientes',catalog:'Catálogo comercial',team:'Colaboración y permisos',inventory:'Almacén y compras',finance:'Finanzas y compromisos',backup:'Copias de secciones compartidas',publication:'Publicaciones comerciales'};
   let account=$state({email:'',role:'worker'});
   type Project = {id:string;name:string};
@@ -168,7 +168,7 @@
   <section class="ev-studio-business min-h-screen bg-[#f1f6f5] text-[#18323a]">
     <header class="ev-business-header-common sticky top-0 z-10 px-4 sm:px-6 py-3">
       <span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[desktopSection]||'Operaciones Bonaire'}</span>
-      <div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={onExit}>Volver a ingeniería</button><span class="ev-business-identity"><small>{isAdministrator?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={onLogout}>Cerrar sesión</button></div>
+      <div class="ev-business-session"><button data-bn-action="back" type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={onExit}>Volver a ingeniería</button><span class="ev-business-identity"><small>{isAdministrator?'Administrador':'Personal autorizado'}</small>{account.email}</span><button data-bn-action="back" type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={onLogout}>Cerrar sesión</button></div>
     </header>
     <main class="max-w-[1540px] mx-auto px-6 py-8">
       <div class="ev-business-title"><p>ENERGÍA VITAL · GESTIÓN EMPRESARIAL</p><h1 class="text-2xl font-bold">{names[desktopSection]||'Operaciones Bonaire'}</h1></div>
@@ -180,11 +180,11 @@
     </main>
   </section>
 {:else if ready&&isAdministrator&&(scopedWorkspaceQa||scopedWorkspaceProduction)}
-  <StudioV2Workspace {token} {account} {onExit} {onLogout} production={scopedWorkspaceProduction} {entryMode}/>
+  <StudioV2Workspace {token} {account} {onExit} {onLogout} production={scopedWorkspaceProduction}/>
 {:else if ready&&isAdministrator}
   <StudioEngineeringFrame {token} {business} {onExit} {onLogout} {account} quickDirectory={true} urlRouting={true} onBusinessOpen={refreshBusiness}/>
 {:else if ready}
-  <main class="ev-studio-business min-h-screen p-4 sm:p-5 space-y-4"><header class="ev-business-header-common p-3 rounded-xl"><h1 class="text-xl font-bold">EV Pro Studio · Proyectos asignados</h1><div class="flex flex-wrap items-center gap-3"><span class="text-sm">{account.email}</span><button type="button" class="border rounded-lg px-3 py-2" onclick={onExit}>Volver a Bonaire</button><button type="button" class="border rounded-lg px-3 py-2" onclick={onLogout}>Cerrar sesión</button></div></header>{@render business('assigned','')}</main>
+  <main class="ev-studio-business min-h-screen p-4 sm:p-5 space-y-4"><header class="ev-business-header-common p-3 rounded-xl"><h1 class="text-xl font-bold">EV Pro Studio · Proyectos asignados</h1><div class="flex flex-wrap items-center gap-3"><span class="text-sm">{account.email}</span><button data-bn-action="back" type="button" class="border rounded-lg px-3 py-2" onclick={onExit}>Volver a Bonaire</button><button data-bn-action="back" type="button" class="border rounded-lg px-3 py-2" onclick={onLogout}>Cerrar sesión</button></div></header>{@render business('assigned','')}</main>
 {:else}
-  <main class="fixed inset-0 bg-[#f1f6f5] grid place-items-center p-5"><section class="max-w-lg w-full rounded-xl bg-white border p-6 space-y-4"><h1 class="text-2xl font-bold">EV Pro Studio</h1>{#if error}<p role="alert">{error}</p><button type="button" class="rounded-lg border px-4 py-2" onclick={load}>Reintentar conexión</button>{:else}<p role="status">Verificando sesión de Bonaire…</p>{/if}<button type="button" class="rounded-lg border px-4 py-2" onclick={onExit}>Volver a Bonaire</button></section></main>
+  <main class="fixed inset-0 bg-[#f1f6f5] grid place-items-center p-5"><section class="max-w-lg w-full rounded-xl bg-white border p-6 space-y-4"><h1 class="text-2xl font-bold">EV Pro Studio</h1>{#if error}<p role="alert">{error}</p><button type="button" class="rounded-lg border px-4 py-2" onclick={load}>Reintentar conexión</button>{:else}<p role="status">Verificando sesión de Bonaire…</p>{/if}<button data-bn-action="back" type="button" class="rounded-lg border px-4 py-2" onclick={onExit}>Volver a Bonaire</button></section></main>
 {/if}

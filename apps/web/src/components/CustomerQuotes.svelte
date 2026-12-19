@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import {onMount} from 'svelte';
   import {api,apiRequest} from '../lib/api';
   import {printCommercialQuote} from '../lib/commercial-quote-print';
@@ -9,7 +11,7 @@
   const labels:Record<string,string>={accept:'Aceptada',changes:'Modificaciones solicitadas',reject:'No aceptada'};
   async function respond(q:Quote){
     if(busy||!q.can_decide)return;
-    if(!window.confirm('¿Registrar tu decisión sobre esta versión? No equivale a firmar un contrato ni autoriza la instalación.'))return;
+    if(!await confirmAction('¿Registrar tu decisión sobre esta versión? No equivale a firmar un contrato ni autoriza la instalación.'))return;
     busy=true;error='';notice='';
     try{await apiRequest('/api/private/quotes/'+encodeURIComponent(q.id)+'/decision',{method:'POST',body:JSON.stringify({decision,note:note.trim()})});chosen='';note='';notice='Respuesta registrada. El equipo de Bonaire revisará tu decisión.';await load()}catch(e){error=(e as Error).message}finally{busy=false}
   }
@@ -38,7 +40,7 @@
       {#if q.decision}<p class="text-sm font-semibold">{labels[q.decision.decision]||q.decision.decision} · {q.decision.decided_at.slice(0,10)}</p>{#if q.decision.note}<p class="text-sm whitespace-pre-wrap">{q.decision.note}</p>{/if}
       {:else if q.can_decide}
         <div class="flex flex-wrap gap-2">{#each [['accept','Aceptar propuesta'],['changes','Solicitar modificaciones'],['reject','No aceptar']] as option}<button type="button" disabled={busy} onclick={()=>{chosen=q.id;decision=option[0];note=''}} class="rounded border px-3 py-2 text-sm">{option[1]}</button>{/each}</div>
-        {#if chosen===q.id}<form onsubmit={e=>{e.preventDefault();void respond(q)}} class="space-y-2 border rounded p-3"><p class="font-semibold">{labels[decision]}</p><label class="block text-sm">Observaciones {decision==='changes'?'(obligatorias)':'(opcionales)'}<textarea class="block w-full border rounded p-2" bind:value={note} required={decision==='changes'} minlength={decision==='changes'?3:0} maxlength="1000"></textarea></label><button disabled={busy} type="submit" class="rounded bg-teal-800 text-white px-3 py-2">Confirmar decisión</button><button type="button" disabled={busy} onclick={()=>chosen=''} class="ml-2">Cancelar</button></form>{/if}
+        {#if chosen===q.id}<form onsubmit={e=>{e.preventDefault();void respond(q)}} class="space-y-2 border rounded p-3"><p class="font-semibold">{labels[decision]}</p><label class="block text-sm">Observaciones {decision==='changes'?'(obligatorias)':'(opcionales)'}<textarea class="block w-full border rounded p-2" bind:value={note} required={decision==='changes'} minlength={decision==='changes'?3:0} maxlength="1000"></textarea></label><button data-bn-action="save" disabled={busy} type="submit" class="rounded bg-teal-800 text-white px-3 py-2">Confirmar decisión</button><button type="button" disabled={busy} onclick={()=>chosen=''} class="ml-2">Cancelar</button></form>{/if}
       {/if}
     </article>
   {:else}{#if !loading&&!error}<p class="text-sm text-slate-500">No tienes cotizaciones emitidas todavía.</p>{/if}{/each}

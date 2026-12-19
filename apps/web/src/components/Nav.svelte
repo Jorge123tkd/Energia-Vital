@@ -1,4 +1,6 @@
 <script lang="ts">
+  import {cart} from '../lib/shop';
+  let units=$derived($cart.reduce((n,r)=>n+r.qty,0));
   import NotificationBell from './NotificationBell.svelte';
   import { ADMIN_TOKEN_KEY } from '../lib/api';
   let { navigate, customerName = '', userRole = 'customer', onLogout, onAssistant }: {
@@ -46,13 +48,17 @@
       <span class="w-10 h-10 rounded-xl bg-teal-700 text-white font-black flex items-center justify-center shadow-sm">B</span>
       <span>Bonaire</span>
     </button>
-    <div class="hidden lg:flex gap-1 xl:gap-2 items-center min-w-0">
+    <div class="hidden xl:flex gap-1 xl:gap-2 items-center min-w-0">
       {#each publicPages as page}
         <button type="button" class="text-slate-700 hover:text-teal-700 hover:bg-teal-50 rounded-lg px-2.5 py-2 text-sm font-medium whitespace-nowrap" onclick={() => visit(page.path)}>{page.label}</button>
       {/each}
       <button type="button" class="bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl whitespace-nowrap" onclick={assistant}>Asistente</button>
     </div>
     <div class="flex items-center gap-2 shrink-0">
+      <button type="button" aria-label={'Carrito, '+units+' unidades'} class="cart-link" onclick={()=>visit('/carrito')}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 3h3l3 13h11l3-10H6M9 10h10"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
+        <span class="hidden sm:inline">Carrito</span><strong aria-live="polite">{units}</strong>
+      </button>
       {#if customerName}
         <NotificationBell staff={userRole === 'admin' || userRole === 'operator'} token={(userRole === 'admin' || userRole === 'operator') ? sessionStorage.getItem(ADMIN_TOKEN_KEY) || '' : ''} onAll={() => visit('/notificaciones')} />
         <details bind:this={profileMenu} class="relative group">
@@ -74,18 +80,18 @@
             {/if}
             <button type="button" onclick={() => visit('/notificaciones')} class="w-full text-left rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100">Notificaciones</button>
             <div class="border-t border-slate-100 my-1"></div>
-            <button type="button" onclick={logout} class="w-full text-left rounded-lg px-3 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50">Cerrar sesión</button>
+            <button data-bn-action="back" type="button" onclick={logout} class="w-full text-left rounded-lg px-3 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50">Cerrar sesión</button>
           </div>
         </details>
       {:else}
         <button type="button" class="text-sm font-semibold text-teal-800 border border-teal-200 rounded-xl px-3 py-2.5" onclick={() => visit('/entrar')}>Entrar</button>
         <button type="button" class="hidden sm:inline-block text-sm font-semibold bg-teal-700 text-white rounded-xl px-3 py-2.5" onclick={() => visit('/registro')}>Crear cuenta</button>
       {/if}
-      <button type="button" class="lg:hidden border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800" aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={mobileOpen} onclick={() => mobileOpen = !mobileOpen}>☰</button>
+      <button type="button" class="xl:hidden border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800" aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={mobileOpen} onclick={() => mobileOpen = !mobileOpen}>☰</button>
     </div>
   </nav>
   {#if mobileOpen}
-    <nav aria-label="Menú móvil" class="lg:hidden bg-white border-t border-slate-100 px-4 sm:px-6 pb-4 pt-2 grid grid-cols-2 gap-1">
+    <nav aria-label="Menú móvil" class="xl:hidden bg-white border-t border-slate-100 px-4 sm:px-6 pb-4 pt-2 grid grid-cols-2 gap-1">
       {#each publicPages as page}
         <button type="button" class="text-left px-3 py-2.5 text-sm font-medium text-slate-700 rounded-lg hover:bg-slate-50" onclick={() => visit(page.path)}>{page.label}</button>
       {/each}
@@ -96,3 +102,10 @@
     </nav>
   {/if}
 </header>
+
+<style>
+ .cart-link{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:42px;padding:5px;color:#075f55;font-size:13px;font-weight:700}
+ .cart-link strong{border-radius:999px;background:#11675e;color:white;min-width:20px;padding:3px;font-size:11px}
+ @media(max-width:510px){nav[aria-label="Navegación principal"]{gap:4px;padding-inline:8px}nav>div:last-child{gap:4px}.cart-link{gap:2px;padding-inline:2px}}
+ @media(max-width:390px){nav>button:first-child span:last-child{display:none}}
+</style>

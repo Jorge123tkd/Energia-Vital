@@ -1,5 +1,5 @@
 // Keep the decision in the active document, including fullscreen editors.
-export function askEditor(message,{choices=null,initial='',input=false,accept='Continuar',titleText='EV ProView'}={}){
+export function askEditor(message,{choices=null,initial='',input=false,infoOnly=false,accept='Continuar',titleText='EV ProView'}={}){
  if(document.querySelector('dialog[data-proview-decision][open]'))return Promise.resolve(null);
  const dialog=document.createElement('dialog'),form=document.createElement('form');
  dialog.setAttribute('aria-labelledby','proview-question');dialog.dataset.proviewDecision='';
@@ -18,7 +18,7 @@ export function askEditor(message,{choices=null,initial='',input=false,accept='C
  const cancel=document.createElement('button'),ok=document.createElement('button');
  cancel.type='button';ok.type='submit';cancel.textContent='Cancelar';ok.textContent=accept;
  for(const b of [cancel,ok])b.style.cssText='font:inherit;font-weight:600;border:0;border-radius:7px;padding:10px 16px;cursor:pointer;color:white;background:#45515e';
- ok.style.background='#187263';row.append(cancel,ok);form.append(row);dialog.append(form);
+ ok.style.background='#187263';if(!infoOnly)row.append(cancel);row.append(ok);form.append(row);dialog.append(form);
  dialog.addEventListener('keydown',e=>e.stopPropagation());
  const previous=document.activeElement;
  return new Promise(resolve=>{
@@ -30,6 +30,6 @@ export function askEditor(message,{choices=null,initial='',input=false,accept='C
   dialog.addEventListener('close',()=>finish(false),{once:true});
   cancel.onclick=()=>finish(false);
   form.onsubmit=e=>{e.preventDefault();if(!input||control.value.trim())finish(true)};
-  (document.fullscreenElement?.tagName==='IFRAME'?document.body:document.fullscreenElement||document.body).append(dialog);dialog.showModal();(control??cancel).focus();
+  (document.fullscreenElement?.tagName==='IFRAME'?document.body:document.fullscreenElement||document.body).append(dialog);dialog.showModal();(control??(infoOnly?ok:cancel)).focus();
  });
 }

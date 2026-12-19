@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import ImagePicker from './ImagePicker.svelte';
@@ -43,7 +45,7 @@
     }finally{busy=false;}
   }
   async function remove(pic:Image){
-    if(!confirm('¿Quitar esta fotografía de la ficha? Esta acción no se puede deshacer.'))return;
+    if(!await confirmAction('¿Quitar esta fotografía de la ficha? Esta acción no se puede deshacer.'))return;
     busy=true;error='';notice='';
     try{
       if(kind==='product')await api.deleteAdminProductImage(token,id,pic.id);

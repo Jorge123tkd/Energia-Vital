@@ -93,7 +93,7 @@
       <label class="block text-sm font-semibold">Tarea<input required maxlength="160" class="mt-1 block border rounded-lg p-2 w-full" bind:value={title}/></label>
       <label class="block text-sm font-semibold">Estado<select class="mt-1 block border rounded-lg p-2 w-full" bind:value={status}><option value="pending">Pendiente</option><option value="working">En ejecución</option><option value="done">Completada</option></select></label>
       <label class="block text-sm font-semibold">Fecha prevista<input type="date" class="mt-1 block border rounded-lg p-2 w-full" bind:value={dueDate}/></label>
-      <button type="submit" disabled={busy} class="rounded-lg bg-teal-800 text-white px-3 py-2">Guardar tarea</button>
+      <button data-bn-action="save" type="submit" disabled={busy} class="rounded-lg bg-teal-800 text-white px-3 py-2">Guardar tarea</button>
      </form>
     {:else if isMaterial(selected.section_id)}
      <form class="space-y-2" onsubmit={e=>{e.preventDefault();void save()}}>
@@ -108,7 +108,7 @@
        {#each catalogRows as p (p.id)}<div class="border-t pt-2 flex items-center justify-between gap-2"><span class="text-sm">{p.name} · {p.brand||''} {p.model||''}</span><button type="button" class="border rounded px-2 py-1" disabled={busy||!!pendingOperation} onclick={()=>pickProduct(p)}>Vincular</button></div>{/each}
        <div class="flex gap-2"><button type="button" disabled={catalogBusy||catalogPage===1} onclick={()=>searchCatalog(catalogPage-1)}>Anterior</button><button type="button" disabled={catalogBusy||!catalogMore} onclick={()=>searchCatalog(catalogPage+1)}>Siguiente</button></div>
       </div>
-      <button type="submit" disabled={busy} class="rounded-lg bg-teal-800 text-white px-3 py-2">Guardar material</button>
+      <button data-bn-action="save" type="submit" disabled={busy} class="rounded-lg bg-teal-800 text-white px-3 py-2">Guardar material</button>
      </form>
     {:else}<pre class="text-xs border rounded-lg p-3 bg-slate-50 whitespace-pre-wrap break-all">{JSON.stringify(selected.body,null,2)}</pre><p class="text-xs text-slate-500">La sección está disponible en modo consulta. Su editor especializado continúa pendiente.</p>{/if}
     {#if latest}<div class="border rounded-lg p-3 space-y-2"><p class="font-semibold">Versión actual del servidor · revisión {latest.revision}</p><pre class="text-xs whitespace-pre-wrap break-all">{JSON.stringify(latest.body,null,2)}</pre><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={rebase}>Usar revisión actual, conservando mi propuesta</button></div>{/if}

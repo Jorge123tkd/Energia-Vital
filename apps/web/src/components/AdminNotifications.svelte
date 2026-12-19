@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import Pagination from './Pagination.svelte';
@@ -96,7 +98,7 @@
     if(!canSend||busy)return;
     if(target==='specific'&&!selectedCustomers.length){error='Busca y selecciona al menos un cliente.';return;}
     const count=selectedCustomers.length;
-    const confirmed=window.confirm(target==='all'
+    const confirmed=await confirmAction(target==='all'
       ? '¿Enviar esta notificación a todos los clientes activos?'
       : '¿Enviar esta notificación a los '+count+' clientes seleccionados?');
     if(!confirmed)return;

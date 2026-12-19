@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api,downloadRequestDocument } from '../lib/api';
   type Doc={id:string;filename:string;size_bytes:number;direction:string;created_at:string};
@@ -15,7 +17,7 @@
     const file=input?.files?.[0];
     if(!file||busy)return;
     if(file.size<=0||file.size>8*1024*1024||!(/\.(pdf|docx|xlsx)$/i.test(file.name))){error='Elige PDF, DOCX o XLSX de hasta 8 MB.';return;}
-    if(token&&!window.confirm('Este archivo será visible para el titular del expediente. ¿Compartirlo?'))return;
+    if(token&&!await confirmAction('Este archivo será visible para el titular del expediente. ¿Compartirlo?'))return;
     busy=true;error='';success='';
     try{await api.uploadRequestDocument(requestId,file,token);input.value='';success='Documento guardado en el expediente.';await reload();}
     catch(e){error=e instanceof Error?e.message:'No se pudo subir el archivo.';}
@@ -23,7 +25,7 @@
   }
   async function download(d:Doc){
     if(busy)return;
-    if(!window.confirm('Descarga únicamente archivos de confianza. No se ha realizado un análisis antivirus. ¿Continuar?'))return;
+    if(!await confirmAction('Descarga únicamente archivos de confianza. No se ha realizado un análisis antivirus. ¿Continuar?'))return;
     busy=true;error='';
     try{await downloadRequestDocument(d.id,d.filename,token);}
     catch(e){error=e instanceof Error?e.message:'No se pudo descargar.';}

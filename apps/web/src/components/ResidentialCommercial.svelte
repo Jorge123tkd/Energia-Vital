@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
  import {onMount,untrack} from 'svelte';
  import {apiRequest} from '../lib/api';
  import QuoteManager from './QuoteManager.svelte';
@@ -29,7 +31,7 @@
  <p class="text-sm text-slate-600">Equipos del cliente, suministro de Bonaire y mano de obra. El almacén indicado es una previsión, no una existencia verificada ni una reserva.</p>
  {#if error}<p role="alert" class="bg-amber-50 rounded p-2">{error}</p>{/if}
  {#if notice}<p role="status" class="bg-teal-50 rounded p-2">{notice}</p>{/if}
- <button type="button" disabled={busy} onclick={()=>{if(!dirty||window.confirm('¿Descartar la edición no guardada?'))void load()}} class="border rounded px-3 py-1">Actualizar</button>
+ <button type="button" disabled={busy} onclick={async()=>{if(!dirty||await confirmAction('¿Descartar la edición no guardada?'))void load()}} class="border rounded px-3 py-1">Actualizar</button>
  {#if ready}
  <form class="space-y-3" onsubmit={save} oninput={()=>dirty=true}>
   <div class="grid gap-2 md:grid-cols-2"><label>Modalidad<select bind:value={mode}><option value="installation">Solo instalación</option><option value="partial">Suministro parcial</option><option value="turnkey">Llave en mano</option></select></label><label>Ubicación<input required minlength="3" maxlength="240" bind:value={site}/></label></div>
@@ -44,7 +46,7 @@
   <p class="text-xs text-slate-600">{#if l.kind==='material'}Proveedor previsto: {Math.max(0,l.required-l.client-l.warehouse).toFixed(3)} · Suministro a cobrar: {Math.max(0,l.required-l.client).toFixed(3)}{:else}Se cobra el trabajo independientemente de quién aporte el equipo.{/if}</p>
   <button type="button" disabled={lines.length<=1} onclick={()=>{lines=lines.filter(x=>x.key!==l.key);dirty=true}} class="text-red-800 text-xs underline">Quitar</button></article>
   {/each}
-  <div class="flex flex-wrap gap-2"><button type="button" disabled={lines.length>=30} onclick={()=>add('material')} class="border rounded px-3 py-2">+ Material</button><button type="button" disabled={lines.length>=30} onclick={()=>add('labor')} class="border rounded px-3 py-2">+ Mano de obra</button><button type="submit" disabled={busy} class="rounded bg-teal-800 text-white px-3 py-2">Guardar levantamiento</button></div>
+  <div class="flex flex-wrap gap-2"><button type="button" disabled={lines.length>=30} onclick={()=>add('material')} class="border rounded px-3 py-2">+ Material</button><button type="button" disabled={lines.length>=30} onclick={()=>add('labor')} class="border rounded px-3 py-2">+ Mano de obra</button><button data-bn-action="save" type="submit" disabled={busy} class="rounded bg-teal-800 text-white px-3 py-2">Guardar levantamiento</button></div>
  </form>
  {#if proposal}<p class="text-sm">Revisión guardada {proposal.revision}. {proposal.missing.length?'Faltan precios: '+proposal.missing.join(', '):proposal.canImport?'Lista para preparar presupuesto.':'Revisa extensión del resumen o partidas facturables.'}</p>{/if}
  {/if}

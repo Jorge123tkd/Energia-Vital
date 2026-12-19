@@ -71,7 +71,7 @@
           <label class="profile-label">Municipio<input required bind:value={city} class="profile-input" /></label>
           <label class="profile-label">Provincia<input required bind:value={province} class="profile-input" /></label>
         </div>
-        <button disabled={busy} class="bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white rounded-xl px-6 py-3.5 w-full font-bold">Guardar mi perfil</button>
+        <button data-bn-action="save" disabled={busy} class="bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white rounded-xl px-6 py-3.5 w-full font-bold">Guardar mi perfil</button>
       </form>
       <form onsubmit={change} class="bg-white border border-slate-200 rounded-3xl p-5 sm:p-7 shadow-lg shadow-slate-200/40 space-y-4">
         <div class="flex items-center gap-3 mb-3"><span class="flex w-10 h-10 justify-center items-center bg-teal-700 rounded-xl text-white font-bold">02</span><h2 class="text-xl font-extrabold text-slate-900">Seguridad</h2></div>

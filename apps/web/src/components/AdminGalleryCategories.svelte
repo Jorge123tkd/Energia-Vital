@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   let { token, onUpdate }: {token:string;onUpdate:()=>Promise<void>}=$props();
@@ -24,7 +26,7 @@
     finally{busy=false;}
   }
   async function remove(cat:Cat){
-    if(!confirm('¿Eliminar «'+cat.name+'»? No se podrán eliminar categorías que tengan proyectos.'))return;
+    if(!await confirmAction('¿Eliminar «'+cat.name+'»? No se podrán eliminar categorías que tengan proyectos.'))return;
     busy=true;error='';
     try{await api.deleteAdminGalleryCategory(token,cat.id);message='Categoría eliminada.';await load();await onUpdate();}
     catch(e){error=e instanceof Error?e.message:'No se pudo eliminar';}

@@ -1,5 +1,9 @@
 ## Studio y Bonaire · 18 de diciembre de 2026
 
+Revisión de StudioEntrance, StudioV2Workspace y operaciones. La entrada selectiva de producción ff31615 sustituye la navegación anterior sin todo su menú administrativo. 59a074c introdujo los accesos paralelos. Se recuperan Tarifas y precios, menús de proyecto y expediente, paquetes por proveedor con selección por instalación y respaldo privado. Entrada única a ProView por Ingeniería civil, sin barra extra. Carrito y diálogos preparados, sin activar checkout. Pruebas locales de selección y privacidad 2/2. Pendiente prueba de navegación, resumen anual de ingresos y gastos efectivos USD y empaquetado Pages. Sin despliegue.
+
+## Studio y Bonaire · 18 de diciembre de 2026
+
 Publicación previa comprobada por 50403713568. Los 24 recursos y CSP de ac69612 están activos. Sin sesión de Wrangler en CI. Se añade en la rama la migración opcional 037 de pedidos y métodos de cobro apagados inicialmente. Incluye reserva de unidades, idempotencia, confirmación manual de ingreso solo por administrador y conciliación por servicio privado. No contiene credenciales ni pasarela real conectada. Tres pruebas locales pasaron. Pendiente integrar interfaz, ejecutar pruebas en Hono y revisar el procedimiento de despliegue. No se ha migrado D1 ni publicado el Worker.
 
 ## Studio y Bonaire · 18 de diciembre de 2026

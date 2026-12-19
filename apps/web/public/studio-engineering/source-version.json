@@ -62,6 +62,14 @@
         "style.css": "92a63733965766947e2948021fb7dac7345b4c5e",
         "index.html": "48a821d8c7855fddc698aa779bb414a34e5c74f2"
       }
+    },
+    "dossierNavigation": {
+      "scope": "Abrir ProView exclusivamente desde un proyecto en Ingeniería.",
+      "files": {
+        "app.js": "250abf8e7553f5290e62f90ed6561bb80e7f6a77",
+        "bridge.js": "54ef47515c2fecd7ce93c560efb23b00e32f5b0b",
+        "index.html": "48fedd76a5d8065530ee42ceba5ba4311ce7716b"
+      }
     }
   }
 }

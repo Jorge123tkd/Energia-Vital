@@ -41,7 +41,7 @@
 <div class="output-overlay" role="dialog" aria-modal="true" aria-label={request.kind==='preview'?'Vista previa de informe':'Guardar archivo'}>
  <header>
   <div><strong>{request.kind==='preview'?'Vista previa · '+request.name:'Guardar archivo'}</strong><p>{request.kind==='preview'?(internalPdf?'Revisa el informe interno antes de imprimir.':'Revisa el informe antes de imprimir o entregar.'):'Confirma la descarga desde Bonaire.'}</p></div>
-  <button bind:this={closeButton} type="button" disabled={pdfBusy} onclick={close}>Cerrar / volver</button>
+  <button data-bn-action="back" bind:this={closeButton} type="button" disabled={pdfBusy} onclick={close}>Cerrar / volver</button>
  </header>
  {#if request.kind==='preview'}
   <div class="output-actions">
@@ -52,7 +52,7 @@
     {#if pdfAvailable}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={savePDF}>{pdfBusy?'Generando PDF…':privatePdf?'Descargar PDF privado QA':internalPdf?'Descargar PDF interno':'Descargar PDF directo'}</button>{/if}
     {#if !privatePdf&&!internalPdf}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={saveHTML}>Descargar HTML</button>
     {#if !privatePdf&&!internalPdf}{#each request.extraDownloads??[] as file}<button type="button" disabled={!approved||!ready||pdfBusy} onclick={()=>saveExtra(file)}>{file.label}</button>{/each}{/if}
-    <button type="button" disabled={!approved||!ready||pdfBusy} onclick={close}>Confirmar revisión y volver</button>{/if}
+    <button data-bn-action="save" type="button" disabled={!approved||!ready||pdfBusy} onclick={close}>Confirmar revisión y volver</button>{/if}
    </div>
    <p>Para obtener el PDF, selecciona «Guardar como PDF» en el diálogo de impresión del navegador.</p>
    {/if}
@@ -63,7 +63,7 @@
    <h2>{request.name}</h2>
    <p>{(request.bytes.byteLength/1024/1024).toFixed(2)} MiB. El navegador administra el destino de descarga.</p>
    <button type="button" class="primary" disabled={pdfBusy} onclick={saveFile}>Descargar archivo</button>
-   <button type="button" disabled={pdfBusy} onclick={close}>Cancelar</button>
+   <button data-bn-action="back" type="button" disabled={pdfBusy} onclick={close}>Cancelar</button>
   </div>
  {/if}
  {#if notice}<p class="message" role="status">{notice}</p>{/if}

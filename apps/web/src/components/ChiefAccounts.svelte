@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import {onMount} from 'svelte';
   import {api} from '../lib/api';
   type Account={id:string;brigade_id:string;brigade_name:string;email:string;is_active:number;updated_at:string};
@@ -27,7 +29,7 @@
   }
   async function change(account:Account,isActive?:boolean,password?:string){
     if(busy)return;
-    if(!window.confirm('¿Cambiar esta cuenta técnica? Se cerrarán sus sesiones anteriores.'))return;
+    if(!await confirmAction('¿Cambiar esta cuenta técnica? Se cerrarán sus sesiones anteriores.'))return;
     busy=true;error='';success='';
     try{
       const r=await api.updateChiefAccount(token,account.id,{

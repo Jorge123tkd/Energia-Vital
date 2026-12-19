@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount, untrack } from 'svelte';
   import { api,apiRequest } from '../lib/api';
   import RequestDocuments from './RequestDocuments.svelte';
@@ -97,7 +99,7 @@
 <svelte:window onkeydown={e=>{if(e.key==='Escape'&&!replyBusy&&!replyId)onClose();}}/>
 <div class="fixed inset-0 z-[240] flex items-center justify-center p-2 sm:p-5">
   <button type="button" class="absolute inset-0 bg-slate-950/75"
-    aria-label="Cerrar expediente" onclick={()=>{if(!replyBusy&&(!replyId||window.confirm('Hay una respuesta sin confirmación. Comprueba la bandeja antes de volver a enviarla. ¿Cerrar?')))onClose();}}></button>
+    aria-label="Cerrar expediente" onclick={async()=>{if(!replyBusy&&(!replyId||await confirmAction('Hay una respuesta sin confirmación. Comprueba la bandeja antes de volver a enviarla. ¿Cerrar?')))onClose();}}></button>
   <dialog open aria-label="Expediente comercial privado de Bonaire"
     class="relative m-0 w-full max-w-5xl max-h-[95dvh] overflow-y-auto rounded-3xl bg-white shadow-2xl">
     <header class="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 sm:px-6 py-4 flex items-start justify-between gap-3">
@@ -108,7 +110,7 @@
         </h2>
         <p class="text-xs text-slate-500 mt-1">Información vinculada, historial de gestores y próximos pasos; no modifica contratos ni pagos.</p>
       </div>
-      <button type="button" onclick={()=>{if(!replyBusy&&(!replyId||window.confirm('Hay una respuesta sin confirmación. Comprueba la bandeja antes de volver a enviarla. ¿Cerrar?')))onClose();}} aria-label="Cerrar"
+      <button type="button" onclick={async()=>{if(!replyBusy&&(!replyId||await confirmAction('Hay una respuesta sin confirmación. Comprueba la bandeja antes de volver a enviarla. ¿Cerrar?')))onClose();}} aria-label="Cerrar"
         class="rounded-xl bg-slate-100 px-3 py-2 font-bold">✕</button>
     </header>
     <div class="p-4 sm:p-6 space-y-5">

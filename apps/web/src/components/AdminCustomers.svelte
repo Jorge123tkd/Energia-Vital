@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import Pagination from './Pagination.svelte';
@@ -80,7 +82,7 @@
   async function setStatus(customer: any) {
     const active = Boolean(customer.is_active);
     const action = active ? 'bloquear y cerrar todas sus sesiones' : 'reactivar';
-    if (!window.confirm(`¿Quieres ${action} la cuenta de ${customer.name}?`)) return;
+    if (!await confirmAction(`¿Quieres ${action} la cuenta de ${customer.name}?`)) return;
     await task(async () => {
       await api.setAdminCustomerStatus(token, customer.id, !active);
       await onRefresh(); if (remoteRows !== null) await searchNow(page);
@@ -88,7 +90,7 @@
     });
   }
   async function remove(customer: any) {
-    if (!window.confirm(`Eliminar definitivamente a ${customer.name}? Esta operación no se puede deshacer. Si tiene solicitudes o citas guardadas, el sistema impedirá eliminarlo.`)) return;
+    if (!await confirmAction(`Eliminar definitivamente a ${customer.name}? Esta operación no se puede deshacer. Si tiene solicitudes o citas guardadas, el sistema impedirá eliminarlo.`)) return;
     await task(async () => {
       await api.deleteAdminCustomer(token, customer.id);
       await onRefresh(); if (remoteRows !== null) await searchNow(page);

@@ -3,7 +3,8 @@
  const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
  import {onMount} from 'svelte';
  import {apiRequest} from '../lib/api';
- let {token}:{token:string}=$props();
+ let {token,locked=$bindable(false)}:{token:string;locked?:boolean}=$props();
+ $effect(()=>{locked=editing||busy;return()=>{locked=false}});
  type Row={code:string;revision:number;name:string;category:string;unit:string;service_id:string|null;sale_cents:number|null;cost_cents:number|null;conditions:string;active:number};
  let rows=$state<Row[]>([]),next=$state<string|null>(null),busy=$state(false),error=$state(''),notice=$state(''),editing=$state(false);
  let loaded=$state(false),serviceError=$state(''),accessDenied=$state(false);let serviceGeneration=0;
@@ -39,7 +40,7 @@
  <label>Costo interno USD<input inputmode="decimal" placeholder="Por definir" bind:value={cost}/></label>
  <label class="md:col-span-2">Condiciones<textarea maxlength="500" bind:value={conditions}></textarea></label>
  <label class="flex gap-2 items-center"><input type="checkbox" bind:checked={active}/> Activa</label>
- <div class="flex gap-2"><button disabled={busy} type="submit" class="rounded bg-teal-800 text-white px-3 py-2">Guardar revisión</button><button type="button" disabled={busy} onclick={()=>editing=false} class="border rounded px-3">Cancelar</button></div>
+ <div class="flex gap-2"><button data-bn-action="save" disabled={busy} type="submit" class="rounded bg-teal-800 text-white px-3 py-2">Guardar revisión</button><button type="button" disabled={busy} onclick={()=>editing=false} class="border rounded px-3">Cancelar</button></div>
  </form>{/if}
  {#each rows as r (r.code)}<article class="border rounded-xl p-3 flex flex-wrap justify-between gap-3"><div class="min-w-0 break-words"><p class="font-bold">{r.name} · {r.unit}</p><p class="text-xs">{r.code} · Revisión {r.revision} · {r.active?'Activa':'Inactiva'}</p><p>Venta: {label(r.sale_cents)} · Costo: {label(r.cost_cents)}</p><p class="text-xs">{r.conditions}</p></div><button type="button" disabled={busy||editing} onclick={()=>edit(r)} class="border rounded px-3">Editar</button></article>{/each}
  {#if loaded&&!rows.length&&!busy&&!error}<p>No hay tarifas definidas. Agrega las que Bonaire autorice.</p>{/if}

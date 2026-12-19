@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api,apiRequest,desktopStudioBridge } from '../lib/api';
   import {printCommercialQuote,downloadCommercialQuoteHtml,commercialQuoteHtml} from '../lib/commercial-quote-print';
@@ -26,7 +28,7 @@
   let reviewReason=$state('');
   let decisionsAvailable=$state(false),decisionId=$state(''),decisionValue=$state('changes'),decisionNote=$state(''),decisionEvidence=$state('');
   const decisions:Record<string,string>={accept:'Aceptada por el cliente',changes:'Modificaciones solicitadas',reject:'No aceptada por el cliente'};
-  async function recordDecision(v:Version){if(scopeQuery&&!deliveryEnabled||busy||!canReview)return;if(!window.confirm('¿Registrar evidencia de la respuesta real del cliente? Esto no es firma de contrato.'))return;busy=true;error='';success='';try{await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/customer-decision'+scopeQuery,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({decision:decisionValue,note:decisionNote,evidence:decisionEvidence})});decisionId='';success='Respuesta documentada.';await reload()}catch(e){error=(e as Error).message}finally{busy=false}}
+  async function recordDecision(v:Version){if(scopeQuery&&!deliveryEnabled||busy||!canReview)return;if(!await confirmAction('¿Registrar evidencia de la respuesta real del cliente? Esto no es firma de contrato.'))return;busy=true;error='';success='';try{await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/customer-decision'+scopeQuery,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({decision:decisionValue,note:decisionNote,evidence:decisionEvidence})});decisionId='';success='Respuesta documentada.';await reload()}catch(e){error=(e as Error).message}finally{busy=false}}
   let nextKey=0;
   let editingDraft=$state<{id:string;updated_at:string;version_no:number}|null>(null);
   let expectedLatest=$state<string|null>(null);
@@ -60,10 +62,10 @@
   let visibleMaterials=$derived(projectMaterials.filter(m=>(m.description+' '+m.site+' '+m.source).toLowerCase().includes(materialFilter.trim().toLowerCase())));
   function toggleMaterial(id:string,checked:boolean){materialSelection=checked?[...new Set([...materialSelection,id])]:materialSelection.filter(x=>x!==id)}
   function importProjectMaterials(){if(busy)return;try{const existing=items.filter(i=>i.description.trim()||i.price_usd!==undefined);const rows=selectedQuoteMaterials(projectMaterials,materialSelection,60-existing.length);items=[...existing,...rows.map(r=>({...r,key:++nextKey,price_usd:undefined}))];materialSelection=[];materialOpen=false;error='';success='Partidas seleccionadas incorporadas. Introduce el precio de venta de cada una.'}catch(e){error=(e as Error).message}}
-  function emptyItems(){if(items.some(i=>i.description.trim())&&!window.confirm('¿Vaciar las partidas del formulario? El presupuesto guardado no cambia hasta guardar.'))return;items=[];materialSelection=[];}
-  function copyPreviousItems(){const previous=versions.find(v=>v.id!==editingDraft?.id);if(!previous)return;if(!window.confirm('¿Sustituir las partidas del formulario por las de la versión '+previous.version_no+'? Revisa cantidades y precios.'))return;items=previous.items.map(i=>({key:++nextKey,description:i.description,quantity:i.quantity,price_usd:i.unit_price_usd_cents/100}));}
+  async function emptyItems(){if(items.some(i=>i.description.trim())&&!await confirmAction('¿Vaciar las partidas del formulario? El presupuesto guardado no cambia hasta guardar.'))return;items=[];materialSelection=[];}
+  async function copyPreviousItems(){const previous=versions.find(v=>v.id!==editingDraft?.id);if(!previous)return;if(!await confirmAction('¿Sustituir las partidas del formulario por las de la versión '+previous.version_no+'? Revisa cantidades y precios.'))return;items=previous.items.map(i=>({key:++nextKey,description:i.description,quantity:i.quantity,price_usd:i.unit_price_usd_cents/100}));}
   function openQuoteDialog(node:HTMLDialogElement){node.showModal();return {destroy(){if(node.open)node.close()}}}
-  function closeQuoteEditor(){if(!busy&&window.confirm('¿Cerrar el editor? Las modificaciones no guardadas se perderán.'))editorOpen=false;}
+  async function closeQuoteEditor(){if(!busy&&await confirmAction('¿Cerrar el editor? Las modificaciones no guardadas se perderán.'))editorOpen=false;}
   async function reload(){
     loading=true;error='';
     try{
@@ -72,10 +74,10 @@
     }catch(e){error=e instanceof Error?e.message:'No se pudieron consultar las cotizaciones.';}
     finally{loading=false;}
   }
-  function begin(source?:Version){
+  async function begin(source?:Version){
     if(versions[0]?.status==='in_review')return;
     const latest=versions[0];
-    if(source&&latest?.status==='draft'&&latest.id!==source.id&&!window.confirm('¿Copiar los datos de la versión '+source.version_no+' al borrador actual? Los cambios solo se aplicarán al guardar.'))return;
+    if(source&&latest?.status==='draft'&&latest.id!==source.id&&!await confirmAction('¿Copiar los datos de la versión '+source.version_no+' al borrador actual? Los cambios solo se aplicarán al guardar.'))return;
     const last=source||(latest?.status==='draft'?latest:undefined);
     expectedLatest=latest?.id||null;editingDraft=latest?.status==='draft'?{id:latest.id,updated_at:latest.updated_at,version_no:latest.version_no}:null;
     title=last?.title||'Propuesta comercial';
@@ -96,9 +98,9 @@
     internalNotes=last?.internal_notes||'';
     error='';success='';editorOpen=true;void loadTariffs();
   }
-  function importResidential(){
+  async function importResidential(){
     const p=residentialProposal;if(!p?.canImport||busy)return;
-    if(!window.confirm('¿Sustituir las partidas de este borrador por el levantamiento residencial guardado? Las versiones anteriores no cambian.'))return;
+    if(!await confirmAction('¿Sustituir las partidas de este borrador por el levantamiento residencial guardado? Las versiones anteriores no cambian.'))return;
     items=p.items.map(i=>({key:++nextKey,description:i.description,quantity:i.quantity,price_usd:i.unit_price_usd_cents/100}));
     stockNotes=p.stockNotes;title='Propuesta residencial';
     taxesUsd=0;freightUsd=0;discountUsd=0;
@@ -135,7 +137,7 @@
   }
   async function submit(v:Version){
     if(busy)return;
-    if(!window.confirm('¿Enviar esta versión a revisión interna? No se enviará al cliente.'))return;
+    if(!await confirmAction('¿Enviar esta versión a revisión interna? No se enviará al cliente.'))return;
     busy=true;error='';success='';
     try{
       const r=await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/submit'+scopeQuery,{method:'PATCH',headers:{Authorization:'Bearer '+token},body:'{}'});
@@ -148,7 +150,7 @@
     if(decision==='reject'&&reviewReason.trim().length<3){
       error='Debes escribir el motivo de rechazo (mínimo 3 caracteres).';return;
     }
-    if(!window.confirm((decision==='approve'
+    if(!await confirmAction((decision==='approve'
       ?'¿Registrar aprobación SOLO INTERNA? No se emite ni envía ninguna oferta.'
       :'¿Rechazar esta versión y conservar el historial?')))return;
     busy=true;error='';success='';
@@ -160,7 +162,7 @@
   }
   async function approveDraft(v:Version){
     if(!canReview||busy||loading||v.status!=='draft'||v.id!==versions[0]?.id)return;
-    if(!window.confirm('¿Revisaste las partidas, importes, vigencia y condiciones? Se registrará la revisión y aprobación interna del presupuesto. No se enviará al cliente ni se marcará como aceptado.'))return;
+    if(!await confirmAction('¿Revisaste las partidas, importes, vigencia y condiciones? Se registrará la revisión y aprobación interna del presupuesto. No se enviará al cliente ni se marcará como aceptado.'))return;
     busy=true;error='';success='';
     try{await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/submit'+scopeQuery,{method:'PATCH',headers:{Authorization:'Bearer '+token},body:'{}'});const r=await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/review'+scopeQuery,{method:'PATCH',headers:{Authorization:'Bearer '+token},body:JSON.stringify({decision:'approve',reason:reviewReason.trim()})});success=r.message;reviewReason='';await reload();}
     catch(e){const message=e instanceof Error?e.message:'No se confirmó la aprobación.';await reload();error=message+' Consulta el estado actualizado antes de reintentar.';}
@@ -173,7 +175,7 @@
   }
   async function issue(v:Version){
     if(scopeQuery&&!deliveryEnabled||!canReview||busy||v.issued_at)return;
-    if(!window.confirm('¿Emitir esta cotización al titular del expediente? Será visible en su cuenta y Telegram.'))return;
+    if(!await confirmAction('¿Emitir esta cotización al titular del expediente? Será visible en su cuenta y Telegram.'))return;
     busy=true;error='';success='';
     try{
       // Existing authenticated contract read exposes the actual request, not
@@ -191,7 +193,7 @@
   }
   async function draftAction(v:Version,action:'delete-draft'|'withdraw-review',openEditor=true){
     if(busy||!canReview)return;
-    if(!window.confirm(action==='delete-draft'?'¿Eliminar este borrador sin enviar? Se conserva el historial aprobado.':'¿Retirar esta revisión para editar el mismo borrador?'))return;
+    if(!await confirmAction(action==='delete-draft'?'¿Eliminar este borrador sin enviar? Se conserva el historial aprobado.':'¿Retirar esta revisión para editar el mismo borrador?'))return;
     busy=true;error='';success='';
     try{const r=await apiRequest('/api/quotes/'+encodeURIComponent(v.id)+'/'+action+scopeQuery,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({expected_updated_at:v.updated_at})});await reload();success=r.message;if(action==='withdraw-review'&&!error&&openEditor)begin();}
     catch(e){error=(e as Error).message}finally{busy=false}

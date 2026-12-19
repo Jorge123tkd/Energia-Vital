@@ -1,4 +1,6 @@
 <script lang="ts">
+ import {askEditor as bnDecision} from '../lib/proview/dialog.js';
+ const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import BrigadePlanner from './BrigadePlanner.svelte';
@@ -70,7 +72,7 @@
   }
   async function toggleBrigade(b:Brigade){
     if(busy||!canManage)return;
-    if(!window.confirm((b.is_active?'¿Desactivar':'¿Reactivar')+' la brigada «'+b.name+'»? No se eliminará su historial.'))return;
+    if(!await confirmAction((b.is_active?'¿Desactivar':'¿Reactivar')+' la brigada «'+b.name+'»? No se eliminará su historial.'))return;
     busy=true;error='';success='';
     try{
       await api.updateBrigade(token,b.id,{is_active:!Boolean(b.is_active),expected_updated_at:b.updated_at});
@@ -108,7 +110,7 @@
   }
   async function toggleMember(m:Member){
     if(busy||!canManage)return;
-    if(!window.confirm((m.is_active?'¿Desactivar':'¿Reactivar')+' al integrante «'+m.full_name+'»?'))return;
+    if(!await confirmAction((m.is_active?'¿Desactivar':'¿Reactivar')+' al integrante «'+m.full_name+'»?'))return;
     busy=true;error='';success='';
     try{
       await api.updateBrigadeMember(token,m.brigade_id,m.id,{

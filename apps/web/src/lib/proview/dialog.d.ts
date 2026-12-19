@@ -1,1 +1,1 @@
-export function askEditor(message:string,options?:{choices?:string[],initial?:string,input?:boolean,accept?:string,titleText?:string}):Promise<boolean|string|null>;
+export function askEditor(message:string,options?:{choices?:string[],initial?:string,input?:boolean,accept?:string,infoOnly?:boolean,titleText?:string}):Promise<boolean|string|null>;
