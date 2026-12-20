@@ -125,7 +125,7 @@ specialistRoutes.get('/workspace/calendar',async c=>{
 });
 specialistRoutes.get('/workspace/work',async c=>{
  const u=c.var.member!;
- const {results}=await c.env.DB.prepare('SELECT w.id,w.kind,w.title,w.brief,w.due_date,w.status,w.result,w.updated_at,w.draft_product_id,r.title AS request_title,r.description AS request_description,r.status AS request_status FROM specialist_work_items w LEFT JOIN requests r ON w.kind='operations' AND r.id=w.request_id AND NOT EXISTS(SELECT 1 FROM request_withdrawals h WHERE h.request_id=r.id) WHERE w.specialist_id=? AND w.kind=? ORDER BY w.updated_at DESC LIMIT 200').bind(u.id,kinds[u.role]).all();
+ const {results}=await c.env.DB.prepare(`SELECT w.id,w.kind,w.title,w.brief,w.due_date,w.status,w.result,w.updated_at,w.draft_product_id,r.title AS request_title,r.description AS request_description,r.status AS request_status FROM specialist_work_items w LEFT JOIN requests r ON w.kind='operations' AND r.id=w.request_id AND NOT EXISTS(SELECT 1 FROM request_withdrawals h WHERE h.request_id=r.id) WHERE w.specialist_id=? AND w.kind=? ORDER BY w.updated_at DESC LIMIT 200`).bind(u.id,kinds[u.role]).all();
  return c.json({items:results||[]});
 });
 specialistRoutes.patch('/workspace/work/:id',async c=>{
