@@ -7,6 +7,7 @@ const output=process.env.RUNNER_TEMP+'/vidcut';
 await mkdir(output,{recursive:true});
 const page=await browser.newPage({viewport:{width:1320,height:850},acceptDownloads:true});
 let errors=[];page.on('pageerror',e=>{console.log('ERROR',e.stack);errors.push(e.message)});
+page.on('console',msg=>{if(msg.type()==='warning')console.log('Browser warning',msg.text().slice(0,300))});
 page.setDefaultTimeout(12000);
 try{
  const base=new URL('../dist/evpro/vidcut/',import.meta.url);
@@ -121,7 +122,7 @@ try{
   await page.click('[data-fmt="'+format+'"]');await page.click('#export');
   await page.selectOption('#resolution',String(res));await page.selectOption('#container',{label:'WebM'});
   await page.click('#encode');
-  await page.locator('#getVideo').waitFor({timeout:20000});
+  await page.locator('#getVideo,#retryExport').waitFor({timeout:65000});assert.ok(await page.locator('#getVideo').count(),await page.innerText('#popup'));
   const d=page.waitForEvent('download');await page.click('#getVideo');const file=await d;
   const path=output+'/'+res+'.webm';await file.saveAs(path);
   const video=await browser.newPage();
@@ -169,5 +170,57 @@ try{
  await page.screenshot({path:output+'/medios-movil.png'});
  await page.setViewportSize({width:1320,height:850});await page.screenshot({path:output+'/medios.png'});
  console.log('PASS mixed import, three filters, still pixels, duration, reuse, failure isolation, relinking and mobile width');
+ const thumbRGB=await page.evaluate(async()=>{
+  const im=document.querySelector('[data-kind="image"] img');await im.decode();
+  const c=document.createElement('canvas').getContext('2d');c.drawImage(im,0,0);
+  return [...c.getImageData(10,10,1,1).data]
+ });
+ assert.ok(thumbRGB[0]>185&&thumbRGB[1]<60&&thumbRGB[2]<45,'thumbnail shows the actual photo');
+ async function deliver(kind,ext,fps=30){
+  await page.click('#export');await page.click('[data-output="'+kind+'"]');
+  await page.selectOption('#container',ext);
+  if(kind==='video'){
+   assert.deepEqual(await page.locator('#fps option').allTextContents(),['30 FPS','60 FPS','144 FPS']);
+   await page.selectOption('#fps',String(fps));
+   if(fps===144)await page.screenshot({path:output+'/export.png'});
+  }
+  await page.click('#encode');
+  await page.locator('#getVideo,#retryExport').waitFor({timeout:65000});
+  assert.ok(await page.locator('#getVideo').count(),await page.innerText('#popup'));
+  const down=page.waitForEvent('download');await page.click('#getVideo');const file=await down;
+  assert.ok(file.suggestedFilename().endsWith('.'+ext));
+  const path=output+(await page.evaluate(()=>state.clips.length)?'/mix-':'/sound-')+fps+'.'+ext;await file.saveAs(path);await page.click('#popup [data-close]');
+  return path
+ }
+ for(const [ext,fps] of [['webm',60],['webm',144],['mkv',30]]){
+  const path=await deliver('video',ext,fps);
+  await page.evaluate(()=>{const node=document.createElement('input');node.type='file';node.id='inspect';node.hidden=true;document.body.append(node)});
+  await page.setInputFiles('#inspect',path);
+  const report=await page.evaluate(async()=>{
+   const input=new MB.Input({source:new MB.BlobSource($('inspect').files[0]),formats:[MB.MATROSKA,MB.WEBM]});
+   const video=await input.getPrimaryVideoTrack(),sound=await input.getPrimaryAudioTrack();
+   let count=0,last=0;for await(const packet of new MB.EncodedPacketSink(video).packets()){last=packet.timestamp;count++}
+   const data={count,last,sound:!!sound,seconds:length()};input.dispose();$('inspect').remove();return data
+  });
+  assert.equal(report.count,Math.ceil(report.seconds*fps-1e-7));assert.ok(Math.abs(report.last-(report.count-1)/fps)<.002);assert.equal(report.sound,true);
+  console.log('PASS downloaded',ext,fps,'FPS verified',report)
+ }
+ for(const ext of ['png','jpg','webp']){
+  const bytes=await readFile(await deliver('photo',ext));
+  assert.ok(ext==='png'?bytes.subarray(1,4).toString()==='PNG':ext==='jpg'?bytes.readUInt16BE(0)===0xffd8:bytes.subarray(8,12).toString()==='WEBP')
+ }
+ const mixed=await readFile(await deliver('audio','wav'));
+ assert.equal(mixed.subarray(0,4).toString(),'RIFF');
+ assert.ok(mixed.length>2*48000*4);
+ for(const at of [.2,1.5]){
+  const part=mixed.subarray(Math.floor(at*48000)*4,Math.floor(at*48000)*4+8000);
+  assert.ok(part.some(x=>x!==0),'mixed sound missing at '+at)
+ }
+ assert.equal((await readFile(await deliver('audio','ogg'))).subarray(0,4).toString(),'OggS');
+ await page.evaluate(async()=>{replace(fresh());await importFiles([window.narrationFile])});
+ assert.deepEqual(await page.evaluate(()=>[state.clips.length,state.narration.length,length()]),[0,1,1]);
+ await page.click('#play');await page.waitForFunction(()=>playing&&t>0);await page.click('#play');
+ assert.ok((await readFile(await deliver('audio','wav'))).length>=192000);
+ console.log('PASS PNG, JPEG, WebP, stereo WAV, Ogg Opus, audio-only project and preview');
  assert.deepEqual(errors,[]);
 }finally{await page.screenshot({path:output+'/end.png'}).catch(()=>{});await browser.close()}

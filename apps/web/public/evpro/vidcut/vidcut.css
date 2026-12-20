@@ -108,3 +108,7 @@ dialog [hidden]{display:none}
 #media .asset .item.active{border-color:#65d9ad}
 #popup #trouble{color:#ffbe9d}
 #popup ul{max-height:25vh;overflow:auto}
+#message{pointer-events:none;width:max-content;overflow-wrap:anywhere}
+#popup #exportError{color:#ffc084}
+#outputTypes button{padding-inline:4px}
+@media(max-width:740px){#message{bottom:auto;top:50px;font-size:12px;padding:8px 12px}#popup{padding:18px}}

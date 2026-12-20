@@ -110,21 +110,8 @@ $('project').onchange=async e=>{
   }
  }catch(e){$('popup').close();notify(e.message)}
 };
-function exportMenu(){
- pause();if(!length())return;
- const types=['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].filter(v=>window.MediaRecorder?.isTypeSupported(v));
- if(!types.length||!canvas.captureStream)return notify('La exportación requiere un navegador compatible con MediaRecorder y captura del lienzo.');
- let formats=[types.find(m=>m.includes('mp4')),types.find(m=>m.includes('webm'))].filter(Boolean);
- modal('Exportar video',`<p>${esc(state.name)} · ${layout()[0]} · ${stamp(length())}</p>
- <label>Resolución<select id="resolution">${[720,1080,1440].map(r=>`<option value="${r}">${r}p · ${dims(r).join(' × ')}${r===1440?' · alta carga':''}</option>`).join('')}</select></label>
- <label>Formato<select id="container">${formats.map((s,i)=>`<option value="${i}">${s.includes('mp4')?'MP4':'WebM'}</option>`).join('')}</select></label>
- <p>Se graba a velocidad normal con el volumen elegido y los subtítulos visibles. Mantén la pestaña activa. El navegador decide los códecs disponibles.</p>
- <div class="line"><button data-close>Cancelar</button><button id="encode" class="primary">Crear video</button></div>`);
- $('encode').onclick=()=>encode(+$('resolution').value,formats[+$('container').value])
-}
-$('export').onclick=exportMenu;
 let stopExport=null;
-async function encode(res,type){
+async function recordCompatible(res,type){
  const back=t;let recorder,stream,pieces=[],aborted=false,finished=false,problem='';
  if(exporting)return;
  exporting=true;
@@ -134,7 +121,7 @@ async function encode(res,type){
   refresh();seek(back);
   if(aborted||!pieces.length){$('popup').close();notify(problem||'Exportación cancelada.');return}
   const ext=type.includes('mp4')?'.mp4':'.webm',blob=new Blob(pieces,{type:type.split(';')[0]});
-  modal('Video listo','<p>'+dims(res).join(' × ')+' · '+ext.slice(1).toUpperCase()+' · '+(blob.size/1048576).toFixed(1)+' MB</p><button class="wide primary" id="getVideo">Descargar video</button><button class="wide" data-close>Volver al editor</button>');
+  modal('Video listo','<p>Captura en tiempo real · hasta 30 FPS</p><p>'+dims(res).join(' × ')+' · '+ext.slice(1).toUpperCase()+' · '+(blob.size/1048576).toFixed(1)+' MB</p><button class="wide primary" id="getVideo">Descargar video</button><button class="wide" data-close>Volver al editor</button>');
   $('getVideo').onclick=()=>saveFile(blob,ext)
  }
  function stop(e){
@@ -145,7 +132,7 @@ async function encode(res,type){
  try{
   enableAudio();const [w,h]=dims(res);canvas.width=w;canvas.height=h;await seek(0);if(aborted)return;
   stream=canvas.captureStream(30);
-  if(state.clips.some(q=>q.src!=='scene')||state.narration.length)for(const a of out.stream.getAudioTracks())stream.addTrack(a.clone());
+  if(state.clips.some(q=>sources.get(q.src).video)||state.narration.length)for(const a of out.stream.getAudioTracks())stream.addTrack(a.clone());
   recorder=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:res===720?5000000:res===1080?9000000:15000000,audioBitsPerSecond:160000});
   recorder.ondataavailable=e=>{if(e.data.size)pieces.push(e.data)};recorder.onstop=restore;recorder.onerror=()=>stop('El navegador no admite esta combinación de formato y resolución.');
   recorder.start(1000);render();await play(stop)

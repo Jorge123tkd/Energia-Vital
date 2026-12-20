@@ -1,6 +1,7 @@
 function thumb(src,at=1){
  const b=document.createElement('canvas');b.width=160;b.height=90;const c=b.getContext('2d');
- if(src.video){if(src.video.readyState<2)return;c.drawImage(src.video,0,0,160,90)}
+ if(src.image)c.drawImage(src.image,0,0,160,90);
+ else if(src.video){if(src.video.readyState<2)return;c.drawImage(src.video,0,0,160,90)}
  else{c.scale(1/12,1/12);Scene(c,at,false);Scene(c,at,true)}
  src.thumb=b.toDataURL('image/jpeg',.69)
 }
