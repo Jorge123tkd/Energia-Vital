@@ -17,6 +17,7 @@
   import GalleryPage from './GalleryPage.svelte';
   import ContactPage from './ContactPage.svelte';
   import AdminPage from './AdminPage.svelte';
+  import SpecialistWorkspace from './components/SpecialistWorkspace.svelte';
   import { isAdminPath } from './lib/admin-navigation';
   import ChiefPortal from './ChiefPortal.svelte';
   import StudioDesktopOperations from './components/StudioDesktopOperations.svelte';
@@ -131,6 +132,8 @@
   <StudioDesktopOperations />
 {:else if currentRoute === '/jefe-brigada'}
   <ChiefPortal />
+{:else if currentRoute.replace(/\/$/,'')==='/admin/equipo'}
+  <SpecialistWorkspace />
 {:else if isAdminPath(currentRoute)}
   <AdminPage />
 {:else if checking}

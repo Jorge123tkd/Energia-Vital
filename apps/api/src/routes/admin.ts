@@ -106,7 +106,7 @@ adminRoutes.post('/users', async c => {
         .bind(crypto.randomUUID(), c.var.user?.user_id || null, id, JSON.stringify({ role, customerId:customerId||null }), now),
     ]);
   } catch (e) {
-    if (/UNIQUE|constraint/i.test(String(e))) return c.json({ error: 'Correo ya registrado' }, 409);
+    if (/UNIQUE|constraint|staff_identity_conflict/i.test(String(e))) return c.json({ error: 'Ya existe un miembro del personal con ese correo o cliente.' }, 409);
     throw e;
   }
   return c.json({ id, message: 'Cuenta de personal creada' }, 201);

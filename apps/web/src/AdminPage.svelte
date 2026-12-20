@@ -588,6 +588,7 @@
       {#if error}<button type="button" onclick={()=>restore()} class="text-sm font-semibold text-teal-800 underline">Reintentar conexión</button>{/if}
       {#if error}<p role="alert" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>{/if}
       <button disabled={loading} class="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white py-3.5 px-5 rounded-xl font-bold">{loading ? 'Entrando…' : 'Entrar en administración'}</button>
+      <a href="/admin/equipo" class="block text-center text-teal-800 font-semibold rounded-xl border border-teal-200 p-3">Acceso de gestores y profesionales</a>
     </form>
   {:else}
     <div class="grid grid-cols-1 xl:grid-cols-[232px_minmax(0,1fr)] gap-5 xl:gap-7 items-start">

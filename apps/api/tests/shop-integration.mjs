@@ -52,7 +52,7 @@ await request('/admin/orders/summary','mod',undefined,403);
 const summary=await request('/admin/orders/summary','owner');
 assert.equal(summary.groups.reduce((n,r)=>n+r.count,0),2);
 assert.equal(summary.checks.find(r=>r.order_id===bank.order.id).state,'paid');
-console.log('PASS shopping API, isolated SQLite, 40 migrations, permissions, transfer, idempotency, synthetic banking reconciliation');
+console.log('PASS shopping API, isolated SQLite, all migrations, permissions, transfer, idempotency, synthetic banking reconciliation');
 
 import {adminCustomersRoutes} from '../src/routes/admin-customers.ts';
 import {retryRequestAssets} from '../src/routes/request-removal.ts';
@@ -145,3 +145,80 @@ assert.equal(await comparePassword(originalPassword,db.prepare('SELECT password_
 await staff('owner',{customerId:'buyer',password:'another-synthetic-password',role:'operator'},409);
 assert.equal((await request('/private/orders','buyer')).orders.length,2);
 console.log('PASS linked customer creates separate staff ID and password, keeps customer access, prevents operator escalation');
+
+import {specialistRoutes} from '../src/routes/specialists.ts';
+import {publicRoutes} from '../src/routes/public.ts';
+const profPassword='test-professional-password-2026!';
+const memberTokens={};
+async function prof(path,who='',data,code=200,method=data===undefined?'GET':'POST'){
+ const token=memberTokens[who]||tokens[who];
+ const resp=await specialistRoutes.request('https://example.invalid'+path,{method,headers:{'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1',...(token?{Authorization:'Bearer '+token}:{})},body:data===undefined?undefined:JSON.stringify(data)},env);
+ const json=await resp.json();assert.equal(resp.status,code,path+' '+JSON.stringify(json));return json;
+}
+db.prepare('UPDATE customers SET email=?,password_hash=? WHERE id=?').run('newhire@example.invalid',await hashPassword(originalPassword),'guest2');
+await prof('/admin/users','mod',{email:'new@example.invalid',role:'manager',password:profPassword},403);
+await prof('/admin/users','owner',{customerId:'guest2',role:'engineer',password:originalPassword},400);
+await prof('/admin/users','owner',{customerId:'buyer',role:'manager',password:profPassword},409);
+const employees={};
+for(const role of ['manager','marketing','designer','engineer','worker']){
+ const identity=role==='engineer'?{customerId:'guest2'}:{email:role+'@example.invalid'};
+ const {id}=await prof('/admin/users','owner',{...identity,role,password:profPassword,display_name:role},201);
+ employees[role]=id;
+ const login=await prof('/login','',{email:role==='engineer'?'newhire@example.invalid':identity.email,password:profPassword});
+ memberTokens[role]=login.token;assert.match(login.token,/^evstaff_[a-f0-9]{64}$/);assert.equal(login.user.role,role);
+ assert.equal((await prof('/workspace/me',role)).user.role,role);
+ const persisted=db.prepare('SELECT fingerprint FROM specialist_sessions WHERE specialist_id=?').get(id);assert.notEqual(persisted.fingerprint,login.token);
+ assert.equal((await prof('/workspace/work',role)).items.length,0);
+ const oldApi=await adminRoutes.request('https://example.invalid/users',{headers:{Authorization:'Bearer '+login.token}},env);assert.equal(oldApi.status,401);
+ const forbidden=await shopRoutes.request('https://example.invalid/admin/orders',{headers:{Authorization:'Bearer '+login.token}},env);assert.equal(forbidden.status,401);
+}
+await staff('owner',{customerId:'guest2',password:'separate-legacy-staff-pass',role:'operator'},409);
+assert.equal(await comparePassword(originalPassword,db.prepare("SELECT password_hash FROM customers WHERE id='guest2'").get().password_hash),true);
+assert.equal((await prof('/admin/users','owner')).users.length,5);
+await prof('/admin/users','worker',undefined,401);
+await prof('/workspace/me','owner',undefined,401);
+await prof('/workspace/me','buyer',undefined,401);
+db.exec(`INSERT INTO requests(id,title,type,description,preferred_date) VALUES('privacy-req','PRIVATE_TITLE','installation','PRIVATE_NOTES','2026-12-20');
+INSERT INTO appointments(id,title,starts_at,ends_at) VALUES('privacy-appt','PRIVATE_APPT','2026-12-20T14:00:00.000Z','2026-12-20T15:00:00.000Z')`);
+for(const role of Object.keys(employees)){
+ const agenda=await prof('/workspace/calendar?month=2026-12',role);
+ assert.ok(agenda.appointments.some(a=>a.starts_at==='2026-12-20T14:00:00.000Z'));
+ assert.ok(!JSON.stringify(agenda).includes('PRIVATE_'));assert.ok(!JSON.stringify(agenda).includes('privacy-appt'));
+}
+await prof('/admin/users/'+employees.worker+'/work','owner',{title:'No gestionar expedientes',request_id:'privacy-req'},400);
+const task=await prof('/admin/users/'+employees.manager+'/work','owner',{title:'Revisar solicitud',brief:'Revisar estado',due_date:'2026-12-20',request_id:'privacy-req'},201);
+const assignedItem=(await prof('/workspace/work','manager')).items[0];
+assert.equal(assignedItem.request_title,'PRIVATE_TITLE');assert.equal((await prof('/workspace/work','worker')).items.length,0);
+await prof('/workspace/work/'+task.id,'worker',{status:'submitted',result:'ajeno',version:assignedItem.updated_at},409,'PATCH');
+await prof('/workspace/work/'+task.id,'manager',{status:'submitted',result:'Revisado',version:assignedItem.updated_at},200,'PATCH');
+await prof('/workspace/work/'+task.id,'manager',{status:'in_progress',result:'Repetido',version:assignedItem.updated_at},409,'PATCH');
+await prof('/admin/work/'+task.id+'/review','manager',{},401);
+await prof('/admin/work/'+task.id+'/review','owner',{});
+assert.equal((await prof('/workspace/work','manager')).items[0].status,'reviewed');
+await prof('/workspace/catalog/categories','worker',undefined,403);
+await prof('/workspace/catalog/drafts','worker',{name:'No autorizado'},403);
+const cats=await prof('/workspace/catalog/categories','marketing');assert.ok(cats.categories.some(c=>c.id==='solar-demo'));
+const draft=await prof('/workspace/catalog/drafts','marketing',{name:'Borrador de panel',category_id:'solar-demo',description:'Descripción',price:50},201);
+assert.equal(draft.published,false);assert.equal(db.prepare('SELECT is_active FROM products WHERE id=?').get(draft.id).is_active,0);
+assert.equal((await publicRoutes.request('https://example.invalid/products/'+draft.id,{},env)).status,404);
+await prof('/admin/work/'+draft.task+'/review','owner',{});
+assert.equal(db.prepare('SELECT is_active FROM products WHERE id=?').get(draft.id).is_active,0);
+await prof('/admin/users/'+employees.manager,'owner',{role:'admin'},400,'PATCH');
+await prof('/admin/users/'+employees.manager,'owner',{role:'worker'},200,'PATCH');
+await prof('/workspace/me','manager',undefined,401);
+memberTokens.manager=(await prof('/login','',{email:'manager@example.invalid',password:profPassword})).token;
+assert.equal((await prof('/workspace/work','manager')).items.length,0);
+await prof('/admin/users/'+employees.worker,'owner',{is_active:false},200,'PATCH');
+await prof('/workspace/me','worker',undefined,401);
+await prof('/workspace/logout','designer',{});
+await prof('/workspace/me','designer',undefined,401);
+assert.equal(db.prepare('PRAGMA foreign_key_check').all().length,0);
+console.log('PASS specialist isolation, five roles, independent customer link, team calendar privacy, task ownership, unpublished product, revocation');
+await prof('/workspace/password','engineer',{current_password:profPassword,new_password:originalPassword},400);
+await prof('/workspace/password','engineer',{current_password:profPassword,new_password:'replacement-pass-2026'},200);
+await prof('/workspace/me','engineer',undefined,401);
+await prof('/login','',{email:'newhire@example.invalid',password:profPassword},401);
+const updated=await prof('/login','',{email:'newhire@example.invalid',password:'replacement-pass-2026'});
+assert.equal(updated.user.id,employees.engineer);
+assert.ok(await comparePassword(originalPassword,db.prepare("SELECT password_hash FROM customers WHERE id='guest2'").get().password_hash));
+console.log('PASS professional password changes revoke sessions without changing customer credential');

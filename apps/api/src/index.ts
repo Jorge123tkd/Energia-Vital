@@ -11,6 +11,7 @@ import { privateRoutes } from './routes/private';
 import { assistantRoutes } from './routes/assistant';
 import { authRoutes } from './routes/auth';
 import { adminRoutes } from './routes/admin';
+import { specialistRoutes } from './routes/specialists';
 import { adminCustomersRoutes } from './routes/admin-customers';
 import { brigadeRoutes } from './routes/brigades';
 import { brigadeWorkRoutes } from './routes/brigade-work';
@@ -86,6 +87,7 @@ export default {
     app.route('/api/assistant', assistantRoutes);
     app.route('/api/auth', authRoutes);
     app.route('/api/admin', adminRoutes);
+    app.route('/api/specialists', specialistRoutes);
     app.route('/api/admin-customers', adminCustomersRoutes);
     app.route('/api/brigades', brigadeRoutes);
     app.route('/api/brigade-work', brigadeWorkRoutes);
