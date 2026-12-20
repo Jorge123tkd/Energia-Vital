@@ -31,8 +31,16 @@ try{
   });
   assert.deepEqual(check,icons.map(([name,mime,size])=>[size===180?'apple-touch-icon':'icon',embedded,size,size,true]))
  }
- await page.goto(new URL('index.html',base).href);
+ // Serve the web assets from one synthetic origin. file: URLs are opaque to canvas.
+ const serve=async route=>{
+  const name=new URL(route.request().url()).pathname.slice(1);
+  if(!/^[a-z0-9.-]+$/.test(name))return route.abort();
+  await route.fulfill({path:new URL(name,base).pathname})
+ };
+ await page.route('https://vidcut.test/**',serve);
+ await page.goto('https://vidcut.test/index.html');
  await verifyIcons(false);
+ await page.unroute('https://vidcut.test/**',serve);
  for(const [name,mime] of icons){
   const bytes=await readFile(new URL(name,base));
   html=html.replace('href="'+name+'"','href="data:'+mime+';base64,'+bytes.toString('base64')+'"')
