@@ -1282,6 +1282,7 @@ test('landscape catalog is deterministic, bounded and portable with editable den
   const o=objectFromMaterial(m,'landscape-'+i,{x:3+i*4,y:5,z:m.dimensions.heightM/2}),style=m.appearance.detail.style,faces=visualSurfaces(o,m);
   assert.ok(faces.length>6&&faces.length<300);
   assert.deepEqual(visualSurfaces(o,m),faces);
+  if(['treeBroadleaf','treePalm','shrub','grassPatch'].includes(style))assert.ok(new Set(faces.map(f=>f.color)).size>=3,'foliage uses the chosen palette in multiple tones');
   assert.ok(faces.flatMap(f=>f.polygon).every(p=>Math.abs(p.x-o.position.x)<=o.dimensions.lengthM/2+1e-9&&Math.abs(p.y-o.position.y)<=o.dimensions.widthM/2+1e-9&&Math.abs(p.z-o.position.z)<=o.dimensions.heightM/2+1e-9),m.id);
   s=addObject(s,o);
   const landscape={...landscapeDefaults(style),seed:100};

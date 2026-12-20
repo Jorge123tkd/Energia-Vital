@@ -40,7 +40,13 @@ try{
    assert.equal(await edge.count(),1);await edge.click({modifiers:['Control'],force:true});
    assert.equal(await q('[data-point]').count(),12);assert.equal(await q('#pointCount').textContent(),'4 de 12 vértices · A selecciona todos');
    await q('#undo').click();assert.equal(await q('[data-point]').count(),8);
-   await q('#allVertices').click();await q('#splitEdges').click();
+   const box=await q('[data-point]').evaluateAll(points=>{
+    const r=points.map(p=>p.getBoundingClientRect());return {x:Math.min(...r.map(q=>q.left))-4,y:Math.min(...r.map(q=>q.top))-4,right:Math.max(...r.map(q=>q.right))+4,bottom:Math.max(...r.map(q=>q.bottom))+4}
+   });
+   await q('#boxSelect').click();
+   await workshop.mouse.move(box.x,box.y);await workshop.mouse.down();await workshop.mouse.move(box.right,box.bottom,{steps:5});await workshop.mouse.up();
+   assert.equal(await q('#pointCount').textContent(),'8 de 8 vértices · A selecciona todos');
+   await q('#splitEdges').click();
    assert.equal(await q('[data-point]').count(),20);await shot('mesh-vertices');await q('#undo').click();
    await q('#pointGroup').selectOption('faceX');
    await q('#shapeKind').selectOption('half');assert.equal(await q('#pointGroup').inputValue(),'point');assert.equal(await q('[data-point]').count(),26);

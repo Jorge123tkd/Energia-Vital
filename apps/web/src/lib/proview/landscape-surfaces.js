@@ -14,6 +14,10 @@ export function landscapeSurfaces(o,style,world,color,parts={}){
  if(!validLandscapeOptions(opt))return null;
  const {lengthM:L,widthM:W,heightM:H}=o.dimensions,out=[];
  const foliage=parts.body??color,trunk=parts.frame??'#796348',soil=parts.infill??'#70644a',rim=parts.hardware??'#a8a69b';
+ // Vary the leaf tones from the selected finish, not from fixed species colors.
+ const tone=(base,factor)=>/^#[0-9a-f]{6}$/i.test(base)?'#'+base.slice(1).match(/../g).map(x=>Math.min(255,Math.max(0,Math.round(parseInt(x,16)*factor))).toString(16).padStart(2,'0')).join(''):base;
+ const leafLight=tone(foliage,1.16),leafShadow=tone(foliage,.80);
+
  const scale=([x,y,z])=>[x*L,y*W,z*H],face=(p,c)=>out.push({polygon:p.map(scale).map(world),color:c});
  let seed=opt.seed+1;
  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
@@ -37,9 +41,9 @@ export function landscapeSurfaces(o,style,world,color,parts={}){
   const a=layer(-.37,.88),b=layer(.38,.96);
   for(let i=0;i<n;i++){
    const j=(i+1)%n;
-   face([a[j],a[i],[x,y,z-rz]],foliage);
-   face([a[i],a[j],b[j],b[i]],foliage);
-   face([b[i],b[j],[x,y,z+rz]],foliage);
+   face([a[j],a[i],[x,y,z-rz]],leafShadow);
+   face([a[i],a[j],b[j],b[i]],i%3===0?leafLight:foliage);
+   face([b[i],b[j],[x,y,z+rz]],leafLight);
   }
  }
  if(style==='treeBroadleaf'){
@@ -55,11 +59,15 @@ export function landscapeSurfaces(o,style,world,color,parts={}){
   tube(0,0,-.5,.32,.055,.055,.035,.035,trunk);
   for(let i=0;i<count;i++){
    const a=phase+i*2*Math.PI/count+random()*.12,c=Math.cos(a),s=Math.sin(a),p=(r,w,z)=>[c*r-s*w,s*r+c*w,z],w=.055;
-   const spread=.38+random()*.105,fall=.14+random()*.17;
-   const mid=p(.206,0,.405+random()*.086),tip=p(spread,0,fall);
-   for(const sign of [-1,1]){
-    const base=p(.016,0,.31),edge=p(.18,w*sign,.394),outer=p(.36,w*sign*.72,.316);
-    for(const f of [[base,edge,mid],[mid,edge,outer],[mid,outer,tip]]){face(f,foliage);face([...f].reverse(),foliage)}
+   const spread=.38+random()*.075,fall=.14+random()*.17,rise=.405+random()*.075;
+   // Curved rachis with four paired pointed leaflets, not a solid triangular fan.
+   // 16 double-sided triangles per frond keeps even maximum density below 300 faces.
+   const spine=[[.016,.31],[spread*.22,rise-.025],[spread*.48,rise],[spread*.72,(rise+fall)*.5],[spread,fall]];
+   for(const sign of [-1,1])for(let j=0;j<4;j++){
+    const [r0,z0]=spine[j],[r1,z1]=spine[j+1],width=w*[.72,1.22,.95,.38][j];
+    const tip=p(r0+(r1-r0)*.93,sign*width,(z0+z1)/2-.035);
+    const f=[p(r0,0,z0),tip,p(r1,0,z1)],leaf=j%2?foliage:sign>0?leafLight:leafShadow;
+    face(f,leaf);face([...f].reverse(),leaf)
    }
   }
  }else if(style==='shrub'){
@@ -70,7 +78,8 @@ export function landscapeSurfaces(o,style,world,color,parts={}){
   box(-.5,.5,-.5,.5,-.36,-.28,foliage);
   for(let i=0;i<count;i++){
    const x=(random()-.5)*.9,y=(random()-.5)*.9,z=.05+random()*.43,w=.015+random()*.02;
-   for(const f of [[[x-w,y,-.28],[x+w,y,-.28],[x,y,z]],[[x,y-w,-.28],[x,y+w,-.28],[x,y,z]]]){face(f,foliage);face([...f].reverse(),foliage)}
+   const leaf=i%3===0?leafLight:i%3===1?leafShadow:foliage;
+   for(const f of [[[x-w,y,-.28],[x+w,y,-.28],[x,y,z]],[[x,y-w,-.28],[x,y+w,-.28],[x,y,z]]]){face(f,leaf);face([...f].reverse(),leaf)}
   }
  }else if(style==='stone'){
   poly(0,0,0,.49,.48,.5,foliage,8);

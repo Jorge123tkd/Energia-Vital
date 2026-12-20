@@ -1,3 +1,7 @@
+## ProView · Mejora de paisajismo y selección por área · 19 de diciembre de 2026
+
+Confirmados 50560318400 y 50560318388 de 381fb9c: todos los trabajos PASS, cero errores/advertencias de tipos y VidCut comprobó transición, croma, audio y relectura/exportación a 720/1080/1440. 50560480242 de 819716b PASS en principal y contingencia, incluida revisión modal del contrato y cero mutaciones al abrir/cerrar el documento. No hubo sesión de publicación. Se añade selección por recuadro de vértices reutilizando la herramienta existente y se detallan copas, césped y palmeras con tonos derivados del acabado y hojas curvas. La biblioteca local 75/75 PASS. Pendiente ejecutar navegador y paquetes de esta revisión de geometría; iPad, firma real y pago real siguen pendientes.
+
 ## Bonaire, Studio, ProView y VidCut · 19 de diciembre de 2026
 
 Código 381fb9c guardado en GitHub. Ejecuciones 50560318400 (geometría, tipos de Studio y guardas de publicación PASS; navegador pendiente al consultar) y 50560318388 (tienda/VidCut en curso). En 819716b se agrega prueba aislada del documento guardado en modal, marca de revisión, cantidades y firma sin mutaciones. Se preparan ambos paquetes de integración sobre esta revisión sin desplegar. Pendiente ver resultados y corregir cualquier regresión.
