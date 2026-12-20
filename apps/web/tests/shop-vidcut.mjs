@@ -15,11 +15,12 @@ try{
  let html=(await read('index.html')).replace('<link href="vidcut.css" rel="stylesheet">',()=>'<style>'+css+'</style>');
  const standalone=output+'/EV-Pro-VidCut.html';
  for(const tag of html.matchAll(/<script src="(\w+\.js)"><\/script>/g)){
-  const src=await read(tag[1]);html=html.replace(tag[0],()=>'<script>\n'+src+'\n</script>')
+  const src=await read(tag[1]);html=html.replace(tag[0],()=>'<script>\n'+src.replace(/<\/script/gi,'<\\/script')+'\n</script>')
  }
  assert.equal(html.includes('script src'),false);
  await writeFile(standalone,html);
  await page.goto(pathToFileURL(standalone).href);
+ assert.equal(await page.evaluate(()=>typeof window.Mediabunny?.CanvasSource),'function');
  await page.waitForTimeout(350);
  await page.screenshot({path:output+'/vidcut.png'});
  assert.deepEqual(errors,[]);

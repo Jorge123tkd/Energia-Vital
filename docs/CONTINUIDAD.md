@@ -1314,3 +1314,7 @@ Validación posterior P2.1: run 49018820340 geometry SUCCESS (24 casos), browser
 ## 2026-12-20 — Prueba móvil de portada y siguiente bloque VidCut
 - 697020a: ProView 50654621683 PASS. En Bonaire 50654621677 el primer texto coincidente pertenecía a un párrafo oculto del diálogo de compartir. Se apunta al encabezado visible dentro de la región de destacados y se comprueba la decodificación real de una imagen sintética por el mismo dominio con la sesión aún pendiente, sin quitar el bloqueo simulado de workers.dev. Sintaxis Node PASS. Próximo: revisar CI hasta el enrutador compilado. No se ha medido la conexión cubana ni publicado.
 - Solicitud de VidCut: importación mixta y por tipo en Medios, contenedores de imágenes/videos/audio, más formatos de salida, 30/60/144 FPS opcionales. Mantener los proyectos heredados y la mezcla de sonido.
+
+## 2026-12-20 — Validación del puente y preparación de exportación local
+- 401abd5, ejecución 50661118389 SUCCESS. Se completó Chromium móvil con fallo simulado del host anterior, sesión lenta, reintento y diagnóstico. También se completaron pruebas de equipo, VidCut, contratos, enrutador y empaquetado de prueba. No es una medición en Cuba ni una publicación.
+- VidCut: motor local Mediabunny 1.65.2 con versión e integridad fijadas, licencia y referencia de fuentes integradas por Vite tanto para web como HTML autónomo. Sin CDN en ejecución ni servicios nuevos. Sintaxis de prueba Node correcta. Se verificará el empaquetado en CI antes de conectar la salida fotograma a fotograma.
