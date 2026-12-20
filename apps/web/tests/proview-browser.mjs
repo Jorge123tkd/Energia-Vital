@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 26743)
-Total output lines: 1313
-
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {readFile,mkdir} from 'node:fs/promises';
@@ -651,7 +648,96 @@ try{
       if(document.elementFromPoint(a.x,a.y)===el&&Math.hypot(b.x-a.x,b.y-a.y)>5)return {a,b,axis:el.dataset.transformAxis};
      }
     }else{
-   …1743 tokens truncated…env.EV_VISUAL_EVIDENCE+'/container-custom-parts.png'});
+     const box=el.getBBox(),a=screen(box.x+box.width/2,box.y+box.height/2),dx=a.x-c.x,dy=a.y-c.y,len=Math.hypot(dx,dy);
+     if(len>10&&document.elementFromPoint(a.x,a.y)===el)return {a,b:{x:a.x+dx/len*22,y:a.y+dy/len*22},axis:el.dataset.transformAxis};
+    }
+   }
+   return null;
+  },mode);
+  assert.ok(coords,'Reachable '+mode+' handle');
+  await universal.mouse.move(coords.a.x,coords.a.y);await universal.mouse.down();await universal.mouse.move(coords.b.x,coords.b.y,{steps:8});await universal.mouse.up();
+  assert.equal(await universal.locator('#transformUniversal').getAttribute('aria-pressed'),'true');
+  return coords.axis;
+ }
+ const readFields=names=>Promise.all(names.map(name=>universal.locator('#edit input[name='+name+']').inputValue()));
+ const startPos=await readFields(['x','y','z']);
+ await dragUniversal('move');assert.notDeepEqual(await readFields(['x','y','z']),startPos);
+ const startRot=await readFields(['rx','ry','rz']);
+ await dragUniversal('rotate');assert.notDeepEqual(await readFields(['rx','ry','rz']),startRot);
+ const startDim=await readFields(['lengthM','widthM','heightM']);
+ await dragUniversal('scale');assert.notDeepEqual(await readFields(['lengthM','widthM','heightM']),startDim);
+ await universal.locator('#undo').click();assert.deepEqual(await readFields(['lengthM','widthM','heightM']),startDim);
+ await universal.locator('#redo').click();assert.notDeepEqual(await readFields(['lengthM','widthM','heightM']),startDim);
+ const planeCoords=await universal.locator('#drawing').evaluate(svg=>{
+  const m=svg.getScreenCTM(),screen=(x,y)=>{const p=new DOMPoint(x,y).matrixTransform(m);return {x:p.x,y:p.y}};
+  for(const el of svg.querySelectorAll('[data-transform-mode="plane"]')){
+   const p=el.points,verts=Array.from({length:p.numberOfItems},(_,i)=>screen(p.getItem(i).x,p.getItem(i).y));
+   const c={x:verts.reduce((n,v)=>n+v.x,0)/4,y:verts.reduce((n,v)=>n+v.y,0)/4};
+   for(const v of [c,...verts.map(v=>({x:c.x*.65+v.x*.35,y:c.y*.65+v.y*.35}))]){
+    if(document.elementFromPoint(v.x,v.y)===el)return {start:v,end:{x:v.x+23,y:v.y+19},plane:el.dataset.transformAxis};
+   }
+  }
+  return null;
+ });
+ assert.ok(planeCoords,'A projected plane handle must be reachable');
+ const beforePlane=(await readFields(['x','y','z'])).map(Number);
+ await universal.mouse.move(planeCoords.start.x,planeCoords.start.y);await universal.mouse.down();await universal.mouse.move(planeCoords.end.x,planeCoords.end.y,{steps:8});await universal.mouse.up();
+ const afterPlane=(await readFields(['x','y','z'])).map(Number),fixed=['x','y','z'].findIndex(k=>!planeCoords.plane.includes(k));
+ assert.equal(afterPlane[fixed],beforePlane[fixed]);
+ assert.notDeepEqual(afterPlane,beforePlane);
+ await universal.locator('#undo').click();assert.deepEqual((await readFields(['x','y','z'])).map(Number),beforePlane);
+ await universal.locator('#redo').click();assert.deepEqual((await readFields(['x','y','z'])).map(Number),afterPlane);
+ console.log('PASS planar gizmo drag, fixed third axis and undo/redo');
+ if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await universal.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/universal-transform.png'})}
+ assert.deepEqual(universalErrors,[]);await universal.close();
+ console.log('PASS native fullscreen, universal move/rotate/scale without switching tools, undo and redo');
+ const detailPage=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}});
+ const detailErrors=[];detailPage.on('pageerror',e=>detailErrors.push(e.message));detailPage.on('dialog',d=>d.accept());
+ await detailPage.goto('http://127.0.0.1:5173/proview/index.html');
+ assert.equal(await detailPage.locator('#leftContextTabs [data-context="library"]').getAttribute('aria-pressed'),'true');assert.equal(await detailPage.locator('#materialEditor').isVisible(),false);assert.equal(await detailPage.locator('[data-right-section="engineering"]').isVisible(),false);
+ await detailPage.locator('#material').selectOption('ev.proview.civil.contenedor.modular@1');
+ await detailPage.locator('#add').click();
+ assert.equal(await detailPage.locator('#edit input[name="lengthM"]').inputValue(),'12');
+ await detailPage.locator('#workspaceMode').selectOption('edit');
+ assert.equal(await detailPage.locator('#leftContextTabs').isVisible(),true);
+ assert.equal(await detailPage.locator('#rightContextTabs').isVisible(),true);
+ assert.equal(await detailPage.locator('[data-left-section="reference"]').isVisible(),false);
+ assert.equal(await detailPage.locator('[data-right-section="engineering"]').isVisible(),false);
+ await detailPage.locator('#containerPreset').selectOption('2');
+ await detailPage.evaluate(()=>document.activeElement.blur());
+ assert.equal(await detailPage.locator('#edit input[name="lengthM"]').inputValue(),'5');
+ await detailPage.locator('#rightContextTabs button[data-context="appearance"]').click();
+ assert.equal(await detailPage.locator('#objectGeometry').isVisible(),false);
+ assert.equal(await detailPage.locator('#objectAppearance').isVisible(),true);
+ await detailPage.getByRole('button',{name:'Color Rojo',exact:true}).click();
+ await detailPage.evaluate(()=>document.activeElement.blur());
+ assert.equal(await detailPage.locator('#edit input[name="color"]').inputValue(),'#b64942');
+
+
+ await detailPage.locator('#leftContextTabs button[data-context="reference"]').click();
+ assert.equal(await detailPage.locator('#terrainReference').isVisible(),true);
+ assert.equal(await detailPage.locator('#material').isVisible(),false);
+ await detailPage.locator('#leftContextTabs button[data-context="library"]').click();
+ assert.equal(await detailPage.locator('#material').isVisible(),true);
+ await detailPage.locator('#rightContextTabs button[data-context="geometry"]').click();
+ assert.equal(await detailPage.locator('#objectGeometry').isVisible(),true);
+ await detailPage.locator('#undo').click();
+ assert.equal(await detailPage.locator('#edit input[name="color"]').inputValue(),'#607c8b');
+ await detailPage.locator('#redo').click();
+ await detailPage.locator('#rightContextTabs [data-context="appearance"]').click();
+ await detailPage.locator('#visualCustomization summary').click();
+ await detailPage.locator('#visualPart').selectOption('doors');
+ await detailPage.locator('#visualPartColor').fill('#ffffff');
+ await detailPage.locator('#applyPartColor').click();
+ assert.match(await detailPage.locator('#visualPartState').innerText(),/#ffffff/);
+ await detailPage.locator('#visualFinish').selectOption('steel');
+ await detailPage.locator('#applyFinish').click();
+ assert.equal(await detailPage.locator('#visualFinish').inputValue(),'steel');
+ await detailPage.locator('#undo').click();
+ assert.equal(await detailPage.locator('#visualFinish').inputValue(),'original');
+ await detailPage.locator('#redo').click();
+ assert.equal(await detailPage.locator('#visualFinish').inputValue(),'steel');
+ if(process.env.EV_VISUAL_EVIDENCE)await detailPage.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/container-custom-parts.png'});
  // Render the same painted instance with and without procedural detail.
  await detailPage.locator('#visualFinish').selectOption('wood');
  await detailPage.locator('#applyFinish').click();
