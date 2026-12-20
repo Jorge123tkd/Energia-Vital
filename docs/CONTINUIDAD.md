@@ -1,3 +1,7 @@
+## Studio y Bonaire · 19 de diciembre de 2026
+
+Se preparan los dos paquetes exactos sobre f419c9ccfcc90970a0024e477537fbdce993e4ed. Incluyen las mejoras de ProView, VidCut y visor contractual probadas en la revisión previa. Se repite recorrido de navegador y preservación de referencias con el candidato final, sin desplegar. La nueva prueba de ambos modelos y firma documental sintética está en curso.
+
 ## Studio, Bonaire y ProView · 19 de diciembre de 2026
 
 7749f7e: verificaciones 50560746327 y 50560746356 completas y correctas, incluido el recuadro de vértices, geometría de paisajismo, VidCut y flujo comercial de prueba. Se incorpora prueba adicional de ambos modelos contractuales legales versionados, controles de formulario, exclusión de costos privados y PDF sintético generado por Chromium. La revisión de HTML de ambos modelos se ejecutó localmente sin navegador y pasó. Se añade a CI el ensayo SQLite de aceptación, aprobación, inmutabilidad de copia firmada y vínculo financiero. No se modifican las cláusulas legales, ni se firma ningún documento real. Pendientes resultado y nuevo paquete integrado.
