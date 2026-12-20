@@ -1347,3 +1347,8 @@ Validación posterior P2.1: run 49018820340 geometry SUCCESS (24 casos), browser
 
 ## 2026-12-20 — Prueba de pestañas de VidCut
 - En 50679036144, 2cd65b8 superó creación, reapertura con multimedia, exportaciones y guardado del cabezal. El ensayo de conflicto se detuvo antes de abrir la segunda pestaña por la restricción de Playwright al utilizar browser.newPage(). Se corrigió la preparación con un contexto explícito compartido por ambas pestañas. Sin cambios de producto ni despliegue. Pendiente repetir la prueba con el mismo HTML y contrastar la entrega.
+
+## 2026-12-20 — Cierre de Inicio y proyectos de VidCut
+- Candidato 6469c1862c76249803d6fa4f8aa42d4a697aea5c. CI [50679235931](https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50679235931) SUCCESS. Chromium verificó creación, búsqueda, configuración, edición, recuperación de foto, audio y video tras recargar, guardado de la pausa, aislamiento y eliminación, protección entre pestañas y copia .vidcut sin almacenamiento. Pasaron también las regresiones multimedia, comerciales, de conectividad simulada y enrutador.
+- Artefacto vidcut-check verificado, SHA-256 fe2f68a96bac6c7e115599336e64c2d5c5d723dcdb3dcc1fbffb301cc7a2e71f. Entrega guardada EV-Pro-VidCut-6469c18.html de 875222 bytes, SHA-256 723d47420f73647486919b96a1eeaa855bdb217889a2fbdc5f4fe354714249c8, coincide con fuentes y pruebas. Se mantuvo la versión anterior. Almacenamiento por navegador y dispositivo, sin sincronización online.
+- Pendiente validación en iPhone o iPad físicos y medios largos. Próximo paso de verificación es cerrar y abrir el editor en el dispositivo de destino con el mismo perfil y comprobar la permanencia de los medios. No se desplegó en bnergiv.com ni se cambiaron Worker, D1 o Windows.
