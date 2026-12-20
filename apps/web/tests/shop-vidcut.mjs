@@ -130,5 +130,44 @@ try{
   assert.deepEqual(size,format===1?[720,1280]:format===0?[1920,1080]:[1440,1440]);console.log('PASS playback of exported file',size);
   await page.click('#popup [data-close]')
  }
+ // Import a mixed batch into a blank timeline and test the actual bins and relink UI.
+ await page.evaluate(async()=>{
+  replace(fresh());selectTab('media');
+  const surface=document.createElement('canvas');surface.width=160;surface.height=90;
+  const brush=surface.getContext('2d');brush.fillStyle='#cb301a';brush.fillRect(0,0,160,90);
+  window.photoFile=new File([await new Promise(r=>surface.toBlob(r))],'foto.png',{type:'image/png'});
+  const d=new DataTransfer();
+  for(const f of [window.narrationFile,window.photoFile,window.originalFile,new File(['bad'],'corrupta.png',{type:'image/png'})])d.items.add(f);
+  $('pick').files=d.files;$('pick').dispatchEvent(new Event('change'))
+ });
+ await page.waitForFunction(()=>!loading&&state.library.length===3);
+ assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#clips details')].map(x=>[x.dataset.kind,x.querySelectorAll('.asset').length])),[['image',1],['video',1],['audio',1]]);
+ assert.match(await page.textContent('#importNote'),/corrupta.png/);
+ for(const [button,input,kind] of [['addImages','imagePick','image'],['addVideos','videoPick','video'],['addAudio','audioPick','audio']]){
+  const pick=page.waitForEvent('filechooser');await page.click('#'+button);
+  const which=await pick;
+  assert.equal(await which.element().getAttribute('id'),input);assert.ok(which.isMultiple());
+  assert.ok((await which.element().getAttribute('accept')).startsWith(kind+'/*'));await which.setFiles([])
+ }
+ assert.deepEqual(await page.evaluate(()=>[...ctx.getImageData(20,20,1,1).data].slice(0,3)),[203,48,26]);
+ await page.fill('#photoSeconds','0.5');await page.press('#photoSeconds','Tab');
+ await page.waitForFunction(()=>state.clips[0].b===.5);
+ await page.click('[data-kind=image] .ico');
+ assert.equal(await page.locator('#videoRow button').count(),3);
+ await page.click('#undo');assert.equal(await page.locator('#videoRow button').count(),2);
+ await page.click('#file');const allSaved=page.waitForEvent('download');await page.click('#saveProj');
+ const allFile=await allSaved;
+ await page.click('#file');await page.setInputFiles('#project',await allFile.path());await page.waitForSelector('#relink');
+ await page.evaluate(()=>{
+  const d=new DataTransfer();for(const f of [window.originalFile,window.photoFile,window.narrationFile])d.items.add(f);
+  $('relink').files=d.files;$('relink').dispatchEvent(new Event('change'))
+ });
+ await page.waitForFunction(()=>!$('popup').open);
+ assert.deepEqual(await page.evaluate(()=>[state.clips.length,state.clips[0].b,state.narration.length,libraryIDs(state).length]),[2,.5,1,3]);
+ await page.setViewportSize({width:390,height:844});await page.waitForTimeout(100);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.screenshot({path:output+'/medios-movil.png'});
+ await page.setViewportSize({width:1320,height:850});await page.screenshot({path:output+'/medios.png'});
+ console.log('PASS mixed import, three filters, still pixels, duration, reuse, failure isolation, relinking and mobile width');
  assert.deepEqual(errors,[]);
 }finally{await page.screenshot({path:output+'/end.png'}).catch(()=>{});await browser.close()}

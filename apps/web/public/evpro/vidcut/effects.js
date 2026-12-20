@@ -36,11 +36,11 @@ function drawClipTransition(c,pos,at){
 }
 const chromaCanvas=document.createElement('canvas'),chromaContext=chromaCanvas.getContext('2d',{willReadFrequently:true});
 function drawChroma(c,src,key){
- if(src.video.readyState<2)return;
+ if(!src.frame&&!src.image&&src.video.readyState<2)return;
  const w=c.canvas.width,h=c.canvas.height,scale=Math.min(1,960/Math.max(w,h)),cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale));
  if(chromaCanvas.width!==cw||chromaCanvas.height!==ch){chromaCanvas.width=cw;chromaCanvas.height=ch}
  const b=chromaContext,k=(state.fit==='cover'?Math.max:Math.min)(cw/src.width,ch/src.height);
- b.clearRect(0,0,cw,ch);b.drawImage(src.video,(cw-src.width*k)*state.panX/100,(ch-src.height*k)*state.panY/100,src.width*k,src.height*k);
+ b.clearRect(0,0,cw,ch);b.drawImage(src.frame||src.image||src.video,(cw-src.width*k)*state.panX/100,(ch-src.height*k)*state.panY/100,src.width*k,src.height*k);
  const data=b.getImageData(0,0,cw,ch),p=data.data,target=key.color.slice(1).match(/../g).map(s=>parseInt(s,16)),limit=key.threshold*4.4167,fade=Math.max(.001,key.softness*4.4167);
  for(let i=0;i<p.length;i+=4){
   if(!p[i+3])continue;
@@ -87,19 +87,19 @@ function mountTextPreviews(q){
 function panelEffects(){
  const ui=$('effectsUI');
  const c=state.clips.find(c=>c.id===effectClipId)||state.clips.find(c=>c.id===selected)||locate()?.c;
- if(!c){ui.innerHTML='<p>Importa un video primero.</p>';return}
+ if(!c){ui.innerHTML='<p>Importa una imagen o un video primero.</p>';return}
  effectClipId=c.id;const src=sources.get(c.src),i=state.clips.indexOf(c),next=state.clips[i+1],tr=c.transition??{kind:'cut',seconds:.6},key=c.key??defaultKey();
  ui.innerHTML='<label>Clip<select id="effectClip">'+state.clips.map((q,n)=>'<option value="'+q.id+'" '+(q===c?'selected':'')+'>'+esc((n+1)+' · '+sources.get(q.src).name)+'</option>').join('')+'</select></label>'+
  '<h3>Transición al clip siguiente</h3><div class="previewGrid">'+transitions.map(([k,n])=>'<button type="button" data-transition="'+k+'" class="'+(tr.kind===k?'active':'')+'" '+(!next?'disabled':'')+'><canvas width="128" height="72" data-demo-transition="'+k+'"></canvas>'+esc(n)+'</button>').join('')+'</div>'+
  (next?'<label>Duración · segundos<input type="number" id="transitionTime" min=".15" max="3" step=".05" value="'+tr.seconds+'"></label><button id="previewTransition" class="wide">▶ Ver transición en el montaje</button>':'<p>Añade o divide un clip para utilizar la transición.</p>')+
- '<h3>Eliminar fondo por color</h3>'+(src.video?'<label><input type="checkbox" id="chromaEnabled" '+(key.enabled?'checked':'')+'> Activar croma</label><label>Color que desaparece<input type="color" id="chromaColor" value="'+key.color+'"></label><label>Tolerancia<input type="range" id="chromaThreshold" min="0" max="100" value="'+key.threshold+'"></label><label>Suavidad del borde<input type="range" id="chromaSoftness" min="0" max="100" value="'+key.softness+'"></label><p>Utiliza un fondo uniforme. El color de Lienzo quedará detrás; los textos marcados Detrás se muestran entre el fondo y la persona. El croma no es segmentación por IA.</p>':'<p>Importa un video para eliminar un fondo por color.</p>');
+ '<h3>Eliminar fondo por color</h3>'+(src.video||src.image?'<label><input type="checkbox" id="chromaEnabled" '+(key.enabled?'checked':'')+'> Activar croma</label><label>Color que desaparece<input type="color" id="chromaColor" value="'+key.color+'"></label><label>Tolerancia<input type="range" id="chromaThreshold" min="0" max="100" value="'+key.threshold+'"></label><label>Suavidad del borde<input type="range" id="chromaSoftness" min="0" max="100" value="'+key.softness+'"></label><p>Utiliza un fondo uniforme. El color de Lienzo quedará detrás; los textos marcados Detrás se muestran entre el fondo y la persona. El croma no es segmentación por IA.</p>':'<p>Importa una imagen o un video para eliminar un fondo por color.</p>');
  $('effectClip').onchange=e=>{effectClipId=e.target.value;const q=state.clips.find(q=>q.id===effectClipId);pause();void seek(offsetOf(q));panelEffects()};
  all('[data-transition]').forEach(b=>b.onclick=()=>{pause();checkpoint();c.transition={...tr,kind:b.dataset.transition};panelEffects();render()});
  if(next){
   $('transitionTime').onchange=e=>{const seconds=Number(e.target.value);if(!Number.isFinite(seconds)||seconds<.15||seconds>3){e.target.value=tr.seconds;return}pause();checkpoint();c.transition={...tr,seconds};panelEffects()};
   $('previewTransition').onclick=async()=>{pause();await seek(Math.max(offsetOf(c),offsetOf(c)+c.b-c.a-Math.max(.5,tr.seconds/2)));void play()}
  }
- if(src.video){
+ if(src.video||src.image){
   const edit=(k,value)=>{c.key={...defaultKey(),...c.key,[k]:value};render()};
   $('chromaEnabled').onchange=e=>{pause();checkpoint();edit('enabled',e.target.checked)};
   for(const [id,k] of [['chromaColor','color'],['chromaThreshold','threshold'],['chromaSoftness','softness']]){

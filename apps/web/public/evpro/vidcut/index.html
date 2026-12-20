@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101317"><title>EV Pro VidCut · Edición de video</title>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101317"><title>EV Pro VidCut · Edición multimedia</title>
 <link href="vidcut.css" rel="stylesheet"></head>
 <body id="vidcut">
 <header><div class="logo"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="#7df0c1" d="M3 4h9l5 11-5 11zM20 3h10L18 29h-7z"/><path d="M8 18l8-4v8z" fill="#15211d"/></svg><b>EV Pro <span>VidCut</span></b></div>
@@ -12,9 +12,15 @@
 <button data-tab="media" data-icon="film">Medios</button><button data-tab="words" data-icon="text">Texto</button>
 <button data-tab="captions" data-icon="cc">Subtítulos</button><button data-tab="matte" data-icon="layers">Capas</button><button data-tab="effects" data-icon="layers">Efectos</button><button data-tab="audioPane" data-icon="sound">Audio</button><button data-tab="layout" data-icon="frame">Lienzo</button></nav>
 <div id="pane"><section id="media">
-<h2>Medios</h2><button class="primary wide" id="addFiles" data-icon="plus">Importar videos</button>
-<p>Arrastra videos desde tu equipo. El primer archivo sustituye la escena de ejemplo.</p>
-<div id="clips"></div><div id="cutTools"></div></section>
+<h2>Medios</h2>
+<button class="primary wide" id="addFiles" data-icon="plus">Importar multimedia</button>
+<div class="mediaTypes" role="group" aria-label="Importar por tipo">
+<button id="addImages" data-icon="image" aria-label="Importar imágenes">Imágenes</button>
+<button id="addVideos" data-icon="film" aria-label="Importar videos">Videos</button>
+<button id="addAudio" data-icon="sound" aria-label="Importar audio y música">Audio</button>
+</div>
+<div id="importNote" role="status"></div>
+<div id="cutTools"></div><div id="clips"></div></section>
 <section id="words"><h2>Texto</h2><button id="addText" data-icon="plus" class="primary wide">Añadir texto</button><div id="titles"></div><div id="wordEditor"></div></section>
 <section id="captions"><h2>Subtítulos</h2>
 <div class="line"><button id="addCue" class="primary" data-icon="plus">Añadir</button><button id="inSrt">Abrir SRT</button><button id="outSrt">SRT ↓</button></div>
@@ -24,7 +30,7 @@
 <div id="maskUI"></div></section>
 <section id="effects"><h2>Efectos y transiciones</h2><div id="effectsUI"></div></section><section id="audioPane"><h2>Voz y audio</h2><div id="audioUI"></div></section><section id="layout"><h2>Lienzo</h2>
 <div id="formats"></div>
-<label>Ajuste del video<select id="fit"><option value="cover">Llenar y recortar</option><option value="contain">Ver el video completo</option></select></label>
+<label>Ajuste del lienzo<select id="fit"><option value="cover">Llenar y recortar</option><option value="contain">Mostrar completo</option></select></label>
 <label>Encuadre horizontal<input type="range" min="0" max="100" id="panX" value="50"></label>
 <label>Encuadre vertical<input type="range" min="0" max="100" id="panY" value="50"></label>
 <label>Fondo<input type="color" value="#10151c" id="bg"></label><button id="resetLayout">Centrar encuadre</button></section></div></aside>
@@ -35,8 +41,10 @@
 <div class="volume line"><button id="sound" class="ico" data-icon="sound" aria-label="Silenciar"></button><input aria-label="Volumen" type="range" id="volume" min="0" max="100" value="85"></div></div></article>
 </main>
 <section id="timeline"><div class="bar"><b>Línea de tiempo</b><button class="ico" title="Ir al inicio" id="start" data-icon="start" aria-label="Ir al inicio"></button><button id="split" title="Dividir en el cabezal · S" data-icon="scissors">Dividir</button><button id="del" title="Eliminar selección" aria-label="Eliminar selección" class="ico" data-icon="trash"></button><span class="space"></span><button class="ico" id="less" aria-label="Alejar" data-icon="minus"></button><input id="zoom" type="range" min="1" max="8" value="1" step=".25" aria-label="Zoom de línea de tiempo"><button class="ico" id="more" aria-label="Acercar" data-icon="plus"></button></div>
-<div id="tracks"><div class="labels"><div></div><button data-tab="media" data-icon="film">Video</button><button data-tab="words" data-icon="text">Texto</button><button data-tab="captions" data-icon="cc">Subtítulos</button><button data-tab="audioPane" data-icon="sound">Audio</button></div><div id="scroller"><div id="trackBody"><div id="ruler"></div><div id="videoRow"></div><div id="textRow"></div><div id="capRow"></div><div id="audioRow"></div><div id="cursor"></div></div></div></div></section>
-<input type="file" hidden id="pick" accept="video/*,.mkv,.mov,.webm,.mp4" multiple><input type="file" hidden id="srt" accept=".srt,.vtt,text/plain"><input type="file" hidden id="project" accept=".json,.vidcut">
-<input type="file" hidden id="audioPick" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac"><dialog id="popup"></dialog><output role="status" id="message"></output>
+<div id="tracks"><div class="labels"><div></div><button data-tab="media" data-icon="film">Imagen y video</button><button data-tab="words" data-icon="text">Texto</button><button data-tab="captions" data-icon="cc">Subtítulos</button><button data-tab="audioPane" data-icon="sound">Audio</button></div><div id="scroller"><div id="trackBody"><div id="ruler"></div><div id="videoRow"></div><div id="textRow"></div><div id="capRow"></div><div id="audioRow"></div><div id="cursor"></div></div></div></div></section>
+<input type="file" hidden id="pick" multiple>
+<input type="file" hidden id="imagePick" multiple>
+<input type="file" hidden id="videoPick" multiple><input type="file" hidden id="srt" accept=".srt,.vtt,text/plain"><input type="file" hidden id="project" accept=".json,.vidcut">
+<input type="file" hidden id="audioPick" multiple><dialog id="popup"></dialog><output role="status" id="message"></output>
 <script src="engine.js"></script><script src="scene.js"></script><script src="core.js"></script><script src="editor.js"></script>
-<script src="tools.js"></script><script src="effects.js"></script><script src="audio.js"></script><script src="files.js"></script></body></html>
+<script src="tools.js"></script><script src="effects.js"></script><script src="audio.js"></script><script src="media.js"></script><script src="files.js"></script></body></html>

@@ -107,7 +107,7 @@ function tracks(){
   let start=0;$(id).innerHTML=list.map(q=>{
    const src=q.src&&sources.get(q.src),a=src?start:q.start,d=src?q.b-q.a:q.end-q.start;start+=d;
    const label=src?src.name:q.audio?narrationSources.get(q.audio)?.name||'Audio':q.text;
-   return `<button class="seg ${selected===q.id?'active':''}" data-seg="${q.id}" title="${esc(label)}" style="left:${a*100/n}%;width:${d*100/n}%;${src?'background-image:url('+src.thumb+')':''}"><span>${esc(label)}</span></button>`
+   return `<button class="seg ${src?.image?'photo ':''}${selected===q.id?'active':''}" data-seg="${q.id}" title="${esc(label)}" style="left:${a*100/n}%;width:${d*100/n}%;${src?'background-image:url('+src.thumb+')':''}"><span>${esc(label)}</span></button>`
   }).join('')
  }
 }
@@ -142,7 +142,7 @@ function refresh(){
  all('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));all('#pane section').forEach(el=>el.classList.toggle('show',el.id===tab));
  $('wordEditor').innerHTML=$('cueEditor').innerHTML=$('cutTools').innerHTML=$('maskUI').innerHTML='';
  if(['words','captions'].includes(tab))panelText();else if(tab==='media')panelMedia();else if(tab==='matte')panelMask();else if(tab==='effects')panelEffects();else if(tab==='audioPane')panelAudio();else panelLayout();
- tracks();render();historyBtns();$('del').disabled=!sel();$('export').disabled=!length()
+ tracks();render();historyBtns();$('del').disabled=!sel();$('export').disabled=loading||!length()
 }
 window.addEventListener('resize',()=>{fitCanvas();tracks()});
 window.addEventListener('keydown',e=>{

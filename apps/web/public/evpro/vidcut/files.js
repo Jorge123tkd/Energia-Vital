@@ -31,16 +31,17 @@ $('outSrt').onclick=()=>{
  saveFile(new Blob([rows.map((q,i)=>[i+1,srtStamp(q.start)+' --> '+srtStamp(q.end),q.text.trim()].join('\r\n')).join('\r\n\r\n')+'\r\n'],{type:'text/plain;charset=utf-8'}),'.srt')
 };
 function saveProject(){
- const refs=[...new Set(state.clips.map(c=>c.src))].filter(id=>id!=='scene').map(id=>({id,name:sources.get(id).name,size:sources.get(id).size}));
- for(const id of new Set(state.narration.map(q=>q.audio))){const a=narrationSources.get(id);refs.push({id,name:a.name,size:a.size,kind:'audio'})}
+ const refs=libraryIDs(state).map(id=>{
+  const {name,size,kind}=mediaAsset(id);return {id,name,size,kind}
+ });
  saveFile(new Blob([JSON.stringify({type:'EV-VidCut-1',state,refs})],{type:'application/json'}),'.vidcut');dirty=false
 }
 function replace(s){
- pause();checkpoint();state=s;selected=state.words[0]?.id||state.clips[0]?.id;t=0;tab=state.words.length?'words':'media';refresh();seek(0)
+ pause();checkpoint(true);state=s;showImportNote([]);selected=state.words[0]?.id||state.clips[0]?.id;t=0;tab=state.words.length?'words':'media';refresh();seek(0)
 }
 $('file').onclick=()=>{
  pause();
- modal('Proyecto',`<label>Nombre<input id="rename" maxlength="90" value="${esc(state.name)}"></label><p>Los videos se procesan aquí. Guarda el proyecto y conserva los originales para continuar en otro momento.</p>
+ modal('Proyecto',`<label>Nombre<input id="rename" maxlength="90" value="${esc(state.name)}"></label><p>Tus archivos se procesan en este equipo. Guarda el proyecto y conserva los originales para continuar en otro momento.</p>
  <button class="wide primary" id="saveProj">Guardar proyecto .vidcut</button><button class="wide" id="loadProj">Abrir proyecto</button>
  <button class="wide" id="newProj">Nuevo proyecto</button><button class="wide" id="demo">Abrir ejemplo animado</button>
  <p>Espacio · reproducir o pausar<br>Flechas · un fotograma<br>S · dividir en el cabezal<br>Supr · eliminar selección<br>Ctrl Z / Ctrl Y · deshacer / rehacer</p>
@@ -54,6 +55,10 @@ function validate(s,refs){
  const bad=()=>{throw Error('Proyecto incompleto o incompatible.')};
  if(!Array.isArray(refs)||!s||typeof s.name!=='string'||!Number.isInteger(s.ratio)||!presets[s.ratio]||!['contain','cover'].includes(s.fit)||!/^#[\da-f]{6}$/i.test(s.bg)||![s.volume,s.panX,s.panY].every(n=>Number.isFinite(n)&&n>=0&&n<=100))bad();
  s.narration??=[];
+ if(refs.length>5000||refs.some(f=>!f||typeof f.name!=='string'||!Number.isSafeInteger(f.size)||f.size<0||typeof f.id!=='string'||!f.id||f.id==='scene'||(f.kind!==undefined&&!Object.hasOwn(mediaKinds,f.kind))))bad();
+ if(new Set(refs.map(f=>f.id)).size!==refs.length)bad();
+ // Older projects have no library and store video references without a kind.
+ s.library=refs.map(f=>f.id);
  if(![s.narration,s.words,s.captions,s.clips,s.mask?.keys,s.mask?.points].every(a=>Array.isArray(a)&&a.length<5000)||!['ellipse','polygon'].includes(s.mask.shape))bad();
  for(let q of [...s.words,...s.captions]){
   if(typeof q.text!=='string'||q.text.length>1000||!fonts.includes(q.font)||!Number.isInteger(q.fx)||!effects[q.fx]||!/^#[\da-f]{6}$/i.test(q.color)||![q.x,q.y,q.start,q.end,q.speed,q.size,q.opacity].every(Number.isFinite)||q.start<0||q.end<=q.start||q.size<=0||q.size>42||q.speed<.1||q.speed>4||q.src)bad();
@@ -67,8 +72,8 @@ function validate(s,refs){
   if(k.points!==undefined&&(!Array.isArray(k.points)||k.points.length!==s.mask.points.length||!k.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))))bad();
   last=k.t
  }
- for(let q of s.narration){if(typeof q.audio!=='string'||!refs.some(r=>r.id===q.audio&&r.kind==='audio')||![q.start,q.end,q.offset,q.gain].every(Number.isFinite)||q.start<0||q.end<=q.start||q.offset<0||q.gain<0||q.gain>2||q.end> s.clips.reduce((n,c)=>n+c.b-c.a,0)+.001)bad();q.id=uid()}
- for(let f of refs)if(typeof f.name!=='string'||!Number.isSafeInteger(f.size)||typeof f.id!=='string'||f.id==='scene')bad()
+ for(let q of s.narration){if(typeof q.audio!=='string'||!refs.some(r=>r.id===q.audio&&r.kind==='audio')||![q.start,q.end,q.offset,q.gain].every(Number.isFinite)||q.start<0||q.end<=q.start||q.offset<0||q.gain<0||q.gain>2||q.end>durationOf(s)+.001)bad();q.id=uid()}
+
 }
 $('project').onchange=async e=>{
  let f=e.target.files[0];e.target.value='';if(!f)return;
@@ -77,18 +82,31 @@ $('project').onchange=async e=>{
   const doc=JSON.parse(await f.text());if(doc.type!=='EV-VidCut-1')throw Error('Formato desconocido.');
   let {state:s,refs}=doc;validate(s,refs);
   if(!refs.length){$('popup').close();replace(s);return}
-  modal('Vincular archivos originales','<p>Selecciona los videos y audios usados al guardar el proyecto.</p><ul>'+refs.map(f=>'<li>'+esc(f.name)+'</li>').join('')+'</ul><input id="relink" type="file" accept="video/*,audio/*,.wav,.mp3,.m4a,.ogg,.flac" multiple><p id="trouble"></p><button data-close>Cancelar</button>');
+  modal('Vincular archivos originales','<p>Selecciona las imágenes, los videos y los audios originales de la biblioteca.</p><ul>'+refs.map(f=>'<li>'+esc(f.name)+'</li>').join('')+'</ul><input id="relink" type="file" accept="'+mediaAccept+'" multiple><p id="trouble"></p><button data-close>Cancelar</button>');
   $('relink').onchange=async e=>{
-   const list=Array.from(e.target.files);e.target.value='';
+   const input=e.target,list=Array.from(input.files),pending=new Map();
+   input.value='';input.disabled=true;
    try{
-    let map=new Map();for(let ref of refs){
-     const item=list.find(f=>f.name===ref.name&&f.size===ref.size);if(!item)throw Error('Falta '+ref.name);
-     let src=uid();if(ref.kind==='audio'){narrationSources.set(src,await readNarration(item))}else{sources.set(src,await source(item))}map.set(ref.id,src)
+    for(const ref of refs){
+     const matches=list.filter(f=>f.name===ref.name&&f.size===ref.size);
+     if(!matches.length)throw Error('Falta '+ref.name);
+     if(matches.length>1)throw Error('Selecciona solo un original para '+ref.name);
+     const asset=await readLocal(matches[0],ref.kind||'video',true);
+     pending.set(ref.id,asset);
+     if(!input.isConnected||!$('popup').open)return
     }
-    for(let c of s.clips){if(c.src!=='scene')c.src=map.get(c.src);if(c.b>sources.get(c.src).duration+.01)throw Error('La duración de los videos ha cambiado.')}
-    for(let q of s.narration){q.audio=map.get(q.audio);if(!narrationSources.has(q.audio)||q.offset+q.end-q.start>narrationSources.get(q.audio).buffer.duration+.001)throw Error('La duración de un audio ha cambiado.')}
+    for(const c of s.clips){
+     const asset=c.src==='scene'?sources.get('scene'):pending.get(c.src);
+     if(c.b>(asset.image?14400:asset.duration)+.01)throw Error('Ha cambiado la duración de '+asset.name)
+    }
+    for(const q of s.narration)if(q.offset+q.end-q.start>pending.get(q.audio).buffer.duration+.001)throw Error('La duración de un audio ha cambiado.');
+    const map=new Map([...pending].map(([id,asset])=>[id,registerAsset(asset)]));pending.clear();
+    for(const c of s.clips)if(c.src!=='scene')c.src=map.get(c.src);
+    for(const q of s.narration)q.audio=map.get(q.audio);
+    s.library=s.library.map(id=>map.get(id));
     $('popup').close();replace(s)
-   }catch(e){if($('trouble'))$('trouble').textContent=e.message}
+   }catch(e){if(input.isConnected&&$('trouble'))$('trouble').textContent=e.message}
+   finally{input.disabled=false;pending.forEach(releaseAsset)}
   }
  }catch(e){$('popup').close();notify(e.message)}
 };
