@@ -30,6 +30,7 @@ jobs:
         env:
           VITE_API_URL: 'https://energia-vital-api.astrustrus.workers.dev'
           VITE_QA_MODE: 'false'
+          VITE_STUDIO_V2_QA_ENABLED: 'false'
           VITE_STUDIO_UI_ENABLED: 'true'
           VITE_STUDIO_V2_PRODUCTION_ENABLED: 'true'
           VITE_PROVIEW_PRODUCTION_ENABLED: 'true'
@@ -113,7 +114,7 @@ jobs:
           cp -R migrations "$root/"
           cd "$root"
           rm -f index.js.map README.md
-          "$cli" deploy --no-bundle --dry-run --config wrangler.toml --outdir "$RUNNER_TEMP/checked-api"
+          "$cli" deploy --no-bundle --keep-vars --dry-run --tag "bonaire-${GITHUB_SHA:0:12}" --message "Bonaire ${GITHUB_SHA}" --config wrangler.toml --outdir "$RUNNER_TEMP/checked-api"
           "$cli" d1 migrations apply energia-vital-db --local --config wrangler.toml --persist-to "$RUNNER_TEMP/local-d1"
           "$cli" d1 execute energia-vital-db --local --config wrangler.toml --persist-to "$RUNNER_TEMP/local-d1" --json --command "SELECT id,name FROM d1_migrations ORDER BY id" > "$RUNNER_TEMP/schema.json"
           node --input-type=module <<'JS'
