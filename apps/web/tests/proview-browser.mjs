@@ -503,6 +503,13 @@ try{
   await ambient.locator('#gpuQuality').selectOption('auto');
   await ambient.locator('#gpuQuality').selectOption('detail');
  }
+ // Night deliberately disables solar cast shadows; return to day to test
+ // the independent solar trajectory. Do not bypass the night guard.
+ await ambient.locator('#ambientMode').selectOption('night');
+ assert.equal(await ambient.locator('#showShadows').isEnabled(),false);
+ assert.match(await ambient.locator('#sunPlay').textContent(),/Cambiar a día/);
+ await ambient.locator('#ambientMode').selectOption('sunny');
+ assert.equal(await ambient.locator('#showShadows').isEnabled(),true);
  // Real scene, projections and both renderers. Changing views must not stop playback.
  await ambient.locator('#showSolarTools').click();
  const surface=ambient.locator('#viewportSurface');
