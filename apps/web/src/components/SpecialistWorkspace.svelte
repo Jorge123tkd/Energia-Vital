@@ -93,7 +93,7 @@
     <form class="max-w-xl rounded-2xl border bg-white p-5 space-y-4" onsubmit={createDraft}>
      <h2 class="font-bold text-lg">Nuevo producto</h2>
      <label class="block text-sm font-semibold">Nombre<input class="field" required maxlength="150" bind:value={productName}/></label>
-     <label class="block text-sm font-semibold">Categoría<select class="field" required bind:value={productCategory}><option value="">Seleccionar</option>{#each categories as c}<option value={c.id}>{c.name}</option>{/each}</select></label>
+     <label class="block text-sm font-semibold">Categoría<select aria-label="Categoría" class="field" required bind:value={productCategory}><option value="">Seleccionar</option>{#each categories as c}<option value={c.id}>{c.name}</option>{/each}</select></label>
      <label class="block text-sm font-semibold">Descripción<textarea class="field" required maxlength="4000" bind:value={productDescription}></textarea></label>
      <label class="block text-sm font-semibold">Precio propuesto (USD, opcional)<input type="number" class="field" min="0" max="100000000" step="0.01" bind:value={productPrice}/></label>
      <button disabled={busy} class="primary">Guardar borrador de producto</button>
