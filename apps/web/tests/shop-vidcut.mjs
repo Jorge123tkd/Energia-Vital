@@ -5,7 +5,8 @@ const {chromium}=await import(pathToFileURL(process.env.EV_PLAYWRIGHT_MODULE).hr
 const browser=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required']});
 const output=process.env.RUNNER_TEMP+'/vidcut';
 await mkdir(output,{recursive:true});
-const page=await browser.newPage({viewport:{width:1320,height:850},acceptDownloads:true});
+const context=await browser.newContext({viewport:{width:1320,height:850},acceptDownloads:true});
+const page=await context.newPage();
 let errors=[];page.on('pageerror',e=>{console.log('ERROR',e.stack);errors.push(e.message)});
 page.on('console',msg=>{if(msg.type()==='warning')console.log('Browser warning',msg.text().slice(0,300))});
 page.setDefaultTimeout(12000);
@@ -304,7 +305,7 @@ try{
  // Two tabs must never silently overwrite each other's edits.
  await page.evaluate(()=>seek(.67));
  await page.waitForFunction(()=>!dirty&&Math.abs(session.time-.67)<.001);
- const other=await page.context().newPage();other.setDefaultTimeout(9000);
+ const other=await context.newPage();other.setDefaultTimeout(9000);
  await other.goto(pathToFileURL(standalone).href);
  await other.click('[aria-label="Continuar Recuperación multimedia"]');await other.waitForSelector('#stage');
  assert.equal(await other.evaluate(()=>Math.round(t*100)),67);
