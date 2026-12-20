@@ -1,3 +1,7 @@
+## Studio, Bonaire y ProView · 19 de diciembre de 2026
+
+7749f7e: verificaciones 50560746327 y 50560746356 completas y correctas, incluido el recuadro de vértices, geometría de paisajismo, VidCut y flujo comercial de prueba. Se incorpora prueba adicional de ambos modelos contractuales legales versionados, controles de formulario, exclusión de costos privados y PDF sintético generado por Chromium. La revisión de HTML de ambos modelos se ejecutó localmente sin navegador y pasó. Se añade a CI el ensayo SQLite de aceptación, aprobación, inmutabilidad de copia firmada y vínculo financiero. No se modifican las cláusulas legales, ni se firma ningún documento real. Pendientes resultado y nuevo paquete integrado.
+
 ## ProView · Mejora de paisajismo y selección por área · 19 de diciembre de 2026
 
 Confirmados 50560318400 y 50560318388 de 381fb9c: todos los trabajos PASS, cero errores/advertencias de tipos y VidCut comprobó transición, croma, audio y relectura/exportación a 720/1080/1440. 50560480242 de 819716b PASS en principal y contingencia, incluida revisión modal del contrato y cero mutaciones al abrir/cerrar el documento. No hubo sesión de publicación. Se añade selección por recuadro de vértices reutilizando la herramienta existente y se detallan copas, césped y palmeras con tonos derivados del acabado y hojas curvas. La biblioteca local 75/75 PASS. Pendiente ejecutar navegador y paquetes de esta revisión de geometría; iPad, firma real y pago real siguen pendientes.

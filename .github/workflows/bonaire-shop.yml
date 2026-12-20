@@ -2,7 +2,7 @@ name: Bonaire - pedidos y verificación de pagos
 on:
   push:
     branches: [feat/proview-touch-compact]
-    paths: ['.github/workflows/bonaire-shop.yml','apps/api/**','apps/web/src/**','apps/web/tests/shop*.mjs','apps/web/public/evpro/**']
+    paths: ['.github/workflows/bonaire-shop.yml','apps/api/**','apps/web/src/**','apps/web/tests/shop*.mjs','apps/web/tests/contract-visual.mjs','apps/web/public/evpro/**']
 permissions:
   contents: read
 jobs:
@@ -24,6 +24,8 @@ jobs:
         run: |
           ./node_modules/.bin/esbuild apps/api/tests/shop-integration.mjs --bundle --platform=node --format=esm --outfile="$RUNNER_TEMP/shop.mjs"
           node "$RUNNER_TEMP/shop.mjs"
+      - name: Verify contract acceptance, approval, signature evidence and finance gates in memory
+        run: python3 apps/api/tests/service-contracts.py
       - name: Verify mobile cart with simulated transfers
         env:
           VITE_API_URL: 'https://energia-vital-api.astrustrus.workers.dev'
@@ -38,6 +40,15 @@ jobs:
           EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node apps/web/tests/shop-browser.mjs
       - name: Verify VidCut using synthetic video and sound
         run: EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node apps/web/tests/shop-vidcut.mjs
+      - name: Verify the two pinned contract models and synthetic PDFs
+        run: EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node --experimental-strip-types apps/web/tests/contract-visual.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: contract-check
+          path: ${{ runner.temp }}/contract-check
+          retention-days: 3
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:
