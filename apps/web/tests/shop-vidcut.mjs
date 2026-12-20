@@ -301,6 +301,33 @@ try{
  assert.deepEqual(await page.evaluate(()=>[state.library.map(id=>mediaAsset(id).kind),state.clips.length,state.narration.length,Math.round(t*100)]),[['image','video','audio'],2,1,32]);
  await page.click('#play');await page.waitForFunction(()=>playing&&narrationNodes.size>0);await page.click('#play');
  console.log('PASS reopen after reload with mixed local originals and playhead');
+ // Two tabs must never silently overwrite each other's edits.
+ await page.evaluate(()=>seek(.67));
+ await page.waitForFunction(()=>!dirty&&Math.abs(session.time-.67)<.001);
+ const other=await page.context().newPage();other.setDefaultTimeout(9000);
+ await other.goto(pathToFileURL(standalone).href);
+ await other.click('[aria-label="Continuar Recuperación multimedia"]');await other.waitForSelector('#stage');
+ assert.equal(await other.evaluate(()=>Math.round(t*100)),67);
+ await page.fill('#title','Edición principal');await page.click('#homeBtn');
+ await page.waitForSelector('[aria-label="Continuar Edición principal"]');
+ await other.fill('#title','Cambio simultáneo');await other.click('#homeBtn');
+ await other.waitForSelector('#leaveAnyway');await other.click('#leaveAnyway');
+ await other.waitForSelector('[aria-label="Continuar Edición principal"]');
+ await other.close();
+ console.log('PASS pause position autosave and two-tab conflict protection');
+ // A restricted browser must let users download an edit without claiming it was saved.
+ const limited=await browser.newPage();limited.setDefaultTimeout(9000);
+ await limited.addInitScript(()=>Object.defineProperty(window,'indexedDB',{value:undefined}));
+ await limited.goto(pathToFileURL(standalone).href);
+ await limited.waitForSelector('#storageNote.warn');
+ await limited.click('#newProj');await limited.fill('#projectName','Sin almacenamiento');await limited.click('#submitProject');
+ await limited.waitForFunction(()=>$('saveStatus').textContent==='No guardado');
+ await limited.click('#homeBtn');await limited.waitForSelector('#backupNow');
+ const backup=limited.waitForEvent('download');await limited.click('#backupNow');
+ const fallback=JSON.parse(await readFile(await (await backup).path(),'utf8'));
+ assert.equal(fallback.state.name,'Sin almacenamiento');await limited.click('#leaveAnyway');await limited.close();
+ console.log('PASS unavailable storage warning and portable backup');
+
 
  assert.deepEqual(errors,[]);
 }finally{await page.screenshot({path:output+'/end.png'}).catch(()=>{});await browser.close()}

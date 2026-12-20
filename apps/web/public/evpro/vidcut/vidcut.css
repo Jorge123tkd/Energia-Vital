@@ -187,3 +187,11 @@ body.atHome>header,body.atHome>main,body.atHome>#timeline,body:not(.atHome)>#hom
 }
 @media(max-width:390px){.intro .actions button{width:100%}.art{height:108px}.projectsHead{flex-wrap:wrap}#projectSearch{width:100%;margin-top:5px}#projectForm .fitLine{display:block}#projectForm .fitLine select{width:100%}}
 @media(max-width:345px){header .logo{display:none}}
+/* Align the date and delete control even when only some cards have a description. */
+.openSaved{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;height:100%}
+.projectText{display:flex;flex-direction:column;flex:1;min-width:0}
+.projectText .when{margin-top:auto;padding-top:14px}
+@media(min-width:365px) and (max-width:740px){
+ #saveStatus{display:block;overflow:hidden;text-overflow:ellipsis;max-width:clamp(55px,100vw - 309px,160px);font-size:10px}
+ #homeBtn{flex:none}
+}

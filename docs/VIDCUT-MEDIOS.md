@@ -2,6 +2,14 @@
 
 La aplicación web y el HTML portátil utilizan los mismos recursos. La compilación incluye el motor local de medios, sin descargar código de una CDN al abrir el editor. Para usar el HTML portátil hay que descargarlo y abrirlo en un navegador completo. La vista previa de un gestor de archivos puede restringir el editor.
 
+## Inicio y proyectos guardados
+
+- VidCut abre en Inicio. «Crear proyecto nuevo» pide un nombre, una descripción opcional, formato del lienzo, resolución, FPS y cómo encajar el contenido. Los valores iniciales son 16:9, 1080p, 30 FPS y llenar con recorte. La vista previa trabaja a 720p para agilizar la edición. Las opciones de exportación toman los valores del proyecto y permiten cambiarlos para una salida particular.
+- La primera importación respeta el nombre y la orientación elegidos. «Proyecto → Ajustes del proyecto» permite modificar los datos. «Probar ejemplo» abre Horizontes por separado. Solo se añade a los proyectos cuando se guarda o se edita.
+- El editor guarda automáticamente los cambios en este navegador. «Proyecto → Guardar ahora» o Ctrl S permite hacerlo de inmediato. Espera a que aparezca «Guardado» antes de cerrar. Al pulsar Inicio se guarda también la posición del cabezal. En «Mis proyectos» se puede buscar por nombre o descripción y tocar una tarjeta para continuar. Cada montaje tiene su propio historial de edición durante la sesión. Eliminar requiere confirmación y borra únicamente el proyecto y sus copias locales.
+- Los proyectos y los medios se almacenan en IndexedDB del navegador y del dispositivo actuales. Inicio solo lee las fichas. Las copias locales de medios se escriben una vez por fuente y proyecto, con la edición y la ficha en la misma transacción. Para volver a editar, usa el mismo navegador, perfil y ubicación del editor. No se sincronizan con una cuenta. Los datos pueden desaparecer al limpiar el navegador o al cerrar una sesión privada.
+- Conserva los originales y utiliza «Proyecto → Descargar copia .vidcut» como respaldo. Para recuperar una copia, usa «Abrir .vidcut» y selecciona los originales solicitados. Se importa como proyecto independiente. Si falta espacio para guardar los medios, el editor intenta conservar los ajustes y los cortes, y muestra qué proyecto necesita vincular archivos. Si no se puede guardar o alguien actualizó el proyecto en otra pestaña, descarga una copia antes de salir.
+
 ## Medios
 
 - «Importar multimedia» admite selección múltiple. Al arrastrar una selección al editor se aplica el mismo proceso. Imágenes, Videos y Audio abren selectores filtrados.

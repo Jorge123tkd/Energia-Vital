@@ -89,11 +89,11 @@ async function openDocument(doc,card=null,cached=new Map()){
   }
  }
  async function restore(list,input){
-  const pending=new Map(),progress=$('openProgress');
+  const pending=new Map(),progress=$('openProgress');let readingCache=false;
   if(input)input.disabled=true;
   try{
    for(const ref of refs){
-    const file=cached.get(ref.id);
+    const file=cached.get(ref.id);readingCache=!!file;
     const matches=file?[file]:list.filter(f=>f.name===ref.name&&f.size===ref.size);
     if(!matches.length)throw Error('Falta '+ref.name);
     if(matches.length>1)throw Error('Selecciona solo un original para '+ref.name);
@@ -118,7 +118,7 @@ async function openDocument(doc,card=null,cached=new Map()){
    pending.clear();replace(s,card)
   }catch(e){
    if(!(input||progress)?.isConnected||!$('popup').open)return;
-   if(cached.size){cached.clear();card.needsFiles=true;requestFiles(refs,e.message)}
+   if(readingCache&&cached.size){cached.clear();card.needsFiles=true;requestFiles(refs,e.message)}
    else $('trouble').textContent=e.message
   }finally{if(input)input.disabled=false;pending.forEach(releaseAsset)}
  }

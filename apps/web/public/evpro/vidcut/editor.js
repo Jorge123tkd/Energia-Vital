@@ -34,9 +34,9 @@ function enableAudio(){
 }
 let loading=false;
 function playIcon(){$('play').innerHTML=icon(playing?'pause':'play');$('play').setAttribute('aria-label',playing?'Pausar':'Reproducir')}
-function pause(){playing=false;run++;if(active?.video)active.video.pause();stopNarration();stopVoice();playIcon()}
+function pause(){if(playing)rememberPosition();playing=false;run++;if(active?.video)active.video.pause();stopNarration();stopVoice();playIcon()}
 async function seek(time){
- const id=++seekJob;if(playing)pause();t=clamp(time,0,length());
+ const id=++seekJob;if(playing)pause();t=clamp(time,0,length());rememberPosition();
  const current=locate();active=current?.src;const v=active?.video;
  if(v){
   const target=Math.min(current.local,Math.max(0,v.duration-.012));

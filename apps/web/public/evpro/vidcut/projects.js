@@ -60,6 +60,9 @@ function saveStatus(message,warn=false){
  $('homeBtn').title='Inicio · '+message;
  $('file').title=message
 }
+function rememberPosition(){
+ if(session?.version&&!exporting&&!atHome()&&Math.abs(session.time-t)>.001)projectChanged()
+}
 function projectChanged(){
  if(!session||atHome())return;
  session.change++;dirty=true;saveStatus('Sin guardar');
@@ -68,10 +71,10 @@ function projectChanged(){
 async function saveActive(explicit=false){
  const current=session;if(!current||atHome())return true;
  clearTimeout(saveTimer);
- if(current.saving){
+ while(current.saving){
   await current.saving;
   if(current!==session)return false;
-  if(!dirty&&!explicit)return true
+  if(!dirty)return true
  }
  if(!dirty&&!explicit)return true;
  if(exporting){saveTimer=setTimeout(()=>void saveActive(),800);return false}
@@ -115,7 +118,7 @@ async function saveActive(explicit=false){
 function replace(s,card=null,example=false){
  pause();clearTimeout(saveTimer);$('popup').close();
  undo=[];redo=[];state=s;selected=state.words[0]?.id||state.clips[0]?.id;
- session={id:card?.id||crypto.randomUUID(),version:card?.version||0,change:0,time:card?.time||0};
+ session={id:card?.id||crypto.randomUUID?.()||uid()+'_'+crypto.getRandomValues(new Uint32Array(2)).join('-'),version:card?.version||0,change:0,time:card?.time||0};
  t=example?2.1:clamp(session.time,0,length());tab='media';dirty=false;drag=scrub=null;
  lastVolume=state.volume||85;drawShape=false;drawPoints=[];voiceText='';voiceURI='';voicePitch=voiceRate=1;
  $('zoom').value=1;$('scroller').scrollLeft=0;$('pane').scrollTop=0;
@@ -134,7 +137,7 @@ async function beforeSwitch(next){
  if(!session)return next();
  if(loading||exporting)return;
  pause();
- if(!dirty&&session.version&&Math.abs(session.time-t)>.001)projectChanged();
+ if(!dirty)rememberPosition();
  const prev=session;
  modal('Guardando proyecto','<p>Guardando los cambios en este navegador…</p>');
  $('popup').oncancel=e=>e.preventDefault();
@@ -275,7 +278,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('lostpointercapture',e=>{if(!atHome()&&(e.target===canvas||e.target===$('trackBody')))projectChanged()});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&!atHome()&&!exporting&&session){
-  if(!dirty&&session.version&&Math.abs(session.time-t)>.001)projectChanged();
+  if(!dirty)rememberPosition();
   if(dirty)void saveActive()
  }else if(!document.hidden&&atHome())void loadCards()
 });
