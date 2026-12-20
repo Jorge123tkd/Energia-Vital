@@ -253,7 +253,8 @@ function projectMenu(){
  <button class="wide" id="saveProj">Descargar copia .vidcut</button>
  <p>La copia incluye tus ediciones. Conserva los archivos originales para abrirla en otro equipo.</p>
  <details><summary>Atajos de teclado</summary><p>Espacio · reproducir o pausar<br>Flechas · un fotograma<br>S · dividir<br>Supr · eliminar selección<br>Ctrl Z / Ctrl Y · deshacer / rehacer<br>Ctrl S · guardar en este navegador</p></details>
- <button data-close class="wide">Volver al editor</button>`);
+ <button data-close class="wide">Volver al editor</button>
+ <small style="text-align:center;margin-top:12px">EV Pro VidCut · ${document.querySelector('meta[name=version]').content}</small>`);
  saveStatus($('saveStatus').textContent,$('saveStatus').classList.contains('warn'));
  $('settings').onclick=()=>configureProject(true);
  $('saveLocal').onclick=async()=>{if(await saveActive(true)){$('popup').close();notify($('saveStatus').textContent)}};

@@ -15,6 +15,28 @@ try{
  const read=name=>readFile(new URL(name,base),'utf8');
  const css=await read('vidcut.css');
  let html=(await read('index.html')).replace('<link href="vidcut.css" rel="stylesheet">',()=>'<style>'+css+'</style>');
+ const icons=[['favicon-32.png','image/png',32],['favicon.svg','image/svg+xml',32],['apple-touch-icon.png','image/png',180]];
+ async function verifyIcons(embedded){
+  const check=await page.evaluate(async()=>{
+   const links=[...document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]')];
+   return Promise.all(links.map(async link=>{
+    const image=new Image();image.src=link.href;await image.decode();
+    const c=document.createElement('canvas').getContext('2d');
+    c.drawImage(image,0,0,32,32);
+    const pixels=c.getImageData(0,0,32,32).data;
+    let mint=0;
+    for(let i=0;i<pixels.length;i+=4)if(pixels[i]<160&&pixels[i+1]>210&&pixels[i+2]>165&&pixels[i+3]>200)mint++;
+    return [link.rel,link.href.startsWith('data:'),image.naturalWidth,image.naturalHeight,mint>85]
+   }))
+  });
+  assert.deepEqual(check,icons.map(([name,mime,size])=>[size===180?'apple-touch-icon':'icon',embedded,size,size,true]))
+ }
+ await page.goto(new URL('index.html',base).href);
+ await verifyIcons(false);
+ for(const [name,mime] of icons){
+  const bytes=await readFile(new URL(name,base));
+  html=html.replace('href="'+name+'"','href="data:'+mime+';base64,'+bytes.toString('base64')+'"')
+ }
  const standalone=output+'/EV-Pro-VidCut.html';
  for(const tag of html.matchAll(/<script src="(\w+\.js)"><\/script>/g)){
   const src=await read(tag[1]);html=html.replace(tag[0],()=>'<script>\n'+src.replace(/<\/script/gi,'<\\/script')+'\n</script>')
@@ -23,6 +45,8 @@ try{
  await writeFile(standalone,html);
  await page.goto(pathToFileURL(standalone).href);
  assert.equal(await page.evaluate(()=>typeof window.Mediabunny?.CanvasSource),'function');
+ await verifyIcons(true);
+ console.log('PASS VidCut favicon SVG, PNG and Apple home icon in web and portable output');
  await page.waitForSelector('#home .emptyProjects');
  assert.ok(!await page.isVisible('#stage'));
  await page.screenshot({path:output+'/inicio.png'});
