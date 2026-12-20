@@ -1,0 +1,15 @@
+Bonaire · Publicación completa en bnergiv.com
+20 de diciembre de 2026 · 0fe2e46
+
+Esta entrega sustituye los paquetes de publicación anteriores. Se ejecuta en el PC Windows con la sesión de Cloudflare de Bonaire, Node.js 20 o posterior y npm. No necesitas copiar archivos sobre el repositorio ni hacer git pull.
+
+1. Guarda el trabajo, cierra las sesiones de edición y conserva el respaldo recuperable de D1 y R2. Extrae TODO el ZIP exterior a una carpeta nueva del Escritorio. Deja api.zip y web.zip cerrados.
+2. REVISAR.cmd es opcional y solo consulta el estado. PUBLICAR-TODO.cmd inicia la publicación real tras comprobar los archivos y el estado activo. Ejecútalo una sola vez. Mantén una conexión con acceso a Cloudflare y workers.dev durante la operación.
+3. El publicador compara la web activa con f419c9c, protege el servidor y el catálogo privados de Studio y revisa el historial de D1 comercial. Si faltan migraciones, guarda un punto de recuperación de Cloudflare y aplica las pendientes desde 037 hasta 041. La 039 reconstruye la tabla de conexiones de pago conservando las entradas cifradas. El punto de recuperación de Cloudflare tiene retención limitada y no sustituye tu respaldo.
+4. Actualiza energia-vital-api conservando las variables existentes y comprueba el acceso protegido. Después publica el sitio completo en energia-vital-web, rama de Pages main. Incluye las funciones del mismo dominio, personal, pedidos y pagos, Studio web, ProView y VidCut. No configura proveedores de pago, no activa cobros, no publica la aplicación Windows ni sustituye evpro-sync-api. No extrae información de clientes.
+5. Espera PUBLICACION_COMPLETA_VERIFICADA. Si ya estaba activa, la salida será YA_PUBLICADO_Y_VERIFICADO. El éxito verifica servicios y archivos públicos. Todavía debes comprobar con una cuenta de prueba el acceso administrativo, la recarga de un expediente, ProView y el PDF de un contrato, sin firmar ni cobrar. Prueba VidCut en https://bnergiv.com/evpro/vidcut/ y, desde Cuba sin VPN, https://bnergiv.com/conectividad . Usa Ctrl+F5 si ves una copia anterior.
+
+Si se detiene, conserva el mensaje y la carpeta Bonaire-Publicacion-0fe2e46 dentro del perfil de Windows. REVISAR.cmd permite revisar el estado. No borres el registro, no repitas una operación incierta, no hagas rollback automático ni envíes tokens. Si hace falta recuperar, compara primero el despliegue activo con previo y resultado. Una migración aplicada puede permanecer activa aunque falle una posterior. No restaures D1 encima de cambios nuevos. Una versión anterior de ProView puede no abrir diseños nuevos con varias aberturas.
+
+Pruebas correspondientes a la entrega
+https://github.com/Jorge123tkd/Energia-Vital/actions/runs/50680702231
