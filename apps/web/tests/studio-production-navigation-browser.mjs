@@ -18,7 +18,7 @@ const project={id:projectId,companyId:dossier,name:'Proyecto sintético',type:'P
 const index={generation,indexRevision:0,items:[{id:dossier,name:company.name,type:company.type,archived:0,projectCount:1}],next:null};
 const calls=[],errors=[],unexpected=[],mutations=[];
  const catalog={library:[{id:'material-demo',name:'Inversor de prueba',family:'Inversores',brand:'Marca demo',model:'INV-5',unit:'ud',verified:true},{id:'material-demo-2',name:'Perfil de prueba',family:'Estructuras',brand:'Marca civil',model:'PF-3',unit:'m',verified:false},{id:'shared-protected',name:'ProView privado de prueba',proviewFormat:'ev-proview-shared-v1'}],templates:[{id:'template-demo',name:'Solar híbrido de prueba',type:'Solar híbrido',modules:['Fotovoltaica','Baterías']}]};
-let engineeringEdit=false,saveCount=0;let projectRevision='r1';let dossierRevision='r1',dossierSnapshot={company,projects:[project]};
+let engineeringEdit=false,saveCount=0,contractPreviewCase=false;let projectRevision='r1';let dossierRevision='r1',dossierSnapshot={company,projects:[project]};
 const types={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.woff2':'font/woff2'};
 const csp=(await readFile(resolve(root,'_headers'),'utf8')).split('/proview/*').at(-1).match(/Content-Security-Policy: (.+)/)?.[1];
 assert.ok(csp?.includes("script-src 'self'"));
@@ -35,7 +35,11 @@ try{
    if(m==='OPTIONS')return route.fulfill({status:204,headers:{'access-control-allow-origin':host,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,OPTIONS'}});
    if(m==='GET'&&p==='/api/admin-customers/requests')return reply({requests:['simple','protegida'].map(id=>({id,title:'Solicitud '+id,description:'Evaluación sintética',type:'installation',created_at:'2026-01-01T10:00:00Z',status:'pending',name:'Prueba'})),total:2,pending_count:2});
    if(m==='GET'&&p.endsWith('/removal'))return reply({title:'Revisión',version:'revision',hidden:false,related:[{label:'Citas',n:1}],locked:p.includes('protegida')?[{label:'Presupuestos',n:1}]:[]});
-   if(m==='GET'&&p==='/api/quotes/contracts/quoteQA')return reply({quote:{id:'quoteQA',request_id:'qa',status:'approved_internal'},draft:{},issued:null,signed:null,approved:null});
+   if(m==='GET'&&p==='/api/quotes/contracts/quoteQA'){
+    if(!contractPreviewCase)return reply({quote:{id:'quoteQA',request_id:'qa',status:'approved_internal'},draft:{},issued:null,signed:null,approved:null});
+    const terms={subject:'Instalación sintética',document_date:'2026-01-02',supplier:'Prestador sintético',customer:'Cliente sintético',site:'Sitio sin datos reales',scope:'Montaje de prueba',schedule:'Acuerdo de prueba',obligations:'Obligaciones de prueba',changes:'Cambios de prueba',delivery:'Entrega de prueba',warranty:'Garantía de prueba',payment:'Pago de prueba'};
+    return reply({quote:{id:'quoteQA',request_id:'qa',status:'approved_internal',customer_type:'empresa_privada',customer_name:'Cliente sintético',title:'Presupuesto de prueba',version_no:1,currency:'USD',subtotal_cents:150000,taxes_cents:0,freight_cents:0,discount_cents:0,total_cents:150000,items:[{description:'Montaje',quantity:1,unit_price_usd_cents:150000,line_total_usd_cents:150000}]},draft:{reference:'CTR-PRUEBA',revision:1,edit_token:'token-demo',created_at:'2026-01-02T00:00:00Z',terms},issued:null,signed:null,approved:null})
+   }
    if(m==='GET'&&['/api/admin/extras/request-categories','/api/admin/categories'].includes(p))return reply({categories:[{id:'sx',name:'Solar demo',legacy_type:'installation',is_active:1,sort_order:1},{id:'sy',name:'Eólica demo',legacy_type:'repair',is_active:0,sort_order:2}]});
    if(m==='GET'&&p==='/api/admin/gallery')return reply({gallery:[]});
    if(m==='GET'&&p==='/api/admin/settings')return reply({settings:[]});
@@ -52,7 +56,7 @@ try{
    if(p==='/api/finance/requests/qa')return reply({request_id:'qa',summary:{report_count:1},truncated:{reports:false},reports:[{id:'a',request_id:'qa',amount_usd_cents:90000,reported_on:'2026-01-07',verification_status:'verified_manual'}]});
    if(p==='/api/quotes/requests/qa')return reply({request_id:'qa',truncated:false,versions:[{request_id:'qa',currency:'USD',total_cents:150000,items:[{description:'Montaje (hour)',line_total_usd_cents:50000},{description:'Panel',line_total_usd_cents:100000}],id:'quoteQA',title:'Presupuesto de prueba',version_no:1,status:'approved_internal',created_at:'2026-01-02T00:00:00Z',reviewed_at:'2026-01-03T00:00:00Z'}]});
    if(p==='/api/studio/v1/catalog')return reply({products:[{id:'web-demo',name:'Panel comercial QA',brand:'Solar',model:'QA-600'}],hasMore:false});
-   if(p==='/api/quotes/contracts/project/'+projectId+'/capabilities')return reply({project_id:projectId,mode:'v2',request_id:'qa',can_edit_drafts:false,can_deliver:false});
+   if(p==='/api/quotes/contracts/project/'+projectId+'/capabilities')return reply({project_id:projectId,mode:'v2',request_id:'qa',can_edit_drafts:contractPreviewCase,can_deliver:false});
    if(p==='/api/studio/v1/admin/members')return reply({members:[],next:null});
    if(p==='/api/admin/users')return reply({users:[]});
    if(p==='/api/auth/admin/me'||p==='/api/studio/v1/me')return reply({user});
@@ -446,4 +450,21 @@ try{
  assert.equal(await legacy.getByLabel('Actividad',{exact:true}).inputValue(),'Montar paneles');
  assert.equal(saveCount,1);assert.deepEqual(errors,[]);
  console.log('PASS one scoped save from civil, electrical, design, inventory and agenda, linked quote and contract and reload');
+ // The same saved contract renderer is shown in-app without auto-print, signing or network mutation.
+ contractPreviewCase=true;
+ await focusPage('commercial','Presupuesto privado');
+ await legacy.getByRole('button',{name:'Ver presupuesto del cliente'}).click();
+ const viewerButton=page.getByRole('button',{name:'Ver contrato',exact:true});
+ await viewerButton.waitFor({timeout:12000});assert.equal(await viewerButton.count(),1);
+ const beforePreview=mutations.length;
+ await viewerButton.click();
+ const viewer=page.getByRole('dialog',{name:'Vista previa del contrato'});
+ await viewer.waitFor();
+ const printable=viewer.frameLocator('iframe[title="Contrato imprimible"]');
+ await printable.getByText('COPIA DE REVISIÓN INTERNA · NO AUTORIZADA PARA ENTREGA NI FIRMA',{exact:true}).waitFor();
+ const contractText=await printable.locator('body').innerText();assert.match(contractText,/CTR-PRUEBA/);assert.match(contractText,/1500.00 USD/);assert.match(contractText,/Firma del cliente/);assert.doesNotMatch(contractText,/PRIVATE_RFQ_TEST/);
+ if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-contract-viewer.png'});
+ await viewer.getByRole('button',{name:'Cerrar',exact:true}).click();
+ await viewer.waitFor({state:'hidden'});assert.equal(mutations.length,beforePreview);assert.deepEqual(errors,[]);
+ console.log('PASS contract preview, saved document content, internal watermark, close and no writes');
 }finally{await browser.close()}
