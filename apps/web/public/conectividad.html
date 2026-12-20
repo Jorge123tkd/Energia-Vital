@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conexión · Bonaire</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#173c36;background:#f5f8f6}body{margin:0;padding:24px}main{max-width:620px;margin:4vh auto;background:white;border:1px solid #d9e4df;border-radius:24px;padding:24px}h1{font-size:1.65rem;margin:.4em 0}p{line-height:1.5;color:#475b54}a{color:#096756;font-weight:600}button{border:0;border-radius:12px;padding:12px 18px;background:#0f766e;color:white;font-weight:700;cursor:pointer;font-size:1rem}button:disabled{opacity:.5;cursor:wait}.row{display:grid;gap:10px;border-top:1px solid #e6eee9;padding:15px 0}.row strong{font-size:.95rem}.result{font-size:.92rem;color:#425d53;overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.84rem;background:#f5f8f6;padding:12px;border-radius:10px}.secondary{background:#e7f1ec;color:#17594e}</style></head>
+<body><main>
+<a href="/">← Volver a Bonaire</a><h1>Comprobar conexión</h1>
+<p>Esta prueba no inicia sesión ni envía contraseñas. Hazla sin VPN y, si es necesario, repítela con VPN para comparar.</p>
+<div class="row"><strong>Portada y archivos de la web</strong><span class="result">Esta página se ha cargado.</span></div>
+<div class="row"><strong>Servicio de Bonaire desde el dominio web</strong><span id="gateway" class="result" role="status">Sin comprobar.</span></div>
+<div class="row"><strong>Dirección anterior del servicio (workers.dev)</strong><span id="direct" class="result" role="status">Sin comprobar.</span></div>
+<div class="actions"><button id="test">Comprobar ahora</button><button id="copy" class="secondary" disabled>Copiar resultado</button></div>
+<pre id="report" hidden></pre><p id="notice" role="status"></p>
+<p>Si el dominio web funciona y la dirección anterior no, existe una diferencia en la ruta de red. Si ninguno responde, puede haber un problema con el servicio o la conexión. Solo una comprobación en esa red permite distinguirlos.</p>
+</main><script src="/conectividad.js" defer></script></body></html>

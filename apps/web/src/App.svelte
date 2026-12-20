@@ -29,6 +29,7 @@
   let currentRoute = $state(window.location.pathname || '/');
   let user: any = $state(null);
   let checking = $state(true);
+  let sessionIssue=$state('');
   let restoreGeneration=0;
   let assistantFullScreen = $derived(currentRoute === '/asistente' && Boolean(user) &&
     user.account_type !== 'admin' && user.role !== 'admin' && user.role !== 'operator');
@@ -45,7 +46,7 @@
     // AdminPage restores its own session: never rotate the same cookie twice.
     if(isAdminPath(window.location.pathname)||window.location.pathname==='/studio-desktop-operations'){checking=false;return;}
     const generation=++restoreGeneration;
-    checking=true;user=null;
+    checking=true;user=null;sessionIssue='';
     try {
       const saved=await restorePublicBrowserAccess();
       if(!saved||generation!==restoreGeneration)return;
@@ -56,9 +57,9 @@
         }else{const result=await api.me();if(generation===restoreGeneration)user=result.user;}
       }catch(e){
         const status=(e as Error&{status?:number})?.status;
-        if(generation===restoreGeneration&&(status===401||status===403)){if(saved.kind==='admin')clearAdminSession();else setCustomerToken(null);}
+        if(generation===restoreGeneration){if(status===401||status===403){if(saved.kind==='admin')clearAdminSession();else setCustomerToken(null);}else sessionIssue='No se pudo comprobar tu sesión. Puedes seguir navegando y reintentar.';}
       }
-    }catch{ /* No bloquear la navegación pública si el servicio temporalmente falla. */ }
+    }catch{if(generation===restoreGeneration)sessionIssue='No se pudo comprobar tu sesión. Puedes seguir navegando y reintentar.';}
     finally{if(generation===restoreGeneration)checking=false;}
   }
 
@@ -88,7 +89,7 @@
   }
 
   function onAuthenticated(customer: any, token: string, refreshToken?: string, browserSession=false) {
-    restoreGeneration++;checking=false;
+    restoreGeneration++;checking=false;sessionIssue='';
     // The cookie bridge already stored the matching access and isolated the roles.
     if (!browserSession && (customer.account_type === 'admin' || customer.role === 'admin' || customer.role === 'operator')) {
       sessionStorage.setItem(ADMIN_TOKEN_KEY, token);
@@ -115,7 +116,7 @@
   }
 
   async function signOut() {
-    restoreGeneration++;checking=false;
+    restoreGeneration++;checking=false;sessionIssue='';
     const admin = sessionStorage.getItem(ADMIN_TOKEN_KEY);
     // logoutCurrentSession elimina las credenciales locales sin esperar la red.
     try{await logoutCurrentSession(admin ? 'admin' : 'customer');}
@@ -136,12 +137,22 @@
   <SpecialistWorkspace />
 {:else if isAdminPath(currentRoute)}
   <AdminPage />
-{:else if checking}
-  <div class="min-h-screen flex justify-center items-center text-gray-600">Verificando tu sesión…</div>
 {:else}
   {#if !assistantFullScreen}
   <Nav {navigate} customerName={user?.name || ((user?.account_type === 'admin' || user?.role === 'admin' || user?.role === 'operator') ? 'Administrador' : '')} userRole={user?.role || 'customer'} onLogout={signOut} onAssistant={openAssistant} />
   {/if}
+  {#if checking && !publicRoutes.has(currentRoute) && !['/entrar','/registro'].includes(currentRoute)}
+    <section class="max-w-xl mx-auto my-10 p-6 bg-white border rounded-2xl text-center space-y-3">
+      <p role="status" class="text-slate-700">Verificando tu sesión…</p>
+      <p class="text-sm text-slate-500">Puedes seguir navegando por Bonaire mientras se comprueba el acceso.</p>
+      <a href="/" class="text-teal-800 font-semibold underline">Volver a la portada</a>
+      <a href="/conectividad.html" class="block text-sm text-teal-800 underline">Comprobar conexión</a>
+    </section>
+  {:else}
+  {#if sessionIssue}<div role="status" class="max-w-7xl mx-auto m-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 flex flex-wrap items-center gap-3">
+    <span>{sessionIssue}</span><button type="button" class="font-bold underline" onclick={()=>void restoreSession()}>Reintentar acceso</button>
+    <a class="font-bold underline" href="/conectividad.html">Comprobar conexión</a>
+  </div>{/if}
   {#if currentRoute === '/entrar' || currentRoute === '/registro' || (!user && !publicRoutes.has(currentRoute))}
     <CustomerAccess onSuccess={onAuthenticated} initialMode={currentRoute === '/registro' ? 'register' : 'login'} />
   {:else}
@@ -185,6 +196,7 @@
         onContact={() => navigate('/contacto')} onExpand={openAssistantPage}
         onAdvisor={() => { isAssistantOpen.set(false); navigate('/asesor-solar'); }} /></div>
     {/if}
+  {/if}
   {/if}
   {#if currentRoute !== '/asistente'}<Footer />{/if}
 {/if}

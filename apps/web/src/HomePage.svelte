@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from './lib/api';
+  import {sameOriginPublicMedia} from './lib/network';
   import { messagingBotUrl } from './lib/messaging-links';
   let { onAssistant }: { onAssistant: () => void } = $props();
   import CatalogPage from './CatalogPage.svelte';
@@ -46,7 +47,7 @@
 
 <section aria-label="Presentación de Bonaire" class="relative rounded-3xl overflow-hidden h-[490px] sm:h-[520px] lg:h-[540px] bg-slate-950 text-white flex flex-col shadow-xl">
   {#if slide.image_url && /^https:\/\/[^\s]+$/i.test(slide.image_url)}
-    <img src={slide.image_url} alt="" class="absolute inset-0 w-full h-full object-cover" />
+    <img src={sameOriginPublicMedia(slide.image_url,location.origin)} alt="" class="absolute inset-0 w-full h-full object-cover" />
     <div class="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/75 to-slate-900/25"></div>
   {:else}
     <div class="absolute inset-0 bg-gradient-to-br from-slate-950 via-teal-950 to-teal-700"></div>

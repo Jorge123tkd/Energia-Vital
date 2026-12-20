@@ -2,7 +2,7 @@ name: Bonaire - pedidos y verificación de pagos
 on:
   push:
     branches: [feat/proview-touch-compact]
-    paths: ['.github/workflows/bonaire-shop.yml','apps/api/**','apps/web/src/**','apps/web/tests/shop*.mjs','apps/web/tests/contract-visual.mjs','apps/web/public/evpro/**']
+    paths: ['.github/workflows/bonaire-shop.yml','apps/api/**','apps/web/src/**','apps/web/tests/shop*.mjs','apps/web/tests/contract-visual.mjs','apps/web/public/evpro/**','apps/web/public/conectividad*','apps/web/public/_routes.json','apps/web/functions/api/**']
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck --workspace=apps/api
-      - run: node --test apps/api/tests/shop.test.mjs apps/web/tests/proview-dossier.test.mjs apps/web/tests/proview-annual.test.mjs
+      - run: node --experimental-strip-types --test apps/web/tests/shop-connectivity.test.mjs apps/api/tests/shop.test.mjs apps/web/tests/proview-dossier.test.mjs apps/web/tests/proview-annual.test.mjs
       - name: Hono and an empty local database
         run: |
           ./node_modules/.bin/esbuild apps/api/tests/shop-integration.mjs --bundle --platform=node --format=esm --outfile="$RUNNER_TEMP/shop.mjs"
@@ -38,12 +38,38 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/shop-check" --no-audit --no-fund playwright@1.56.1
           "$RUNNER_TEMP/shop-check/node_modules/.bin/playwright" install --with-deps chromium
           EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node apps/web/tests/shop-browser.mjs
+      - name: Verify Cuban-network failure simulation and same-origin access
+        run: EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node apps/web/tests/shop-connectivity-browser.mjs
       - name: Verify professional workspace on mobile
         run: EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node apps/web/tests/shop-specialist-browser.mjs
       - name: Verify VidCut using synthetic video and sound
         run: EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node apps/web/tests/shop-vidcut.mjs
       - name: Verify the two pinned contract models and synthetic PDFs
         run: EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node --experimental-strip-types apps/web/tests/contract-visual.mjs
+      - name: Prepare immutable web package and verify the real Pages router
+        run: |
+          node apps/web/tests/pages-build-output.mjs
+          mkdir -p "$RUNNER_TEMP/bonaire-delivery/compiled"
+          cd apps/web
+          ../../node_modules/.bin/wrangler pages functions build functions --outfile "$RUNNER_TEMP/bonaire-delivery/compiled/functions.js" --output-routes-path "$RUNNER_TEMP/bonaire-delivery/compiled/routes.json"
+          cp -a dist functions lib wrangler.toml "$RUNNER_TEMP/bonaire-delivery/"
+          cd ../..
+          node apps/web/tests/shop-compiled-routes.mjs "$RUNNER_TEMP/bonaire-delivery/compiled/functions.js"
+          node --input-type=module <<'JS'
+          import {readdirSync,readFileSync,writeFileSync} from 'node:fs';
+          import {join,relative} from 'node:path';
+          import {createHash} from 'node:crypto';
+          const root=join(process.env.RUNNER_TEMP,'bonaire-delivery'),files={};
+          function walk(d){for(const e of readdirSync(d,{withFileTypes:true})){const p=join(d,e.name);if(e.isSymbolicLink())throw Error('Unexpected symlink');if(e.isDirectory())walk(p);else if(e.isFile()){const b=readFileSync(p);files[relative(root,p)]={bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')}}}}
+          walk(root);
+          writeFileSync(join(root,'manifest.json'),JSON.stringify({schema:1,status:'PREPARED_NOT_PUBLISHED',candidate:process.env.GITHUB_SHA,scope:'integrated web; requires coordinated commercial Worker and D1 revisions',productionChanged:false,productionApproved:false,workerDeployed:false,d1Migrated:false,authenticatedAcceptance:false,files},null,2)+'\n',{flag:'wx'});
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bonaire-Web-Conectividad-${{ github.sha }}
+          path: ${{ runner.temp }}/bonaire-delivery/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:

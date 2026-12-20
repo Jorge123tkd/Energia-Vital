@@ -1,5 +1,7 @@
 /** Cliente REST para Cloudflare Workers. Evita tokens Bearer manuales en cada pantalla. */
-const API_BASE = (import.meta.env.VITE_API_URL as string || '').replace(/\/$/, '');
+import {browserApiBase,fetchJson,fetchRead,connectionError,isProductionOrigin,mapPublicMedia,SESSION_TIMEOUT_MS} from './network';
+const browserOrigin=typeof location==='undefined'?'':location.origin;
+const API_BASE=browserApiBase(import.meta.env.VITE_API_URL as string||'',browserOrigin,import.meta.env.VITE_QA_MODE==='true');
 // Solo QA usa cookies de Cloudflare Access entre Pages y Worker.
 const QA_CREDENTIALS: RequestCredentials = import.meta.env.VITE_QA_MODE === 'true' ? 'include' : 'same-origin';
 export const CUSTOMER_TOKEN_KEY = 'energia_vital_customer_session';
@@ -31,7 +33,7 @@ const CUSTOMER_BROWSER_KEY='energia_vital_customer_browser';
 const ADMIN_SIGNED_OUT_KEY='energia_vital_admin_signed_out';
 export function browserAdminAvailable(){
   return typeof location!=='undefined' &&
-    ['https://bnergiv.com','https://www.bnergiv.com','https://energia-vital-web.pages.dev'].includes(location.origin);
+    isProductionOrigin(location.origin);
 }
 function browserSession(){return typeof sessionStorage!=='undefined'&&sessionStorage.getItem(ADMIN_BROWSER_KEY)==='1';}
 function customerBrowserSession(){return typeof sessionStorage!=='undefined'&&sessionStorage.getItem(CUSTOMER_BROWSER_KEY)==='1';}
@@ -44,13 +46,18 @@ function jwtType(token:string):'admin'|'customer'|null{
   try{const raw=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');const p=JSON.parse(atob(raw.padEnd(Math.ceil(raw.length/4)*4,'=')));return p.type==='admin'||p.type==='customer'?p.type:null;}catch{return null;}
 }
 async function browserLock<T>(job:()=>Promise<T>):Promise<T>{
-  return typeof navigator!=='undefined'&&navigator.locks
-    ?await navigator.locks.request('bonaire-admin-session',job):await job();
+  if(typeof navigator==='undefined'||!navigator.locks)return job();
+  // Abort only while waiting for the cross-tab lock; never unlock a running mutation.
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),SESSION_TIMEOUT_MS);
+  try{return await navigator.locks.request('bonaire-admin-session',{signal:controller.signal},async()=>{
+    clearTimeout(timer);if(controller.signal.aborted)throw connectionError('Otra pestaña está verificando la sesión. Reintenta.','SESSION_LOCK_TIMEOUT');return job();
+  });}catch(e){if(controller.signal.aborted)throw connectionError('Otra pestaña está verificando la sesión. Reintenta.','SESSION_LOCK_TIMEOUT');throw e;}
+  finally{clearTimeout(timer);}
 }
 async function browserSessionRequest(action:'login'|'sign-in'|'register'|'refresh'|'logout',body:Record<string,unknown>):Promise<any>{
-  const res=await fetch('/api/admin-session/'+action,{method:'POST',credentials:'same-origin',cache:'no-store',
-    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  const data=await res.json().catch(()=>null);
+  const {response:res,data}=await fetchJson('/api/admin-session/'+action,{method:'POST',credentials:'same-origin',cache:'no-store',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},SESSION_TIMEOUT_MS);
   if(!res.ok||!data){throw Object.assign(new Error(data?.error||'Servicio de sesión temporalmente no disponible'),{status:res.ok?503:res.status});}
   return data;
 }
@@ -201,10 +208,10 @@ export async function logoutCurrentSession(kind: 'customer' | 'admin'): Promise<
   const headers = new Headers({ 'Content-Type': 'application/json' });
   if (!refresh && access) headers.set('Authorization', `Bearer ${access}`);
   try {
-    await fetch(`${API_BASE}/api/auth/logout`, { credentials: QA_CREDENTIALS,
+    await fetchJson(`${API_BASE}/api/auth/logout`, { credentials: QA_CREDENTIALS,
       method: 'POST', headers, cache: 'no-store',
       body: JSON.stringify(refresh ? { refresh_token: refresh } : {}),
-    });
+    },SESSION_TIMEOUT_MS);
   } catch { /* El navegador ya cerró. Una desconexión no asegura revocación remota. */ }
   // A legacy sign-in on this host must not leave a remembered cookie behind.
   if(browserAdmin)await browserLock(()=>browserSessionRequest('logout',scope));
@@ -231,12 +238,11 @@ async function renewAdminAccess(failedToken: string): Promise<string | null> {
   if (!adminRefreshing || adminRefreshingFor !== previous) {
     adminRefreshingFor = previous;
     const job = (async () => {
-      const response = await fetch(`${API_BASE}/api/auth/refresh`, { credentials: QA_CREDENTIALS,
+      const {response,data}=await fetchJson(`${API_BASE}/api/auth/refresh`, { credentials: QA_CREDENTIALS,
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: previous }), cache: 'no-store',
-      });
+      },SESSION_TIMEOUT_MS);
       if (!response.ok) return null;
-      const data: unknown = await response.json().catch(() => null);
       if (!data || typeof data !== 'object') return null;
       const pair = data as { access_token?: unknown; refresh_token?: unknown };
       if (typeof pair.access_token !== 'string' || typeof pair.refresh_token !== 'string') return null;
@@ -314,14 +320,13 @@ async function renewCustomerAccess(failedToken: string): Promise<string | null> 
   if (!refreshing || refreshingFor !== previousRefresh) {
     refreshingFor = previousRefresh;
     const job = (async () => {
-      const response = await fetch(`${API_BASE}/api/auth/refresh`, { credentials: QA_CREDENTIALS,
+      const {response,data:pair}=await fetchJson(`${API_BASE}/api/auth/refresh`, { credentials: QA_CREDENTIALS,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: previousRefresh }),
         cache: 'no-store',
-      });
+      },SESSION_TIMEOUT_MS);
       if (!response.ok) return null;
-      const pair: unknown = await response.json().catch(() => null);
       if (!pair || typeof pair !== 'object') return null;
       const tokens = pair as { access_token?: unknown; refresh_token?: unknown };
       if (typeof tokens.access_token !== 'string' || typeof tokens.refresh_token !== 'string') return null;
@@ -365,7 +370,9 @@ export async function apiRequest(path: string, options: RequestInit = {}): Promi
   if (token) headers.set('Authorization', `Bearer ${token}`);
   // Studio always uses the same-origin Pages service binding, not the public API base.
   const target = path.startsWith('/api/studio/') ? path : `${API_BASE}${path}`;
-  let response = await fetch(target, { credentials: QA_CREDENTIALS, ...options, headers });
+  const budget=path.startsWith('/api/auth/')?SESSION_TIMEOUT_MS:options.body instanceof FormData?90000:30000;
+  let result=await fetchJson(target,{credentials:QA_CREDENTIALS,...options,headers},budget);
+  let response=result.response;
   // Renovar admin únicamente si el Bearer explícito corresponde a esta sesión.
   // Nunca renovar login, logout, token externo ni permisos denegados (403).
   if (response.status === 401 && explicitToken && accessExpired(explicitToken) &&
@@ -376,7 +383,8 @@ export async function apiRequest(path: string, options: RequestInit = {}): Promi
     if (renewed) {
       const retryHeaders = new Headers(headers);
       retryHeaders.set('Authorization', `Bearer ${renewed}`);
-      response = await fetch(target, { credentials: QA_CREDENTIALS, ...options, headers: retryHeaders });
+      result=await fetchJson(target,{credentials:QA_CREDENTIALS,...options,headers:retryHeaders},budget);
+      response=result.response;
     }
   }
   // Nunca renovar por errores de permisos ni en rutas de login/logout.
@@ -386,16 +394,18 @@ export async function apiRequest(path: string, options: RequestInit = {}): Promi
     if (renewed) {
       const retryHeaders = new Headers(headers);
       retryHeaders.set('Authorization', `Bearer ${renewed}`);
-      response = await fetch(target, { credentials: QA_CREDENTIALS, ...options, headers: retryHeaders });
+      result=await fetchJson(target,{credentials:QA_CREDENTIALS,...options,headers:retryHeaders},budget);
+      response=result.response;
     }
   }
-  const data = await response.json().catch(() => ({}));
+  const data=result.data;
   if (!response.ok) {
     const error = new Error(data.error || data.message || `Error HTTP ${response.status}`);
     Object.assign(error, { status: response.status });
     throw error;
   }
-  return data;
+  // Existing public media URLs from Worker-hosted uploads keep working without a second hostname.
+  return path.startsWith('/api/studio/')?data:mapPublicMedia(data,browserOrigin);
 }
 function withAdmin(token: string, options: RequestInit = {}): RequestInit {
   return { ...options, headers: { ...Object.fromEntries(new Headers(options.headers).entries()), Authorization: `Bearer ${token}` } };
@@ -407,11 +417,10 @@ const patch = (path: string, body: unknown, options: RequestInit = {}) => apiReq
 export async function authorizedImageBlob(path: string, token?: string): Promise<Blob> {
   const auth = token || customerToken();
   if (!auth) throw new Error('Necesitas iniciar sesión para ver este archivo.');
-  const response = await fetch(`${API_BASE}${path}`, { credentials: QA_CREDENTIALS,
-    headers: { Authorization: `Bearer ${auth}` }
-  });
-  if (!response.ok) throw new Error('No se pudo cargar esta imagen privada.');
-  const blob = await response.blob();
+  const blob=await fetchRead(`${API_BASE}${path}`,{credentials:QA_CREDENTIALS,headers:{Authorization:`Bearer ${auth}`}},async response=>{
+    if(!response.ok)throw new Error('No se pudo cargar esta imagen privada.');
+    return response.blob();
+  },90000);
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(blob.type))
     throw new Error('El archivo no tiene un formato de imagen válido.');
   return blob;
@@ -432,11 +441,12 @@ const documentBase=(token?:string)=>token?'/api/admin-customers/documents':'/api
 export async function downloadRequestDocument(id:string,filename:string,token?:string){
   const auth=token||customerToken();
   if(!auth)throw new Error('Inicia sesión para descargar el documento.');
-  const response=await fetch(API_BASE+documentBase(token)+'/files/'+encodeURIComponent(id),{
+  const blob=await fetchRead(API_BASE+documentBase(token)+'/files/'+encodeURIComponent(id),{
     credentials:QA_CREDENTIALS,headers:{Authorization:'Bearer '+auth},cache:'no-store'
-  });
-  if(!response.ok)throw new Error('Documento no disponible. Comprueba tu sesión.');
-  const blob=await response.blob();
+  },async response=>{
+    if(!response.ok)throw new Error('Documento no disponible. Comprueba tu sesión.');
+    return response.blob();
+  },90000);
   if(blob.size>8*1024*1024||blob.type!=='application/octet-stream')throw new Error('Formato de descarga inesperado.');
   const url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download=filename.replace(/[^a-zA-Z0-9._ -]/g,'_');document.body.appendChild(a);a.click();a.remove();

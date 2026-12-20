@@ -572,7 +572,7 @@
     {/if}
   </header>
   {#if checking}
-    <p>Verificando acceso…</p>
+    <section class="max-w-lg mx-auto rounded-2xl bg-white border p-6 text-center space-y-3"><p role="status" class="font-semibold">Verificando acceso…</p><p class="text-sm text-slate-500">Si la red tarda, la comprobación terminará con una opción de reintento.</p><a href="/conectividad.html" class="text-sm font-semibold text-teal-800 underline">Comprobar conexión</a></section>
   {:else if !token}
     <form onsubmit={login} class="max-w-lg mx-auto bg-white border border-slate-200 rounded-3xl p-6 sm:p-9 space-y-5 shadow-xl shadow-slate-200/50">
       <span class="inline-flex items-center justify-center bg-teal-700 text-white rounded-xl w-12 h-12 font-black text-xl">B</span>
@@ -585,7 +585,7 @@
         <input required type="password" autocomplete="current-password" bind:value={password} class="block border border-slate-300 rounded-xl px-4 py-3 mt-2 w-full focus:outline-teal-600" />
       </label>
       {#if browserAdminAvailable()}<label class="flex gap-3 items-start text-sm text-slate-700"><input type="checkbox" bind:checked={remember} class="mt-1"/><span><strong>Mantener sesión iniciada</strong><span class="block text-xs text-slate-500">Hasta 7 días en este navegador. No marques esta opción en equipos compartidos. Sin marcar: hasta 8 horas en esta sesión del navegador.</span></span></label>{/if}
-      {#if error}<button type="button" onclick={()=>restore()} class="text-sm font-semibold text-teal-800 underline">Reintentar conexión</button>{/if}
+      {#if error}<button type="button" onclick={()=>restore()} class="text-sm font-semibold text-teal-800 underline">Reintentar conexión</button><a href="/conectividad.html" class="block text-sm font-semibold text-teal-800 underline">Comprobar conexión</a>{/if}
       {#if error}<p role="alert" class="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>{/if}
       <button disabled={loading} class="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white py-3.5 px-5 rounded-xl font-bold">{loading ? 'Entrando…' : 'Entrar en administración'}</button>
       <a href="/admin/equipo" class="block text-center text-teal-800 font-semibold rounded-xl border border-teal-200 p-3">Acceso de gestores y profesionales</a>

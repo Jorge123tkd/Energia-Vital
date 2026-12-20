@@ -57,10 +57,10 @@ test('V2 alternative and history isolate metadata and private ZIP contains fixed
  const history=validateScopedHistory({generation:'g1',currentRevision:'r1',deleted:false,items:[{revision:'r1',expected:'r0',action:'save',private:'x'}],next:null},'g1');assert.deepEqual(history.items,[{revision:'r1',expected:'r0',action:'save'}]);assert.throws(()=>validateScopedHistory({generation:'g2'},'g1'));
  const json=new TextEncoder().encode('{"private":true}'),z=privateProjectZip(json);const v=new DataView(z.buffer);assert.equal(v.getUint32(0,true),0x04034b50);const first=30+v.getUint16(26,true)+v.getUint32(18,true);assert.equal(v.getUint32(first,true),0x04034b50);const nameLen=v.getUint16(first+26,true),length=v.getUint32(first+18,true);assert.equal(new TextDecoder().decode(z.subarray(first+30,first+30+nameLen)),'Proyecto_privado.json');assert.deepEqual(z.subarray(first+30+nameLen,first+30+nameLen+length),json);assert.equal(v.getUint32(z.length-22,true),0x06054b50);
 });
-test('Pages routes include only the supported Studio and session bridges', () => {
+test('Pages routes cover the same-origin API and sharing; bridge policies remain separate', () => {
  const config=JSON.parse(readFileSync(new URL('../public/_routes.json',import.meta.url),'utf8'));
  assert.equal(config.version,1);
- assert.deepEqual(config.include.sort(),['/api/admin-session/*','/api/studio/*','/compartir/*'].sort());
+ assert.deepEqual(config.include.sort(),['/api/*','/compartir/*'].sort());
  assert.deepEqual(config.exclude,[]);
 });
 test('Studio service bindings exist only in Pages production configuration', () => {
