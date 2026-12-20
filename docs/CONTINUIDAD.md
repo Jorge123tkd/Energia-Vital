@@ -1,5 +1,9 @@
 ## Bonaire, Studio, ProView y VidCut · 19 de diciembre de 2026
 
+Código 381fb9c guardado en GitHub. Ejecuciones 50560318400 (geometría, tipos de Studio y guardas de publicación PASS; navegador pendiente al consultar) y 50560318388 (tienda/VidCut en curso). En 819716b se agrega prueba aislada del documento guardado en modal, marca de revisión, cantidades y firma sin mutaciones. Se preparan ambos paquetes de integración sobre esta revisión sin desplegar. Pendiente ver resultados y corregir cualquier regresión.
+
+## Bonaire, Studio, ProView y VidCut · 19 de diciembre de 2026
+
 Continuación de 89bb662: audio y efectos de VidCut, corte de anillo de ProView, visor interno de contrato y revisión estática de navegación. Se centraliza el documento guardado sin impresión automática y se conserva la autorización del servidor. Se corrige el acceso del personal al formulario de clientes. Ver docs/AUDITORIA-NAVEGACION-19DIC.md, docs/BONAIRE-STUDIO-PLAN-19DIC.md y las guías de ambos editores. 118/118 pruebas geométricas Node PASS; sintaxis JS comprobada. Chromium local no arrancó por falta del ejecutable. Tests de navegador ampliados para CI; resultado pendiente. IA de recorte de personas, voz sintetizada exportable y transcripción automática siguen pendientes; croma y escucha local no equivalen a esas funciones. Sin publicación, migración, pagos activos ni cambio de Windows.
 
 ## Studio y Bonaire · 19 de diciembre de 2026
