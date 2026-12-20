@@ -20,7 +20,7 @@ async function source(file){
   if(v.readyState<2)await eventOnce(v,'loadeddata');
   const src={kind:'video',file,video:v,url,name:file.name,size:file.size,width:v.videoWidth,height:v.videoHeight,duration:v.duration};
   thumb(src);return src
- }catch(e){URL.revokeObjectURL(url);throw e}
+ }catch(e){v.removeAttribute('src');v.load();URL.revokeObjectURL(url);throw e}
 }
 function enableAudio(){
  if(!audio){

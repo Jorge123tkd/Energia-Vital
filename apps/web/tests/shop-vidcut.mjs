@@ -188,8 +188,8 @@ try{
   await page.locator('#getVideo,#retryExport').waitFor({timeout:65000});
   assert.ok(await page.locator('#getVideo').count(),await page.innerText('#popup'));
   const down=page.waitForEvent('download');await page.click('#getVideo');const file=await down;
-  assert.ok(file.suggestedFilename().endsWith('.'+ext));
-  const path=output+(await page.evaluate(()=>state.clips.length)?'/mix-':'/sound-')+fps+'.'+ext;await file.saveAs(path);await page.click('#popup [data-close]');
+  const suffix=ext.split('-')[0];assert.ok(file.suggestedFilename().endsWith('.'+suffix));
+  const path=output+(await page.evaluate(()=>state.clips.length)?'/mix-':'/sound-')+fps+'.'+suffix;await file.saveAs(path);await page.click('#popup [data-close]');
   return path
  }
  for(const [ext,fps] of [['webm',60],['webm',144],['mkv',30]]){
@@ -217,10 +217,36 @@ try{
   assert.ok(part.some(x=>x!==0),'mixed sound missing at '+at)
  }
  assert.equal((await readFile(await deliver('audio','ogg'))).subarray(0,4).toString(),'OggS');
+ const mp4=await readFile(await deliver('video','mp4-vp9',30));assert.equal(mp4.subarray(4,8).toString(),'ftyp');
+ const localConversion=await page.evaluate(async()=>{
+  const wave=await convertLocal(window.narrationFile,true);
+  const webm=await convertLocal(window.originalFile,false);
+  const converted=await source(webm);const duration=converted.duration;releaseAsset(converted);
+  return [wave.size,webm.size,duration]
+ });
+ assert.ok(localConversion[0]>1000&&localConversion[1]>1000&&localConversion[2]>1.8);
+ console.log('PASS MP4 VP9, local PCM and WebM container conversion',localConversion);
+ await page.evaluate(async()=>{
+  const current=JSON.parse(JSON.stringify(state));
+  const video=current.clips.find(c=>sources.get(c.src).video);
+  delete current.library;current.clips=[video];current.narration=[];
+  validate(current,[{id:video.src,name:'original.webm',size:window.originalFile.size}]);
+  await seek(.25)
+ });
+ await page.click('#export');await page.selectOption('#container','webm');await page.selectOption('#fps','144');await page.click('#encode');
+ await page.click('#stopExport');await page.waitForFunction(()=>!exporting&&!$('popup').open);
+ assert.ok(await page.evaluate(()=>Math.abs(t-.25)<.001&&canvas.height===720));
+ console.log('PASS legacy reference validation and cancel/restore');
  await page.evaluate(async()=>{replace(fresh());await importFiles([window.narrationFile])});
  assert.deepEqual(await page.evaluate(()=>[state.clips.length,state.narration.length,length()]),[0,1,1]);
  await page.click('#play');await page.waitForFunction(()=>playing&&t>0);await page.click('#play');
  assert.ok((await readFile(await deliver('audio','wav'))).length>=192000);
  console.log('PASS PNG, JPEG, WebP, stereo WAV, Ogg Opus, audio-only project and preview');
+ // Synthetic 550 Hz, 16 kHz mono MP3, generated with FFmpeg.
+ await page.evaluate(()=>replace(fresh()));
+ await page.setInputFiles('#audioPick',{name:'tono.mp3',mimeType:'audio/mpeg',buffer:Buffer.from('SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/8zjEABUoinwXWBAAfptwP+/7/v+/7/w/G5fGIYdhrDOGuSBpZd8yGMxjMYyCAwEAC6IcpAMDAwMDAwMHwACAIBjB8/wxKdAf4OO7+j3+jIA++sCHNAP8CO5/o9/+D4Pg+oKwFYIIBAGBAID/8zjEChdpQq2fj6ACAA3idf/hfEh+PdWgsbkKoPEKawDjIoEDTPRG5oAvYIYscoXMLmJn/IqRUyLxe/8hozIuUmhzhzv/yiRUipkXiLGP8qEgaEoS/4NCUJA0JQl/+HSt///+TLk0UdBgAGD/8zjECxggfhwB38AAoAFT5MAhAaDAlwLowS0IeMCADPDBCQEMwBkKsM0fRdzPlBd0wzYKTMIGBCTACgC4wDUBYMBZAFjABAAku0DCq9vdv6bL9FNnd+5btNn/1U/f6abv/oX///3cm5qRNor/8zjECRPofhwA5/agxhgEMKgEyAGjZ6xOzIU7EqzAiA18wyp+HMUbEMTAbAUAw+ZCikFy8GCwFB0N1QOfeotv9PZqps7tHet3sv/6q/u9tl//1Ur///ysUcCshT+HQJEQOAkRTAosjDvWTIT/8zjEGBlqhhAA7+qg/EyZTIwqMBKNBwIeTY5QLUmGWAB1UA1cQUb4AyEAxCCwAQSFuBrq/Qfbtq1trbXq69ftt21dv0Nbft227//+c6v19ep/z0hZpo77l9t9////uzUZd1py1S/QGDpjcPH/8zjEERO4fhwA5/agryBnRbqeJiBgxobYYuM79GRHiBxgkgKCb7NGfKpjpcYEIqLNBV86tqmz9Fs9qot7l/at2i3/6q//Rb//V9z///7UfyVw4IQAMt+kMYBwA6GBGAVRgjwN0YJCFQGBMAH/8zjEIRZAfhwBX8AAMYAmDDmXPrEBm3QucYZQE5GDuAdhgBABOYBiApmAwgH5EAJp3ms6v7/Dn+m7/+nnlu/Z/1f3em0BAUAAADAYDAcDgcCgDw+MQT8WMDLFIEQzoXCCdwIhAy9MUqkBtFD/8zjEJx5ydp5fk6AAHOPAa0UAwUNf8DBBABhgnwPQ/8MSDIDGCUB2f/kYLkIgWBzCc//ykOYRAyHMJwvf//kUJw2JgnDYuGh////8uGh8wND5gaHzA0P//9QZIDjKHmYJSckgEzNarVq1a9//8zjEDBTAdpg/zBgCNVpiIIIgdVFUGoinsB0ZGQCrhEDQMug0DQawaBnEQNAriIGeIuIgZBXBoSgq4RAyCoaiIFQVdFQVDWVBV2JQ1wVdrDXKu5JMQU1FMy4xMDCqqqqqqqqqqqqqqqqqqqo=','base64')});
+ await page.waitForFunction(()=>!loading&&state.narration.length===1&&length()>.2);
+ assert.equal(await page.locator('[data-kind=audio] .asset').count(),1);
+ console.log('PASS standalone MP3 import with no video');
  assert.deepEqual(errors,[]);
 }finally{await page.screenshot({path:output+'/end.png'}).catch(()=>{});await browser.close()}

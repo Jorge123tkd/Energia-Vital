@@ -39,6 +39,30 @@ async function readPhoto(file){
  }catch{throw Error('No se pudo abrir la imagen. Prueba con PNG, JPG o WebP.')}
  finally{URL.revokeObjectURL(url)}
 }
+// Some containers cannot be played by the media element even if the device
+// can decode their tracks. Try a local remux/transcode, keeping all primary tracks.
+async function convertLocal(file,audioOnly){
+ const M=window.Mediabunny;
+ if(!M)throw Error('Motor de formatos no disponible.');
+ const formats=[M.MP4,M.QTFF,M.WEBM,M.MATROSKA,M.MPEG_TS,M.ADTS,M.OGG,M.WAVE,M.MP3,M.FLAC];
+ const input=new M.Input({source:new M.BlobSource(file),formats});
+ try{
+  const v=await input.getPrimaryVideoTrack(),a=await input.getPrimaryAudioTrack();
+  if(audioOnly?!a:!v)throw Error('Falta la pista solicitada.');
+  const duration=await input.computeDuration(audioOnly?[a]:[v]);
+  if(!Number.isFinite(duration)||duration<=.04||duration>(audioOnly?600:14400))throw Error('Duración no compatible.');
+  const target=new M.BufferTarget(),format=audioOnly?new M.WavOutputFormat():new M.WebMOutputFormat();
+  const output=new M.Output({target,format});
+  const task=await M.Conversion.init({input,output,tracks:'primary',showWarnings:false,
+   video:audioOnly?{discard:true}:{codec:'vp8'},
+   audio:audioOnly?{codec:'pcm-s16',sampleRate:48000,numberOfChannels:2}:{codec:'opus'}});
+  if(!task.isValid||(!audioOnly&&!task.utilizedTracks.includes(v))||(a&&!task.utilizedTracks.includes(a)))throw Error('No se pueden recuperar todas las pistas.');
+  task.onProgress=p=>{if(loading)$('importNote').textContent='Convirtiendo '+file.name+' · '+Math.floor(100*p)+' %'};
+  await task.execute();
+  return new File([target.buffer],file.name,{type:format.mimeType})
+ }finally{input.dispose()}
+}
+
 async function readLocal(file,kind=mediaKind(file),strict=false){
  if(!file.size)throw Error('El archivo está vacío.');
  if(kind==='image')return readPhoto(file);
@@ -46,7 +70,20 @@ async function readLocal(file,kind=mediaKind(file),strict=false){
  if(kind==='video'||!kind){
   if(!kind){try{return await readPhoto(file)}catch{}}
   try{return await source(file)}catch(error){
-   if(!strict){try{return await readNarration(file)}catch{}}
+   try{
+    const converted=await convertLocal(file,false);
+    const asset=await source(converted);
+    return {...asset,name:file.name,size:file.size,converted:true}
+   }catch{}
+   // An audio-only MP4/WebM may be labelled video by the file picker.
+   // Never turn an undecodable visual stream into a music clip.
+   if(!strict&&window.Mediabunny){
+    const M=window.Mediabunny;
+    const inspect=new M.Input({source:new M.BlobSource(file),formats:[M.MP4,M.QTFF,M.WEBM,M.MATROSKA,M.OGG,M.MP3,M.ADTS,M.WAVE,M.FLAC]});
+    try{
+     if(!await inspect.getPrimaryVideoTrack()&&await inspect.getPrimaryAudioTrack())return await readNarration(file)
+    }catch{}finally{inspect.dispose()}
+   }
    throw error
   }
  }
@@ -62,7 +99,7 @@ function addFromLibrary(ids,at){
   if(asset.kind==='audio')tracks.push(id);
   else visuals.push(clip(id,0,asset.duration))
  }
- const offset=state.clips.length?length():0;
+ const offset=state.clips.length?length():0,priorDuration=length();
  if(visuals.length){
   state.clips.push(...visuals);tidy()
  }
@@ -76,7 +113,7 @@ function addFromLibrary(ids,at){
  }
  selected=visuals[0]?.id||added[0]?.id||selected;
  return {at:visuals.length?offset:added[0]?.start??at,queued:tracks.length-added.length,
-  shortened:added.some(q=>q.end-q.start+.001<mediaAsset(q.audio).buffer.duration)}
+  shortened:(priorDuration>length()+.001)||added.some(q=>q.end-q.start+.001<mediaAsset(q.audio).buffer.duration)}
 }
 function showImportNote(messages){
  const note=$('importNote');
@@ -158,7 +195,7 @@ function showBins(){
     tab=isSound?'audioPane':'media';refresh();void seek(result.at);
     if(result.shortened)notify('El audio se recortó al final del montaje.')
    };
-   row.firstChild.title=asset.name;
+   row.firstChild.title=asset.name+(asset.converted?' · Convertido en este equipo':'');
    row.firstChild.onclick=matches.length?()=>pick((matches.find(q=>q.id===selected)||matches[0]).id):reuse;
    row.lastChild.onclick=reuse;
    row.lastChild.title=isSound?'Añadir en el cabezal':'Añadir al final';

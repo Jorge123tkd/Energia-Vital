@@ -2,8 +2,9 @@
 // Encode explicit presentation timestamps, independently of screen refresh or playback speed.
 const MB=window.Mediabunny;
 const videoOutputs=[
- {ext:'mp4',label:'MP4',format:'Mp4OutputFormat',video:['avc'],audio:['aac']},
+ {ext:'mp4',label:'MP4 · H.264',format:'Mp4OutputFormat',video:['avc'],audio:['aac']},
  {ext:'webm',label:'WebM',format:'WebMOutputFormat',video:['vp8','vp9'],audio:['opus']},
+ {ext:'mp4',value:'mp4-vp9',label:'MP4 · VP9 + Opus',format:'Mp4OutputFormat',video:['vp9'],audio:['opus']},
  {ext:'mov',label:'MOV',format:'MovOutputFormat',video:['avc'],audio:['aac','pcm-s16']},
  {ext:'mkv',label:'MKV',format:'MkvOutputFormat',video:['vp8','vp9','avc'],audio:['opus','pcm-s16']}
 ];
@@ -42,6 +43,7 @@ function exportMenu(){
    type==='audio'?'Mezcla las pistas y el sonido original a 48 kHz en estéreo.':
    legacy.checked?'La velocidad real depende del equipo. Mantén la pestaña visible.':
    (+$('fps').value===144?'144 FPS requiere más tiempo y memoria. ':'')+'Los FPS adicionales repiten cuadros del original y suavizan las animaciones del editor.';
+  if(type==='video'&&$('container').value==='mp4-vp9')$('outputHint').textContent+=' Algunos reproductores no admiten VP9 en MP4.';
   $('exportError').textContent=''
  }
  function choose(kind){
@@ -50,8 +52,17 @@ function exportMenu(){
   $('sizeLabel').hidden=kind==='audio';$('fpsLabel').hidden=!video||old;
   $('legacyLabel').hidden=!video||!compatible.length;
   formats=old?compatible:exportOptions[kind];
-  $('container').replaceChildren(...formats.map(f=>new Option(f.label,f.ext)));
-  if(video&&!old&&!window.AudioEncoder)$('container').value='webm';
+  $('container').replaceChildren(...formats.map(f=>new Option(f.label,f.value||f.ext)));
+  if(video&&!old){
+   // Preselect a playable default on systems without a native H.264/AAC encoder.
+   const menu=$('container');
+   let touched=false;menu.onpointerdown=menu.onkeydown=()=>{touched=true};
+   Promise.all([MB.canEncodeVideo('avc'),hasAudio?MB.canEncodeAudio('aac'):true]).then(ok=>{
+    if(!ok.every(Boolean)&&menu.isConnected&&type==='video'&&!legacy.checked&&!touched&&menu.value==='mp4'){
+     menu.value='webm';hint()
+    }
+   }).catch(()=>{})
+  }
   $('encode').textContent=video?'Crear video':kind==='audio'?'Crear audio':'Crear imagen';
   $('encode').disabled=!formats.length||(!MB&&!old&&kind!=='photo');
   hint();
@@ -62,7 +73,7 @@ function exportMenu(){
  for(const id of ['fps','resolution','container'])$(id).onchange=hint;
  choose(initial);
  $('encode').onclick=()=>{
-  const res=+$('resolution').value,fmt=formats.find(f=>f.ext===$('container').value);
+  const res=+$('resolution').value,fmt=formats.find(f=>(f.value||f.ext)===$('container').value);
   if(type==='video'&&legacy.checked)return recordCompatible(res,fmt.mime);
   void exportPrecise(type,fmt,res,+$('fps').value)
  }
@@ -213,7 +224,7 @@ async function exportPrecise(type,fmt,res,fps){
   modal('No se pudo exportar','<p role="alert">'+esc(error)+'</p><button id="retryExport" class="primary wide">Cambiar ajustes</button><button data-close class="wide">Volver al editor</button>');
   $('retryExport').onclick=exportMenu;return
  }
- const details=[fmt.ext.toUpperCase(),type!=='audio'&&width+' × '+height,isVideo&&fps+' FPS',isVideo&&encoded+' fotogramas',(blob.size/1048576).toFixed(2)+' MB'].filter(Boolean).join(' · ');
+ const details=[fmt.value==='mp4-vp9'?fmt.label:fmt.ext.toUpperCase(),type!=='audio'&&width+' × '+height,isVideo&&fps+' FPS',isVideo&&encoded+' fotogramas',(blob.size/1048576).toFixed(2)+' MB'].filter(Boolean).join(' · ');
  const noun=isVideo?'video':type==='photo'?'imagen':'audio';
  modal('Exportación lista','<p>'+details+'</p><button class="wide primary" id="getVideo">Descargar '+noun+'</button><button class="wide" data-close>Volver al editor</button>');
  $('getVideo').onclick=()=>saveFile(blob,'.'+fmt.ext)

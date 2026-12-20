@@ -19,7 +19,12 @@ function startNarration(at,span){
 }
 async function readNarration(file){
  if(file.size>40*1024*1024)throw Error('El audio supera 40 MB. Divídelo antes de importarlo.');
- enableAudio();const buffer=await audio.decodeAudioData(await file.arrayBuffer());
+ enableAudio();let buffer;
+ try{buffer=await audio.decodeAudioData(await file.arrayBuffer())}
+ catch{
+  try{const pcm=await convertLocal(file,true);buffer=await audio.decodeAudioData(await pcm.arrayBuffer())}
+  catch{throw Error('No se pudo decodificar el audio. Prueba con MP3, WAV o FLAC.')}
+ }
  if(!Number.isFinite(buffer.duration)||buffer.duration<.05||buffer.duration>600)throw Error('El audio debe durar entre 0,05 segundos y 10 minutos.');
  return {kind:'audio',name:file.name,size:file.size,buffer}
 }
@@ -34,12 +39,9 @@ function voiceOptions(){
 speech?.addEventListener?.('voiceschanged',voiceOptions);
 function panelAudio(){
  const ui=$('audioUI'),q=state.narration.find(a=>a.id===selected);
- ui.innerHTML='<h3>Texto a voz · escuchar</h3><label>Texto<textarea id="voiceText" maxlength="2500" rows="4">'+esc(voiceText)+'</textarea></label><button id="useCaptions" class="wide">Usar subtítulos del proyecto</button><label>Voz<select id="voiceSelect"></select></label><small id="voiceAvailability"></small><div class="line"><label>Velocidad<input id="voiceRate" type="range" min=".5" max="2" step=".1" value="'+voiceRate+'"></label><label>Tono<input id="voicePitch" type="range" min=".5" max="2" step=".1" value="'+voicePitch+'"></label></div><div class="line"><button id="voicePlay">▶ Escuchar</button><button id="voiceStop" disabled>Detener</button></div><p>La síntesis del dispositivo sirve para comprobar texto, ritmo y pronunciación. Para incluir una voz en el video, importa su WAV, MP3 u otro audio compatible.</p><h3>Pista de audio</h3><button class="wide primary" id="addNarration">Importar narración o música</button><div id="audioList">'+state.narration.map(a=>'<button data-id="'+a.id+'" class="item '+(a===q?'active':'')+'"><b>'+esc(narrationSources.get(a.audio)?.name||'Audio')+'</b><small>'+stamp(a.start)+' – '+stamp(a.end)+'</small></button>').join('')+'</div>'+
- (q?'<label>Inicio en montaje · s<input type="number" id="audioStart" min="0" step=".01" value="'+q.start+'"></label><label>Inicio del audio original · s<input type="number" id="audioOffset" min="0" step=".01" value="'+q.offset+'"></label><label>Duración · s<input type="number" id="audioDuration" min=".05" step=".01" value="'+rnd(q.end-q.start)+'"></label><label>Volumen de la pista<input type="range" id="audioGain" min="0" max="2" step=".05" value="'+q.gain+'"></label><button id="audioRemove" class="wide danger">Eliminar audio</button>':'');
- const track=$('audioList'),first=ui.firstChild;
- for(let node=track.previousElementSibling.previousElementSibling;node;){
-  const next=node.nextElementSibling;ui.insertBefore(node,first);node=next
- }
+ const voiceTools='<h3>Texto a voz · escuchar</h3><label>Texto<textarea id="voiceText" maxlength="2500" rows="4">'+esc(voiceText)+'</textarea></label><button id="useCaptions" class="wide">Usar subtítulos del proyecto</button><label>Voz<select id="voiceSelect"></select></label><small id="voiceAvailability"></small><div class="line"><label>Velocidad<input id="voiceRate" type="range" min=".5" max="2" step=".1" value="'+voiceRate+'"></label><label>Tono<input id="voicePitch" type="range" min=".5" max="2" step=".1" value="'+voicePitch+'"></label></div><div class="line"><button id="voicePlay">▶ Escuchar</button><button id="voiceStop" disabled>Detener</button></div><p>La síntesis del dispositivo sirve para comprobar texto, ritmo y pronunciación. Para incluir una voz en el video, importa su WAV, MP3 u otro audio compatible.</p>';
+ ui.innerHTML='<h3>Pista de audio</h3><button class="wide primary" id="addNarration">Importar narración o música</button><div id="audioList">'+state.narration.map(a=>'<button data-id="'+a.id+'" class="item '+(a===q?'active':'')+'"><b>'+esc(narrationSources.get(a.audio)?.name||'Audio')+'</b><small>'+stamp(a.start)+' – '+stamp(a.end)+'</small></button>').join('')+'</div>'+
+ (q?'<label>Inicio en montaje · s<input type="number" id="audioStart" min="0" step=".01" value="'+q.start+'"></label><label>Inicio del audio original · s<input type="number" id="audioOffset" min="0" step=".01" value="'+q.offset+'"></label><label>Duración · s<input type="number" id="audioDuration" min=".05" step=".01" value="'+rnd(q.end-q.start)+'"></label><label>Volumen de la pista<input type="range" id="audioGain" min="0" max="2" step=".05" value="'+q.gain+'"></label><button id="audioRemove" class="wide danger">Eliminar audio</button>':'')+voiceTools;
  voiceOptions();
  $('voiceText').oninput=e=>voiceText=e.target.value;$('voiceSelect').onchange=e=>{stopVoice();voiceURI=e.target.value};
  $('voiceRate').oninput=e=>voiceRate=+e.target.value;$('voicePitch').oninput=e=>voicePitch=+e.target.value;
