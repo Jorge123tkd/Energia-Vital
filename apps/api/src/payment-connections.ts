@@ -1,12 +1,12 @@
 import type {Env} from './types';
 import {ShopError} from './shop';
-const providers=['bank','paypal','stripe'] as const;
+const providers=['bank','paypal','stripe','applepay'] as const;
 type Provider=typeof providers[number];
 type Entry={provider:Provider;revision:number;encrypted:string|null;nonce:string|null;changed_at:string};
 const bytes=(s:string)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const encode=(b:Uint8Array)=>btoa(String.fromCharCode(...b));
 const text=new TextEncoder();
-const binding=(env:Env,p:Provider)=>p==='bank'?env.BONAIRE_BANK:p==='paypal'?env.BONAIRE_PAYPAL:env.BONAIRE_STRIPE;
+const binding=(env:Env,p:Provider)=>p==='bank'?env.BONAIRE_BANK:p==='paypal'?env.BONAIRE_PAYPAL:p==='applepay'?env.BONAIRE_APPLEPAY:env.BONAIRE_STRIPE;
 const enabled=(env:Env)=>{
  try{return !!env.BONAIRE_PAYMENT_MASTER&&bytes(env.BONAIRE_PAYMENT_MASTER).length===32}catch{return false}
 };

@@ -543,7 +543,7 @@ export const api = {
     withAdmin(token,{method:'DELETE'})),
   adminMe: (token: string) => apiRequest('/api/auth/admin/me', withAdmin(token)),
   listStaff: (token: string) => apiRequest('/api/admin/users', withAdmin(token)),
-  createStaff: (token: string, body: { email: string; password: string; role: 'admin' | 'operator' }) =>
+  createStaff: (token: string, body: ({ email: string; customerId?: never }|{ customerId: string; email?: never }) & { password: string; role: 'admin' | 'operator' }) =>
     post('/api/admin/users', body, withAdmin(token)),
   updateStaff: (token: string, id: string, body: { role?: 'admin' | 'operator'; is_active?: boolean }) =>
     patch('/api/admin/users/' + encodeURIComponent(id), body, withAdmin(token)),

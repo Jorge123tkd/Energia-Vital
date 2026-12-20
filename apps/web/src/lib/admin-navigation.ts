@@ -1,7 +1,7 @@
 export const adminPaths={
  requests:'/admin/solicitudes',appointments:'/admin/citas',brigades:'/admin/brigadas',customers:'/admin/clientes',
  'assistant-usage':'/admin/actividad-asistente',products:'/admin/productos',services:'/admin/servicios',
- gallery:'/admin/galeria',site:'/admin/mi-sitio-web',staff:'/admin/personal',notifications:'/admin/notificaciones',studio:'/admin/ev-pro-studio'
+ gallery:'/admin/galeria',payments:'/admin/pedidos-y-pagos',site:'/admin/mi-sitio-web',staff:'/admin/personal',notifications:'/admin/notificaciones',studio:'/admin/ev-pro-studio'
 } as const;
 export type AdminTab=keyof typeof adminPaths;
 export function isAdminPath(path:string){return path==='/admin'||path.startsWith('/admin/');}

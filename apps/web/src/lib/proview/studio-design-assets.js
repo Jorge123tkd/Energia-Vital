@@ -1,3 +1,4 @@
+import {scenePvCapacity} from './solar-analysis.js';
 import {pack} from '../engineering-assets.js';
 import {prepareInventoryTransfer} from './studio-inventory.js';
 import {validateProject,prepareProjectWrite,loadAttachment,confirmedWrite,projectPath,applyScopedEdits} from '../studio-v2-editor.js';
@@ -39,15 +40,17 @@ export async function readStudioDesignAsset({result,scope,schema,request,authori
 }
 // Pure preparation. Upload via existing asset endpoint before committing project
 // revision. Never remove old immutable objects or write to the Worker here.
-export async function prepareStudioDesignAssetWrite({result,scope,expected,raw,schema,uuid,includeNewMaterials=false,syncExisting=false}){
+export async function prepareStudioDesignAssetWrite({result,scope,expected,raw,schema,uuid,includeNewMaterials=false,syncExisting=false,syncElectrical=false}){
  const {s,r}=checkedSite(result,scope);
  if(r.revision!==expected)throw Object.assign(Error('Revisión desactualizada'),{status:409});
  const design=decodeProject(raw,schema),canonical=encodeProject(design.scene,design.library);
  const {snapshot,assets}=await pack({design:toData(canonical)});
  const hash=snapshot.design.__evAsset;
- if(typeof includeNewMaterials!=='boolean'||typeof syncExisting!=='boolean'||(syncExisting&&!includeNewMaterials))throw Error('Confirmación de materiales inválida');
+ if(typeof includeNewMaterials!=='boolean'||typeof syncExisting!=='boolean'||typeof syncElectrical!=='boolean'||(syncExisting&&!includeNewMaterials))throw Error('Confirmación de materiales inválida');
  const inventory=includeNewMaterials?prepareInventoryTransfer({project:r.project,scope:s,scene:design.scene,library:design.library,uuid,syncExisting}):null;
- const project=inventory?applyScopedEdits(r.project,[inventory.change]):structuredClone(r.project);
+ const changes=inventory?[inventory.change]:[];
+ if(syncElectrical){const capacity=scenePvCapacity(design.scene,design.library);if(!capacity.canSync)throw Error('No se puede trasladar una potencia uniforme: revisa los módulos FV');changes.push({site:s.site,key:'panels',value:capacity.panels},{site:s.site,key:'watts',value:capacity.watts})}
+ const project=changes.length?applyScopedEdits(r.project,changes):structuredClone(r.project);
  project.sites.find(site=>site.id===s.site).proview={__evAsset:hash};
  const payload=prepareProjectWrite(project,s.dossier,expected,uuid);
  return {hash,asset:{data:assets.get(hash)},payload,bytes:encodeStudioProjectWrite(payload),inventory:inventory?{added:inventory.added.length,changed:inventory.changed.length,removed:inventory.removed.length,unchanged:inventory.unchanged.length}:null};
@@ -75,12 +78,12 @@ export function createStudioDesignAssetSession({scope,schema,request,authorize,q
    const value=await readStudioDesignAsset({result,scope:target,schema,request:path=>call('GET',path),authorize:()=>!closed&&authorize(target)});
    guard();current=structuredClone(result);blocked=false;return value;
   })},
-  async save(raw,{includeNewMaterials=false,syncExisting=false}={}){return exclusive(async()=>{
+  async save(raw,{includeNewMaterials=false,syncExisting=false,syncElectrical=false}={}){return exclusive(async()=>{
    if(blocked||!current)throw Error('Recarga la revisión antes de guardar');
-   if(pending&&(pending.raw!==raw||pending.includeNewMaterials!==includeNewMaterials||pending.syncExisting!==syncExisting))throw Error('Confirma primero el intento pendiente');
+   if(pending&&(pending.raw!==raw||pending.includeNewMaterials!==includeNewMaterials||pending.syncExisting!==syncExisting||pending.syncElectrical!==syncElectrical))throw Error('Confirma primero el intento pendiente');
    if(!pending){
-    const prepared=await prepareStudioDesignAssetWrite({result:current,scope:target,expected:current.revision,raw,schema,uuid,includeNewMaterials,syncExisting});
-    guard();pending={...prepared,raw,includeNewMaterials,syncExisting,uploaded:false};
+    const prepared=await prepareStudioDesignAssetWrite({result:current,scope:target,expected:current.revision,raw,schema,uuid,includeNewMaterials,syncExisting,syncElectrical});
+    guard();pending={...prepared,raw,includeNewMaterials,syncExisting,syncElectrical,uploaded:false};
    }
    const attempt=pending;
    if(!attempt.uploaded){

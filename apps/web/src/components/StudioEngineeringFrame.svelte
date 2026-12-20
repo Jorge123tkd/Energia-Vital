@@ -95,13 +95,13 @@
  let initialViewUsed=false;
  let proviewSaving=$state(false),proviewSavePending=$state(false),proviewSaveBlocked=$state(false);
  let exitAfterSave=false;
- let saveInventory=$state('only');
+ let saveInventory=$state('only'),saveElectrical=$state(false);
  function saveDialog(node:HTMLDialogElement){
-  saveInventory='only';node.showModal();
+  saveInventory='only';saveElectrical=false;node.showModal();
   return {destroy(){node.close()}};
  }
  function cancelReview(){if(proviewSaving||proviewSavePending)return;proviewPreview=null;proviewError='';proviewNotice='';proviewFrame?.focus()}
- let proviewSaveChoice=false,proviewSyncChoice=false;
+ let proviewSaveChoice=false,proviewSyncChoice=false,proviewElectricalChoice=false;
  let sharedCatalog:ReturnType<typeof import('../lib/proview/shared-catalog.js').createSharedCatalogSession>|null=null;
  let sharedCatalogBusy=$state(false),sharedCatalogPending=$state(false);
  function resetSharedCatalog(){sharedCatalog?.close();sharedCatalog=null;sharedCatalogBusy=false;sharedCatalogPending=false}
@@ -209,13 +209,14 @@
   const e=proviewEmbedded;
   return !!e&&e.epoch===epoch&&e.revision===scopedProjectRevision&&e.site===proviewSite&&e.url===proviewLink()&&proviewPreviewAllowed();
  }
+ function electricalPlan(project=scopedProjectSource,site=proviewSite){const row=project?.sites?.find((s:any)=>s.id===site);return row&&Number.isFinite(row.panels)&&Number.isFinite(row.watts)?{panels:row.panels,watts:row.watts}:null}
  function initializeProviewFrame(){
   if(!embeddedCurrent()||!proviewFrame?.contentWindow){proviewError='Se perdió la conexión con la instalación. Vuelve a abrir el proyecto.';return}
   clearTimeout(proviewInitTimer);
   if(proviewInitSent){clearTimeout(proviewInitTimer);proviewInitialized=false;proviewError='El editor cambió de documento. Conserva el respaldo y vuelve a abrir la inspección.';return}
   proviewError='';proviewInitSent=true;proviewInitNonce=crypto.randomUUID();
   proviewInitTimer=setTimeout(()=>{proviewError='No se confirmó la recuperación del diseño. Cierra el editor y vuelve a abrirlo.';proviewInitNonce=''},30000);
-  proviewFrame.contentWindow.postMessage({type:'proview-initialize',nonce:proviewInitNonce,raw:proviewEmbedded!.raw,production:proviewAccess().production,sharedCatalog:inspection?.catalogWrites===true&&proviewWriteAllowed()},location.origin);
+  proviewFrame.contentWindow.postMessage({type:'proview-initialize',nonce:proviewInitNonce,raw:proviewEmbedded!.raw,production:proviewAccess().production,sharedCatalog:inspection?.catalogWrites===true&&proviewWriteAllowed(),electrical:electricalPlan()},location.origin);
  }
  async function closeEmbeddedProview(){
   if(proviewSaving||proviewSavePending||sharedCatalogBusy||sharedCatalogPending){proviewError='Hay un guardado pendiente. Reintenta la misma operación.';return}
@@ -282,6 +283,7 @@
    }catch(err){
     proviewPreview={added:[],changed:[],removed:[],unchanged:[],revision:rev,site,designRaw,scopedRaw:raw,inventoryError:(err as Error).message};
    }
+   try{const {scenePvCapacity}=await import('../lib/proview/solar-analysis.js');if(serial!==proviewReadSerial||!embeddedCurrent())return;proviewPreview={...proviewPreview,capacity:scenePvCapacity(design.scene,design.library),planned:electricalPlan()}}catch{if(proviewPreview)proviewPreview={...proviewPreview,capacity:null}}
    proviewNotice='Propuesta recibida desde ProView. No se han guardado cambios.';
   }catch(e){if(serial===proviewReadSerial&&embeddedCurrent())proviewError=(e as Error).message}
   finally{if(serial===proviewReadSerial)proviewImportBusy=false}
@@ -299,10 +301,11 @@
   await returnFromProview();
   proviewNotice=opened?'Revisión consultada nuevamente. Comprueba el diseño antes de repetir la operación.':'No se pudo consultar la revisión; conserva el respaldo.';
  }
- async function saveEmbeddedProview(include:boolean,syncExisting=false,exit=false){
+ async function saveEmbeddedProview(include:boolean,syncExisting=false,exit=false,syncElectrical=saveElectrical){
   if(!proviewWriteAllowed()||!proviewExclusive||!embeddedCurrent()||!proviewPreview?.designRaw||proviewImportBusy||proviewSaving||proviewSaveBlocked||!inspection?.project)return;
-  if(proviewSavePending&&(include!==proviewSaveChoice||syncExisting!==proviewSyncChoice))return;
+  if(proviewSavePending&&(include!==proviewSaveChoice||syncExisting!==proviewSyncChoice||syncElectrical!==proviewElectricalChoice))return;
   if(!proviewSavePending&&include&&!await proviewDecision(syncExisting?'¿Sincronizar las cantidades vinculadas al diseño? Las partidas retiradas quedarán en cero, sin borrar sus precios. Las partidas manuales y presupuestos emitidos se conservan.':include?'¿Guardar diseño e incorporar únicamente las partidas nuevas? Los precios y cantidades existentes no se modificarán.':'¿Guardar únicamente este diseño en la instalación seleccionada?'))return;
+  if(!proviewSavePending&&syncElectrical&&(!proviewPreview.capacity?.canSync||!await proviewDecision('¿Actualizar Ingeniería eléctrica con '+proviewPreview.capacity.panels+' módulos de '+proviewPreview.capacity.watts+' W? Se sustituirán solo la cantidad y potencia unitaria de esta instalación.')) )return;
   if(!proviewSavePending)exitAfterSave=exit;
   const serial=proviewReadSerial,rev=scopedProjectRevision,run=epoch,site=proviewSite,raw=proviewPreview.designRaw;
   const scope={dossier:inspection.dossier,project:inspection.project,generation:inspection.generation,site};
@@ -323,8 +326,8 @@
     if(!current())return;
     if(loaded.revision!==rev)throw Object.assign(Error('Revisión desactualizada; exporta el diseño y vuelve a abrir Studio.'),{status:409});
    }
-   proviewSaveChoice=include;proviewSyncChoice=syncExisting;
-   const receipt=await proviewSaveSession.save(raw,{includeNewMaterials:include,syncExisting});
+   proviewSaveChoice=include;proviewSyncChoice=syncExisting;proviewElectricalChoice=syncElectrical;
+   const receipt=await proviewSaveSession.save(raw,{includeNewMaterials:include,syncExisting,syncElectrical});
    if(!current())return;
    proviewSaving=false;proviewSavePending=false;
    if(!exitAfterSave&&!receipt.conflict){
@@ -334,7 +337,7 @@
     resetProviewSave();scopedProjectSource=project;scopedProjectRevision=receipt.revision;
     proviewEmbedded={...embedded,revision:receipt.revision,raw:proviewPreview.scopedRaw};
     proviewPreview=null;proviewError='';proviewNotice='';
-    proviewFrame?.contentWindow?.postMessage({type:'proview-saved',site},location.origin);
+    proviewFrame?.contentWindow?.postMessage({type:'proview-saved',site,electrical:electricalPlan(project,site)},location.origin);
     proviewFrame?.focus();return;
    }
    await returnFromProview();
@@ -758,12 +761,13 @@
  {#each proviewPreview.changed as row}<p>Cambio propuesto: {row.name||'Material'} — {row.previousQty} {row.previousUnit} → {row.proposedQty} {row.proposedUnit}</p>{/each}
  {#each proviewPreview.removed as row}<p>Retirada propuesta: {row.name}</p>{/each}
  </div>
- {#if proviewWriteAllowed()&&proviewExclusive&&proviewPreview.designRaw}{#if proviewSavePending}<button type="button" disabled={proviewSaving} onclick={()=>saveEmbeddedProview(proviewSaveChoice,proviewSyncChoice)}>{proviewLabel('Reintentar guardado')}</button><button type="button" disabled={proviewSaving} onclick={abandonProviewPending}>Consultar revisión y cerrar intento</button>{:else}
+ {#if proviewWriteAllowed()&&proviewExclusive&&proviewPreview.designRaw}{#if proviewSavePending}<button type="button" disabled={proviewSaving} onclick={()=>saveEmbeddedProview(proviewSaveChoice,proviewSyncChoice,false,proviewElectricalChoice)}>{proviewLabel('Reintentar guardado')}</button><button type="button" disabled={proviewSaving} onclick={abandonProviewPending}>Consultar revisión y cerrar intento</button>{:else}
  <label class="ev-transfer">Materiales del proyecto
  <select bind:value={saveInventory} disabled={proviewSaving||proviewSaveBlocked}>
  <option value="only">Solo diseño · mantener el inventario</option>
  <option value="new" disabled={!proviewPreview.added.length}>Añadir solo las partidas nuevas</option>
  <option value="sync" disabled={!!proviewPreview.inventoryError||!(proviewPreview.added.length+proviewPreview.changed.length+proviewPreview.removed.length)}>Sincronizar las partidas de ProView</option></select></label>
+ {#if proviewPreview.capacity?.canSync}<label class="ev-transfer"><input type="checkbox" bind:checked={saveElectrical} disabled={proviewSaving||proviewSaveBlocked}/> Actualizar ingeniería eléctrica: {proviewPreview.planned?.panels??'—'} → {proviewPreview.capacity.panels} paneles de {proviewPreview.capacity.watts} W ({(proviewPreview.capacity.nominalW/1000).toFixed(2)} kWp)</label>{:else}<small>Sin traslado automático de potencia: hacen falta módulos con ficha y potencia unitaria uniforme.</small>{/if}
  <div class="ev-save-actions">
  <button type="button" class="ev-primary" disabled={proviewSaving||proviewSaveBlocked} onclick={()=>saveEmbeddedProview(saveInventory!=='only',saveInventory==='sync')}>Guardar</button>
  <button type="button" class="ev-primary" disabled={proviewSaving||proviewSaveBlocked} onclick={()=>saveEmbeddedProview(saveInventory!=='only',saveInventory==='sync',true)}>Guardar y salir</button></div>
@@ -782,7 +786,7 @@
  {#if directoryOpen}
   <StudioQuickDirectory {token} {account} {onExit} {onLogout} onOpen={()=>{directoryOpen=false;writeRoute({kind:'engineering',route:engineeringRoute});void open()}}/>
  {:else if opened}
-  {#if !proviewExclusive}<iframe inert={!!reportOutput||proviewOpening} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-web-navigation-4" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>{/if}
+  {#if !proviewExclusive}<iframe inert={!!reportOutput||proviewOpening} bind:this={frame} onload={loaded} title="EV Pro Ingeniería original" src="/studio-engineering/index.html?v=studio-3.9.0-beta.16-web-navigation-5" sandbox="allow-scripts allow-downloads allow-modals allow-forms" referrerpolicy="no-referrer"></iframe>{/if}
   {#if section!=='engineering'}
     <section class="ev-business ev-studio-business" aria-label={names[section]}>
       <header class="ev-business-header ev-business-header-common"><span class="ev-business-context"><img src="/studio-engineering/favicon.svg" alt=""/>Studio / {names[section]}</span><div class="ev-business-session"><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={async()=>{if(!businessInputChanged||await askStudio('¿Volver a ingeniería? Comprueba que guardaste los cambios comerciales.')){businessInputChanged=false;showEngineering()}}}>Volver a ingeniería</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('exit')}>{inspection?.production?'Volver al expediente':'Volver a Bonaire'}</button><span class="ev-business-identity"><small>{account.role==='admin'?'Administrador':'Personal autorizado'}</small>{account.email}</span><button type="button" class="rounded-lg border px-3 py-2 text-sm" disabled={operations>0||closePending} onclick={()=>requestClose('logout')}>Cerrar sesión</button></div></header>

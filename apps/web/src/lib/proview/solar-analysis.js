@@ -43,3 +43,38 @@ export function estimateDailyEnergy({nominalW,hsp,performanceRatio}){
  for(const [n,min,max] of [[nominalW,0,1e9],[hsp,0,24],[performanceRatio,0,1]])if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max)throw Error('Parámetro energético fuera de rango');
  return {nominalKW:nominalW/1000,hsp,performanceRatio,dailyKWh:nominalW/1000*hsp*performanceRatio,method:'manual-hsp-pr',shadingExplicitlyEvaluated:false,technicalApproval:false};
 }
+
+// Deterministic scenario, not a live weather service. Cloud size is time
+// spent obscuring the hypothetical sun during a configurable five-hour window.
+export function sampleWeather({mode='sunny',progress=50,cloudCount=4,cloudMinutes=20,cloudTransmission=.35,rainTransmission=.20}={}){
+ if(!['normal','sunny','cloudy','rain','night'].includes(mode)||
+ !Number.isInteger(cloudCount)||cloudCount<0||cloudCount>24||
+ ![[progress,0,100],[cloudMinutes,1,300],[cloudTransmission,0,1],[rainTransmission,0,1]].every(([v,a,b])=>Number.isFinite(v)&&v>=a&&v<=b))throw Error('Meteorología inválida');
+ const minute=progress*3;
+ const obscured=mode==='cloudy'&&Array.from({length:cloudCount},(_,i)=>(i+.5)*300/cloudCount).some(center=>Math.abs(minute-center)<=cloudMinutes/2);
+ return {mode,minute,obscured,transmission:mode==='night'?0:mode==='rain'?rainTransmission:obscured?cloudTransmission:1};
+}
+export function estimateInstantPv(scene,library,{azimuthDeg,elevationDeg,mode='sunny',dni=1000,performanceRatio=.97,weather={}}){
+ if(!Number.isFinite(dni)||dni<0||dni>1200||!Number.isFinite(performanceRatio)||performanceRatio<0||performanceRatio>1)throw Error('Irradiancia o rendimiento inválido');
+ sunVector(azimuthDeg,elevationDeg);
+ const s=validateScene(scene),panels=s.objects.filter(o=>o.geometry==='pvModule'),w=sampleWeather({...weather,mode}),nominal=pvNominalByObject(s,library);
+ const dark=mode==='night'||elevationDeg<1;
+ const rows=dark?panels.map(o=>({objectId:o.id,incidenceCosine:0,shadeFraction:null,status:'no-direct-analysis'})):samplePanelShading(s,{azimuthDeg,elevationDeg,samplesPerAxis:3}).panels;
+ const values=rows.map(row=>({...row,nominalW:nominal.get(row.objectId),watts:nominal.get(row.objectId)*Math.max(0,row.incidenceCosine)*(1-(row.shadeFraction??0))*dni/1000*performanceRatio*w.transmission}));
+ return {panelCount:panels.length,nominalW:[...nominal.values()].reduce((a,b)=>a+b,0),watts:values.reduce((a,b)=>a+b.watts,0),panels:values,weather:w,method:'direct-scenario',technicalApproval:false};
+}
+function pvNominalByObject(s,library){
+ const panels=s.objects.filter(o=>o.geometry==='pvModule'),nominal=new Map();
+ for(const o of panels){
+  const m=library.get(o.materialRef.id,o.materialRef.revision)?.material;
+  if(!m?.pv||!Number.isFinite(m.pv.stcPowerW)||m.pv.stcPowerW<=0||o.form||['lengthM','widthM','heightM'].some(k=>Math.abs(o.dimensions[k]-m.dimensions[k])>1e-7))throw Error('Revisa la ficha y geometría del módulo '+o.name);
+  nominal.set(o.id,m.pv.stcPowerW);
+ }
+ return nominal;
+}
+// Studio currently has a single per-module wattage field. Never average
+// unlike modules or silently overwrite an existing electrical design.
+export function scenePvCapacity(scene,library){
+ const values=[...pvNominalByObject(validateScene(scene),library).values()],unique=[...new Set(values)];
+ return {panels:values.length,nominalW:values.reduce((a,b)=>a+b,0),watts:unique.length===1?unique[0]:null,canSync:unique.length===1&&values.length>0};
+}

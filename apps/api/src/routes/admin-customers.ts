@@ -58,8 +58,8 @@ adminCustomersRoutes.patch('/customers/:id', requireAdminAuth, async c => {
   const taken = await c.env.DB.prepare('SELECT id FROM customers WHERE LOWER(email) = ? AND id != ?')
     .bind(email, id).first();
   if (taken) return c.json({ error: 'El correo pertenece a otra cuenta' }, 409);
-  const adminEmail = await c.env.DB.prepare('SELECT id FROM admin_users WHERE LOWER(email) = ?').bind(email).first();
-  if (adminEmail) return c.json({ error: 'Ese correo está reservado para una cuenta administrativa' }, 409);
+  const adminEmail = await c.env.DB.prepare('SELECT id FROM admin_users WHERE LOWER(email) = ?').bind(email).first<{id:string}>();
+  if (adminEmail && !await c.env.DB.prepare('SELECT staff_id FROM staff_customer_links WHERE staff_id=? AND customer_id=?').bind(adminEmail.id,id).first()) return c.json({ error: 'Ese correo está reservado para una cuenta administrativa' }, 409);
   try {
     await c.env.DB.batch([
       c.env.DB.prepare(`UPDATE customers SET name = ?, email = ?, phone = ?, address = ?, city = ?, province = ?,

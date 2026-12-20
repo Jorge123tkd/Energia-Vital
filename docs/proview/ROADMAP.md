@@ -126,3 +126,6 @@ Al insertar en arista, Ctrl / Cmd o la casilla Anillo recorren las caras cuadric
 
 - Selección por recuadro reutiliza el mismo botón y el mismo gesto de selección general. En modo forma se seleccionan vértices proyectados; en modo objeto conserva el comportamiento de inclusión/cruce. Ctrl o la casilla de selección múltiple añade vértices; no crea entradas de historial.
 - Paisajismo: las copas y el césped incorporan variaciones deterministas de tono a partir del color elegido. Las palmeras usan raquis curvo con pares de foliolos en lugar de un abanico triangular. Preserva referencias, dimensiones, semilla y opciones de materiales. Menos de 300 caras por pieza incluso con densidad máxima; no se pretende precisión botánica.
+
+### 20 diciembre: edición multiabertura, disolver malla y energía instantánea
+Código preparado y regresiones básicas aprobadas. Nueva lista de aberturas exige certificar lectores antiguos antes de publicar. Simulación de escenarios directos sin pronóstico ni datos de inversor; confirmar cantidad/potencia uniforme en Studio y conservar estudios existentes. Pendiente comprobación visual real, meteorología con datos reales opcionales y transferencia temporal al balance eléctrico.

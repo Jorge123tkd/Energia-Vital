@@ -1255,7 +1255,7 @@ test('portable exterior catalog renders lightweight independent objects in edita
  let s=createScene('exteriors',40,20);
  for(const [i,m] of pack.materials.entries()){
   const o=objectFromMaterial(m,'exterior-'+i,{x:3+i*4,y:5,z:m.dimensions.heightM/2}),faces=visualSurfaces(o,m);
-  assert.ok(faces.length>6&&faces.length<100);
+  assert.ok(faces.length>6&&faces.length<150);
   assert.ok(faces.flatMap(f=>f.polygon).every(p=>Math.abs(p.x-o.position.x)<=o.dimensions.lengthM/2+1e-9&&Math.abs(p.y-o.position.y)<=o.dimensions.widthM/2+1e-9&&Math.abs(p.z-o.position.z)<=o.dimensions.heightM/2+1e-9),m.id);
   assert.ok(appearanceParts(o,m).includes('body'));
   s=addObject(s,o);
@@ -1310,12 +1310,12 @@ test('ambient presentation presets preserve scene data, picking IDs and lamp-onl
  assert.equal(ambientColor('#ffffff',ambientSettings('night')),'#38476b');
  assert.equal(ambientColor('#ffffff',ambientSettings('night'),true),'#ffffff');
  assert.equal(ambientColor('#ffffff',ambientSettings('night',false),true),'#38476b');
- assert.throws(()=>ambientSettings('rain'));assert.throws(()=>ambientSettings('night',1));
- const faces=visualSurfaces(o,m);assert.equal(faces.filter(f=>f.emissive).length,6);
+ assert.throws(()=>ambientSettings('storm'));assert.throws(()=>ambientSettings('night',1));
+ const faces=visualSurfaces(o,m);assert.equal(faces.filter(f=>f.emissive).length,3);
  const projected=projectAxonometric(s,{library:lib});assert.ok(projected.faces.some(f=>f.emissive));
  const mesh=buildGpuMesh(s,lib);assert.deepEqual(mesh.ids,['','lamp']);
  const flags=Array.from(mesh.surface).filter((_,i)=>i%4===3);
- assert.equal(flags.filter(x=>x===8).length,36);assert.ok(flags.includes(0));
+ assert.equal(flags.filter(x=>x===8).length,18);assert.ok(flags.includes(0));
  assert.equal(encodeScene(s),before);
 });
 
@@ -1407,4 +1407,70 @@ test('Portable demo has seven independent layers and a complete, non duplicated 
  const {items}=proposeInventory(scene,library);
  assert.equal(items.find(i=>i.materialRef.id.endsWith('w620')).quantity,4);
  assert.equal(items.reduce((a,i)=>a+i.quantity,0),18);
+});
+
+test('Container openings accumulate, move and remove individually; old presets survive',async()=>{
+ const {addCabinOpening,changeCabinOpening,cabinOpeningSpecs,validateCabinOpenings}=await import('../src/lib/proview/parametric-container.js');
+ const {createScene,objectFromMaterial,editObject,addObject}=await import('../src/lib/proview/geometry.js');
+ const {encodeProject,decodeProject}=await import('../src/lib/proview/project-package.js');
+ const {visualSurfaces}=await import('../src/lib/proview/view3d.js');
+ const workshop=JSON.parse(readFileSync(new URL('../../../docs/proview/taller.evp-materials.json',import.meta.url))),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(workshop));
+ const m=workshop.materials.find(m=>m.id.endsWith('.taquilla')),o=objectFromMaterial(m,'cabin',{x:6,y:5,z:2}),d=o.dimensions;
+ const initial=cabinOpeningSpecs(d,o.cabin),first=addCabinOpening(d,o.cabin,'door','left',0,'door-a'),both=addCabinOpening(d,first,'window','left',1,'window-b');
+ assert.equal(both.openings.length,initial.length+2);assert.deepEqual(both.openings.find(x=>x.id==='door-a'),first.openings.find(x=>x.id==='door-a'));
+ const moved=changeCabinOpening(d,both,'window-b',{side:'left',offset:.95});
+ const removed=changeCabinOpening(d,moved,'door-a',null);assert.equal(removed.openings.length,initial.length+1);
+ assert.ok(removed.openings.some(x=>x.id==='window-b'));
+ assert.throws(()=>validateCabinOpenings(d,[{...both.openings[0],id:'x'},both.openings[0]]),/solapan/);
+ const s=editObject(addObject(createScene('cabin',20,20),o),o.id,{cabin:both});
+ assert.deepEqual(decodeProject(encodeProject(s,lib),schema).scene,s);
+ assert.ok(visualSurfaces(s.objects[0],m).length>0);
+});
+
+test('Dissolving an inserted face centre, edge and ring restores closed mesh',async()=>{
+ const {insertVertices,dissolveVertices,checkedFaces}=await import('../src/lib/proview/mesh-edit.js');
+ const {templatePoints,removeFormVertices}=await import('../src/lib/proview/modeling.js');
+ const source={kind:'cage',points:templatePoints()};
+ for(const action of [{face:0},{vertices:[0,1]},{ring:[0,1]}]){
+  const mesh=insertVertices(source,action),ids=mesh.points.map((_,i)=>i).slice(8);
+  const reduced=dissolveVertices(mesh,ids);
+  assert.deepEqual(reduced.points,source.points);assert.equal(checkedFaces(reduced.faces,8).length,6);
+  const o={position:{x:1,y:2,z:3},rotation:{x:9,y:10,z:37},dimensions:{lengthM:4,widthM:3,heightM:2},form:mesh};
+  assert.deepEqual(removeFormVertices(o,ids).dimensions,o.dimensions);
+ }
+ assert.throws(()=>dissolveVertices(source,[0,1,2,3,4]),/cuatro/);
+});
+test('Scenario PV: clear, overcast, rain, obstruction and night; capacity stays nominal',async()=>{
+ const {estimateInstantPv,sampleWeather,scenePvCapacity}=await import('../src/lib/proview/solar-analysis.js');
+ const {createScene,objectFromMaterial,addObject}=await import('../src/lib/proview/geometry.js');
+ const m=starter.materials.find(m=>m.pv),lib=createMaterialLibrary(schema);lib.import(JSON.stringify(starter));
+ const o=objectFromMaterial(m,'module',{x:5,y:5,z:1}),s=addObject(createScene('scenario',20,20),o),params={azimuthDeg:90,elevationDeg:90,performanceRatio:.97};
+ const clear=estimateInstantPv(s,lib,params);assert.ok(Math.abs(clear.watts-m.pv.stcPowerW*.97)<1e-6);
+ assert.equal(estimateInstantPv(s,lib,{...params,mode:'night'}).watts,0);
+ assert.equal(estimateInstantPv(s,lib,{...params,elevationDeg:-20}).watts,0);
+ assert.ok(estimateInstantPv(s,lib,{...params,mode:'rain'}).watts<clear.watts);
+ const cloudy=estimateInstantPv(s,lib,{...params,mode:'cloudy',weather:{cloudCount:1,cloudMinutes:30,progress:50}});
+ assert.equal(cloudy.weather.obscured,true);assert.ok(cloudy.watts<clear.watts);
+ const shade=addObject(s,{...objectFromMaterial(starter.materials[0],'shade',{x:5,y:5,z:4}),dimensions:{lengthM:8,widthM:8,heightM:1}});
+ assert.equal(estimateInstantPv(shade,lib,params).watts,0);
+ assert.deepEqual(scenePvCapacity(s,lib),{panels:1,nominalW:m.pv.stcPowerW,watts:m.pv.stcPowerW,canSync:true});
+ assert.throws(()=>sampleWeather({cloudCount:25}));
+});
+
+test('Confirmed electrical transfer only updates the scoped installation, never auto-averages',async()=>{
+ const {prepareStudioDesignAssetWrite}=await import('../src/lib/proview/studio-design-assets.js');
+ const {createScene,objectFromMaterial,addObject}=await import('../src/lib/proview/geometry.js');
+ const {encodeProject}=await import('../src/lib/proview/project-package.js');
+ const lib=createMaterialLibrary(schema);lib.import(JSON.stringify(starter));
+ const m=starter.materials.find(m=>m.pv);
+ const scene=addObject(createScene('capacity',20,20),objectFromMaterial(m,'pv',{x:2,y:2,z:1}));
+ const scope={dossier:'d1',project:'p1',generation:'g1',site:'s1'};
+ const base={dossier:'d1',generation:'g1',revision:'r1',project:{id:'p1',companyId:'d1',sites:[{id:'s1',panels:18,watts:600,materials:[],budget:[{private:1}]},{id:'s2',panels:8,watts:320}]}};
+ const opts={result:base,scope,expected:'r1',raw:encodeProject(scene,lib),schema,uuid:()=>crypto.randomUUID()};
+ const none=await prepareStudioDesignAssetWrite(opts);assert.equal(none.payload.project.sites[0].panels,18);
+ const yes=await prepareStudioDesignAssetWrite({...opts,syncElectrical:true});
+ assert.equal(yes.payload.project.sites[0].panels,1);assert.equal(yes.payload.project.sites[0].watts,m.pv.stcPowerW);
+ assert.deepEqual(yes.payload.project.sites[0].budget,base.project.sites[0].budget);assert.deepEqual(yes.payload.project.sites[1],base.project.sites[1]);
+ assert.equal(base.project.sites[0].panels,18);
+ await assert.rejects(prepareStudioDesignAssetWrite({...opts,raw:encodeProject(createScene('empty',20,20),lib),syncElectrical:true}),/potencia uniforme/);
 });

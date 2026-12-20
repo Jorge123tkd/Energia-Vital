@@ -71,30 +71,39 @@ const validStaffRole = (role: unknown): role is 'admin' | 'operator' => role ===
 const isLastAdminConflict = (e: unknown) => /last_active_admin/i.test(String(e));
 adminRoutes.get('/users', async c => {
   const { results } = await c.env.DB.prepare(
-    'SELECT id, email, role, is_active, created_at FROM admin_users ORDER BY created_at DESC'
+    'SELECT a.id,a.email,a.role,a.is_active,a.created_at,l.customer_id,c.name AS customer_name FROM admin_users a LEFT JOIN staff_customer_links l ON l.staff_id=a.id LEFT JOIN customers c ON c.id=l.customer_id ORDER BY a.created_at DESC'
   ).all();
   return c.json({ users: results ?? [] });
 });
 adminRoutes.post('/users', async c => {
   const b = await c.req.json<any>().catch(() => null);
-  const email = cleanText(b?.email, 254).toLowerCase();
+  const customerId=cleanText(b?.customerId,128);
+  if(customerId&&b?.email!==undefined)return c.json({error:'Selecciona el cliente sin introducir otro correo.'},400);
+  const customer=customerId?await c.env.DB.prepare('SELECT id,email,password_hash FROM customers WHERE id=? AND is_active=1').bind(customerId).first<{id:string;email:string;password_hash:string|null}>():null;
+  if(customerId&&!customer)return c.json({error:'Cliente activo no encontrado.'},404);
+  const email = cleanText(customer?.email??b?.email, 254).toLowerCase();
   const password = typeof b?.password === 'string' ? b.password : '';
   const role = b?.role;
   if (!emailValid(email) || password.length < 12 || password.length > 128 || !validStaffRole(role))
     return c.json({ error: 'Correo, contraseña de 12 a 128 caracteres y rol válido son obligatorios.' }, 400);
   if (await c.env.DB.prepare('SELECT id FROM admin_users WHERE LOWER(email) = ?').bind(email).first())
     return c.json({ error: 'Ya existe un miembro del personal con ese correo.' }, 409);
-  if (await c.env.DB.prepare('SELECT id FROM customers WHERE LOWER(email) = ?').bind(email).first())
+  if (!customerId&&await c.env.DB.prepare('SELECT id FROM customers WHERE LOWER(email) = ?').bind(email).first())
     return c.json({ error: 'Ese correo pertenece a un cliente. Usa otro correo de acceso para personal; no se modificará la cuenta del cliente.' }, 409);
-  const { hashPassword } = await import('../auth');
+  const { hashPassword,comparePassword } = await import('../auth');
+  if(customer?.password_hash&&await comparePassword(password,customer.password_hash))return c.json({error:'La contraseña de personal debe ser distinta de la de cliente.'},400);
   const id = crypto.randomUUID(), now = new Date().toISOString();
   try {
+    const hashed=await hashPassword(password);
     await c.env.DB.batch([
-      c.env.DB.prepare('INSERT INTO admin_users (id, email, password_hash, role, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)')
-        .bind(id, email, await hashPassword(password), role, now, now),
+      customer?c.env.DB.prepare('INSERT INTO admin_users(id,email,password_hash,role,is_active,created_at,updated_at) SELECT ?,?,?,?,1,?,? FROM customers WHERE id=? AND is_active=1 AND lower(email)=? AND password_hash IS ?')
+        .bind(id,email,hashed,role,now,now,customerId,email,customer.password_hash):
+        c.env.DB.prepare('INSERT INTO admin_users(id,email,password_hash,role,is_active,created_at,updated_at) VALUES (?,?,?,?,1,?,?)').bind(id,email,hashed,role,now,now),
+      ...(customer?[c.env.DB.prepare('INSERT INTO staff_customer_links(staff_id,customer_id,linked_by,linked_at) VALUES (?,?,?,?)')
+        .bind(id,customerId,c.var.user?.user_id,now)]:[]),
       c.env.DB.prepare(`INSERT INTO audit_logs (id, admin_user_id, action, entity_type, entity_id, details, created_at)
         VALUES (?, ?, 'staff_created', 'admin_users', ?, ?, ?)`)
-        .bind(crypto.randomUUID(), c.var.user?.user_id || null, id, JSON.stringify({ role }), now),
+        .bind(crypto.randomUUID(), c.var.user?.user_id || null, id, JSON.stringify({ role, customerId:customerId||null }), now),
     ]);
   } catch (e) {
     if (/UNIQUE|constraint/i.test(String(e))) return c.json({ error: 'Correo ya registrado' }, 409);

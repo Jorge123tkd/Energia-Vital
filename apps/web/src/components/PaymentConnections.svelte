@@ -2,7 +2,7 @@
  import {onMount} from 'svelte';
  import {checkout,confirmShop,modal} from '../lib/shop';
  let {token}:{token:string}=$props();
- const labels={bank:'Banco en línea',paypal:'PayPal',stripe:'Stripe'};
+ const labels={bank:'Banco en línea',paypal:'PayPal',stripe:'Stripe / tarjetas',applepay:'Apple Pay'};
  type Provider=keyof typeof labels;
  type Connection={provider:Provider;revision:number;configured:boolean;connected:boolean;changed:string};
  type State={enabled:boolean;providers:Connection[]};
@@ -37,11 +37,12 @@
  {#if error}<p role="alert" class="shop-warning">{error}</p>{/if}
  {#if message}<p role="status" class="shop-instructions">{message}</p>{/if}
  {#if connections&&!connections.enabled}<p class="shop-warning">Falta configurar la clave privada del servidor para guardar credenciales.</p>{/if}
- {#each connections?.providers||[] as row (row.provider)}
+ {#each Object.keys(labels).map(provider=>connections?.providers.find(row=>row.provider===provider)??({provider:provider as Provider,revision:0,configured:false,connected:false,changed:''})) as row (row.provider)}
   <article>
    <strong>{labels[row.provider]}</strong>
    <small>{row.configured?'Clave guardada · revisión '+row.revision:'Sin credenciales guardadas'}{row.connected?'':' · Conector pendiente'}</small>
-   {#if row.provider!=='bank'}<small>Cobro directo aún desactivado.</small>{/if}
+   {#if row.provider!=='bank'}<small>Cobro directo aún desactivado; pendiente de integración y autorización comercial.</small>{/if}
+   {#if row.provider==='applepay'}<small>Requiere procesador compatible, comercio autorizado y verificación del dominio. El ID y la clave corresponderán a ese procesador.</small>{/if}
    <div class="shop-heading">
     <button type="button" class="shop-btn" disabled={busy||!connections?.enabled||!row.connected} onclick={()=>{editError='';current=row}}>{row.configured?'Cambiar credenciales':'Configurar API'}</button>
     {#if row.configured}<button type="button" class="shop-btn danger" disabled={busy} onclick={()=>void change(row)}>Quitar clave</button>{/if}
@@ -56,7 +57,7 @@
   <p>Los datos se validan con el conector privado. Las claves anteriores no se muestran. Introduce únicamente credenciales de comercio.</p>
   {#if row.provider==='bank'}<small>Desactiva el cobro bancario en línea y concilia los pedidos pendientes antes de cambiar la conexión.</small>{/if}
   <form autocomplete="off" onsubmit={e=>{e.preventDefault();void change(row,e.currentTarget)}}>
-   <label>{row.provider==='paypal'?'ID de cliente':row.provider==='stripe'?'Clave pública':'Identificador del comercio'}<input autocomplete="off" name="identifier" required minlength="2" maxlength="256" spellcheck="false"/></label>
+   <label>{row.provider==='paypal'?'ID de cliente':row.provider==='stripe'?'Clave pública':row.provider==='applepay'?'Identificador del procesador / comercio':'Identificador del comercio'}<input autocomplete="off" name="identifier" required minlength="2" maxlength="256" spellcheck="false"/></label>
    <label>Clave secreta nueva<input name="secret" type="password" required minlength="8" maxlength="2048" autocomplete="new-password" spellcheck="false"/></label>
    {#if editError}<p role="alert" class="shop-warning">{editError}</p>{/if}
    <div class="shop-heading"><button type="button" class="shop-btn" disabled={busy} onclick={()=>current=null}>Cancelar</button>

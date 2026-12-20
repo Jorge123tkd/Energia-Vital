@@ -48,7 +48,11 @@ assert.equal((await request('/private/orders/'+bank.order.id+'/bank','buyer',{ac
 await checkBankOrders(env);
 assert.equal((await request('/private/orders','buyer')).orders.find(o=>o.id===bank.order.id).status,'paid');
 assert.equal((await request('/admin/orders?history=1','owner')).orders.length,2);
-console.log('PASS shopping API, isolated SQLite, 38 migrations, permissions, transfer, idempotency, synthetic banking reconciliation');
+await request('/admin/orders/summary','mod',undefined,403);
+const summary=await request('/admin/orders/summary','owner');
+assert.equal(summary.groups.reduce((n,r)=>n+r.count,0),2);
+assert.equal(summary.checks.find(r=>r.order_id===bank.order.id).state,'paid');
+console.log('PASS shopping API, isolated SQLite, 40 migrations, permissions, transfer, idempotency, synthetic banking reconciliation');
 
 import {adminCustomersRoutes} from '../src/routes/admin-customers.ts';
 import {retryRequestAssets} from '../src/routes/request-removal.ts';
@@ -114,3 +118,30 @@ await request(endpoint,'owner',{provider:'bank',action:'remove',revision:2},200,
 await assert.rejects(()=>bankCredentials(env));
 await request(endpoint,'owner',{...conn,provider:'paypal'},409,'PUT');
 console.log('PASS payment connections, protected metadata, verification, stale revision, rotation and disconnection');
+
+assert.equal((await request(endpoint,'owner')).providers.find(p=>p.provider==='applepay').connected,false);
+await request(endpoint,'owner',{...conn,provider:'applepay'},409,'PUT');
+env.BONAIRE_APPLEPAY={fetch:async(url)=>{assert.equal(url,'https://applepay.internal/credentials/check');return Response.json({valid:true,provider:'applepay'})}};
+const apple=await request(endpoint,'owner',{...conn,provider:'applepay'},200,'PUT');
+assert.equal(apple.providers.find(p=>p.provider==='applepay').configured,true);
+assert.ok(!JSON.stringify(apple).includes(conn.secret));
+assert.equal((await request('/public/checkout')).applepay,undefined);
+
+import {adminRoutes} from '../src/routes/admin.ts';
+import {hashPassword,comparePassword} from '../src/auth.ts';
+const originalPassword='synthetic-client-password';
+db.prepare('UPDATE customers SET email=?,password_hash=? WHERE id=?').run('hire@example.invalid',await hashPassword(originalPassword),'buyer');
+async function staff(user,body,code=200){
+ const r=await adminRoutes.request('https://example.invalid/users',{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tokens[user]},body:body?JSON.stringify(body):undefined},env);
+ assert.equal(r.status,code,await r.clone().text());return r.json();
+}
+await staff('mod',{customerId:'buyer',password:'synthetic-staff-password',role:'admin'},403);
+await staff('owner',{customerId:'buyer',password:originalPassword,role:'operator'},400);
+await staff('owner',{email:'hire@example.invalid',password:'synthetic-staff-password',role:'operator'},409);
+const hired=await staff('owner',{customerId:'buyer',password:'synthetic-staff-password',role:'operator'},201);
+assert.equal((await staff('owner')).users.find(u=>u.id===hired.id).customer_id,'buyer');
+assert.equal(await comparePassword(originalPassword,db.prepare('SELECT password_hash FROM customers WHERE id=?').get('buyer').password_hash),true);
+assert.equal(await comparePassword(originalPassword,db.prepare('SELECT password_hash FROM admin_users WHERE id=?').get(hired.id).password_hash),false);
+await staff('owner',{customerId:'buyer',password:'another-synthetic-password',role:'operator'},409);
+assert.equal((await request('/private/orders','buyer')).orders.length,2);
+console.log('PASS linked customer creates separate staff ID and password, keeps customer access, prevents operator escalation');

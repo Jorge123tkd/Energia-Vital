@@ -1,4 +1,4 @@
-import {checkedFaces,meshSurfaces} from './mesh-edit.js';
+import {checkedFaces,meshSurfaces,dissolveVertices} from './mesh-edit.js';
 // Local normalized points keep later dimension edits proportional. Coordinate
 // order for a cage matches objectVertices (z changes fastest).
 const axes=['x','y','z'],dims=['lengthM','widthM','heightM'];
@@ -49,6 +49,12 @@ function normalize(o,points,kind){
  const position=place(o,basis(o),lo.map((v,i)=>v+span[i]/2));
  const dimensions={...o.dimensions,...Object.fromEntries(dims.map((k,i)=>[k,span[i]]))};
  return {position,dimensions,form:validateForm({kind,...(kind==='mesh'?{faces:o.form.faces}:{}),points:points.map(p=>p.map((v,i)=>(v-lo[i])/span[i]))})};
+}
+export function removeFormVertices(o,selection){
+ if(o.locked)fail('Objeto bloqueado');
+ const source=o.form??{kind:'cage',points:templatePoints()};
+ const next=dissolveVertices(source,selection),dim=size(o);
+ return normalize({...o,form:next},next.points.map(p=>p.map((v,i)=>(v-.5)*dim[i])),'mesh');
 }
 export function moveVertex(o,index,delta,group='point',selection=[]){
  if(o.locked)fail('Objeto bloqueado');

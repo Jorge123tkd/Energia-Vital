@@ -80,6 +80,14 @@ try{
    await add('taller.taquilla');
    await q('#edit [name=x]').fill('5');await q('#edit [name=x]').blur();
    await q('#fitSelection').click();
+   const initialOpenings=await q('#cabinRows .cabin-row').count();
+   await q('#cabinLayout').selectOption('door');await q('#cabinSide').selectOption('left');await q('#cabinAdd').click();
+   assert.equal(await q('#cabinRows .cabin-row').count(),initialOpenings+1);
+   await q('#cabinLayout').selectOption('window');await q('#cabinAdd').click();
+   assert.equal(await q('#cabinRows .cabin-row').count(),initialOpenings+2);
+   await q('#cabinRows button[aria-label^="Quitar Puerta"]').last().click();
+   assert.equal(await q('#cabinRows .cabin-row').count(),initialOpenings+1);
+   await q('#undo').click();assert.equal(await q('#cabinRows .cabin-row').count(),initialOpenings+2);
    await shot('workshop-kiosk');
    await q('#openCabin').click();
    await q('#material').selectOption('ev.proview.electrical.inversor.verde@1');await q('#insertInside').click();

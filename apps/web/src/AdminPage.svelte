@@ -30,6 +30,7 @@
   }
   let token = $state('');
   let staffRole = $state<'admin' | 'operator'>('admin');
+  let hireCustomer=$state('');
   let ownId = $state('');
   let email = $state('');
   let password = $state('');
@@ -262,12 +263,13 @@
       { id: 'services', title: 'Servicios' },
       { id: 'gallery', title: 'Galería' },
       { id: 'site', title: 'Mi sitio web' },
+      { id: 'payments', title: 'Pedidos y pagos' },
       { id: 'staff', title: 'Personal y permisos' },
     ] : []),
     ...(staffRole === 'operator' ? [{id:'products',title:'Productos publicados'},{id:'services',title:'Servicios publicados'},{id:'gallery',title:'Galería publicada'}] : []),
     ...(staffRole === 'admin' ? [{ id: 'notifications', title: 'Notificaciones a clientes' }] : [])
   ]);
-  const menuGroups=[{title:'Operaciones',ids:['requests','appointments','brigades','customers']},{title:'Contenido y ventas',ids:['products','services','gallery','site']},{title:'Gestión',ids:['assistant-usage','staff','notifications']}];
+  const menuGroups=[{title:'Operaciones',ids:['requests','appointments','brigades','customers']},{title:'Contenido y ventas',ids:['products','services','gallery','site']},{title:'Gestión',ids:['payments','assistant-usage','staff','notifications']}];
   let visibleMenuGroups=$derived(menuGroups.map(g=>({...g,items:menuItems.filter(item=>g.ids.includes(item.id))})).filter(g=>g.items.length));
   function chooseTab(next: AdminTab,mode:'push'|'replace'|'none'='push') {
     next=safeAdminTab(adminPaths[next],staffRole);
@@ -278,6 +280,7 @@
       if(mode==='replace')history.replaceState(null,'',path);
     }
     if (next !== 'brigades') brigadeRequestId = '';
+    if(next!=='staff')hireCustomer='';
     if(mode!=='replace'&&token){if(next==='requests')requestPage=1;if(next==='appointments')appointmentPage=1;void reload(token).catch(e=>{error=(e as Error).message;});}
     mobileMenu = false;
     accountMenu = false;
@@ -628,7 +631,7 @@
     {#if sectionLoading}<p role="status" class="mb-4 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600">Cargando la sección seleccionada…</p>{/if}
     {#if tab === 'customers'}
       <AdminCustomers {token} {customers} canManage={staffRole === 'admin'}
-        onOpenDossier={(id:string)=>openDossier(id)} onRefresh={async () => { await reload(); }} />
+        onOpenDossier={(id:string)=>openDossier(id)} onHire={staffRole==='admin'?(id:string)=>{hireCustomer=id;chooseTab('staff')}:undefined} onRefresh={async () => { await reload(); }} />
     {:else if tab === 'requests'}
       <div class="space-y-5">
         {#if staffRole === 'admin'}<AdminRequestCategories {token}/>{/if}
@@ -831,12 +834,14 @@
     {:else if staffRole === 'operator' && ['products','services','gallery'].includes(tab)}
       <p class="rounded-xl bg-teal-50 border border-teal-100 p-3 mb-4 text-sm text-teal-900">Contenido público para compartir. La edición y publicación siguen reservadas a los administradores.</p>
       {#if tab==='products'}<CatalogPage />{:else if tab==='services'}<ServicesPage />{:else}<GalleryPage />{/if}
+    {:else if staffRole === 'admin' && tab === 'payments'}
+      <ShopAdmin {token}/>
     {:else if staffRole === 'admin' && (tab === 'products' || tab === 'services' || tab === 'gallery' || tab === 'site')}
-      {#if tab==='site'}<ShopAdmin {token}/>{/if}
+      {#if tab==='site'}<button type="button" class="rounded-xl border border-teal-200 px-4 py-2 mb-4 text-sm font-bold text-teal-800" onclick={()=>chooseTab('payments')}>Gestionar pedidos y pagos</button>{/if}
       <AdminContent {token} {tab} {products} {services} {categories} onRefresh={async () => { await reload(); }} />
       {#if tab==='services'}<details class="rounded-2xl border bg-white p-4 mt-4"><summary class="font-bold cursor-pointer">Tarifas y precios de instalación</summary><div class="mt-3"><StudioTariffs {token}/></div></details>{/if}
     {:else if staffRole === 'admin' && tab === 'staff'}
-      <AdminStaff {token} {ownId} />
+      <AdminStaff {token} {ownId} initialCustomer={hireCustomer}/>
     {:else if tab === 'notifications' && staffRole === 'admin'}
       <AdminNotifications {token} canSend={true} />
     {/if}

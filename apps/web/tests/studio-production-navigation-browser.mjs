@@ -180,7 +180,7 @@ try{
  console.log('PASS reload dossier and project with validated scoped reference');
  assert.deepEqual(await legacy.locator('[data-studio-section]').evaluateAll(els=>els.map(el=>el.dataset.studioSection)),['team','inventory','finance','publication']);
  assert.equal(await legacy.getByRole('button',{name:'Todos los proyectos'}).count(),0);
- assert.equal(await legacy.locator('button[onclick="openIntegratedProview()"]').count(),process.env.PACKAGE_VARIANT==='contingencia'?0:1);
+ assert.equal(await legacy.locator('.ev-discipline-children button[onclick="openIntegratedProview()"]').count(),process.env.PACKAGE_VARIANT==='contingencia'?0:2);
  assert.ok(await legacy.getByText('Ingeniería eléctrica',{exact:true}).first().isVisible());
  if(process.env.EV_VISUAL_EVIDENCE){await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/studio-original-project.png'});}
  for(const [section,name] of [['team','Colaboración y permisos'],['inventory','Almacén y compras'],['finance','Finanzas y compromisos'],['publication','Publicaciones comerciales']]){
@@ -383,8 +383,10 @@ try{
  assert.equal(await page.getByRole('link',{name:'EV Pro VidCut'}).getAttribute('href'),'/evpro/vidcut/');
  await page.getByRole('link',{name:'EV Pro VidCut'}).click();
  await page.locator('#vidcut').waitFor();
- await page.goto(host+'/admin/mi-sitio-web');
- await page.getByRole('heading',{name:'Personalizar la web'}).waitFor();
+ await page.goto(host+'/admin/pedidos-y-pagos');
+ await page.getByRole('heading',{name:'Pedidos y pagos',exact:true}).last().waitFor();
+ await page.getByRole('button',{name:'Configuración y API'}).click();
+ await page.getByText('Apple Pay',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Cambiar credenciales'}).click();
  const connection=page.getByRole('dialog',{name:'Configurar API'});
  assert.equal(await connection.getByLabel('Clave secreta nueva').inputValue(),'');

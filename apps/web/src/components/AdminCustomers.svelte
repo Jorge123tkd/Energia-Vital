@@ -4,9 +4,9 @@
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import Pagination from './Pagination.svelte';
-  let { token, customers, onRefresh, onOpenDossier, canManage = true }: {
+  let { token, customers, onRefresh, onOpenDossier, onHire, canManage = true }: {
     token: string; customers: any[]; onRefresh: () => Promise<void>;
-    onOpenDossier:(id:string)=>void; canManage?: boolean;
+    onOpenDossier:(id:string)=>void; onHire?:(id:string)=>void; canManage?: boolean;
   } = $props();
 
   let query = $state('');
@@ -165,6 +165,7 @@
         <button type="button" aria-label="Cerrar" onclick={() => edit = null} class="px-3 py-2 rounded-lg bg-slate-100">✕</button>
       </div>
       {#if error}<p class="mb-3 text-red-700" role="alert">{error}</p>{/if}
+      {#if onHire}<button type="button" class="rounded-xl border border-teal-200 text-teal-800 font-semibold p-2 mb-3" onclick={()=>{const id=edit.id;edit=null;onHire?.(id)}}>Contratar como personal</button>{/if}
       <form onsubmit={save} class="space-y-4">
         <label class="block text-sm font-semibold">Nombre completo<input class="form-field" required minlength="3" bind:value={edit.name} /></label>
         <label class="block text-sm font-semibold">Correo electrónico<input class="form-field" type="email" required bind:value={edit.email} /></label>

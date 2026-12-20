@@ -18,6 +18,10 @@ export function exteriorSurfaces(o,style,world,color,parts={}){
    const hub=(radius,offset)=>ring.map((_,i)=>[x+radius*(ring[i][0]-x),y+sign*(halfWidth+offset),z+radius*(ring[i][1]-z)]);
    const rim=hub(.64,.002),cap=hub(.25,.004);
    face(sign<0?rim:rim.reverse(),metal);face(sign<0?cap:cap.reverse(),glass);
+   // Five shallow alloy spokes on each visible wheel face.
+   for(let j=0;j<n;j+=2){const p=(f,i)=>[x+f*(ring[i][0]-x),y+sign*(halfWidth+.005),z+f*(ring[i][1]-z)];
+    face([p(.25,j),p(.67,j),p(.61,(j+1)%n),p(.25,(j+1)%n)],metal)}
+
   }
   face(ring.map((_,i)=>p(lo,i)),rubber);face(ring.map((_,i)=>p(hi,n-1-i)),rubber);
   for(let i=0;i<n;i++){const j=(i+1)%n;face([p(lo,i),p(hi,i),p(hi,j),p(lo,j)],rubber)}
@@ -52,6 +56,9 @@ export function exteriorSurfaces(o,style,world,color,parts={}){
     const pillar=[at(-.065,0),at(-.042,0),at(-.042,1),at(-.065,1)];
     face(sign===1?pillar.reverse():pillar,body);
     const y=sign*.42;
+    // Door seams and handles, flush with body sides.
+    for(const x of [-.205,.10])face([[x,y,deck-.035],[x+.06,y,deck-.035],[x+.06,y,deck-.018],[x,y,deck-.018]],metal);
+    face([[-.075,y,z+.035],[-.068,y,z+.035],[-.068,y,deck],[-.075,y,deck]],glass);
     face([[.155,y,deck+.04],[.19,y,deck+.04],[.19,sign*.486,deck+.09],[.155,sign*.486,deck+.09]],metal);
    }
   }
@@ -80,7 +87,8 @@ export function exteriorSurfaces(o,style,world,color,parts={}){
   pole(-.335,0,-.377,.376,.036,.172,.57,body);
   shell([[-.358,.336],[.17,.433],[.17,.449],[-.358,.373]],-.084,.084,body);
   shell([[.104,.423],[.454,.423],[.5,.444],[.44,.463],[.174,.456]],-.401,.401,metal);
-  box(.17,.454,-.321,.321,.411,.423,lamp);for(const f of out.slice(-6))f.emissive=true;
+  box(.17,.454,-.321,.321,.411,.423,rubber);
+  for(let i=0;i<3;i++){const y=-.26+i*.19;face([[.19,y,.410],[.435,y,.410],[.435,y+.145,.410],[.19,y+.145,.410]],lamp);out.at(-1).emissive=true}
  }else if(style==='outdoorBench'){
   for(const x of [-.36,.36]){box(x-.035,x+.035,-.38,.38,-.5,-.04,metal);box(x-.035,x+.035,.30,.38,-.04,.48,metal)}
   for(let j=0;j<5;j++){const y=-.45+j*.18;box(-.5,.5,y,y+.15,-.06,.02,body)}

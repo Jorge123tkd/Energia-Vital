@@ -88,6 +88,11 @@ shopRoutes.get('/private/orders',requireCustomerAuth,safe(async c=>{
  const {results}=await c.env.DB.prepare('SELECT '+columns+' FROM shop_orders WHERE customer_id=? ORDER BY created_at DESC LIMIT 50').bind(owner(c)).all<Order>();
  return c.json({orders:results.map(receipt)});
 }));
+shopRoutes.get('/admin/orders/summary',requireAdminAuth,safe(async c=>{
+ const groups=await c.env.DB.prepare('SELECT method,currency,status,COUNT(*) AS count,SUM(amount) AS total FROM shop_orders GROUP BY method,currency,status').all();
+ const checks=await c.env.DB.prepare('SELECT p.order_id,p.state,p.checked_at,o.method,o.currency,o.amount FROM shop_payment_checks p JOIN shop_orders o ON o.id=p.order_id ORDER BY p.checked_at DESC,p.order_id LIMIT 50').all();
+ return c.json({groups:groups.results,checks:checks.results});
+}));
 shopRoutes.get('/admin/orders',requireAdminAuth,safe(async c=>{
  const page=Math.max(1,Math.min(100000,Number.parseInt(c.req.query('page')||'1',10)||1));
  const filter=c.req.query('history')==='1'?"('paid','cancelled')":"('pending','review')";
@@ -129,6 +134,15 @@ shopRoutes.post('/private/orders/:id/bank',requireCustomerAuth,bank(false));
 shopRoutes.post('/admin/orders/:id/bank',requireAdminAuth,bank(true));
 
 async function reconcile(env:Env,o:Order,action:'start'|'status'){
+ let state='error';
+ try{const verified=await reconcileBank(env,o,action);state=verified.status;return verified}
+ finally{
+  // Diagnostics must not turn an already reconciled payment into an apparent failure.
+  try{await env.DB.prepare('INSERT INTO shop_payment_checks(order_id,state,checked_at) VALUES(?,?,?) ON CONFLICT(order_id) DO UPDATE SET state=excluded.state,checked_at=excluded.checked_at')
+    .bind(o.id,state,now()).run()}catch{console.warn('No se pudo registrar diagnóstico bancario.')}
+ }
+}
+async function reconcileBank(env:Env,o:Order,action:'start'|'status'){
  const credentials=await bankCredentials(env);
  const result=await env.BONAIRE_BANK!.fetch('https://bank.internal/'+action,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
   headers:{'Content-Type':'application/json','Idempotency-Key':o.id},body:JSON.stringify({credentials,order:o.id,amount:o.amount,currency:o.currency,returnUrl:'https://bnergiv.com/carrito'})});

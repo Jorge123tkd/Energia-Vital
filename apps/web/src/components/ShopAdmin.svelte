@@ -4,18 +4,24 @@
  import {checkout,confirmShop,money,modal,orderState,type Order,type Settings} from '../lib/shop';
  let {token}:{token:string}=$props();
  let settings=$state<Settings|null>(null),orders=$state.raw<Order[]>([]),busy=$state(false),loading=$state(true);
+ type Summary={groups:{method:string;currency:string;status:string;count:number;total:number}[];checks:{order_id:string;state:string;checked_at:string;method:string;currency:string;amount:number}[]};
+ let summary=$state<Summary|null>(null),summaryError=$state(''),section=$state<'orders'|'config'|'diagnostics'>('orders');
  let page=$state(1),more=$state(false),past=$state(false),error=$state(''),notice=$state('');
  let selected=$state<Order|null>(null),reference=$state(''),checked=$state(false),reviewError=$state('');
  async function fetchOrders(p=1,history=past){
   const data=await checkout('admin/orders?page='+p+'&history='+(history?1:0),undefined,token);
   orders=data.orders;more=data.more;page=p;past=history;
  }
+ async function refreshSummary(){
+  summaryError='';
+  try{summary=await checkout('admin/orders/summary',undefined,token)}catch{summary=null;summaryError='Diagnóstico detallado pendiente de actualización del servicio.'}
+ }
  async function load(p=1,history=past){
   if(loading&&settings)return;
   loading=true;error='';
   try{
    if(!settings)settings=await checkout('admin/checkout',undefined,token);
-   await fetchOrders(p,history);
+   await Promise.all([fetchOrders(p,history),refreshSummary()]);
   }catch(e){error=settings?(e as Error).message:'La gestión de pedidos requiere actualizar la API y la base de datos de Bonaire. Los métodos de cobro permanecen desactivados.'}
   finally{loading=false}
  }
@@ -38,7 +44,7 @@
     status==='status'?{action:'status'}:{status,observed:o.status,checked,reference,amount:o.amount,currency:o.currency},token);
    const verified:Order=response.order;if(verified?.id!==o.id||!Object.hasOwn(orderState,verified.status))throw Error('Pedido no confirmado');
    selected=null;notice=orderState[verified.status];
-   try{await fetchOrders(1,false)}catch{error='Actualiza la lista de pedidos.'}
+   try{await Promise.all([fetchOrders(1,false),refreshSummary()])}catch{error='Actualiza la lista de pedidos.'}
   }catch(e){reviewError=(e as Error).message}finally{busy=false}
  }
 </script>
@@ -47,7 +53,17 @@
   <button class="shop-btn" disabled={busy||loading} onclick={()=>load(page)}>Actualizar pedidos</button></div>
  {#if error}<p role="alert" class="shop-warning">{error}</p>{/if}
  {#if loading}<progress aria-label="Consultando pedidos"></progress>{/if}
- <div class="shop-layout">
+ <nav class="shop-tabs" aria-label="Gestión de pedidos y pagos">
+  {#each [['orders','Pedidos e historial'],['config','Configuración y API'],['diagnostics','Diagnóstico']] as item}
+   <button class="shop-btn" aria-pressed={section===item[0]} onclick={()=>section=item[0] as typeof section}>{item[1]}</button>
+  {/each}
+ </nav>
+ {#if section==='orders'}
+ <div class="shop-counts">{#each summary?.groups||[] as group}
+  <article class="shop-card"><small>{group.method==='bank'?'Banco':'Transferencia'} · {orderState[group.status as keyof typeof orderState]||group.status}</small>
+   <strong>{group.count} pedidos</strong><span>{money(group.total,group.currency)}</span></article>
+ {/each}</div>
+ <div class="shop-layout payment-layout">
   <section class="shop-card">
    <div class="shop-heading"><h3>{past?'Historial de pedidos':'Por verificar'}</h3>
     <button class="shop-link" disabled={!settings||loading||busy} onclick={()=>load(1,!past)}>{past?'Ver pendientes':'Ver historial'}</button></div>
@@ -60,6 +76,9 @@
    {/each}
    {#if page>1||more}<div class="shop-heading"><button class="shop-btn" disabled={loading||page===1} onclick={()=>load(page-1)}>Anterior</button><span>{page}</span><button class="shop-btn" disabled={loading||!more} onclick={()=>load(page+1)}>Siguiente</button></div>{/if}
   </section>
+ </div>
+ {:else if section==='config'}
+ <div class="shop-layout payment-layout">
   <section class="shop-card">
    <h3>Formas de pago</h3>
    {#if settings}
@@ -81,9 +100,20 @@
     <label class="shop-check"><input type="checkbox" disabled/>Transferencia bancaria</label>
     <label class="shop-check"><input type="checkbox" disabled/>Banco en línea · CUP</label>
    {/if}
-   {#if settings}<PaymentConnections {token}/>{:else}<small>Las API de banco, PayPal y Stripe requieren habilitar el servicio de conexiones.</small>{/if}
+   </section><section class="shop-card"><PaymentConnections {token}/>
   </section>
  </div>
+ {:else}
+  <section class="shop-card">
+   <div class="shop-heading"><h3>Últimas comprobaciones automáticas</h3><button class="shop-btn" disabled={loading} onclick={()=>void refreshSummary()}>Consultar</button></div>
+   {#if summaryError}<p role="status" class="shop-warning">{summaryError}</p>{/if}
+   {#if summary&&!summary.checks.length}<p>No hay comprobaciones automáticas registradas.</p>{/if}
+   {#each summary?.checks||[] as check (check.order_id)}
+    <article class="order-row"><div class="shop-heading"><b>{check.state==='error'?'Error de consulta':orderState[check.state as keyof typeof orderState]||check.state}</b><b>{money(check.amount,check.currency)}</b></div><small>{new Date(check.checked_at).toLocaleString('es-CU')} · Pedido {check.order_id}</small></article>
+   {/each}
+   <small>Un error de consulta no confirma un rechazo ni libera inventario. Se conserva la última verificación real por pedido.</small>
+  </section>
+ {/if}
  {#if selected}{@const o=selected}
   <dialog class="bonaire-modal" use:modal aria-label="Revisar pago" oncancel={e=>{if(busy)e.preventDefault();else selected=null}}>
    <div class="shop-heading"><h2>{o.name}</h2><button class="shop-link" disabled={busy} onclick={()=>selected=null}>Cerrar</button></div>
@@ -106,3 +136,11 @@
  {/if}
  {#if notice}<dialog class="bonaire-modal" use:modal onclose={()=>notice=''} aria-label="Resultado"><h2>Bonaire</h2><p>{notice}</p><button class="shop-btn solid" onclick={()=>notice=''}>Aceptar</button></dialog>{/if}
 </section>
+
+<style>
+.shop-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.shop-tabs button[aria-pressed="true"]{background:#0f766e;color:white;border-color:#0f766e}
+.shop-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.shop-counts article{display:grid;gap:6px}
+.payment-layout{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+</style>

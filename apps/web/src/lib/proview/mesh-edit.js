@@ -87,3 +87,54 @@ export function meshSurfaces(vertices,faces,color){
  }
  return out;
 }
+
+// Dissolve vertices while retaining a closed, oriented surface. First merge
+// cuts between two selected vertices (e.g. an inserted ring); otherwise
+// remove a shared edge midpoint or reconstruct a simple incident-face boundary.
+// Reject ambiguous fans/degenerate solids atomically rather than leaving holes.
+export function dissolveVertices(source,indices){
+ const points=source.points.map(p=>[...p]),wanted=new Set(indices);
+ if(!wanted.size||[...wanted].some(i=>!Number.isInteger(i)||!points[i])||points.length-wanted.size<4)throw Error('Conserva al menos cuatro vértices de una forma cerrada');
+ let faces=boundaries(source.kind,points.length,source.faces).map(f=>[...f]);
+ const edgeIndex=(f,a,b)=>f.findIndex((v,i)=>v===a&&f[(i+1)%f.length]===b);
+ const path=(f,i)=>Array.from({length:f.length-1},(_,k)=>f[(i+1+k)%f.length]);
+ for(const [a,b] of edgePairs(faces)){
+  if(!wanted.has(a)||!wanted.has(b))continue;
+  const i=faces.findIndex(f=>edgeIndex(f,a,b)>=0),j=faces.findIndex(f=>edgeIndex(f,b,a)>=0);
+  if(i<0||j<0||i===j)continue;
+  const x=faces[i],y=faces[j],merged=[...path(x,edgeIndex(x,a,b)),...path(y,edgeIndex(y,b,a))];
+  // path skips last edge's endpoint, so the combined polygon has exactly
+  // the vertices of the two faces minus the duplicate shared endpoints.
+  if(new Set(merged).size!==merged.length)continue;
+  faces=faces.filter((_,k)=>k!==i&&k!==j).concat([merged]);
+ }
+ const remap=(fs,removed)=>{
+  const keep=points.map((_,i)=>i).filter(i=>!removed.has(i)),map=new Map(keep.map((v,i)=>[v,i]));
+  const result=fs.map(f=>f.filter(v=>!removed.has(v)).map(v=>map.get(v)));
+  return {kind:'mesh',points:keep.map(i=>points[i]),faces:checkedFaces(result,keep.length)};
+ };
+ try{return remap(faces,wanted)}catch{}
+ // A centre or corner can be dissolved by a single simple polygon replacing
+ // its ordered fan. Shared internal edges cancel in opposite directions.
+ for(const vertex of wanted){
+  const incident=faces.filter(f=>f.includes(vertex));
+  if(!incident.length)continue;
+  const candidate=faces.map(f=>f.filter(v=>v!==vertex));
+  // Degree-two edge midpoint remains present in the adjacent polygon edges.
+  const removed=new Set(points.map((_,i)=>i).filter(i=>!candidate.some(f=>f.includes(i))));
+  try{remap(candidate,removed);faces=candidate;continue}catch{}
+  const edges=new Map();
+  for(const f of incident)for(let i=0;i<f.length;i++){
+   const a=f[i],b=f[(i+1)%f.length];
+   if(a===vertex||b===vertex)continue;
+   if(edges.has(b+':'+a))edges.delete(b+':'+a);else edges.set(a+':'+b,[a,b]);
+  }
+  const next=new Map();
+  for(const [a,b] of edges.values()){if(next.has(a))throw Error('No se puede disolver esta unión sin abrir la malla');next.set(a,b)}
+  const start=next.keys().next().value,ring=[];let cursor=start;
+  while(next.has(cursor)&&!ring.includes(cursor)){ring.push(cursor);cursor=next.get(cursor)}
+  if(cursor!==start||ring.length!==next.size||ring.length<3)throw Error('No se puede disolver esta unión sin abrir la malla');
+  faces=faces.filter(f=>!f.includes(vertex)).concat([ring]);
+ }
+ try{return remap(faces,wanted)}catch{throw Error('La selección eliminaría una cara necesaria; prueba menos vértices')}
+}
