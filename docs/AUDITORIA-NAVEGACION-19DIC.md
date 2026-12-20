@@ -1,0 +1,31 @@
+# Auditoría de navegación Bonaire / EV Pro Studio / ProView / VidCut
+19 de diciembre de 2026 · rama feat/proview-touch-compact
+
+## Alcance y evidencia
+Revisión estática de App.svelte, Nav.svelte, Footer.svelte, AdminPage.svelte, admin-navigation.ts, StudioV2Editor.svelte, StudioContracts.svelte, ServiceContract.svelte, studio-engineering/business-menu.js y las rutas/controles del editor ProView y VidCut. Los ensayos aislados previos del candidato 6a873b9 y sus resultados constan en CONTINUIDAD. No equivalen a aprobación de este candidato. Esta tabla no declara que se hayan recorrido links de producción con sesión real. No se eliminaron ni firmaron datos, ni se publicaron documentos, ni se activaron pagos.
+
+| Entrada/ruta | Observación de código y decisión | Aceptación pendiente |
+|---|---|---|
+| /, /catalogo, /servicios, /galeria, /asesor-solar | Navegación pública y carrito conservados. | Repetir navegación, estados vacíos y vínculos internos. |
+| /contacto | Requiere cliente autenticado. Antes el formulario también se renderizaba para personal administrativo por orden de condiciones. Se corrige para llevar al aviso de área reservada; no cambiar la API ni permitir solicitudes anónimas. | Cuenta de cliente, parámetros servicio/producto/referencia y retorno de login. |
+| /carrito | Carrito accesible sin cuenta; compra requiere cuenta. No duplicar botón si ya está en navegación. | Cierre y vuelta de login, transferencia/manual, simulación de banco. |
+| /entrar, /registro, /perfil, /mis-solicitudes, /asistente, /notificaciones | Identidad y permisos separados; redirecciones de personal distintas de clientes. | Probar perfiles, sesión vencida, recuperación y notificaciones reales sin enviar datos. |
+| /admin/solicitudes, /admin/citas, /admin/brigadas, /admin/clientes | Entradas de Operaciones. Solicitudes con retiro y eliminación condicionada conservan vínculos protegidos. | Menús, paginación, límites de eliminación, revisión de cita y brigada. |
+| /admin/productos, /admin/servicios, /admin/galeria | Grupo de contenido; categorías con menú compacto. Para moderador las entradas indican publicados. | Visibilidad, edición según rol y permisos del servidor. |
+| /admin/mi-sitio-web | Portada, contacto, redes, pie, pedidos, pagos y conexiones privadas. | Rotación de claves solo desde administración, pruebas de servicio y conciliación; no activar sin aprobación. |
+| /admin/actividad-asistente, /admin/personal, /admin/notificaciones | Solo administración. | Probar permisos negativos y estado vacío. |
+| Mi cuenta | Perfil, Studio, VidCut, Descargas, sitio y cerrar sesión. VidCut trabaja archivos locales; no accede a expedientes. ProView no aparece como entrada global. | Desktop y móvil; descargas apuntan a instaladores aprobados. |
+| /admin/ev-pro-studio | Acceso condicionado a release; Panel principal, Expedientes, Biblioteca, Plantillas, Catálogo, Tarifas, Resultados, Retirados. Proyectos se abre dentro del expediente; la entrada global está filtrada para evitar dos directorios que interroguen el mismo índice. | Acceso de usuario autorizado, paginación, actualización y back con operaciones pendientes. |
+| Expediente y proyecto | Identificadores + generación en fragmento, sin datos del cliente. ProView dentro de Ingeniería civil; no crear escenas sin proyecto. | Reapertura, vínculo comercial conjunto, vuelta de ProView; verificar navegación real y permisos. |
+| Ingeniería civil | Levantamiento, propuesta, ProView e inventario responden a necesidades diferentes. Se conserva galería y manuales. | Probar mediciones, guardar plano, material manual vs automático y exportación con proyecto real de prueba. |
+| Ingeniería eléctrica | Levantamiento, cargas, simulación, diseño e inventario. | Validar edición, recarga, unidades, sugerencias y valores guardados; no interpretar un dibujo como validación técnica. |
+| Desarrollo / presentación | Cronograma, alternativas, documentación, informes, proveedor y presupuesto. Se conservan separados costo privado y presupuesto emitido. | Comparar versión, vínculos, documentos y PDF con dos flujos sintéticos completos. |
+| Contrato / firma | Se retiraron botones idénticos de impresión y estados decorativos/acciones deshabilitadas duplicadas. Una barra de documento guardado abre el mismo HTML imprimible en modal, sin lanzar impresión automática. La copia interna conserva la marca de no entrega/firma; se aclara el texto QA visible. No se modifica la plantilla legal ni el mecanismo de aprobación. | Recorrer formulario residencial y empresarial, previsualizar y comparar con generación PDF, cancelar, revisar, aprobar, entregar y adjuntar PDF firmado usando solo datos sintéticos. |
+| Colaboración, almacén, finanzas, publicaciones | business-menu limita las entradas de proyecto; no crear otro directorio general. No eliminar las que almacenan permisos, compromisos o registros. | Comprobar lectura/escritura autorizada, entidad de origen y estado sin datos. |
+| Historial y retirados | Diferentes alcances: revisión del proyecto, expediente retirado, ZIP/JSON. | Restauración aislada y descarga con archivo ausente. |
+| Resultados anuales | USD: separar aprobado, cobrado, gastos y utilidad de caja. Persistencia temporal por sesión ya implementada. | Conciliar con pagos verificados y confirmar costos y años. |
+| ProView | Inserción normal, centro, anillo Ctrl y equivalente táctil; anillo atraviesa caras cuadradas. Materiales de paisajismo existentes en docs/proview/paisajismo.evp-materials.json, catálogo y motor común. | Revisar modelos, árboles, iluminación exterior y jardines de escena; no se agregó otro catálogo. |
+| /evpro/vidcut/ | Editor local: audio, transiciones con previews, croma, máscaras, texto y subtítulos. | Exportación con audio nuevo, iPad, síntesis exportable y segmentación IA real. |
+
+## Política de simplificación
+Eliminar duplicados visuales cuando la misma acción apunta a la misma revisión y permisos. Mantener distinción entre costo, presupuesto, aceptación, aprobación para firma y evidencia firmada. La marca interna se conserva cuando el servidor no autoriza entrega. Los errores y capacidades deshabilitadas deben explicar qué falta sin sugerir publicar por fuera del control previsto. No tocar producción como forma de ensayo.

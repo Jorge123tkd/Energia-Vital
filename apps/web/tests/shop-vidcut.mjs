@@ -76,6 +76,42 @@ try{
  assert.deepEqual(await shape(),[a,b,c]);
  assert.equal(await page.evaluate(()=>state.captions[0].text),'Texto corregido');
  console.log('PASS offline HTML, keyframed polygon vertices, project save, reopen and original video relink');
+ // Exercise the same rendering path used by export, not just the thumbnails.
+ await page.click('nav [data-tab=media]');await page.evaluate(()=>seek(.9));await page.click('#split');
+ await page.click('nav [data-tab=effects]');await page.selectOption('#effectClip',await page.evaluate(()=>state.clips[0].id));
+ assert.equal(await page.locator('canvas[data-demo-transition]').count(),6);
+ await page.click('[data-transition=black]');
+ await page.waitForFunction(()=>state.clips[0].transition?.kind==='black');
+ const result=await page.evaluate(async()=>{
+  await seek(.89);const d=ctx.getImageData(8,8,1,1).data;return [...d]
+ });assert.ok(result[0]<10&&result[1]<10&&result[2]<10,'transition really darkens the canvas');
+ await page.check('#chromaEnabled');
+ await page.evaluate(async()=>{$('chromaColor').value='#224455';$('chromaColor').dispatchEvent(new Event('input'));await seek(.3)});
+ const keyed=await page.evaluate(()=>[...ctx.getImageData(10,10,1,1).data]);
+ assert.ok(Math.abs(keyed[0]-16)<6&&Math.abs(keyed[1]-21)<6&&Math.abs(keyed[2]-28)<6,'chroma reveals canvas background');
+ await page.click('nav [data-tab=audioPane]');
+ assert.equal(await page.locator('#voiceSelect').count(),1);await page.click('#useCaptions');assert.equal(await page.inputValue('#voiceText'),'Texto corregido');
+ // PCM audio created here, never a customer video or recorded voice.
+ const hz=16000,n=hz,wav=Buffer.alloc(44+n*2);
+ wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(hz,24);wav.writeUInt32LE(hz*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(n*2,40);for(let i=0;i<n;i++)wav.writeInt16LE(Math.round(8000*Math.sin(2*Math.PI*660*i/hz)),44+i*2);
+ await page.evaluate(async bytes=>{
+  const d=new DataTransfer();d.items.add(new File([new Uint8Array(bytes)],'narracion.wav',{type:'audio/wav'}));window.narrationFile=d.files[0];await seek(0);
+  const input=$('audioPick');input.files=d.files;input.dispatchEvent(new Event('change'))
+ },Array.from(wav));
+ await page.waitForFunction(()=>state.narration.length===1);
+ assert.equal(await page.locator('#audioRow .seg').count(),1);
+ await page.click('#play');await page.waitForFunction(()=>narrationNodes.size>0);await page.click('#play');
+ await page.click('#file');const savedWithAudio=page.waitForEvent('download');await page.click('#saveProj');const savedAudio=await savedWithAudio;
+ await page.click('#file');await page.setInputFiles('#project',await savedAudio.path());await page.waitForSelector('#relink');
+ await page.evaluate(()=>{
+  const dt=new DataTransfer();dt.items.add(window.originalFile);dt.items.add(window.narrationFile);
+  const input=$('relink');input.files=dt.files;input.dispatchEvent(new Event('change'))
+ });
+ await page.waitForFunction(()=>!$('popup').open);
+ assert.equal(await page.evaluate(()=>state.narration.length),1);
+ assert.equal(await page.evaluate(()=>state.clips[0].transition.kind),'black');
+ assert.equal(await page.evaluate(()=>state.clips[0].key.color),'#224455');
+ console.log('PASS animated transition pixels, effective chroma, voice controls, narration scheduler and both originals relinked');
  await page.click('nav [data-tab=layout]');await page.click('[data-fmt="1"]');
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(250);await page.screenshot({path:output+'/mobile.png'});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

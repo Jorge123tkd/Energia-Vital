@@ -348,3 +348,22 @@ test('new sites and technical copies start with independent empty inventories',a
  assert.deepEqual(copy.sites[1].materials,[]);assert.equal(source.sites[0].autoMaterials,true);
  assert.equal(source.sites[0].materials[0].name,'manual');
 });
+
+test('Ctrl edge insertion cuts just the parallel quad ring and shares the new vertices',async()=>{
+ const {edgeRing,insertVertices,boundaries,edgePairs}=await import('../src/lib/proview/mesh-edit.js');
+ const {templatePoints,validateForm}=await import('../src/lib/proview/modeling.js');
+ for(const [kind,edge,count] of [['cage',[0,1],4],['round',[0,24],24],['half',[0,13],13],['cone',[0,24],1]]){
+  const points=templatePoints(kind),base={kind,points},faces=boundaries(kind,points.length);
+  assert.equal(edgeRing(faces,edge).length,count);
+  const form=validateForm(insertVertices(base,{ring:edge}));
+  assert.equal(form.points.length,points.length+count);
+  if(kind!=='cone'){
+   assert.equal(form.faces.length,faces.length+count);
+   assert.ok(form.points.slice(points.length).every(p=>p[2]===.5));
+   assert.equal(edgePairs(form.faces).filter(([a,b])=>a>=points.length&&b>=points.length).length,count);
+   // A second ring above the first one still traverses the quads.
+   const next=validateForm(insertVertices(form,{ring:[0,form.points.findIndex((p,i)=>i>=points.length&&p[0]===points[0][0]&&p[1]===points[0][1])]}));
+   assert.equal(next.points.length,form.points.length+count);
+  }
+ }
+});

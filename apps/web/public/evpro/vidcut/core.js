@@ -8,11 +8,11 @@ let serial=0,uid=()=>'i'+(++serial)+'_'+Date.now().toString(36);
 const presets=[['16:9','YouTube · horizontal',16,9],['9:16','Shorts · Reels · Historias',9,16],['4:5','Instagram · Facebook',4,5],['1:1','Publicación cuadrada',1,1],['4:3','Horizontal clásico',4,3],['2:1','Panorámico',2,1]],effects=['Sin efecto','Fundido','Subir','Escritura','Rebote','Barrido','Deslizar','Pulso'],fonts=['Arial','Georgia','Impact','Verdana','Courier New','Trebuchet MS'];
 const defaultStyle={color:'#ffffff',font:'Arial',size:12,x:.5,y:.42,bold:true,italic:false,outline:false,box:false,fx:1,speed:.5,opacity:100,behind:false,follow:false},capStyle={...defaultStyle,size:4.8,y:.84,box:true,fx:0};
 const word=(text,start,end,style={})=>({id:uid(),text,start,end,...defaultStyle,...style}),clip=(src,a,b)=>({id:uid(),src,a,b});
-const fresh=()=>({name:'Mi proyecto',ratio:0,fit:'cover',panX:50,panY:50,bg:'#10151c',volume:85,clips:[],words:[],captions:[],mask:{shape:'ellipse',points:[],keys:[]}});
+const fresh=()=>({name:'Mi proyecto',ratio:0,fit:'cover',panX:50,panY:50,bg:'#10151c',volume:85,clips:[],words:[],captions:[],narration:[],mask:{shape:'ellipse',points:[],keys:[]}});
 const sample=()=>({...fresh(),name:'Horizontes',clips:[clip('scene',0,12)],words:[word('LIBRE',0,6,{size:28,color:'#fff5d8',behind:true,fx:2,speed:.7}),word('EXPLORA',6,12,{size:18,behind:true,fx:5})],captions:[word('Hay lugares que nos cambian.',.7,4.9,capStyle),word('Y caminos que empiezan hoy.',5.1,9.6,capStyle)]});
 let state=sample(),t=2.1,selected=state.words[0].id,tab='words',undo=[],redo=[],playing=false,exporting=false,active=null,drag=null,seekJob=0,toastTimeout,audio,master,out,run=0,bounds=[],lastVolume=85,drawShape=false,drawPoints=[],dirty=false;
 const sources=new Map([['scene',{name:'Horizontes · Demo',duration:12,width:1920,height:1080}]]),canvas=$('screen'),ctx=canvas.getContext('2d',{alpha:false});
-const layout=()=>presets[state.ratio],length=()=>rnd(state.clips.reduce((n,c)=>n+c.b-c.a,0)),layers=()=>[...state.words,...state.captions],find=id=>[...state.clips,...layers()].find(q=>q.id===id),sel=()=>find(selected),isDemo=()=>state.clips.length&&state.clips.every(c=>c.src==='scene');
+const layout=()=>presets[state.ratio],length=()=>rnd(state.clips.reduce((n,c)=>n+c.b-c.a,0)),layers=()=>[...state.words,...state.captions],find=id=>[...state.clips,...layers(),...(state.narration||[])].find(q=>q.id===id),sel=()=>find(selected),isDemo=()=>state.clips.length&&state.clips.every(c=>c.src==='scene');
 function locate(at=t){let offset=0;for(const c of state.clips){if(at<rnd(offset+c.b-c.a)||c===state.clips.at(-1))return {c,src:sources.get(c.src),offset,local:clamp(c.a+at-offset,c.a,c.b)};offset+=c.b-c.a}}
 const stamp=v=>[Math.floor(v/60),Math.floor(v%60)].map(n=>String(n).padStart(2,'0')).join(':')+'.'+String(Math.floor((v+.00001)*100)%100).padStart(2,'0');
 function notify(text){clearTimeout(toastTimeout);$('message').textContent=text;$('message').classList.add('on');toastTimeout=setTimeout(()=>$('message').classList.remove('on'),4300)}
@@ -97,11 +97,16 @@ function paint(c,q,time){
 }
 function render(){
  const pos=locate(),w=canvas.width,h=canvas.height,m=maskAt(t),visible=layers().filter(q=>q.start<=t&&t<q.end);
- bounds=[];base(ctx,pos?.src,pos?.local);
+ bounds=[];
+ const keyed=pos?.src?.video&&pos.c.key?.enabled;
+ if(keyed){ctx.fillStyle=state.bg;ctx.fillRect(0,0,w,h)}
+ else base(ctx,pos?.src,pos?.local);
  for(const q of visible)if(q.behind)paint(ctx,q,t);
- if(pos?.src?.video&&visible.some(q=>q.behind)){
+ if(keyed)drawChroma(ctx,pos.src,pos.c.key);
+ else if(pos?.src?.video&&visible.some(q=>q.behind)){
   ctx.save();contour(ctx,m);ctx.clip();base(ctx,pos.src,pos.local,true);ctx.restore()
  }else if(pos&&!pos.src.video)base(ctx,pos.src,pos.local,true);
+ if(pos)drawClipTransition(ctx,pos,t);
  for(const q of visible)if(!q.behind)paint(ctx,q,t);
  if(tab==='matte'&&!playing&&!exporting&&!isDemo()&&pos){
   ctx.save();ctx.strokeStyle='#74ffcb';ctx.lineWidth=Math.max(w/330,2);ctx.fillStyle='#46f4ae26';

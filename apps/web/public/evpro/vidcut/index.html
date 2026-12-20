@@ -10,7 +10,7 @@
 <main>
 <aside id="rail"><nav aria-label="Herramientas">
 <button data-tab="media" data-icon="film">Medios</button><button data-tab="words" data-icon="text">Texto</button>
-<button data-tab="captions" data-icon="cc">Subtítulos</button><button data-tab="matte" data-icon="layers">Capas</button><button data-tab="layout" data-icon="frame">Lienzo</button></nav>
+<button data-tab="captions" data-icon="cc">Subtítulos</button><button data-tab="matte" data-icon="layers">Capas</button><button data-tab="effects" data-icon="layers">Efectos</button><button data-tab="audioPane" data-icon="sound">Audio</button><button data-tab="layout" data-icon="frame">Lienzo</button></nav>
 <div id="pane"><section id="media">
 <h2>Medios</h2><button class="primary wide" id="addFiles" data-icon="plus">Importar videos</button>
 <p>Arrastra videos desde tu equipo. El primer archivo sustituye la escena de ejemplo.</p>
@@ -22,7 +22,7 @@
 <section id="matte"><h2>Texto detrás</h2>
 <p>Elige un texto y coloca el contorno sobre la persona. Arrastra el centro para moverlo y los puntos para ajustar la silueta.</p>
 <div id="maskUI"></div></section>
-<section id="layout"><h2>Lienzo</h2>
+<section id="effects"><h2>Efectos y transiciones</h2><div id="effectsUI"></div></section><section id="audioPane"><h2>Voz y audio</h2><div id="audioUI"></div></section><section id="layout"><h2>Lienzo</h2>
 <div id="formats"></div>
 <label>Ajuste del video<select id="fit"><option value="cover">Llenar y recortar</option><option value="contain">Ver el video completo</option></select></label>
 <label>Encuadre horizontal<input type="range" min="0" max="100" id="panX" value="50"></label>
@@ -35,8 +35,8 @@
 <div class="volume line"><button id="sound" class="ico" data-icon="sound" aria-label="Silenciar"></button><input aria-label="Volumen" type="range" id="volume" min="0" max="100" value="85"></div></div></article>
 </main>
 <section id="timeline"><div class="bar"><b>Línea de tiempo</b><button class="ico" title="Ir al inicio" id="start" data-icon="start" aria-label="Ir al inicio"></button><button id="split" title="Dividir en el cabezal · S" data-icon="scissors">Dividir</button><button id="del" title="Eliminar selección" aria-label="Eliminar selección" class="ico" data-icon="trash"></button><span class="space"></span><button class="ico" id="less" aria-label="Alejar" data-icon="minus"></button><input id="zoom" type="range" min="1" max="8" value="1" step=".25" aria-label="Zoom de línea de tiempo"><button class="ico" id="more" aria-label="Acercar" data-icon="plus"></button></div>
-<div id="tracks"><div class="labels"><div></div><button data-tab="media" data-icon="film">Video</button><button data-tab="words" data-icon="text">Texto</button><button data-tab="captions" data-icon="cc">Subtítulos</button></div><div id="scroller"><div id="trackBody"><div id="ruler"></div><div id="videoRow"></div><div id="textRow"></div><div id="capRow"></div><div id="cursor"></div></div></div></div></section>
+<div id="tracks"><div class="labels"><div></div><button data-tab="media" data-icon="film">Video</button><button data-tab="words" data-icon="text">Texto</button><button data-tab="captions" data-icon="cc">Subtítulos</button><button data-tab="audioPane" data-icon="sound">Audio</button></div><div id="scroller"><div id="trackBody"><div id="ruler"></div><div id="videoRow"></div><div id="textRow"></div><div id="capRow"></div><div id="audioRow"></div><div id="cursor"></div></div></div></div></section>
 <input type="file" hidden id="pick" accept="video/*,.mkv,.mov,.webm,.mp4" multiple><input type="file" hidden id="srt" accept=".srt,.vtt,text/plain"><input type="file" hidden id="project" accept=".json,.vidcut">
-<dialog id="popup"></dialog><output role="status" id="message"></output>
+<input type="file" hidden id="audioPick" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac"><dialog id="popup"></dialog><output role="status" id="message"></output>
 <script src="scene.js"></script><script src="core.js"></script><script src="editor.js"></script>
-<script src="tools.js"></script><script src="files.js"></script></body></html>
+<script src="tools.js"></script><script src="effects.js"></script><script src="audio.js"></script><script src="files.js"></script></body></html>

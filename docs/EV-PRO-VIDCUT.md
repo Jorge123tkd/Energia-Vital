@@ -49,3 +49,12 @@ En **Proyecto → Guardar proyecto .vidcut** descarga el montaje. Conserva tambi
 ## Continuidad técnica
 
 El código se encuentra en apps/web/public/evpro/vidcut/. La prueba apps/web/tests/shop-vidcut.mjs genera un HTML autónomo con los mismos recursos de la compilación y utiliza un video sintético con audio. Las mejoras siguientes son probar archivos reales largos, MP4 y Safari en iPad, ofrecer varias máscaras por escena, estudiar el seguimiento automático de personas y la transcripción local, y preparar el instalador de escritorio. La versión actual tiene una pista secuencial de video con su sonido y pistas de títulos y subtítulos.
+
+## Efectos y audio · 19 de diciembre
+
+- Efectos: cada tarjeta de transición muestra una animación A/B usando el mismo compositor que el proyecto. Seleccionar el clip de origen, escoger corte, fundido negro/blanco, cortina, desplazamiento o zoom, definir duración y reproducir el paso al siguiente clip. El efecto es un corte con dos mitades (salida y entrada) sin solapar ni retimar video o audio; por ahora no hay disolución cruzada de dos videos simultáneos.
+- Croma: elegir el color, tolerancia y suavidad. La imagen procesada se superpone al fondo del lienzo y a los textos colocados detrás. El procesamiento se limita a 960 px en el eje mayor de la máscara para reducir consumo; no es segmentación de personas por IA. La máscara manual y sus marcas de movimiento se conservan.
+- Texto: las miniaturas usan las animaciones existentes. Se mantienen fuente, posiciones, contorno y estilos.
+- Audio: voces locales que el dispositivo comunica a Web Speech, con selección de idioma, velocidad y tono, botón escuchar/detener y copia del guion de subtítulos. Las voces no locales se omiten para no transmitir el texto a un proveedor externo. Si no hay voces instaladas, se informa. La voz de este reproductor **no se graba** automáticamente en el montaje.
+- Audio importado: WAV/MP3 y formatos compatibles, hasta 40 MB / 10 min por archivo, inicio, recorte de origen, duración, volumen independiente, eliminación y deshacer. La pista se mezcla con el video mediante Web Audio y se agrega a MediaRecorder. Para reabrir, seleccionar originales de video y audio. Los proyectos previos sin pista siguen abriendo.
+- Pendiente de validación de recursos: síntesis que genere un archivo de voz local, segmentación de personas por modelo IA, transcripción de audio del video, vistas de efectos con video real, rendimiento iPad y MP4 según códec. Sin modelo ni servidor de pago agregado.

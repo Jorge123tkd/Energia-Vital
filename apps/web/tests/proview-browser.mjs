@@ -35,6 +35,11 @@ try{
    await q('#undo').click();assert.equal(Number(await q('#edit [name=heightM]').inputValue()),before);
    await q('#addCenter').click();await q('[data-split]').last().click();
    assert.equal(await q('[data-point]').count(),9);await q('#undo').click();
+   await q('#addVertex').click();
+   const edge=q('[data-split][data-ends="6,7"]');
+   assert.equal(await edge.count(),1);await edge.click({modifiers:['Control'],force:true});
+   assert.equal(await q('[data-point]').count(),12);assert.equal(await q('#pointCount').textContent(),'4 de 12 vértices · A selecciona todos');
+   await q('#undo').click();assert.equal(await q('[data-point]').count(),8);
    await q('#allVertices').click();await q('#splitEdges').click();
    assert.equal(await q('[data-point]').count(),20);await shot('mesh-vertices');await q('#undo').click();
    await q('#pointGroup').selectOption('faceX');

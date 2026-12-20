@@ -32,6 +32,7 @@ $('outSrt').onclick=()=>{
 };
 function saveProject(){
  const refs=[...new Set(state.clips.map(c=>c.src))].filter(id=>id!=='scene').map(id=>({id,name:sources.get(id).name,size:sources.get(id).size}));
+ for(const id of new Set(state.narration.map(q=>q.audio))){const a=narrationSources.get(id);refs.push({id,name:a.name,size:a.size,kind:'audio'})}
  saveFile(new Blob([JSON.stringify({type:'EV-VidCut-1',state,refs})],{type:'application/json'}),'.vidcut');dirty=false
 }
 function replace(s){
@@ -52,12 +53,13 @@ $('file').onclick=()=>{
 function validate(s,refs){
  const bad=()=>{throw Error('Proyecto incompleto o incompatible.')};
  if(!Array.isArray(refs)||!s||typeof s.name!=='string'||!Number.isInteger(s.ratio)||!presets[s.ratio]||!['contain','cover'].includes(s.fit)||!/^#[\da-f]{6}$/i.test(s.bg)||![s.volume,s.panX,s.panY].every(n=>Number.isFinite(n)&&n>=0&&n<=100))bad();
- if(![s.words,s.captions,s.clips,s.mask?.keys,s.mask?.points].every(a=>Array.isArray(a)&&a.length<5000)||!['ellipse','polygon'].includes(s.mask.shape))bad();
+ s.narration??=[];
+ if(![s.narration,s.words,s.captions,s.clips,s.mask?.keys,s.mask?.points].every(a=>Array.isArray(a)&&a.length<5000)||!['ellipse','polygon'].includes(s.mask.shape))bad();
  for(let q of [...s.words,...s.captions]){
   if(typeof q.text!=='string'||q.text.length>1000||!fonts.includes(q.font)||!Number.isInteger(q.fx)||!effects[q.fx]||!/^#[\da-f]{6}$/i.test(q.color)||![q.x,q.y,q.start,q.end,q.speed,q.size,q.opacity].every(Number.isFinite)||q.start<0||q.end<=q.start||q.size<=0||q.size>42||q.speed<.1||q.speed>4||q.src)bad();
   q.id=uid()
  }
- for(let c of s.clips){if(!Number.isFinite(c.a)||!Number.isFinite(c.b)||c.a<0||c.b<=c.a||typeof c.src!=='string'||(c.src==='scene'?c.b>12:!refs.some(r=>r.id===c.src)))bad();c.id=uid()}
+ for(let c of s.clips){validateClipEffects(c,bad);if(!Number.isFinite(c.a)||!Number.isFinite(c.b)||c.a<0||c.b<=c.a||typeof c.src!=='string'||(c.src==='scene'?c.b>12:!refs.some(r=>r.id===c.src&&r.kind!=='audio')))bad();c.id=uid()}
  for(let p of [...s.mask.points,...s.mask.keys])if(!Number.isFinite(p.x)||!Number.isFinite(p.y))bad();
  let last=-1;
  for(let k of s.mask.keys){
@@ -65,6 +67,7 @@ function validate(s,refs){
   if(k.points!==undefined&&(!Array.isArray(k.points)||k.points.length!==s.mask.points.length||!k.points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))))bad();
   last=k.t
  }
+ for(let q of s.narration){if(typeof q.audio!=='string'||!refs.some(r=>r.id===q.audio&&r.kind==='audio')||![q.start,q.end,q.offset,q.gain].every(Number.isFinite)||q.start<0||q.end<=q.start||q.offset<0||q.gain<0||q.gain>2||q.end> s.clips.reduce((n,c)=>n+c.b-c.a,0)+.001)bad();q.id=uid()}
  for(let f of refs)if(typeof f.name!=='string'||!Number.isSafeInteger(f.size)||typeof f.id!=='string'||f.id==='scene')bad()
 }
 $('project').onchange=async e=>{
@@ -74,15 +77,16 @@ $('project').onchange=async e=>{
   const doc=JSON.parse(await f.text());if(doc.type!=='EV-VidCut-1')throw Error('Formato desconocido.');
   let {state:s,refs}=doc;validate(s,refs);
   if(!refs.length){$('popup').close();replace(s);return}
-  modal('Vincular videos originales','<p>Selecciona los archivos usados al guardar el proyecto.</p><ul>'+refs.map(f=>'<li>'+esc(f.name)+'</li>').join('')+'</ul><input id="relink" type="file" accept="video/*" multiple><p id="trouble"></p><button data-close>Cancelar</button>');
+  modal('Vincular archivos originales','<p>Selecciona los videos y audios usados al guardar el proyecto.</p><ul>'+refs.map(f=>'<li>'+esc(f.name)+'</li>').join('')+'</ul><input id="relink" type="file" accept="video/*,audio/*,.wav,.mp3,.m4a,.ogg,.flac" multiple><p id="trouble"></p><button data-close>Cancelar</button>');
   $('relink').onchange=async e=>{
    const list=Array.from(e.target.files);e.target.value='';
    try{
     let map=new Map();for(let ref of refs){
      const item=list.find(f=>f.name===ref.name&&f.size===ref.size);if(!item)throw Error('Falta '+ref.name);
-     const media=await source(item);let src=uid();sources.set(src,media);map.set(ref.id,src)
+     let src=uid();if(ref.kind==='audio'){narrationSources.set(src,await readNarration(item))}else{sources.set(src,await source(item))}map.set(ref.id,src)
     }
     for(let c of s.clips){if(c.src!=='scene')c.src=map.get(c.src);if(c.b>sources.get(c.src).duration+.01)throw Error('La duración de los videos ha cambiado.')}
+    for(let q of s.narration){q.audio=map.get(q.audio);if(!narrationSources.has(q.audio)||q.offset+q.end-q.start>narrationSources.get(q.audio).buffer.duration+.001)throw Error('La duración de un audio ha cambiado.')}
     $('popup').close();replace(s)
    }catch(e){if($('trouble'))$('trouble').textContent=e.message}
   }
@@ -123,7 +127,7 @@ async function encode(res,type){
  try{
   enableAudio();const [w,h]=dims(res);canvas.width=w;canvas.height=h;await seek(0);if(aborted)return;
   stream=canvas.captureStream(30);
-  if(state.clips.some(q=>q.src!=='scene'))for(const a of out.stream.getAudioTracks())stream.addTrack(a.clone());
+  if(state.clips.some(q=>q.src!=='scene')||state.narration.length)for(const a of out.stream.getAudioTracks())stream.addTrack(a.clone());
   recorder=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:res===720?5000000:res===1080?9000000:15000000,audioBitsPerSecond:160000});
   recorder.ondataavailable=e=>{if(e.data.size)pieces.push(e.data)};recorder.onstop=restore;recorder.onerror=()=>stop('El navegador no admite esta combinación de formato y resolución.');
   recorder.start(1000);render();await play(stop)

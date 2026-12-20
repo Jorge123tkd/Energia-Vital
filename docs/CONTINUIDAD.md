@@ -1,3 +1,7 @@
+## Bonaire, Studio, ProView y VidCut · 19 de diciembre de 2026
+
+Continuación de 89bb662: audio y efectos de VidCut, corte de anillo de ProView, visor interno de contrato y revisión estática de navegación. Se centraliza el documento guardado sin impresión automática y se conserva la autorización del servidor. Se corrige el acceso del personal al formulario de clientes. Ver docs/AUDITORIA-NAVEGACION-19DIC.md, docs/BONAIRE-STUDIO-PLAN-19DIC.md y las guías de ambos editores. 118/118 pruebas geométricas Node PASS; sintaxis JS comprobada. Chromium local no arrancó por falta del ejecutable. Tests de navegador ampliados para CI; resultado pendiente. IA de recorte de personas, voz sintetizada exportable y transcripción automática siguen pendientes; croma y escucha local no equivalen a esas funciones. Sin publicación, migración, pagos activos ni cambio de Windows.
+
 ## Studio y Bonaire · 19 de diciembre de 2026
 
 Entrega web preparada, sin publicar. Ver docs/BONAIRE-STUDIO-PLAN-19DIC.md, segunda revisión. Candidato 6a873b9, validaciones 50489317705, 50489317745 y 50489324035 correctas. Web pública aún coincidente con 2e8e8fd en las dos páginas consultadas. Se entregan Bonaire-Publicar-Web-6a873b9.zip y la guía gráfica. Paquetes y 17 ensayos locales de control verificados. Queda validar sesión real, contrato y PDF de ambos tipos de cliente, conciliación anual, servidor de solicitudes y pagos con las migraciones 037 y 038. No hay publicación, migración ni cambio de Windows.

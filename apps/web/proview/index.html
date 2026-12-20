@@ -221,9 +221,9 @@ body:is(.quick-properties,.context-shape) .property-step button{min-height:24px;
 <label>Dirección<select id="pointAxis"><option value="screen">Vista</option><option value="x">Eje X</option><option value="y">Eje Y</option><option value="z">Eje Z</option></select></label></div>
 <div class="row"><button data-widen="0" data-ratio=".9">Base −</button><button data-widen="0" data-ratio="1.1">Base +</button><button data-widen="1" data-ratio=".9">Cima −</button><button data-widen="1" data-ratio="1.1">Cima +</button></div>
 <div id="meshTools" class="stack"><small class="caption" id="meshHint">Insertar convierte el volumen en malla simple y oculta sus detalles. Deshacer los recupera.</small>
-<div class="row"><button id="addVertex" title="Toca el punto medio de una arista">+ Arista</button><button id="addCenter" title="Toca el centro de una cara">+ Centro</button></div>
+<div class="row"><button id="addVertex" title="Toca el punto medio de una arista. Ctrl o Anillo para recorrer caras cuadradas">+ Arista</button><button id="addCenter" title="Toca el centro de una cara">+ Centro</button></div>
 <div class="row"><button id="allVertices">Todos</button><button id="splitEdges" title="Añadir un punto entre cada par de vértices vecinos seleccionados">Subdividir</button></div>
-<label><input type="checkbox" id="collectPoints"> Selección múltiple de vértices</label><small id="pointCount" class="caption"></small></div>
+<label><input type="checkbox" id="ringInsert"> Anillo al insertar aristas (Ctrl)</label><label><input type="checkbox" id="collectPoints"> Selección múltiple de vértices</label><small id="pointCount" class="caption"></small></div>
 <output id="pointReadout">Arrastra un punto · Esc cancela</output>
 <div class="row"><button id="resetForm">Restaurar forma</button><button id="endForm">Terminar</button></div></div>
 <div id="powerTools" class="stack" hidden><label>Potencia por panel (W)<input type="number" id="moduleWatts" list="pvExamples" min="10" max="1500" step="1"></label><datalist id="pvExamples"><option value="300"><option value="320"><option value="500"><option value="600"><option value="620"></datalist>
@@ -1933,11 +1933,11 @@ function readPoint(o,i){
 function formOf(o){return o.form??{kind:'cage',points:templatePoints()}}
 function updateVertexButtons(o){
  const count=formOf(o).points.length;
- $('pointCount').textContent=insertMode?'Toca un + para insertar · Esc cancela':vertexSelection.size+' de '+count+' vértices · A selecciona todos';
+ $('pointCount').textContent=insertMode==='edge'?'Toca un + · Ctrl / Anillo: corte alrededor · Esc cancela':insertMode?'Toca un + para insertar · Esc cancela':vertexSelection.size+' de '+count+' vértices · A selecciona todos';
  $('allVertices').textContent=vertexSelection.size===count?'Ninguno':'Todos';
  $('splitEdges').disabled=o.locked||vertexSelection.size<2;
  $('addVertex').setAttribute('aria-pressed',String(insertMode==='edge'));
- $('addCenter').setAttribute('aria-pressed',String(insertMode==='center'));
+ $('addCenter').setAttribute('aria-pressed',String(insertMode==='center'));$('ringInsert').disabled=o.locked||insertMode!=='edge';
 }
 for(const [id,mode] of [['addVertex','edge'],['addCenter','center']])$(id).onclick=()=>{
  const o=visualTarget();if(!o)return;
@@ -1955,6 +1955,10 @@ function subdivide(action){
   const original=formOf(o),form=insertVertices(original,action);
   insertMode='';vertexSelection.clear();$('pointGroup').value='point';
   changeForm(()=>({form}),'Se añadieron '+(form.points.length-original.points.length)+' vértices · Deshacer revierte');
+  if(action.ring&&visualTarget()?.form?.points.length===form.points.length){
+   vertexSelection=new Set(Array.from({length:form.points.length-original.points.length},(_,i)=>i+original.points.length));
+   updateVertexButtons(visualTarget());renderViewport(history.read());
+  }
  }catch(err){status(err.message,true)}
 }
 $('splitEdges').onclick=()=>subdivide({vertices:[...vertexSelection]});
@@ -1995,7 +1999,8 @@ drawing.addEventListener('pointerdown',e=>{
  const split=e.target.closest('[data-split]');
  if(split&&e.button===0&&!cameraGesture&&canLeave()){
   e.preventDefault();e.stopImmediatePropagation();
-  subdivide(insertMode==='edge'?{vertices:split.dataset.ends.split(',').map(Number)}:{face:Number(split.dataset.split)});return;
+  const ends=split.dataset.ends.split(',').map(Number);
+  subdivide(insertMode==='edge'?e.ctrlKey||e.metaKey||$('ringInsert').checked?{ring:ends}:{vertices:ends}:{face:Number(split.dataset.split)});return;
  }
  const hit=e.target.closest('[data-point]');
  if(!hit||e.button!==0||cameraGesture||materialBase||!canLeave())return;
@@ -2014,7 +2019,7 @@ drawing.addEventListener('pointerdown',e=>{
 },true);
 function renderWorkshop(o,chosen,editable){
  const owner=o&&currentWorkspaceMode==='shape'?o.id+':'+(o.form?.kind??'cage')+':'+formOf(o).points.length:'';
- if(vertexOwner!==owner){vertexSelection.clear();insertMode='';vertexOwner=owner;$('collectPoints').checked=false}
+ if(vertexOwner!==owner){vertexSelection.clear();insertMode='';vertexOwner=owner;$('collectPoints').checked=false;$('ringInsert').checked=false}
  if(o?.id!==settingsFor)document.body.classList.remove('quick-settings');
  const m=o&&library.get(o.materialRef.id,o.materialRef.revision)?.material;
  $('quickButton').disabled=$('openActions').disabled=!chosen.length;

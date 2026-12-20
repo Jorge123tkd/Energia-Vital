@@ -155,7 +155,7 @@
           onAdvisor={() => navigate('/asesor-solar')} onBack={() => navigate('/')} />
       {:else if currentRoute === '/notificaciones'}<NotificationsPage staff={user?.account_type === 'admin' || user?.role === 'admin' || user?.role === 'operator'} token={sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''} />
       {:else if currentRoute === '/galeria'}<GalleryPage />
-      {:else if currentRoute === '/contacto'}<ContactPage />
+      {:else if currentRoute === '/contacto' && user && user.account_type !== 'admin' && user.role !== 'admin' && user.role !== 'operator'}<ContactPage />
       {:else if currentRoute === '/perfil' && (user?.account_type === 'admin' || user?.role === 'admin' || user?.role === 'operator')}
         <section class="max-w-3xl mx-auto my-10 p-8 bg-white rounded-3xl border border-slate-200 shadow-sm space-y-5">
           <span class="text-xs font-bold uppercase tracking-widest text-teal-700">Cuenta administrativa</span>

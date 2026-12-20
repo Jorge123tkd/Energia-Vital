@@ -14,7 +14,7 @@ function panelText(){
  <div class="line">${[['bold','B'],['italic','I'],['outline','Borde'],['box','Fondo']].map(([k,l])=>`<button class="${q[k]?'active':''}" data-toggle="${k}" aria-pressed="${q[k]}" aria-label="${({bold:'Negrita',italic:'Cursiva'})[k]||l}">${l}</button>`).join('')}</div>
  <div class="line" style="margin-top:10px"><button id="layer" class="${q.behind?'active':''}">${q.behind?'Detrás':'Delante'}</button><button id="maskLink">Ajustar capa</button></div>
  <details><summary style="margin-top:12px;cursor:pointer">Animación y posición</summary>${range('speed','Efecto · segundos',.1,4,.1)}${range('opacity','Opacidad · %',5,100)}${range('x','Horizontal',0,1,.01)}${range('y','Vertical',0,1,.01)}</details>
- <p>Arrastra el texto en la vista previa. Elige Capas para colocarlo detrás de una persona.</p>
+ <details><summary>Previsualizar efectos de texto</summary><div id="textPreviews" class="previewGrid"></div></details><p>Arrastra el texto en la vista previa. Elige Capas para colocarlo detrás de una persona.</p>
  ${cap?'<button class="wide" id="applyStyle">Usar estilo en todos los subtítulos</button>':''}
  <div class="line" style="margin-top:10px"><button id="duplicate">Duplicar</button><button id="deleteText" class="danger">Eliminar</button></div>`;
  $('copy').onfocus=()=>{pause();checkpoint()};
@@ -23,6 +23,7 @@ function panelText(){
   if(start<0||end>length()+.001||end-start<.02){notify('Revisa el inicio y el fin dentro del video.');panelText();return}
   checkpoint();q.start=start;q.end=end;tidy();pick(q.id)
  };
+ mountTextPreviews(q);
  $('font').onchange=e=>{checkpoint();q.font=fonts[+e.target.value];render()};
  $('fx').onchange=e=>{checkpoint();q.fx=+e.target.value;seek(q.start).then(()=>{if(!playing)play()})};
  $('color').onfocus=checkpoint;$('color').oninput=e=>{q.color=e.target.value;render()};
@@ -37,7 +38,7 @@ function panelText(){
 }
 function panelMask(){
  const ui=$('maskUI'),q=sel();
- if(!q||q.src){ui.innerHTML='<p>Añade o selecciona un texto para empezar.</p>';return}
+ if(!layers().includes(q)){ui.innerHTML='<p>Añade o selecciona un texto para empezar.</p>';return}
  ui.innerHTML=`<label>Texto<select id="maskTarget">${layers().map(a=>`<option value="${a.id}" ${q===a?'selected':''}>${esc(a.text.slice(0,52))}</option>`).join('')}</select></label>
  <div class="line"><button id="front" class="${!q.behind?'active':''}">Delante</button><button id="behind" class="${q.behind?'active':''}">Detrás</button></div>`;
  $('maskTarget').onchange=e=>{selected=e.target.value;let a=sel();seek(a.start+Math.min(.5,(a.end-a.start)/2));refresh()};
@@ -102,10 +103,10 @@ function tracks(){
  let unit=[.1,.2,.5,1,2,5,10,15,30,60,120,300,600,1800,3600].find(v=>v>=step)||step;
  let markers='';for(let i=0;i<n;i+=unit)markers+=`<span style="left:${i*100/n}%">${unit<1?stamp(i):stamp(i).slice(0,-3)}</span>`;
  $('ruler').innerHTML=markers;
- for(const [list,id] of [[state.clips,'videoRow'],[state.words,'textRow'],[state.captions,'capRow']]){
+ for(const [list,id] of [[state.clips,'videoRow'],[state.words,'textRow'],[state.captions,'capRow'],[state.narration,'audioRow']]){
   let start=0;$(id).innerHTML=list.map(q=>{
    const src=q.src&&sources.get(q.src),a=src?start:q.start,d=src?q.b-q.a:q.end-q.start;start+=d;
-   const label=src?src.name:q.text;
+   const label=src?src.name:q.audio?narrationSources.get(q.audio)?.name||'Audio':q.text;
    return `<button class="seg ${selected===q.id?'active':''}" data-seg="${q.id}" title="${esc(label)}" style="left:${a*100/n}%;width:${d*100/n}%;${src?'background-image:url('+src.thumb+')':''}"><span>${esc(label)}</span></button>`
   }).join('')
  }
@@ -115,15 +116,15 @@ const clock=e=>clamp((e.clientX-$('trackBody').getBoundingClientRect().left)/$('
 $('trackBody').onpointerdown=e=>{
  if(exporting)return;pause();let seg=e.target.closest('[data-seg]'),q=seg?find(seg.dataset.seg):null;
  $('trackBody').setPointerCapture(e.pointerId);
- let pos=clock(e);if(q){selected=q.id;tab=q.src?'media':state.words.includes(q)?'words':'captions'}
+ let pos=clock(e);if(q){selected=q.id;tab=q.audio?'audioPane':q.src?'media':state.words.includes(q)?'words':'captions'}
  scrub={q,pos,a:q?.start,b:q?.end,moved:false};
- if(q&&!q.src){let r=seg.getBoundingClientRect();scrub.edge=r.width<36?0:e.clientX-r.left<11?-1:r.right-e.clientX<11?1:0}
+ if(q&&!q.src&&!q.audio){let r=seg.getBoundingClientRect();scrub.edge=r.width<36?0:e.clientX-r.left<11?-1:r.right-e.clientX<11?1:0}
  seek(pos);if(q)refresh()
 };
 $('trackBody').onpointermove=e=>{
  if(!scrub)return;
  const {q,a,b,pos,edge}=scrub,at=clock(e),d=at-pos;
- if(!q||q.src){seek(at);return}
+ if(!q||q.src||q.audio){seek(at);return}
  if(!scrub.moved){if(Math.abs(d)*$('trackBody').offsetWidth/length()<3)return;checkpoint();scrub.moved=true}
  if(edge===-1)q.start=rnd(clamp(a+d,0,b-.05));
  else if(edge===1)q.end=rnd(clamp(b+d,a+.05,length()));
@@ -140,7 +141,7 @@ function refresh(){
  $('title').value=state.name;$('ratio').innerHTML=icon('frame')+' '+layout()[0];$('total').textContent=stamp(length());volume(state.volume);
  all('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));all('#pane section').forEach(el=>el.classList.toggle('show',el.id===tab));
  $('wordEditor').innerHTML=$('cueEditor').innerHTML=$('cutTools').innerHTML=$('maskUI').innerHTML='';
- if(['words','captions'].includes(tab))panelText();else if(tab==='media')panelMedia();else if(tab==='matte')panelMask();else panelLayout();
+ if(['words','captions'].includes(tab))panelText();else if(tab==='media')panelMedia();else if(tab==='matte')panelMask();else if(tab==='effects')panelEffects();else if(tab==='audioPane')panelAudio();else panelLayout();
  tracks();render();historyBtns();$('del').disabled=!sel();$('export').disabled=!length()
 }
 window.addEventListener('resize',()=>{fitCanvas();tracks()});
