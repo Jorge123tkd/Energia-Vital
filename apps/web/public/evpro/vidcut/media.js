@@ -34,7 +34,7 @@ async function readPhoto(file){
   // Snapshot the first frame of animated still formats, including the fallback on older browsers.
   const image=document.createElement('canvas');image.width=width;image.height=height;
   const brush=image.getContext('2d');brush.drawImage(photo,0,0,width,height);brush.getImageData(0,0,1,1);
-  const asset={kind:'image',name:file.name,size:file.size,width,height,image,duration:5};
+  const asset={kind:'image',file,name:file.name,size:file.size,width,height,image,duration:5};
   thumb(asset);return asset
  }catch{throw Error('No se pudo abrir la imagen. Prueba con PNG, JPG o WebP.')}
  finally{URL.revokeObjectURL(url)}
@@ -73,7 +73,7 @@ async function readLocal(file,kind=mediaKind(file),strict=false){
    try{
     const converted=await convertLocal(file,false);
     const asset=await source(converted);
-    return {...asset,name:file.name,size:file.size,converted:true}
+    return {...asset,original:file,name:file.name,size:file.size,converted:true}
    }catch{}
    // An audio-only MP4/WebM may be labelled video by the file picker.
    // Never turn an undecodable visual stream into a music clip.
@@ -121,14 +121,14 @@ function showImportNote(messages){
 }
 function setLoading(flag){
  loading=flag;
- for(const id of ['addFiles','addImages','addVideos','addAudio','file','export','addNarration']){
+ for(const id of ['addFiles','addImages','addVideos','addAudio','homeBtn','file','export','addNarration']){
   if($(id))$(id).disabled=flag||(id==='export'&&!length())
  }
  $('addFiles').setAttribute('aria-busy',String(flag))
 }
 async function importFiles(files,fromAudio=false){
  const list=Array.from(files);
- if(!list.length||loading||exporting||$('popup').open)return;
+ if(atHome()||!list.length||loading||exporting||$('popup').open)return;
  pause();setLoading(true);
  const before=state,at=t,assets=[],issues=[];
  try{
@@ -145,7 +145,7 @@ async function importFiles(files,fromAudio=false){
   pause();checkpoint();
   const freshStart=isDemo(),empty=!state.clips.length&&!state.narration.length;
   if(freshStart){const ratio=state.ratio;state=fresh();state.ratio=ratio;t=0}
-  if(freshStart||empty){
+  if(freshStart){
    const first=assets.find(a=>a.kind!=='audio')||assets[0];
    if(!state.ratio&&first.height>first.width)state.ratio=1;
    if(freshStart||state.name==='Mi proyecto')state.name=first.name.replace(/\.[a-z0-9]+$/i,'').slice(0,90)||'Mi proyecto'
@@ -167,7 +167,7 @@ for(const [btn,input,kind] of [['addFiles','pick'],['addImages','imagePick','ima
  $(btn).onclick=()=>$(input).click();
  $(input).onchange=e=>{const files=Array.from(e.target.files);e.target.value='';void importFiles(files,tab==='audioPane'&&kind==='audio')}
 }
-window.ondragover=e=>{e.preventDefault();if(!exporting&&!loading&&!$('popup').open)document.body.classList.add('drop')};
+window.ondragover=e=>{e.preventDefault();if(!atHome()&&!exporting&&!loading&&!$('popup').open)document.body.classList.add('drop')};
 window.ondragleave=e=>{if(!e.relatedTarget)document.body.classList.remove('drop')};
 window.ondrop=e=>{e.preventDefault();document.body.classList.remove('drop');void importFiles(e.dataTransfer.files)};
 function showBins(){

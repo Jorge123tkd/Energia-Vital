@@ -22,6 +22,50 @@ try{
  await writeFile(standalone,html);
  await page.goto(pathToFileURL(standalone).href);
  assert.equal(await page.evaluate(()=>typeof window.Mediabunny?.CanvasSource),'function');
+ await page.waitForSelector('#home .emptyProjects');
+ assert.ok(!await page.isVisible('#stage'));
+ await page.screenshot({path:output+'/inicio.png'});
+ await page.setViewportSize({width:390,height:844});await page.click('#newProj');
+ await page.fill('#projectName','  ');await page.click('#submitProject');
+ assert.ok(await page.isVisible('#projectForm'));
+ await page.fill('#projectName','Energía en casa');await page.fill('#description','Primera entrega del reel');
+ await page.selectOption('#projectRatio','1');await page.selectOption('#projectFPS','60');await page.selectOption('#projectFit','contain');
+ await page.screenshot({path:output+'/nuevo-movil.png'});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&$('popup').scrollWidth<=$('popup').clientWidth+1));
+ await page.click('#submitProject');await page.waitForSelector('#stage');
+ await page.waitForFunction(()=>!dirty&&session.version===1);
+ assert.deepEqual(await page.evaluate(()=>[state.clips.length,state.words.length,state.name,state.ratio,state.fit,state.fps,state.resolution]),[0,0,'Energía en casa',1,'contain',60,1080]);
+ await page.evaluate(async()=>{
+  const c=document.createElement('canvas');c.width=180;c.height=90;
+  c.getContext('2d').fillRect(0,0,180,90);
+  await importFiles([new File([await new Promise(r=>c.toBlob(r))],'portada.png',{type:'image/png'})])
+ });
+ await page.click('#export');assert.equal(await page.inputValue('#fps'),'60');assert.equal(await page.inputValue('#resolution'),'1080');
+ await page.click('#popup [data-close]');await page.click('#next');
+ assert.ok(await page.evaluate(()=>Math.abs(t-1/60)<.0001));
+ await page.click('nav [data-tab=words]');await page.click('#addText');await page.fill('#copy','Guardado sin salir');
+ await page.waitForFunction(()=>!dirty&&session.version>1);
+ await page.reload();await page.waitForSelector('.openSaved');
+ await page.screenshot({path:output+'/inicio-movil.png'});
+ assert.equal(await page.locator('.openSaved').count(),1);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await page.setViewportSize({width:1320,height:850});
+ await page.click('#newProj');await page.fill('#projectName','Segundo montaje');await page.click('#submitProject');
+ await page.click('#homeBtn');await page.waitForFunction(()=>document.querySelectorAll('.openSaved').length===2);
+ await page.screenshot({path:output+'/recientes.png'});
+ await page.fill('#projectSearch','ENTREGA');assert.equal(await page.locator('.openSaved').count(),1);
+ await page.click('.openSaved');await page.waitForSelector('#stage');
+ assert.deepEqual(await page.evaluate(()=>[state.name,state.description,state.words[0]?.text,state.ratio,state.clips.length,mediaAsset(state.library[0]).name,undo.length]),['Energía en casa','Primera entrega del reel','Guardado sin salir',1,1,'portada.png',0]);
+ await page.click('#file');await page.click('#settings');await page.fill('#projectName','Reel actualizado');await page.selectOption('#projectFPS','144');await page.click('#submitProject');
+ await page.click('#homeBtn');await page.waitForSelector('[aria-label="Continuar Reel actualizado"]');
+ await page.click('[aria-label="Eliminar Segundo montaje"]');await page.click('#popup [data-close]');
+ assert.equal(await page.locator('.openSaved').count(),2);
+ await page.click('[aria-label="Eliminar Segundo montaje"]');await page.click('#confirm');await page.waitForFunction(()=>document.querySelectorAll('.openSaved').length===1);
+ await page.click('.openSaved');await page.waitForSelector('#stage');
+ assert.deepEqual(await page.evaluate(()=>[state.name,state.fps,state.clips.length]),['Reel actualizado',144,1]);
+ await page.click('#homeBtn');await page.waitForSelector('#home');
+ console.log('PASS new mobile project, FPS defaults, autosave, reload with local photo and text, search, edit, isolation, cancel and delete');
+ await page.click('#example');
  await page.waitForTimeout(350);
  await page.screenshot({path:output+'/vidcut.png'});
  assert.deepEqual(errors,[]);
@@ -248,5 +292,15 @@ try{
  await page.waitForFunction(()=>!loading&&state.narration.length===1&&length()>.2);
  assert.equal(await page.locator('[data-kind=audio] .asset').count(),1);
  console.log('PASS standalone MP3 import with no video');
+ await page.evaluate(async()=>{
+  replace({...fresh(),name:'Recuperación multimedia'});
+  await importFiles([window.photoFile,window.originalFile,window.narrationFile]);await seek(.32)
+ });
+ await page.click('#homeBtn');await page.waitForSelector('[aria-label="Continuar Recuperación multimedia"]');
+ await page.reload();await page.click('[aria-label="Continuar Recuperación multimedia"]');await page.waitForSelector('#stage');
+ assert.deepEqual(await page.evaluate(()=>[state.library.map(id=>mediaAsset(id).kind),state.clips.length,state.narration.length,Math.round(t*100)]),[['image','video','audio'],2,1,32]);
+ await page.click('#play');await page.waitForFunction(()=>playing&&narrationNodes.size>0);await page.click('#play');
+ console.log('PASS reopen after reload with mixed local originals and playhead');
+
  assert.deepEqual(errors,[]);
 }finally{await page.screenshot({path:output+'/end.png'}).catch(()=>{});await browser.close()}

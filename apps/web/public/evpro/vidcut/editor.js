@@ -81,11 +81,11 @@ async function play(done=null){
  try{await part()}catch(e){fail(e)}
 }
 function togglePlay(){if(playing)pause();else void play()}
-$('play').onclick=togglePlay;$('next').onclick=()=>seek(t+1/30);$('prev').onclick=()=>seek(t-1/30);$('start').onclick=()=>seek(0);
+$('play').onclick=togglePlay;$('next').onclick=()=>seek(t+1/state.fps);$('prev').onclick=()=>seek(t-1/state.fps);$('start').onclick=()=>seek(0);
 $('max').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('stage').requestFullscreen()}catch{notify('Pantalla completa no disponible en este navegador.')}};
 function volume(n){state.volume=n;$('volume').value=n;if(master)master.gain.value=n/100;$('sound').innerHTML=icon(n?'sound':'mute');$('sound').setAttribute('aria-label',n?'Silenciar':'Activar sonido')}
 $('volume').oninput=e=>volume(+e.target.value);
-$('sound').onclick=()=>{if(state.volume)lastVolume=state.volume;volume(state.volume?0:lastVolume)};
+$('sound').onclick=()=>{if(state.volume)lastVolume=state.volume;volume(state.volume?0:lastVolume);projectChanged()};
 function selectTab(k){
  if(k==='matte'&&!layers().includes(sel())){const q=layers().find(a=>a.start<=t&&a.end>t)||layers()[0];if(q)selected=q.id}
  if(k==='words'||k==='captions'){const list=state[k];if(!list.includes(sel()))selected=(list.find(a=>a.start<=t&&a.end>t)||list[0])?.id}

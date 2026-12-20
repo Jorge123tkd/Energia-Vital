@@ -134,7 +134,7 @@ $('trackBody').onpointermove=e=>{
 $('trackBody').onlostpointercapture=()=>{if(scrub?.moved){tidy();refresh()}scrub=null};
 $('zoom').oninput=tracks;for(let id of ['less','more'])$(id).onclick=()=>{$('zoom').value=+$('zoom').value+(id==='more'?.5:-.5);tracks()};
 $('pane').addEventListener('click',e=>{const button=e.target.closest('[data-id]');if(button)pick(button.dataset.id)});
-$('title').onfocus=checkpoint;$('title').onchange=e=>{state.name=e.target.value.trim()||'Mi proyecto';e.target.value=state.name};
+$('title').onfocus=checkpoint;$('title').oninput=e=>{state.name=e.target.value.trim()||'Mi proyecto'};$('title').onchange=e=>{e.target.value=state.name};
 function refresh(){
  if(exporting)return;
  const [w,h]=dims();if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}fitCanvas();
@@ -144,11 +144,13 @@ function refresh(){
  if(['words','captions'].includes(tab))panelText();else if(tab==='media')panelMedia();else if(tab==='matte')panelMask();else if(tab==='effects')panelEffects();else if(tab==='audioPane')panelAudio();else panelLayout();
  tracks();render();historyBtns();$('del').disabled=!sel();$('export').disabled=loading||!length()
 }
-window.addEventListener('resize',()=>{fitCanvas();tracks()});
+window.addEventListener('resize',()=>{if(!document.body.classList.contains('atHome')){fitCanvas();tracks()}});
 window.addEventListener('keydown',e=>{
- if(exporting||$('popup').open||e.target.closest('input,textarea,select,[contenteditable]'))return;
+ if(atHome()||exporting||$('popup').open)return;
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();void saveActive(true);return}
+ if(e.target.closest('input,textarea,select,[contenteditable]'))return;
  if(e.metaKey||e.ctrlKey){if(['z','y'].includes(e.key.toLowerCase())){e.preventDefault();$(e.shiftKey||e.key==='y'?'redo':'undo').click()}return}
  if(e.code==='Space'){e.preventDefault();togglePlay()}
- else if(e.key==='Delete')erase();else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(t+(e.key==='ArrowLeft'?-1:1)/30)}
+ else if(e.key==='Delete')erase();else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(t+(e.key==='ArrowLeft'?-1:1)/state.fps)}
  else if(e.key.toLowerCase()==='s')split()
 });

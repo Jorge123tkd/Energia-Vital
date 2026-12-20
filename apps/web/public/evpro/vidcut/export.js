@@ -35,6 +35,7 @@ function exportMenu(){
  <label id="legacyLabel"><input id="legacyCapture" type="checkbox"> Captura en tiempo real · hasta 30 FPS</label>
  <p id="outputHint"></p><p id="exportError" role="alert"></p>
  <div class="line"><button data-close>Cancelar</button><button id="encode" class="primary"></button></div>`);
+ $('resolution').value=String(state.resolution);$('fps').value=String(state.fps);
  let type=initial,formats;
  const legacy=$('legacyCapture');
  legacy.checked=!native;legacy.disabled=!native;

@@ -26,7 +26,7 @@ async function readNarration(file){
   catch{throw Error('No se pudo decodificar el audio. Prueba con MP3, WAV o FLAC.')}
  }
  if(!Number.isFinite(buffer.duration)||buffer.duration<.05||buffer.duration>600)throw Error('El audio debe durar entre 0,05 segundos y 10 minutos.');
- return {kind:'audio',name:file.name,size:file.size,buffer}
+ return {kind:'audio',file,name:file.name,size:file.size,buffer}
 }
 function voiceOptions(){
  const select=$('voiceSelect');if(!select)return;

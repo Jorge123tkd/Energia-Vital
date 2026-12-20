@@ -2,9 +2,50 @@
 <html lang="es">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101317"><title>EV Pro VidCut · Edición multimedia</title>
 <link href="vidcut.css" rel="stylesheet"></head>
-<body id="vidcut">
+<body id="vidcut" class="atHome">
+<section id="home" aria-labelledby="homeTitle">
+ <div class="homeBar"><div id="homeBrand" class="logo"></div><span class="space"></span><button id="example" data-icon="play">Probar ejemplo</button></div>
+ <div class="homeBody">
+  <div class="welcome">
+   <div class="intro">
+    <h1 id="homeTitle">¿Qué vas a crear hoy?</h1>
+    <p>Empieza un video o continúa tu última edición.</p>
+    <div class="actions"><button class="primary" id="newProj" data-icon="plus">Crear proyecto nuevo</button><button id="openFile" data-icon="folder">Abrir .vidcut</button></div>
+   </div>
+   <svg class="art" viewBox="0 0 440 244" aria-hidden="true">
+    <defs>
+     <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#4059a0"/><stop offset=".54" stop-color="#fc9985"/><stop offset="1" stop-color="#ffcc8b"/></linearGradient>
+     <linearGradient id="hill" x2="1" y2="1"><stop stop-color="#313461"/><stop offset="1" stop-color="#15162d"/></linearGradient>
+     <clipPath id="crop"><rect x="96" y="25" width="258" height="147" rx="12"/></clipPath>
+    </defs>
+    <g transform="rotate(-6 225 122)">
+     <rect x="66" y="9" width="267" height="156" rx="15" fill="#11413f" stroke="#357b6f"/>
+     <rect x="81" y="17" width="264" height="150" rx="14" fill="#1e535a" stroke="#60ab9f"/>
+     <g clip-path="url(#crop)">
+      <rect x="96" y="25" width="258" height="147" fill="url(#sky)"/>
+      <circle cx="266" cy="96" r="31" fill="#ffe4ac"/>
+      <path fill="#835979" d="M96 94l48-27 43 30 22-12 53 27 72-38 22 5v90H96z"/>
+      <path fill="#ee9385" d="M100 113h254v60H100z"/>
+      <path fill="url(#hill)" d="M96 73l44 17 32 28 39 7 25 17-140 28zm258 8-32 8-28 25-28 4 40 8 48 5z"/>
+      <path fill="#171d38" d="M96 137l36-15 68 21 54 7 52-21 48-8v55H96z"/>
+      <path stroke="#ffd295" stroke-width="2" d="M237 117h35m-21 5h32m-50 5h37m-24 5h16"/>
+      <circle cx="225" cy="99" r="25" fill="#171c31" opacity=".66"/><path fill="white" d="M219 88l18 11-18 11z"/>
+     </g>
+     <rect x="96" y="25" width="258" height="147" rx="12" fill="none" stroke="#ffffff55"/>
+     <rect x="54" y="151" width="344" height="65" rx="10" fill="#15262d" stroke="#45706f"/>
+     <rect x="63" y="161" width="103" height="18" rx="4" fill="#5888f5"/><rect x="169" y="161" width="134" height="18" rx="4" fill="#a590ff"/><rect x="306" y="161" width="83" height="18" rx="4" fill="#ef9977"/>
+     <rect x="63" y="184" width="326" height="22" rx="4" fill="#20574f"/><path id="wave" stroke="#74e2b7" stroke-width="2"/>
+     <path stroke="#f1fffa" stroke-width="2" d="M202 148v73"/><path d="M196 144h12v7l-6 6-6-6z" fill="white"/>
+    </g>
+   </svg>
+  </div>
+  <div class="projectsHead"><h2>Mis proyectos <span id="projectCount"></span></h2><input type="search" id="projectSearch" placeholder="Buscar un proyecto" aria-label="Buscar un proyecto"></div>
+  <p id="storageNote">Guardado automático en este navegador. Conserva los originales y descarga una copia .vidcut para usarla en otro equipo.</p>
+  <div id="projects" aria-live="polite"></div>
+ </div>
+</section>
 <header><div class="logo"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="#7df0c1" d="M3 4h9l5 11-5 11zM20 3h10L18 29h-7z"/><path d="M8 18l8-4v8z" fill="#15211d"/></svg><b>EV Pro <span>VidCut</span></b></div>
-<input id="title" aria-label="Nombre del proyecto" maxlength="90" value="Horizontes"><span class="space"></span>
+<button id="homeBtn" title="Inicio · Mis proyectos" aria-label="Inicio" data-icon="home"><span>Inicio</span></button><input id="title" aria-label="Nombre del proyecto" maxlength="90" value="Mi proyecto"><span id="saveStatus" role="status"></span><span class="space"></span>
 <button id="undo" class="ico" aria-label="Deshacer" title="Deshacer · Ctrl Z" data-icon="undo"></button><button id="redo" class="ico" aria-label="Rehacer" title="Rehacer · Ctrl Y" data-icon="redo"></button>
 <button id="file" data-icon="folder">Proyecto</button><button id="export" class="primary" data-icon="download">Exportar</button></header>
 <main>
@@ -47,4 +88,4 @@
 <input type="file" hidden id="videoPick" multiple><input type="file" hidden id="srt" accept=".srt,.vtt,text/plain"><input type="file" hidden id="project" accept=".json,.vidcut">
 <input type="file" hidden id="audioPick" multiple><dialog id="popup"></dialog><output role="status" id="message"></output>
 <script src="engine.js"></script><script src="scene.js"></script><script src="core.js"></script><script src="editor.js"></script>
-<script src="tools.js"></script><script src="effects.js"></script><script src="audio.js"></script><script src="media.js"></script><script src="files.js"></script><script src="export.js"></script></body></html>
+<script src="tools.js"></script><script src="effects.js"></script><script src="audio.js"></script><script src="media.js"></script><script src="files.js"></script><script src="export.js"></script><script src="projects.js"></script></body></html>

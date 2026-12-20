@@ -112,3 +112,78 @@ dialog [hidden]{display:none}
 #popup #exportError{color:#ffc084}
 #outputTypes button{padding-inline:4px}
 @media(max-width:740px){#message{bottom:auto;top:50px;font-size:12px;padding:8px 12px}#popup{padding:18px}}
+
+/* Keep the editor out of the tab order and layout until a project is open. */
+body.atHome{display:block;min-height:100dvh;height:auto;background:radial-gradient(ellipse at 80% 0,#172326,transparent 55%),#101216}
+body.atHome>header,body.atHome>main,body.atHome>#timeline,body:not(.atHome)>#home{display:none}
+#home{max-width:1220px;padding:0 clamp(20px,5vw,68px) 55px;margin:auto}
+.homeBar,.projectsHead,.actions,.projectMeta{display:flex;align-items:center;gap:12px}
+.homeBar{height:84px}
+#homeBrand{font-size:21px;border:0;padding:0}
+#example,#homeBtn{background:transparent;color:#c0cad4}
+#example:hover,#homeBtn:hover{background:#293239}
+#example svg{color:var(--mint);width:15px}
+.welcome{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 94% 84%,#21515160,transparent 46%),linear-gradient(114deg,#192428,#14292c 78%);border:1px solid #304345;border-radius:23px;min-height:260px;display:flex;align-items:center}
+.welcome:before{content:"";position:absolute;inset:0;background-image:radial-gradient(#87c4bf45 1px,transparent 1.2px);background-size:19px 19px;mask-image:linear-gradient(90deg,transparent 36%,#000);z-index:-1}
+.intro{padding:clamp(25px,4vw,54px)}
+.intro h1{font-size:clamp(26px,3.1vw,44px);letter-spacing:-.045em;line-height:1.14;margin:0}
+.intro p{font-size:clamp(14px,1.36vw,17px);color:#bacecd;margin:12px 0 28px}
+.actions button{min-height:46px;padding:12px 18px;font-size:14px;border-radius:11px}
+#openFile{border:1px solid #476061;background:#233438}
+#openFile:hover{background:#32484b}
+.art{position:absolute;width:45%;height:99%;top:0;right:2%;z-index:-1}
+.projectsHead{margin:39px 0 8px;justify-content:space-between}
+.projectsHead h2{margin:0;font-size:23px;letter-spacing:-.6px}
+#projectCount{font-size:14px;font-weight:500;color:var(--faint);margin-left:4px;vertical-align:middle}
+#projectSearch{width:min(245px,38%);background:#181c22;border-radius:10px;margin:0;padding:10px 14px}
+#storageNote{margin:0 0 21px;color:#a1afb8}
+#projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:19px}
+.emptyProjects{grid-column:1/-1;border:1px dashed #39424b;border-radius:16px;padding:38px 15px;text-align:center}
+.emptyProjects>svg{color:#7ea7a6;width:38px;height:38px}
+.emptyProjects p{margin:4px 0 0;font-size:14px}
+.emptyProjects h3{margin:10px 0 0;font-size:16px}
+.projectTile{position:relative;border-radius:15px;background:#1a1e24;min-width:0}
+.openSaved{display:block;width:100%;text-align:left;white-space:normal;padding:0;border-radius:inherit;background:none;border:1px solid var(--line);overflow:hidden}
+.openSaved:hover:not(:disabled){border-color:#5d9b90;background:#20292d}
+.projectCover{display:flex;align-items:center;justify-content:center;position:relative;width:100%;aspect-ratio:2.16;background:linear-gradient(135deg,#173936,#202539);color:var(--mint)}
+.projectCover img{width:100%;height:100%;object-fit:contain;position:absolute;background:#0b1014}
+.projectCover svg{width:32px;height:32px}
+.projectCover small{position:absolute;right:9px;bottom:9px;background:#080a0eca;color:white;padding:2px 7px;border-radius:5px;font-size:11px}
+.projectText{display:block;padding:15px 16px 12px}
+.projectText b,.projectText small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.projectText b{font-size:16px}
+.projectText small{margin-top:5px;font-weight:400}
+.projectText .projectMeta{color:#8adabd;font-size:12px}
+.projectText .when{padding-right:36px;margin-top:14px;font-size:12px}
+.removeSaved{position:absolute;right:8px;bottom:4px}
+.removeSaved:hover{color:#ffc5c3}
+#saveStatus{font-size:11px;white-space:nowrap;color:var(--mint)}
+#saveStatus.warn,#storageNote.warn,#localState.warn,.projectText .warn{color:#ffc384}
+#popup:has(#projectForm){width:min(530px,94vw)}
+#projectForm input,#projectForm textarea,#projectForm select{padding:10px;font-size:14px}
+#projectForm .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#projectForm .pair label{min-width:0}
+#projectForm .actions{justify-content:flex-end;margin-top:20px}
+#projectForm .actions button{padding:9px 12px}
+#projectForm small{margin-top:10px}
+#projectForm .fitLine{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#projectForm .fitLine select{width:auto}
+#popup .menuGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+#popup .menuGrid button{white-space:normal}
+@media(max-width:980px){#saveStatus{display:none}#title{max-width:17vw}.art{right:0;width:41%}.intro{padding:28px}.welcome{min-height:225px}}
+@media(max-width:740px){
+ #home{padding:0 16px 36px}.homeBar{height:68px}#homeBrand{font-size:17px;gap:4px}#homeBrand svg{width:25px}
+ #example{padding:6px 0;font-size:12px}.welcome{border-radius:18px;display:flex;flex-direction:column-reverse}
+ .art{position:static;width:100%;height:135px;margin:14px 0 -3px}
+ .intro{padding:14px 16px 22px;width:100%;text-align:center}.intro h1{font-size:clamp(22px,6vw,32px)}
+ .intro p{font-size:13px;margin:7px 0 17px}.actions{gap:8px;justify-content:center;flex-wrap:wrap}
+ .intro .actions button{padding:10px 9px;font-size:13px;min-height:43px}
+ .projectsHead{margin-top:25px;gap:4px}.projectsHead h2{font-size:18px}#projectCount{font-size:12px;margin-left:0}
+ #projectSearch{padding:8px 9px;width:44%;font-size:12px}#storageNote{font-size:12px;margin-bottom:15px}
+ #projects{gap:14px}.emptyProjects{padding:24px 10px}
+ #homeBtn{padding:4px 5px}#homeBtn span,header .logo b{display:none}
+ #projectForm input,#projectForm textarea,#projectForm select{font-size:16px;padding:8px}
+ #projectForm .actions button{font-size:13px}
+}
+@media(max-width:390px){.intro .actions button{width:100%}.art{height:108px}.projectsHead{flex-wrap:wrap}#projectSearch{width:100%;margin-top:5px}#projectForm .fitLine{display:block}#projectForm .fitLine select{width:100%}}
+@media(max-width:345px){header .logo{display:none}}
