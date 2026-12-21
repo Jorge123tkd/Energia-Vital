@@ -40,3 +40,13 @@ test('Refuse incomplete resource checks',async()=>{
  const {ops,log}=mock();ops.probe=async()=>{throw Error('resource changed')};
  await assert.rejects(update(cfg,ops),/resource/);assert.equal(log.sends,0)
 });
+test('Alternate baseline, only provision on update, verify cloud on completion and prevent publishing if public',async()=>{
+ const candidate={...cfg,predecessors:{older:{file:'a'},prev:{file:'b'}}};
+ const {ops,log}=mock({web:'older',id:'0'});const calls=[];
+ ops.storage=async(...args)=>calls.push(args);
+ ops.readOnly=true;await update(candidate,ops);assert.equal(candidate.live.file,'a');
+ ops.readOnly=false;await update(candidate,ops);
+ assert.deepEqual(calls,[[false,false],[false,true],[true,false]]);assert.equal(log.sends,1);
+ const blocked=mock();blocked.ops.storage=async()=>{throw Error('public')};
+ await assert.rejects(update(candidate,blocked.ops),/public/);assert.equal(blocked.log.sends,0)
+});

@@ -1,4 +1,4 @@
-// The packaged updater only changes the existing Cloudflare Pages deployment.
+// Pages-only release. The optional VidCut package also provisions its dedicated private R2 bucket.
 import {createHash} from 'node:crypto';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {readFileSync,existsSync,writeFileSync,mkdirSync,copyFileSync,lstatSync,readdirSync,rmSync,mkdtempSync} from 'node:fs';
@@ -23,9 +23,13 @@ export function verify(root,expected){
 }
 export async function update(cfg,op){
  const before=await op.current();
+ if(cfg.predecessors&&Object.hasOwn(cfg.predecessors,before.web)){
+  cfg.previous=before.web;cfg.live=cfg.predecessors[before.web]
+ }
  check(before.web===cfg.previous||before.web===cfg.candidate,'Hay otra versión activa en Cloudflare. Se conserva sin cambios.');
  const done=before.web===cfg.candidate;
  await op.probe(done);
+ if(op.storage)await op.storage(done,!done&&!op.readOnly);
  const baseline=await op.current();
  check(before.id===baseline.id&&before.web===baseline.web,'La versión cambió durante la verificación.');
  if(done)return 'YA_PUBLICADO_Y_VERIFICADO';
@@ -36,6 +40,7 @@ export async function update(cfg,op){
    const latest=await op.current();
    check(latest.web===cfg.candidate&&latest.id!==before.id,'Pendiente de propagación.');
    await op.probe(true);
+   if(op.storage)await op.storage(true,false);
    const final=await op.current();
    check(final.id===latest.id&&final.web===latest.web,'El despliegue cambió durante la verificación.');
    op.save(final);return 'ACTUALIZACION_WEB_VERIFICADA'
@@ -69,6 +74,16 @@ async function start(){
    check(p?.name===project&&p.production_branch==='main'&&d?.id,'Proyecto o rama de producción inesperados.');
    return {id:d.id,web:d.deployment_trigger?.metadata?.commit_hash}
   };
+  const storage=cfg.privateVidcut?async(active,provision)=>{
+   const {checkStorage}=await import('./lib/vidcut-private.mjs');
+   const ready=await checkStorage(cfg.account,token,provision);
+   check(ready||(!active&&readOnly),'El contenedor de VidCut no está listo.');
+   console.log(ready?'R2 de VidCut verificado sin dominios públicos.':'Falta crear el contenedor privado de VidCut. La revisión no hace cambios.');
+   if(active){
+    const r=await fetch('https://bnergiv.com/api/vidcut/projects',{redirect:'error',signal:AbortSignal.timeout(25000)});
+    check(r.status===401&&r.headers.get('cache-control')?.includes('no-store'),'La ruta privada de VidCut no respondió como se esperaba.')
+   }
+  }:null;
   const probe=async active=>{
    console.log('Verificando los recursos de '+(active?cfg.candidate:cfg.previous).slice(0,7)+' en bnergiv.com…');
    await remote.verifyPublic(active)
@@ -86,7 +101,7 @@ async function start(){
    const run=spawnSync(process.execPath,[cli,'--yes','wrangler@4.151.2','pages','deploy','dist','--project-name',project,'--branch','main','--commit-hash',cfg.candidate],{cwd:root,env:{...process.env,CLOUDFLARE_ACCOUNT_ID:cfg.account,CLOUDFLARE_API_TOKEN:token,WRANGLER_SEND_METRICS:'false',CI:'true',CLOUDFLARE_ENV:undefined},stdio:['ignore','inherit','inherit'],timeout:600000});
    check(!run.error&&run.status===0,'Wrangler no confirmó Pages. No repitas el envío.')
   };
-  console.log('[OK] '+await update(cfg,{current,probe,readOnly,send,save}))
+  console.log('[OK] '+await update(cfg,{current,probe,readOnly,send,save,storage}))
  }finally{try{rmSync(temp,{recursive:true,force:true,maxRetries:2})}catch{console.log('No se retiró la carpeta temporal.')}}
 }
 if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1])start().catch(e=>{
