@@ -10,3 +10,8 @@ service = "energia-vital-api"
 [[env.production.services]]
 binding = "STUDIO_API"
 service = "evpro-sync-api"
+
+# Only production. Provision this dedicated private bucket before rollout.
+[[env.production.r2_buckets]]
+binding = "VIDCUT_PRIVATE"
+bucket_name = "evpro-vidcut-private"

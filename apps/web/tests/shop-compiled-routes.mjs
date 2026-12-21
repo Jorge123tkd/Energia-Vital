@@ -15,6 +15,8 @@ const hit=(path,init)=>worker.fetch(new Request('https://bnergiv.com'+path,init)
 const health=await hit('/api/conexion');assert.equal(health.status,200);assert.equal((await health.json()).api,true);
 const session=await hit('/api/admin-session/refresh',{method:'POST',headers:{Origin:'https://bnergiv.com','Sec-Fetch-Site':'same-origin','Content-Type':'application/json'},body:'{}'});
 assert.equal(session.status,401,'Dedicated admin-session bridge must win over wildcard');
+const vidcut=await hit('/api/vidcut/projects');
+assert.equal(vidcut.status,401,'VidCut private route must win over wildcard');
 const studio=await hit('/api/studio/v1/me');
 assert.ok([401,403,503].includes(studio.status),'Dedicated Studio bridge must win over wildcard: '+studio.status);
 assert.deepEqual(requests,['/health'],'Unauthenticated dedicated paths never invoke commercial gateway');
