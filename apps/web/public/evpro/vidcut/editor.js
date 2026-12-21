@@ -19,29 +19,38 @@ async function source(file){
   if(!(v.duration>.04&&v.duration<=14400&&v.videoWidth&&v.videoHeight))throw Error('Duración o dimensiones incompatibles.');
   if(v.readyState<2)await eventOnce(v,'loadeddata');
   const src={kind:'video',file,video:v,url,name:file.name,size:file.size,width:v.videoWidth,height:v.videoHeight,duration:v.duration};
-  thumb(src);return src
+  thumb(src);v.preload="metadata";return src
  }catch(e){v.removeAttribute('src');v.load();URL.revokeObjectURL(url);throw e}
 }
-function enableAudio(){
+function enableAudio(src){
  if(!audio){
   audio=new AudioContext();master=audio.createGain();out=audio.createMediaStreamDestination();
   master.connect(audio.destination);master.connect(out);master.gain.value=state.volume/100
  }
  if(audio.state==='suspended')audio.resume();
- for(const src of sources.values())if(src.video&&!src.node){
+ if(src?.video&&!src.node){
   src.node=audio.createMediaElementSource(src.video);src.node.connect(master);src.video.muted=false
  }
 }
 let loading=false;
 function playIcon(){$('play').innerHTML=icon(playing?'pause':'play');$('play').setAttribute('aria-label',playing?'Pausar':'Reproducir')}
 function pause(){if(playing)rememberPosition();playing=false;run++;if(active?.video)active.video.pause();stopNarration();stopVoice();playIcon()}
+// One in-flight decode per video. While dragging, skip intermediate targets.
+const seekingVideo=new WeakMap();
 async function seek(time){
  const id=++seekJob;if(playing)pause();t=clamp(time,0,length());rememberPosition();
  const current=locate();active=current?.src;const v=active?.video;
  if(v){
   const target=Math.min(current.local,Math.max(0,v.duration-.012));
   if(Math.abs(v.currentTime-target)>.003||v.seeking){
-   try{const wait=eventOnce(v,'seeked');v.currentTime=target;await wait}catch(e){if(id===seekJob)notify(e.message)}
+   try{
+    const busy=seekingVideo.get(v);
+    if(busy){await busy;if(id!==seekJob||playing)return}
+    if(Math.abs(v.currentTime-target)>.003||v.seeking){
+     const wait=eventOnce(v,'seeked');seekingVideo.set(v,wait);
+     try{v.currentTime=target;await wait}finally{seekingVideo.delete(v)}
+    }
+   }catch(e){if(id===seekJob)notify(e.message)}
   }
  }
  if(id===seekJob)render()
@@ -50,12 +59,14 @@ async function play(done=null){
  if(!length()||playing)return;
  try{enableAudio()}catch{notify('El navegador no permite mezclar el audio.')}
  if(t>=length()-.01)await seek(0);
- const id=++run;playing=true;playIcon();
+ seekJob++;const id=++run;playing=true;playIcon();
  async function part(){
   if(!playing||id!==run)return;
   const pos=locate()||{src:{},offset:0,c:{a:0,b:length()}},v=pos.src.video;
   active=pos.src;
+  if(exporting){await originalStill(pos.src);if(id!==run)return}
   if(v){
+   if(audio)enableAudio(pos.src);
    if(Math.abs(v.currentTime-pos.local)>.02||v.seeking){
     const wait=eventOnce(v,'seeked');v.currentTime=pos.local;await wait
    }
@@ -63,6 +74,7 @@ async function play(done=null){
    await v.play()
   }
   const start=performance.now(),initial=t;startNarration(initial,Math.max(0,pos.offset+pos.c.b-pos.c.a-initial));
+  let lastPaint=-Infinity,slowFrames=0;
   function tick(){
    if(!playing||id!==run)return;
    let local=v?v.currentTime:pos.c.a+initial-pos.offset+(performance.now()-start)/1000;
@@ -72,7 +84,16 @@ async function play(done=null){
     if(end>=length()-.001){t=length();pause();render();if(done)done();return}
     part().catch(fail);return
    }
-   t=clamp(pos.offset+local-pos.c.a,pos.offset,end-.0001);render();
+   const next=clamp(pos.offset+local-pos.c.a,pos.offset,end-.0001);
+   const now=performance.now(),gap=now-lastPaint;
+   if(!exporting&&Number.isFinite(lastPaint)){
+    if(gap<1000/Math.min(30,state.fps)-2||next===t){requestAnimationFrame(tick);return}
+    slowFrames=gap>55?slowFrames+1:Math.max(0,slowFrames-1);
+    if(slowFrames>=5&&!$('quality').value&&Math.min(canvas.width,canvas.height)>360){
+     autoResolution=360;sizePreview();slowFrames=0
+    }
+   }
+   t=next;lastPaint=now;render();
    if(exporting&&$('pct')){$('pct').value=t/length();$('percent').textContent=Math.round(t/length()*100)+' %'}
    requestAnimationFrame(tick)
   }tick()

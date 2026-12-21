@@ -132,7 +132,7 @@ async function recordCompatible(res,type){
  exporting=true;
  modal('Exportando','<p id="percent">0 %</p><progress id="pct" max="1" value="0"></progress><p>Mantén esta pestaña visible hasta terminar.</p><button id="stopExport">Cancelar exportación</button>');
  function restore(){
-  if(finished)return;finished=true;pause();stream?.getTracks().forEach(v=>v.stop());stopExport=null;exporting=false;
+  if(finished)return;finished=true;pause();stream?.getTracks().forEach(v=>v.stop());releaseStill();stopExport=null;exporting=false;
   refresh();seek(back);
   if(aborted||!pieces.length){$('popup').close();notify(problem||'Exportación cancelada.');return}
   const ext=type.includes('mp4')?'.mp4':'.webm',blob=new Blob(pieces,{type:type.split(';')[0]});
@@ -145,7 +145,7 @@ async function recordCompatible(res,type){
  }
  stopExport=()=>stop('Exportación cancelada.');$('stopExport').onclick=stopExport;
  try{
-  enableAudio();const [w,h]=dims(res);canvas.width=w;canvas.height=h;await seek(0);if(aborted)return;
+  enableAudio();const [w,h]=dims(res);canvas.width=w;canvas.height=h;await originalStill(locate(0)?.src);if(aborted)return;await seek(0);if(aborted)return;
   stream=canvas.captureStream(30);
   if(state.clips.some(q=>sources.get(q.src).video)||state.narration.length)for(const a of out.stream.getAudioTracks())stream.addTrack(a.clone());
   recorder=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:res===720?5000000:res===1080?9000000:15000000,audioBitsPerSecond:160000});

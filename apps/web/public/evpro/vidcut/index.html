@@ -3,12 +3,12 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101317"><title>EV Pro VidCut · Edición multimedia</title>
 <meta name="application-name" content="EV Pro VidCut">
 <meta name="apple-mobile-web-app-title" content="VidCut">
-<meta name="version" content="2026.12.20.1">
+<meta name="version" content="2026.12.21.1">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="favicon.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <style>#vidcut>[hidden]{display:none!important}#workspace:not([hidden]){display:contents}</style>
-<link href="vidcut.css?v=1220b" rel="stylesheet"></head>
+<link href="vidcut.css?v=1221a" rel="stylesheet"></head>
 <body id="vidcut" class="atHome">
 <section id="home" aria-labelledby="homeTitle">
  <div class="homeBar"><div id="homeBrand" class="logo"></div><span class="space"></span><button class="returnSite" id="backSite" aria-label="Volver a Bonaire">← Bonaire</button><button id="example" data-icon="play">Probar ejemplo</button></div>
@@ -83,7 +83,7 @@
 <label>Encuadre horizontal<input type="range" min="0" max="100" id="panX" value="50"></label>
 <label>Encuadre vertical<input type="range" min="0" max="100" id="panY" value="50"></label>
 <label>Fondo<input type="color" value="#10151c" id="bg"></label><button id="resetLayout">Centrar encuadre</button></section></div></aside>
-<article id="stage"><div class="stageHead"><span><i></i> Vista previa</span><button id="ratio" data-icon="frame">16:9</button><button id="max" class="ico" aria-label="Pantalla completa" data-icon="max"></button></div>
+<article id="stage"><div class="stageHead"><span><i></i> Vista previa</span><select id="quality" aria-label="Calidad de vista previa"><option value="">Auto</option><option value="360">Fluida</option><option value="540">Media</option><option value="720">Detalle</option></select><button id="ratio" data-icon="frame">16:9</button><button id="max" class="ico" aria-label="Pantalla completa" data-icon="max"></button></div>
 <div id="surface"><canvas id="screen" width="1280" height="720" aria-label="Vista previa de la edición. Arrastra los textos para moverlos."></canvas></div>
 <div id="transport"><span class="numbers"><b id="now">00:00.00</b> <em>/</em> <span id="total">00:12.00</span></span>
 <div class="line"><button class="ico" id="prev" aria-label="Fotograma anterior" data-icon="prev"></button><button class="play ico" id="play" data-icon="play" aria-label="Reproducir"></button><button class="ico" id="next" aria-label="Fotograma siguiente" data-icon="next"></button></div>
@@ -96,5 +96,5 @@
 <input type="file" hidden id="imagePick" multiple>
 <input type="file" hidden id="videoPick" multiple><input type="file" hidden id="srt" accept=".srt,.vtt,text/plain"><input type="file" hidden id="project" accept=".json,.vidcut">
 <input type="file" hidden id="audioPick" multiple><dialog id="popup"></dialog><output role="status" id="message"></output>
-<script src="engine.js?v=1220b"></script><script src="scene.js?v=1220b"></script><script src="core.js?v=1220b"></script><script src="editor.js?v=1220b"></script>
-<script src="tools.js?v=1220b"></script><script src="effects.js?v=1220b"></script><script src="audio.js?v=1220b"></script><script src="media.js?v=1220b"></script><script src="files.js?v=1220b"></script><script src="export.js?v=1220b"></script><script src="projects.js?v=1220b"></script></body></html>
+<script src="engine.js?v=1221a"></script><script src="scene.js?v=1221a"></script><script src="core.js?v=1221a"></script><script src="editor.js?v=1221a"></script>
+<script src="tools.js?v=1221a"></script><script src="effects.js?v=1221a"></script><script src="audio.js?v=1221a"></script><script src="media.js?v=1221a"></script><script src="files.js?v=1221a"></script><script src="export.js?v=1221a"></script><script src="projects.js?v=1221a"></script></body></html>

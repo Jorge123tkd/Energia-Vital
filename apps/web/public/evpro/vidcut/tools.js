@@ -18,7 +18,7 @@ function panelText(){
  ${cap?'<button class="wide" id="applyStyle">Usar estilo en todos los subtítulos</button>':''}
  <div class="line" style="margin-top:10px"><button id="duplicate">Duplicar</button><button id="deleteText" class="danger">Eliminar</button></div>`;
  $('copy').onfocus=()=>{pause();checkpoint()};
- $('copy').oninput=e=>{q.text=e.target.value;tracks();render();let el=ui.parentElement.querySelector('.item.active b');if(el)el.textContent=q.text};
+ $('copy').oninput=e=>{q.text=e.target.value;const seg=$('trackBody').querySelector('[data-seg].active');if(seg){seg.title=q.text;seg.firstChild.textContent=q.text}render();let el=ui.parentElement.querySelector('.item.active b');if(el)el.textContent=q.text};
  $('begin').onchange=$('end').onchange=()=>{let start=+$('begin').value,end=+$('end').value;
   if(start<0||end>length()+.001||end-start<.02){notify('Revisa el inicio y el fin dentro del video.');panelText();return}
   checkpoint();q.start=start;q.end=end;tidy();pick(q.id)
@@ -77,7 +77,12 @@ canvas.onpointerdown=e=>{
   if(!hit)return;selected=hit.id;const q=sel();checkpoint();drag={p,q,x:q.x,y:q.y};tab=state.words.includes(q)?'words':'captions';refresh()
  }
 };
-canvas.onpointermove=e=>{
+function coalescePointer(move){
+ let pending,job;
+ const flush=()=>{cancelAnimationFrame(job);job=0;const e=pending;pending=null;if(e)move(e)};
+ return Object.assign(e=>{pending=e;if(!job)job=requestAnimationFrame(flush)},{flush})
+}
+canvas.onpointermove=coalescePointer(e=>{
  if(!drag)return;let p=point(e),dx=p.x-drag.p.x,dy=p.y-drag.p.y;
  if(drag.q){drag.q.x=clamp(drag.x+dx,0,1);drag.q.y=clamp(drag.y+dy,0,1)}
  else{let m={...drag.m},i=drag.i;
@@ -89,8 +94,8 @@ canvas.onpointermove=e=>{
   else if(i===1)m.w=clamp(Math.abs(p.x-m.x)*2,.015,2);else m.h=clamp(Math.abs(p.y-m.y)*2,.015,2);
   putKey(m)
  }render()
-};
-canvas.onlostpointercapture=()=>{if(drag){drag=null;refresh()}};
+});
+canvas.onlostpointercapture=()=>{canvas.onpointermove.flush();if(drag){drag=null;projectChanged();refresh()}};
 function panelLayout(){
  $('formats').innerHTML=presets.map(([l,n],i)=>`<button data-fmt="${i}" class="${state.ratio===i?'active':''}"><b>${l}</b><span>${n}</span></button>`).join('');
  all('[data-fmt]').forEach(b=>b.onclick=()=>{checkpoint();state.ratio=+b.dataset.fmt;refresh()});
@@ -133,7 +138,7 @@ $('trackBody').onpointerdown=e=>{
  if(q&&!q.src&&!q.audio){let r=seg.getBoundingClientRect();scrub.edge=r.width<36?0:e.clientX-r.left<11?-1:r.right-e.clientX<11?1:0}
  seek(pos);if(q)refresh()
 };
-$('trackBody').onpointermove=e=>{
+$('trackBody').onpointermove=coalescePointer(e=>{
  if(!scrub)return;
  const {q,a,b,pos,edge}=scrub,at=clock(e),d=at-pos;
  if(!q||q.src||q.audio){seek(at);return}
@@ -141,15 +146,17 @@ $('trackBody').onpointermove=e=>{
  if(edge===-1)q.start=rnd(clamp(a+d,0,b-.05));
  else if(edge===1)q.end=rnd(clamp(b+d,a+.05,length()));
  else{q.start=rnd(clamp(a+d,0,length()-(b-a)));q.end=rnd(q.start+b-a)}
- seek(at);tracks()
-};
-$('trackBody').onlostpointercapture=()=>{if(scrub?.moved){tidy();refresh()}scrub=null};
+ const seg=$('trackBody').querySelector('[data-seg].active');
+ if(seg){seg.style.left=q.start*100/length()+'%';seg.style.width=(q.end-q.start)*100/length()+'%'}
+ seek(at)
+});
+$('trackBody').onlostpointercapture=()=>{$('trackBody').onpointermove.flush();if(scrub?.moved){tidy();projectChanged();refresh()}scrub=null};
 $('zoom').oninput=tracks;for(let id of ['less','more'])$(id).onclick=()=>{$('zoom').value=+$('zoom').value+(id==='more'?.5:-.5);tracks()};
 $('pane').addEventListener('click',e=>{const button=e.target.closest('[data-id]');if(button)pick(button.dataset.id)});
 $('title').onfocus=checkpoint;$('title').oninput=e=>{state.name=e.target.value.trim()||'Mi proyecto'};$('title').onchange=e=>{e.target.value=state.name};
 function refresh(){
  if(exporting)return;
- const [w,h]=dims();if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}fitCanvas();
+ sizePreview();fitCanvas();
  $('title').value=state.name;$('ratio').innerHTML=icon('frame')+' '+layout()[0];$('total').textContent=stamp(length());volume(state.volume);
  all('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));all('#pane section').forEach(el=>el.classList.toggle('show',el.id===tab));
  $('wordEditor').innerHTML=$('cueEditor').innerHTML=$('cutTools').innerHTML=$('maskUI').innerHTML='';

@@ -217,3 +217,6 @@ nav button[data-tab=effects]{font-size:10px}
  #videoRow .joinClip{width:28px;height:32px}#timeline .bar{min-width:0}#zoom{min-width:0}
 }
 @media(max-width:390px){#homeBrand svg{display:none}.homeBar{gap:3px}header{padding-inline:4px;gap:2px}#file,#export{padding-inline:6px}#homeBrand{font-size:14px}}
+
+#quality{max-width:84px;width:auto;font-size:12px;height:28px;padding:2px 6px;border:1px solid #39444d;border-radius:7px;background:#182027;color:#d8e0e5}
+@media(max-width:520px){.stageHead{gap:4px;padding:0 6px}.stageHead button{padding:4px}.stageHead>span{font-size:11px}#quality{max-width:74px}}

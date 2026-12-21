@@ -14,7 +14,7 @@ try{
  const base=new URL('../dist/evpro/vidcut/',import.meta.url);
  const read=name=>readFile(new URL(name,base),'utf8');
  const css=await read('vidcut.css');
- let html=(await read('index.html')).replace('<link href="vidcut.css?v=1220b" rel="stylesheet">',()=>'<style>'+css+'</style>');
+ let html=(await read('index.html')).replace('<link href="vidcut.css?v=1221a" rel="stylesheet">',()=>'<style>'+css+'</style>');
  const icons=[['favicon-32.png','image/png',32],['favicon.svg','image/svg+xml',32],['apple-touch-icon.png','image/png',180]];
  async function verifyIcons(embedded){
   const check=await page.evaluate(async()=>{
@@ -87,7 +87,7 @@ try{
   html=html.replace('href="'+name+'"','href="data:'+mime+';base64,'+bytes.toString('base64')+'"')
  }
  const standalone=output+'/EV-Pro-VidCut.html';
- for(const tag of html.matchAll(/<script src="(\w+\.js)\?v=1220b"><\/script>/g)){
+ for(const tag of html.matchAll(/<script src="(\w+\.js)\?v=1221a"><\/script>/g)){
   const src=await read(tag[1]);html=html.replace(tag[0],()=>'<script>\n'+src.replace(/<\/script/gi,'<\\/script')+'\n</script>')
  }
  assert.equal(html.includes('script src'),false);
@@ -375,6 +375,29 @@ try{
  assert.deepEqual(await page.evaluate(()=>[state.library.map(id=>mediaAsset(id).kind),state.clips.length,state.narration.length,Math.round(t*100)]),[['image','video','audio'],2,1,32]);
  await page.click('#play');await page.waitForFunction(()=>playing&&narrationNodes.size>0);await page.click('#play');
  console.log('PASS reopen after reload with mixed local originals and playhead');
+ // Background cursor saves do not scan media keys or regenerate the card.
+ const fast=await page.evaluate(async()=>{
+  const stats={reads:0,previews:0,edits:0};
+  const save=projectTx,preview=projectPreview;
+  projectTx=(stores,...args)=>{if(stores.includes('originals'))stats.reads++;if(stores.includes('edits'))stats.edits++;return save(stores,...args)};
+  projectPreview=()=>{stats.previews++;return preview()};
+  try{await seek(.62);await saveActive();return stats}finally{projectTx=save;projectPreview=preview}
+ });
+ assert.deepEqual(fast,{reads:0,previews:0,edits:0});
+ await page.selectOption('#quality','360');
+ assert.deepEqual(await page.evaluate(()=>[Math.min(canvas.width,canvas.height),state.resolution,dirty]),[360,720,false]);
+ await page.selectOption('#quality','');
+ const still=await page.evaluate(async()=>{
+  const c=document.createElement('canvas');c.width=4000;c.height=3000;
+  const file=new File([await new Promise(r=>c.toBlob(r,'image/jpeg'))],'grande.jpg',{type:'image/jpeg'});
+  const a=await readPhoto(file);
+  try{
+   exporting=true;await originalStill(a);
+   return [a.width,a.height,a.image.width,a.image.height,a.frame.width,a.frame.height]
+  }finally{releaseStill();exporting=false;releaseAsset(a)}
+ });
+ assert.deepEqual(still,[4000,3000,1280,960,4000,3000]);
+ console.log('PASS cursor-only transaction, 360p playback, proxy and full-resolution still',still);
  // Two tabs must never silently overwrite each other's edits.
  await page.evaluate(()=>seek(.67));
  await page.waitForFunction(()=>!dirty&&Math.abs(session.time-.67)<.001);

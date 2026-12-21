@@ -16,7 +16,7 @@ function releaseAsset(asset){
 // Keep originals reachable through Undo/Redo. Reclaim dropped history on the next edit.
 function pruneAssets(){
  const live=new Set(libraryIDs(state));
- for(const item of [...undo,...redo])for(const id of libraryIDs(JSON.parse(item)))live.add(id);
+ for(const item of [...undo,...redo])for(const id of item.ids)live.add(id);
  for(const bucket of [sources,narrationSources])for(const [id,a] of bucket)if(id!=='scene'&&!live.has(id)){releaseAsset(a);bucket.delete(id)}
 }
 function mediaKind(file){
@@ -32,12 +32,31 @@ async function readPhoto(file){
   const width=photo.naturalWidth,height=photo.naturalHeight;
   if(!width||!height)throw Error('Dimensiones no válidas.');
   // Snapshot the first frame of animated still formats, including the fallback on older browsers.
-  const image=document.createElement('canvas');image.width=width;image.height=height;
-  const brush=image.getContext('2d');brush.drawImage(photo,0,0,width,height);brush.getImageData(0,0,1,1);
+  const image=document.createElement('canvas'),scale=Math.min(1,(compactDevice()?800:1280)/Math.max(width,height));
+  image.width=Math.max(1,Math.round(width*scale));image.height=Math.max(1,Math.round(height*scale));
+  const brush=image.getContext('2d');brush.drawImage(photo,0,0,image.width,image.height);
   const asset={kind:'image',file,name:file.name,size:file.size,width,height,image,duration:5};
   thumb(asset);return asset
  }catch{throw Error('No se pudo abrir la imagen. Prueba con PNG, JPG o WebP.')}
  finally{URL.revokeObjectURL(url)}
+}
+// Decode one full still at a time. Both export engines use this frame instead of the proxy.
+let fullStill=null;
+function releaseStill(){
+ if(fullStill){delete fullStill.frame;fullStill=null}
+}
+async function originalStill(src){
+ if(fullStill===src)return;
+ releaseStill();
+ if(!src?.image||(src.image.width===src.width&&src.image.height===src.height))return;
+ const photo=new Image(),url=URL.createObjectURL(src.file);
+ try{
+  photo.src=url;await photo.decode();
+  if(!exporting)return;
+  const frame=document.createElement('canvas');frame.width=src.width;frame.height=src.height;
+  frame.getContext('2d').drawImage(photo,0,0);
+  src.frame=frame;fullStill=src
+ }finally{URL.revokeObjectURL(url)}
 }
 // Some containers cannot be played by the media element even if the device
 // can decode their tracks. Try a local remux/transcode, keeping all primary tracks.

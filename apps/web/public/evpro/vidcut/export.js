@@ -138,6 +138,7 @@ async function* frameSequence(timeline,fps,count,check){
  let n=0;
  for(const {clip,src,info,offset,end} of timeline){
   const stop=Math.min(count,Math.ceil(rnd(end)*fps-1e-7));
+  await originalStill(src);check();
   if(!info?.sink){while(n<stop)yield n++;continue}
   const first=n;
   function* times(){
@@ -174,7 +175,7 @@ async function exportPrecise(type,fmt,res,fps){
  try{
   if(type!=='audio'){canvas.width=width;canvas.height=height}
   if(type==='photo'){
-   await seek(previous);check();blob=await renderPhoto(fmt.mime)
+   await originalStill(locate()?.src);check();await seek(previous);check();blob=await renderPhoto(fmt.mime)
   }else{
    const timeline=await openTimeline(inputs,isVideo,check),sound=state.narration.length>0||timeline.some(c=>c.info?.sound);
    if(!isVideo&&!sound)throw Error('El montaje no tiene pistas de audio.');
@@ -218,7 +219,7 @@ async function exportPrecise(type,fmt,res,fps){
   if(!aborted)console.warn('VidCut',e)
  }finally{
   for(const {input} of inputs.values())input.dispose();
-  stopExport=null;exporting=false;refresh();await seek(previous)
+  releaseStill();stopExport=null;exporting=false;refresh();await seek(previous)
  }
  if(error){
   if(aborted){$('popup').close();notify(error);return}

@@ -42,6 +42,16 @@ async function projectTx(names,mode,apply){
 }
 const originalsOf=id=>IDBKeyRange.bound([id],[id,[]],false,true);
 const conflict='El proyecto cambió en otra pestaña. Descarga una copia antes de continuar.';
+// The card version protects both the fast path and the full transaction.
+function persistEdit(card,version,doc){
+ return projectTx(doc?['cards','edits']:['cards'],'readwrite',(bucket,read,done,abort)=>{
+  read(bucket('cards').get(card.id),previous=>{
+   if(!previous||previous.version!==version)return abort(Error(conflict));
+   if(doc)bucket('edits').put(doc,card.id);
+   bucket('cards').put({...previous,...card},card.id)
+  })
+ })
+}
 function persist(snapshot,includeFiles){
  const {card,doc,files,version}=snapshot;
  return projectTx(stores,'readwrite',(bucket,read,done,abort)=>{
@@ -77,11 +87,13 @@ function saveStatus(message,warn=false){
  $('file').title=message
 }
 function rememberPosition(){
- if(session?.version&&!exporting&&!atHome()&&Math.abs(session.time-t)>.001)projectChanged()
+ if(session?.version&&!exporting&&!atHome()&&Math.abs(session.time-t)>.001)projectChanged(true)
 }
-function projectChanged(){
+function projectChanged(positionOnly=false){
  if(!session||atHome())return;
- session.change++;dirty=true;saveStatus('Sin guardar');
+ if(!positionOnly)session.edits++;
+ session.change++;dirty=true;
+ if($('saveStatus').textContent!=='Sin guardar')saveStatus('Sin guardar');
  clearTimeout(saveTimer);saveTimer=setTimeout(()=>void saveActive(),450)
 }
 async function saveActive(explicit=false){
@@ -94,21 +106,35 @@ async function saveActive(explicit=false){
  }
  if(!dirty&&!explicit)return true;
  if(exporting){saveTimer=setTimeout(()=>void saveActive(),800);return false}
- const change=current.change;
+ if(!explicit&&(playing||scrub||drag||loading)){saveTimer=setTimeout(()=>void saveActive(),600);return false}
+ const change=current.change,edits=current.edits;
  saveStatus('Guardando…');
  const write=async()=>{
   try{
-   const doc=projectDocument(),id=current.id,version=current.version;
-   const files=doc.refs.map(({id})=>{const a=mediaAsset(id);return [id,a.original||a.file]});
-   const card={id,version:version+1,updated:Date.now(),name:state.name,description:state.description,
+   const {id,version}=current;
+   const card={id,version:version+1,time:t,needsFiles:!!current.needsFiles};
+   if(version&&edits===current.persisted&&!explicit){
+    await persistEdit(card,version)
+   }else{
+   const doc=projectDocument(),mediaKey=JSON.stringify(doc.refs.map(r=>r.id));
+   Object.assign(card,{updated:Date.now(),name:state.name,description:state.description,
     ratio:state.ratio,resolution:state.resolution,fps:state.fps,duration:length(),time:t,
-    preview:projectPreview(),hasAudio:!!state.narration.length};
+    hasAudio:!!state.narration.length});
+   if(!version||!current.previewAt||Date.now()-current.previewAt>5000||current.mediaKey!==mediaKey){
+    card.preview=projectPreview();current.previewAt=Date.now()
+   }
+   if(version&&!current.needsFiles&&current.mediaKey===mediaKey)await persistEdit(card,version,doc);
+   else{
+   const files=doc.refs.map(({id})=>{const a=mediaAsset(id);return [id,a.original||a.file]});
    const snapshot={doc,card,files,version};
    try{await persist(snapshot,true)}
    catch(error){
     if(!files.length||error.message===conflict)throw error;
     // If a browser cannot store a blob, retain edit decisions and existing media.
     await persist(snapshot,false)
+   }
+   }
+   current.persisted=edits;current.mediaKey=mediaKey;current.needsFiles=card.needsFiles
    }
    current.version=card.version;current.time=card.time;
    if(current===session&&change===current.change){
@@ -134,7 +160,7 @@ async function saveActive(explicit=false){
 function replace(s,card=null,example=false){
  pause();clearTimeout(saveTimer);$('popup').close();
  undo=[];redo=[];state=s;selected=state.words[0]?.id||state.clips[0]?.id;
- session={id:card?.id||crypto.randomUUID?.()||uid()+'_'+crypto.getRandomValues(new Uint32Array(2)).join('-'),version:card?.version||0,change:0,time:card?.time||0};
+ session={id:card?.id||crypto.randomUUID?.()||uid()+'_'+crypto.getRandomValues(new Uint32Array(2)).join('-'),version:card?.version||0,change:0,edits:0,persisted:0,needsFiles:!!card?.needsFiles,mediaKey:card?JSON.stringify(libraryIDs(s)):null,time:card?.time||0};
  t=example?2.1:clamp(session.time,0,length());tab='media';dirty=false;drag=scrub=null;
  lastVolume=state.volume||85;drawShape=false;drawPoints=[];resetVoiceSettings();
  $('zoom').value=1;$('scroller').scrollLeft=0;$('pane').scrollTop=0;
@@ -292,9 +318,9 @@ $('example').onclick=()=>replace(sample(),null,true);
 $('projectSearch').oninput=renderProjects;
 $('file').onclick=projectMenu;
 document.addEventListener('input',e=>{
- if(e.target.closest('header,main')&&!e.target.closest('#voiceTools'))projectChanged()
+ if(!['quality','zoom'].includes(e.target.id)&&e.target.closest('header,main')&&!e.target.closest('#voiceTools'))projectChanged()
 });
-document.addEventListener('lostpointercapture',e=>{if(!atHome()&&(e.target===canvas||e.target===$('trackBody')))projectChanged()});
+
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&!atHome()&&!exporting&&session){
   if(!dirty)rememberPosition();

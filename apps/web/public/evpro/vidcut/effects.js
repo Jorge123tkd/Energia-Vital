@@ -37,15 +37,17 @@ function drawClipTransition(c,pos,at){
 const chromaCanvas=document.createElement('canvas'),chromaContext=chromaCanvas.getContext('2d',{willReadFrequently:true});
 function drawChroma(c,src,key){
  if(!src.frame&&!src.image&&src.video.readyState<2)return;
- const w=c.canvas.width,h=c.canvas.height,scale=Math.min(1,960/Math.max(w,h)),cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale));
+ const w=c.canvas.width,h=c.canvas.height,scale=Math.min(1,(exporting?960:540)/Math.max(w,h)),cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale));
  if(chromaCanvas.width!==cw||chromaCanvas.height!==ch){chromaCanvas.width=cw;chromaCanvas.height=ch}
  const b=chromaContext,k=(state.fit==='cover'?Math.max:Math.min)(cw/src.width,ch/src.height);
  b.clearRect(0,0,cw,ch);b.drawImage(src.frame||src.image||src.video,(cw-src.width*k)*state.panX/100,(ch-src.height*k)*state.panY/100,src.width*k,src.height*k);
  const data=b.getImageData(0,0,cw,ch),p=data.data,target=key.color.slice(1).match(/../g).map(s=>parseInt(s,16)),limit=key.threshold*4.4167,fade=Math.max(.001,key.softness*4.4167);
+ const low=limit*limit,high=(limit+fade)**2;
  for(let i=0;i<p.length;i+=4){
   if(!p[i+3])continue;
-  const d=Math.hypot(p[i]-target[0],p[i+1]-target[1],p[i+2]-target[2]);
-  p[i+3]=Math.round(p[i+3]*clamp((d-limit)/fade,0,1))
+  const d=(p[i]-target[0])**2+(p[i+1]-target[1])**2+(p[i+2]-target[2])**2;
+  if(d<=low)p[i+3]=0;
+  else if(d<high)p[i+3]=Math.round(p[i+3]*(Math.sqrt(d)-limit)/fade)
  }
  b.putImageData(data,0,0);c.drawImage(chromaCanvas,0,0,w,h)
 }
@@ -61,11 +63,15 @@ function transitionPreview(c,kind,phase){
 let previewJob=0;
 function startEffectPreviews(){
  if(previewJob)return;
- const epoch=performance.now();
+ const epoch=performance.now();let next=0;
  function tick(now){
+  if(now<next||playing||exporting||drag||scrub||document.hidden){previewJob=requestAnimationFrame(tick);return}
+  next=now+80;
   const nodes=all('canvas[data-demo-transition],canvas[data-demo-text]').filter(n=>n.offsetParent!==null);
   if(!nodes.length){previewJob=0;return}
-  if(!playing&&!exporting)for(const n of nodes){
+  const area=$('pane').getBoundingClientRect();
+  for(const n of nodes){
+   const rect=n.getBoundingClientRect();if(rect.bottom<area.top||rect.top>area.bottom)continue;
    const c=n.getContext('2d'),phase=((now-epoch)/2000)%1;
    if(n.dataset.demoTransition)transitionPreview(c,n.dataset.demoTransition,phase);
    else{
