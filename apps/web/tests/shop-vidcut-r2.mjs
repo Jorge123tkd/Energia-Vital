@@ -6,9 +6,9 @@ import {createHash,randomUUID} from 'node:crypto';
 const require=createRequire(import.meta.url);
 const {Miniflare}=createRequire(require.resolve('wrangler'))('miniflare');
 const script=readFileSync(new URL('../functions/api/vidcut/[[path]].js',import.meta.url),'utf8');
-const mf=new Miniflare({modules:true,script:script+'\nexport default {fetch(request,env){return onRequest({request,env})}}',
+const mf=new Miniflare({workers:[{name:'test-vidcut',modules:true,script:script+'\nexport default {fetch(request,env){return onRequest({request,env})}}',
  compatibilityDate:'2024-11-01',r2Buckets:['VIDCUT_PRIVATE'],
- serviceBindings:{ADMIN_SESSION_API:async()=>Response.json({user:{role:'operator',id:'test'}})}});
+ serviceBindings:{ADMIN_SESSION_API:async()=>Response.json({user:{role:'operator',id:'test'}})}}]});
 const origin='https://bnergiv.com',id=randomUUID();
 async function hit(path,method='GET',body,base='new'){
  const binary=Buffer.isBuffer(body);

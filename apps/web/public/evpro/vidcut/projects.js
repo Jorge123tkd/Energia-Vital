@@ -91,7 +91,10 @@ function rememberPosition(){
 }
 function projectChanged(positionOnly=false){
  if(!session||atHome())return;
- if(!positionOnly)session.edits++;
+ if(!positionOnly){
+  session.edits++;
+  if(session.cloud){session.cloud.pending=true;cloudStatus(session,'Cambios pendientes')}
+ }
  session.change++;dirty=true;
  if($('saveStatus').textContent!=='Sin guardar')saveStatus('Sin guardar');
  clearTimeout(saveTimer);saveTimer=setTimeout(()=>void saveActive(),450)
@@ -112,7 +115,7 @@ async function saveActive(explicit=false){
  const write=async()=>{
   try{
    const {id,version}=current;
-   const card={id,version:version+1,time:t,needsFiles:!!current.needsFiles};
+   const card={id,version:version+1,cloud:current.cloud,time:t,needsFiles:!!current.needsFiles};
    if(version&&edits===current.persisted&&!explicit){
     await persistEdit(card,version)
    }else{
@@ -143,12 +146,14 @@ async function saveActive(explicit=false){
     if(card.needsFiles&&!current.warned)notify('Falta espacio para algunos medios. Conserva los originales para volver a vincularlos.');
     current.warned=card.needsFiles
    }
+   current.failed=false;
+   if(current.cloud){cloudStatus(current,current.cloudText);queueCloud(current)}
    return true
   }catch(e){
    if(current===session){
     dirty=true;saveStatus('No guardado',true);
     if(explicit||!current.failed)notify(e.message===conflict?conflict:'No se pudo guardar aquí. Descarga una copia .vidcut y conserva los originales.');
-    current.failed=true
+    current.failed=true;queueCloud(current)
    }
    return false
   }
@@ -161,16 +166,21 @@ function replace(s,card=null,example=false){
  pause();clearTimeout(saveTimer);$('popup').close();
  undo=[];redo=[];state=s;selected=state.words[0]?.id||state.clips[0]?.id;
  session={id:card?.id||crypto.randomUUID?.()||uid()+'_'+crypto.getRandomValues(new Uint32Array(2)).join('-'),version:card?.version||0,change:0,edits:0,persisted:0,needsFiles:!!card?.needsFiles,mediaKey:card?JSON.stringify(libraryIDs(s)):null,time:card?.time||0};
+ session.cloud=card?.cloud||null;
+ if(session.cloud&&card.needsFiles){session.cloud.media=[];session.cloud.pending=true}
  t=example?2.1:clamp(session.time,0,length());tab='media';dirty=false;drag=scrub=null;
  lastVolume=state.volume||85;drawShape=false;drawPoints=[];resetVoiceSettings();
  $('zoom').value=1;$('scroller').scrollLeft=0;$('pane').scrollTop=0;
  showImportNote([]);pruneAssets();
  showScreen(false);effectClipId='';refresh();void seek(t);
- if(card&&!card.needsFiles)saveStatus('Guardado');
+ if(card?.version&&!card.needsFiles)saveStatus('Guardado');
  else if(example)saveStatus('Ejemplo');
- else{projectChanged();void saveActive()}
+ else{projectChanged(!!card?.cloud);void saveActive()}
+ cloudStatus(session,session.cloud?(session.cloud.pending?'Cambios pendientes':'Guardado en Bonaire'):'');
+ queueCloud(session)
 }
 function releaseProject(){
+ clearTimeout(session?.cloudTimer);session?.cloudAbort?.abort();
  clearTimeout(saveTimer);pause();session=null;dirty=false;active=null;seekJob++;state=fresh();undo=[];redo=[];pruneAssets();
  $('popup').close();showScreen(true);$('projectSearch').value='';
  void loadCards()
@@ -186,6 +196,11 @@ async function beforeSwitch(next){
  const saved=await saveActive();
  $('popup').oncancel=cancelPopup;
  if(prev!==session)return;
+ if(saved&&!dirty&&prev.cloud?.pending){
+  modal('Copia en Bonaire pendiente','<p>Tu edición se guardó en este navegador. Si sales ahora, vuelve a abrir la copia local para reanudar la sincronización.</p><button data-close id="staySync" class="wide primary">Seguir en el editor</button><button id="exitSync" class="wide">Salir con copia local</button>');
+  $('exitSync').onclick=()=>{prev.cloudAbort?.abort();clearTimeout(prev.cloudTimer);$('popup').close();next()};
+  return
+ }
  if(saved&&!dirty){$('popup').close();return next()}
  modal('Hay cambios sin guardar','<p>La última edición no se pudo guardar en este navegador. Descarga una copia y conserva los originales antes de salir.</p><button class="primary wide" id="backupNow">Descargar .vidcut</button><button class="wide" data-close>Volver al editor</button><button class="wide danger" id="leaveAnyway">Salir sin guardar los cambios</button>');
  $('backupNow').onclick=saveProject;
@@ -199,7 +214,7 @@ function projectTile(card){
  open.innerHTML='<span class="projectCover">'+icon(card.hasAudio?'sound':'film')+'<small>'+stamp(card.duration).slice(0,-3)+'</small></span>'+
   '<span class="projectText"><b>'+esc(card.name)+'</b><small class="projectMeta">'+presets[card.ratio][0]+' · '+card.resolution+'p · '+card.fps+' FPS</small>'+
   (card.description?'<small>'+esc(card.description)+'</small>':'')+(card.needsFiles?'<small class="warn">Vincular originales</small>':'')+
-  '<small class="when">'+esc(date)+'</small></span>';
+  '<small class="when">'+(card.cloud?(card.cloud.pending?'Nube pendiente · ':'Bonaire · '):'')+esc(date)+'</small></span>';
  if(card.preview){const img=new Image();img.alt='';img.loading='lazy';img.src=card.preview;open.firstChild.prepend(img);open.querySelector('svg').remove()}
  open.onclick=()=>openSaved(card);
  const remove=document.createElement('button');remove.className='ico removeSaved';remove.innerHTML=icon('trash');remove.setAttribute('aria-label','Eliminar '+card.name);
@@ -289,7 +304,8 @@ function projectMenu(){
  pause();
  modal('Proyecto',`<h3>${esc(state.name)}</h3><p>${layout()[0]} · ${state.resolution}p · ${state.fps} FPS</p>
  <p id="localState"></p>
- <button class="primary wide" id="saveLocal">Guardar ahora</button>
+ <button class="primary wide" id="saveLocal">Guardar en este equipo</button>
+ <div id="cloudControls"></div>
  <div class="menuGrid"><button id="settings">Ajustes del proyecto</button><button id="allProjects">Mis proyectos</button>
  <button id="createAnother">Nuevo proyecto</button><button id="loadProj">Abrir .vidcut</button></div>
  <button class="wide" id="siteMenu">← Volver a Bonaire</button>
@@ -299,6 +315,7 @@ function projectMenu(){
  <button data-close class="wide">Volver al editor</button>
  <small style="text-align:center;margin-top:12px">EV Pro VidCut · ${document.querySelector('meta[name=version]').content}</small>`);
  saveStatus($('saveStatus').textContent,$('saveStatus').classList.contains('warn'));
+ cloudControls();
  $('siteMenu').onclick=returnToSite;
  $('settings').onclick=()=>configureProject(true);
  $('saveLocal').onclick=async()=>{if(await saveActive(true)){$('popup').close();notify($('saveStatus').textContent)}};

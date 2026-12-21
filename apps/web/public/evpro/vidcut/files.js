@@ -156,4 +156,4 @@ async function recordCompatible(res,type){
 function cancelPopup(e){if(exporting){e.preventDefault();stopExport?.()}}
 $('popup').oncancel=cancelPopup;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&exporting)stopExport?.()});
-window.addEventListener('beforeunload',e=>{if(dirty||exporting){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(dirty||exporting||session?.cloud?.pending){e.preventDefault();e.returnValue=''}});

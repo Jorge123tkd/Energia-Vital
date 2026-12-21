@@ -47,6 +47,8 @@ jobs:
         run: EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node apps/web/tests/shop-specialist-browser.mjs
       - name: Verify VidCut using synthetic video and sound
         run: EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node apps/web/tests/shop-vidcut.mjs
+      - name: Verify VidCut private sync across isolated profiles
+        run: EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node apps/web/tests/shop-vidcut-online.mjs
       - name: Verify the two pinned contract models and synthetic PDFs
         run: EV_PLAYWRIGHT_MODULE="$RUNNER_TEMP/shop-check/node_modules/playwright/index.mjs" node --experimental-strip-types apps/web/tests/contract-visual.mjs
       - name: Verify Studio, ProView and return to the dossier on this exact release
