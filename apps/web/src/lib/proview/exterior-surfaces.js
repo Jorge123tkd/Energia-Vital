@@ -12,14 +12,14 @@ export function exteriorSurfaces(o,style,world,color,parts={}){
  const box=(x0,x1,y0,y1,z0,z1,c)=>{const v=[[x0,y0,z0],[x0,y0,z1],[x0,y1,z0],[x0,y1,z1],[x1,y0,z0],[x1,y0,z1],[x1,y1,z0],[x1,y1,z1]];for(const ids of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])face(ids.map(i=>v[i]),c)};
  // Wheel cylinders use a physical radius limited by length and height.
  function wheel(x,y,z,r,halfWidth){
-  const n=20,ring=Array.from({length:n},(_,i)=>[x+r/L*Math.cos(i*2*Math.PI/n),z+r/H*Math.sin(i*2*Math.PI/n)]);
+  const n=12,ring=Array.from({length:n},(_,i)=>[x+r/L*Math.cos(i*2*Math.PI/n),z+r/H*Math.sin(i*2*Math.PI/n)]);
   const p=(a,i)=>[ring[i][0],a,ring[i][1]],lo=y-halfWidth,hi=y+halfWidth;
   for(const sign of [-1,1]){
    const hub=(radius,offset)=>ring.map((_,i)=>[x+radius*(ring[i][0]-x),y+sign*(halfWidth+offset),z+radius*(ring[i][1]-z)]);
    const rim=hub(.64,.002),cap=hub(.25,.004);
    face(sign<0?rim:rim.reverse(),metal);face(sign<0?cap:cap.reverse(),glass);
-   // Five shallow alloy spokes on each visible wheel face.
-   for(let j=0;j<n;j+=4){const p=(f,i)=>[x+f*(ring[i][0]-x),y+sign*(halfWidth+.005),z+f*(ring[i][1]-z)];
+   // Four shallow alloy spokes on each visible wheel face.
+   for(let j=0;j<n;j+=3){const p=(f,i)=>[x+f*(ring[i][0]-x),y+sign*(halfWidth+.005),z+f*(ring[i][1]-z)];
     face([p(.25,j),p(.67,j),p(.61,(j+1)%n),p(.25,(j+1)%n)],metal)}
 
   }
@@ -93,7 +93,6 @@ export function exteriorSurfaces(o,style,world,color,parts={}){
   for(const x of [-.438,-.237])for(const y of [-.31,.31])pole(x,y,-.478,-.47,.013,.055,.85,metal);
   for(const y of [-.32,.32]){
    face([[.18,y,.414],[.45,y,.414],[.45,y,.41],[.18,y,.41]],lamp);
-   out.at(-1).emissive=true
   }
   for(let i=0;i<3;i++){const y=-.26+i*.19;face([[.19,y,.410],[.435,y,.410],[.435,y+.145,.410],[.19,y+.145,.410]],lamp);out.at(-1).emissive=true}
  }else if(style==='outdoorBench'){

@@ -94,8 +94,10 @@ function originalSurfaces(o,material){
  // Replace the original visible face rather than layering coplanar polygons.
  out.push(...base.map((face,i)=>pv?{...face,color:i===4?partColor(o,'backsheet','#697981'):frame}:face).filter((_,i)=>pv?i!==5:i!==2&&i!==3));
  const rect=(x,y,w,h,color)=>{
+  const start=out.length;
   if(pv)add([[x,y,H/2],[x+w,y,H/2],[x+w,y+h,H/2],[x,y+h,H/2]],color);
   else{add([[x,-W/2,y],[x+w,-W/2,y],[x+w,-W/2,y+h],[x,-W/2,y+h]],color);add([[x,W/2,y],[x,W/2,y+h],[x+w,W/2,y+h],[x+w,W/2,y]],color)}
+  if(!o.visual?.finish&&(pv||d.style==='window'))for(let i=start;i<out.length;i++)out[i].finish=color===frame?'aluminum':'glass';
  };
  rect(-L/2,-B/2,L,f,frame);rect(-L/2,B/2-f,L,f,frame);
  rect(-L/2,-B/2+f,f,B-2*f,frame);rect(L/2-f,-B/2+f,f,B-2*f,frame);

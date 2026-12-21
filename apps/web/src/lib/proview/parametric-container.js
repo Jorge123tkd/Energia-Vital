@@ -128,15 +128,21 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={},p
    }else if(type==='window'){
     // Recess glazing behind the frame, with an inner seal and sill.
     const g=Math.min(t*.15,.009),y=side===-1?y0+skin*.58:y1-skin*.58;
-    box(a+t,b-t,y-.002,y+.002,bottom+t,top-t,parts.infill??'#709db0');
+    box(a+t,b-t,y-.002,y+.002,bottom+t,top-t,parts.infill??'#6d9caf');
     for(const pane of out.slice(-6)){pane.windowPane=true;pane.finish='glass'}
     for(const x of [a+t,b-t-g])line(x,x+g,bottom+t,top-t,skin*.55,dark);
     line(a+t,b-t,bottom+t,bottom+t+g,skin*.55,dark);
     line(a+t,b-t,top-t-g,top-t,skin*.55,dark);
     line((a+b)/2-t/2,(a+b)/2+t/2,bottom+t,top-t,skin,metal);
    }else if(!interior){
-    line(a+t,b-t,bottom,top-t,skin*.5,doors);
-    line(b-3*t,b-2*t,bottom+(top-bottom)*.47,bottom+(top-bottom)*.53,skin,dark);
+    // Recessed leaf, edge seals, brushed latch plate and lever.
+    const lo=side<0?y0:y1-skin,hi=side<0?y0+skin:y1,mid=(bottom+top)/2;
+    box(a+t,b-t,lo+skin*.25,hi-skin*.25,bottom,top-t,doors);
+    for(const u of [a+t,b-1.14*t])line(u,u+.14*t,bottom,top-t,skin*.6,dark);
+    for(const h of [bottom+.16*(top-bottom),top-.19*(top-bottom)])line(a+.86*t,a+1.23*t,h,h+1.9*t,skin,metal);
+    line(b-3*t,b-2*t,mid-1.45*t,mid+1.45*t,skin,dark);
+    const sy=side<0?y0:y1;
+    box(b-4.55*t,b-2.28*t,Math.min(sy,sy-side*skin*.24),Math.max(sy,sy-side*skin*.24),mid+.14*t,mid+.53*t,metal);
    }
   }
   for(const item of cabinOpeningRects(dimensions,cabin)){

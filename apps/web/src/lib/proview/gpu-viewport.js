@@ -73,7 +73,9 @@ export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true,
   else if(!m&&original)simplifiedCount++;
   else if(cache&&cacheFaces+faces.length<=30000){nextCache.set(o.id,{key,faces});cacheFaces+=faces.length}
   detailBudget-=faces.length;faceCount+=faces.length;
-  const finish=FINISH_PATTERN[o.visual?.finish]??0,local=finish?localCoordinates(o):null;
+  const style=m?.appearance?.detail?.style;
+  const coating=style==='container'||style==='fuelContainer'||style?.startsWith('vehicle')?'paint':m?.category==='steel'?'steel':null;
+  const finish=FINISH_PATTERN[o.visual?.finish??coating]??0,local=finish||m?.geometry==='pvModule'||style==='window'?localCoordinates(o):null;
   for(const f of faces)face(f.polygon,f.color,id,selection.has(o.id),local,FINISH_PATTERN[f.finish]??finish,f.emissive?1:f.windowPane&&lit.has(o.id)?2:0);
  }
  if(cache){cache.clear();for(const [id,entry] of nextCache)cache.set(id,entry)}
@@ -113,15 +115,19 @@ export function createGpuViewport(canvas){
   float outside=exposure(p);
   vec2 st=p.xy;
   float puddle=smoothstep(.38,.8,noiseAt(st*.84)+noiseAt(st*3.2)*.18);
-  vec2 cell=st*2.55;
-  float age=fract(rainTime*1.74+hashCell(floor(cell)));
-  float dist=length(fract(cell)-.5)-age*.44;
-  float ripple=(1.-smoothstep(.007,.029+fwidth(dist),abs(dist)))*(1.-age)*clamp(1.-fwidth(cell.x)*2.,0.,1.);
+  // Stagger impacts in space and time. A full grid of synchronous circles looks tiled.
+  vec2 cell=mat2(.8,-.6,.6,.8)*st*2.8;
+  vec2 id=floor(cell);
+  vec2 impact=.24+.52*vec2(hashCell(id+3.7),hashCell(id+8.2));
+  float age=fract(rainTime*(.47+.26*hashCell(id+18.))+hashCell(id)) * 3.8;
+  float dist=length(fract(cell)-impact)-age*.19;
+  float aa=min(.08,fwidth(dist));
+  float ripple=(1.-smoothstep(.005,.024+aa,abs(dist)))*max(0.,1.-age)*clamp(1.-length(fwidth(cell))*2.,0.,1.);
   float drops=noiseAt(vec2((p.x+p.y)*95.,(p.z+rainTime*.73)*4.));
   float horizontal=smoothstep(.56,.93,up);
   float amount=outside*mix(.19+.36*smoothstep(.52,.87,drops),.62+.35*puddle,horizontal);
-  vec3 wet=mix(base*(1.-.33*amount),sky,clamp(.13*layer+amount*(.22+.38*rim+.12*puddle),0.,.78));
-  return wet+vec3(.78,.92,1.)*amount*(glint*.42+ripple*.46*horizontal);
+  vec3 wet=mix(base*(1.-.41*amount),sky,clamp(.13*layer+amount*(.10+.42*rim+.23*puddle),0.,.78));
+  return wet+vec3(.78,.92,1.)*amount*(glint*.42+ripple*.29*horizontal);
  }
  float wave(float x){float width=fwidth(x);return sin(x)*clamp(1.0-width*.5,0.0,1.0);}
  float finishTone(vec3 p,int kind){
@@ -146,7 +152,7 @@ export function createGpuViewport(canvas){
   normal=length(normal)>1.e-12?normalize(normal):eye;
   if(dot(normal,eye)<0.)normal=-normal;
   float layer=showFinishes?(finish==5?.68:finish==1?.39:finish==2?.47:finish==6?.17:finish==3?.06:0.):0.;
-  if(raining||layer>0.)result.rgb=coat(result.rgb,pos3,normal,layer);
+  if(raining||layer>0.)result.rgb=coat(result.rgb,pos3,normal,layer*min(1.,ambientTint.g*1.2));
   if(lampEmission>0.0){
    float illumination=0.0;
    for(int i=0;i<16;i++){if(i>=lampCount)break;vec4 p=lampSources[i];if(worldZ>p.z+.08)continue;

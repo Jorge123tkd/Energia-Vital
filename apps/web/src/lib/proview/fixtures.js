@@ -6,7 +6,7 @@ export const isFixture=o=>o.geometry==='box'&&o.materialRef.revision===1&&[bulbI
 export function fixtureSurfaces(o,world,color){
  const {lengthM:l,widthM:w,heightM:h}=o.dimensions,faces=[];
  const face=(p,c,on=false)=>faces.push({polygon:p.map(([x,y,z])=>world([x*l,y*w,z*h])),color:c,emissive:on});
- const ring=(r,z)=>Array.from({length:16},(_,i)=>[r*Math.cos(i*Math.PI/8),r*Math.sin(i*Math.PI/8),z]);
+ const ring=(r,z)=>Array.from({length:12},(_,i)=>[r*Math.cos(i*Math.PI/6),r*Math.sin(i*Math.PI/6),z]);
  const bridge=(a,b,c,on=false)=>a.forEach((v,i)=>{
   const j=(i+1)%a.length;face([v,a[j],b[j],b[i]],c,on)
  });
