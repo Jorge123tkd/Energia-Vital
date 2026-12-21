@@ -7,9 +7,34 @@ function thumb(src,at=1){
 }
 thumb(sources.get('scene'));
 const eventOnce=(v,k,timeout=10000)=>new Promise((resolve,reject)=>{
- const done=()=>{clearTimeout(timer);v.removeEventListener(k,ok);v.removeEventListener('error',fail)},ok=()=>{done();resolve()},fail=()=>{done();reject(Error('El navegador no pudo leer este video. Prueba con MP4 o WebM.'))},timer=setTimeout(fail,timeout);
- v.addEventListener(k,ok);v.addEventListener('error',fail)
+ const done=()=>{clearTimeout(timer);v.removeEventListener('emptied',fail);v.removeEventListener(k,ok);v.removeEventListener('error',fail)},ok=()=>{done();resolve()},fail=()=>{done();reject(Error('El navegador no pudo leer este video. Prueba con MP4 o WebM.'))},timer=setTimeout(fail,timeout);
+ v.addEventListener(k,ok);v.addEventListener('error',fail);if(v.readyState>0)v.addEventListener('emptied',fail)
 });
+// Keep only the two most recently used video elements attached to media.
+// Object URLs stay valid for undo, frame extraction and export.
+const warmVideos=new Set();
+function parkVideo(v){
+ warmVideos.delete(v);
+ warming.delete(v);v.pause();v.removeAttribute('src');v.load()
+}
+function keepVideo(v){
+ warmVideos.delete(v);warmVideos.add(v);
+ while(warmVideos.size>2){
+  const cold=[...warmVideos].find(x=>x!==v&&x!==active?.video);
+  parkVideo(cold)
+ }
+}
+const warming=new WeakMap();
+function prepareVideo(src){
+ const v=src.video;
+ keepVideo(v);
+ if(warming.has(v))return warming.get(v);
+ if(v.hasAttribute('src'))return null;
+ const pending=eventOnce(v,'loadeddata').finally(()=>{if(warming.get(v)===pending)warming.delete(v)});
+ warming.set(v,pending);v.preload='auto';
+ if(!v.hasAttribute('src'))v.src=src.url;
+ return pending
+}
 async function source(file){
  const v=document.createElement('video');v.playsInline=true;v.preload='auto';v.disablePictureInPicture=true;v.muted=true;
  const url=URL.createObjectURL(file);
@@ -19,7 +44,7 @@ async function source(file){
   if(!(v.duration>.04&&v.duration<=14400&&v.videoWidth&&v.videoHeight))throw Error('Duración o dimensiones incompatibles.');
   if(v.readyState<2)await eventOnce(v,'loadeddata');
   const src={kind:'video',file,video:v,url,name:file.name,size:file.size,width:v.videoWidth,height:v.videoHeight,duration:v.duration};
-  thumb(src);v.preload="metadata";return src
+  thumb(src);v.preload='metadata';keepVideo(v);return src
  }catch(e){v.removeAttribute('src');v.load();URL.revokeObjectURL(url);throw e}
 }
 function enableAudio(src){
@@ -41,7 +66,12 @@ async function seek(time){
  const id=++seekJob;if(playing)pause();t=clamp(time,0,length());rememberPosition();
  const current=locate();active=current?.src;const v=active?.video;
  if(v){
-  const target=Math.min(current.local,Math.max(0,v.duration-.012));
+  try{
+   const loadingVideo=prepareVideo(active);
+   if(loadingVideo)await loadingVideo;
+   if(id!==seekJob||playing)return
+  }catch(e){if(id===seekJob)notify(e.message);return}
+  const target=Math.min(current.local,Math.max(0,active.duration-.012));
   if(Math.abs(v.currentTime-target)>.003||v.seeking){
    try{
     const busy=seekingVideo.get(v);
@@ -66,13 +96,18 @@ async function play(done=null){
   active=pos.src;
   if(exporting){await originalStill(pos.src);if(id!==run)return}
   if(v){
+   const loadingVideo=prepareVideo(pos.src);
+   if(loadingVideo)await loadingVideo;
+   if(id!==run)return;
    if(audio)enableAudio(pos.src);
    if(Math.abs(v.currentTime-pos.local)>.02||v.seeking){
     const wait=eventOnce(v,'seeked');v.currentTime=pos.local;await wait
    }
    if(id!==run)return;
-   await v.play()
+   await v.play();if(id!==run)return
   }
+  const after=sources.get(state.clips[state.clips.indexOf(pos.c)+1]?.src);
+  if(after?.video&&after!==pos.src)prepareVideo(after)?.catch(()=>{});
   const start=performance.now(),initial=t;startNarration(initial,Math.max(0,pos.offset+pos.c.b-pos.c.a-initial));
   let lastPaint=-Infinity,slowFrames=0;
   function tick(){
@@ -98,7 +133,7 @@ async function play(done=null){
    requestAnimationFrame(tick)
   }tick()
  }
- function fail(e){pause();if(done)done(e);else notify('No se pudo reproducir este formato.')}
+ function fail(e){if(id!==run)return;pause();if(done)done(e);else notify('No se pudo reproducir este formato.')}
  try{await part()}catch(e){fail(e)}
 }
 function togglePlay(){if(playing)pause();else void play()}

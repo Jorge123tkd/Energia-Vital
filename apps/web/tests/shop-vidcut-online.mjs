@@ -53,7 +53,7 @@ try{
  assert.deepEqual(await second.evaluate(()=>[state.name,mediaAsset(state.library[0]).file.name,mediaAsset(state.library[0]).width]),['Edición compartida','panel.png',1440]);
  assert.equal(commits,2);
  offline=true;
- await second.fill('#title','Trabajo sin red');await second.waitForFunction(()=>session.blocked&&!dirty);
+ await second.click('#file');await second.click('#settings');await second.fill('#projectName','Trabajo sin red');await second.click('#submitProject');await second.waitForFunction(()=>session.blocked&&!dirty);
  assert.equal(commits,2);
  offline=false;await second.evaluate(()=>window.dispatchEvent(new Event('online')));await saved(second);
  assert.equal(commits,3);assert.equal(uploads,1);

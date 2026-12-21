@@ -9,7 +9,7 @@ const mediaAccept=Object.values(mediaKinds).map(k=>k.accept).join(',');
 const mediaAsset=id=>sources.get(id)||narrationSources.get(id);
 const libraryIDs=s=>[...new Set([...(s.library||[]),...s.clips.map(c=>c.src),...s.narration.map(q=>q.audio)])].filter(id=>id!=='scene');
 function releaseAsset(asset){
- if(asset.video){asset.video.pause();asset.node?.disconnect();asset.video.removeAttribute('src');asset.video.load()}
+ if(asset.video){asset.node?.disconnect();parkVideo(asset.video)}
  if(asset.image)asset.image.close?.();
  if(asset.url)URL.revokeObjectURL(asset.url)
 }

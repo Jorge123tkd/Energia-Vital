@@ -1407,3 +1407,7 @@ Validación posterior P2.1: run 49018820340 geometry SUCCESS (24 casos), browser
 
 ## 21 de diciembre de 2026 · Verificación del entorno de almacenamiento
 - 50800080434 confirmó que la versión de Miniflare de la dependencia exige config dentro de workers y no acepta la API anterior. Se cambió la prueba al comando público wrangler dev --local con configuración y bucket efímeros aislados, personal simulado y el manejador real. El ensayo de dos navegadores se ejecuta primero. Sintaxis revisada, pendiente observar ambos resultados. Sin recursos de producción.
+
+## 21 de diciembre de 2026 · Memoria de video y prueba móvil
+- En 50800295121, Chromium abrió la foto original desde otra cuenta de navegador del mismo usuario, verificó una sola subida y ningún envío al mover el cabezal. El paso siguiente buscaba el título de escritorio oculto a 390 px. Se usa el formulario móvil Proyecto → Ajustes del proyecto. Pendiente confirmar interrupción y recuperación y el ensayo con R2 local.
+- Se acotó a dos el número de videos asociados simultáneamente a reproductores al terminar la importación, manteniendo los originales y precargando el siguiente clip en reproducción. Se añadió prueba con seis clips y tres saltos de tiempo. Sintaxis y diff correctos, sin despliegue.

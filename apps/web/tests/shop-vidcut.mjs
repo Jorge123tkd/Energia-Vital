@@ -14,7 +14,7 @@ try{
  const base=new URL('../dist/evpro/vidcut/',import.meta.url);
  const read=name=>readFile(new URL(name,base),'utf8');
  const css=await read('vidcut.css');
- let html=(await read('index.html')).replace('<link href="vidcut.css?v=1221b" rel="stylesheet">',()=>'<style>'+css+'</style>');
+ let html=(await read('index.html')).replace('<link href="vidcut.css?v=1221c" rel="stylesheet">',()=>'<style>'+css+'</style>');
  const icons=[['favicon-32.png','image/png',32],['favicon.svg','image/svg+xml',32],['apple-touch-icon.png','image/png',180]];
  async function verifyIcons(embedded){
   const check=await page.evaluate(async()=>{
@@ -87,7 +87,7 @@ try{
   html=html.replace('href="'+name+'"','href="data:'+mime+';base64,'+bytes.toString('base64')+'"')
  }
  const standalone=output+'/EV-Pro-VidCut.html';
- for(const tag of html.matchAll(/<script src="(\w+\.js)\?v=1221b"><\/script>/g)){
+ for(const tag of html.matchAll(/<script src="(\w+\.js)\?v=1221c"><\/script>/g)){
   const src=await read(tag[1]);html=html.replace(tag[0],()=>'<script>\n'+src.replace(/<\/script/gi,'<\\/script')+'\n</script>')
  }
  assert.equal(html.includes('script src'),false);
@@ -412,6 +412,19 @@ try{
  await other.waitForSelector('[aria-label="Continuar Edición principal"]');
  await other.close();
  console.log('PASS pause position autosave and two-tab conflict protection');
+ // A six-video project must not keep six media pipelines active.
+ await page.click('[aria-label="Continuar Edición principal"]');await page.waitForSelector('#stage');
+ const pool=await page.evaluate(async()=>{
+  const file=state.library.map(mediaAsset).find(a=>a.video).file;
+  replace(fresh());await importFiles(Array(6).fill(file));
+  const attached=()=>state.clips.filter(c=>mediaAsset(c.src).video.hasAttribute('src')).length;
+  const measure=[state.clips.length,attached()];
+  for(const i of [5,2,0]){await seek(offsetOf(state.clips[i])+.25);measure.push(attached(),active.video.readyState>=2,Math.abs(active.video.currentTime-.25)<.02)}
+  return measure
+ });
+ assert.deepEqual(pool,[6,2,2,true,true,2,true,true,2,true,true]);
+ console.log('PASS six clips, two attached videos and accurate seeks',pool);
+ await page.click('#homeBtn');
  // A restricted browser must let users download an edit without claiming it was saved.
  const limited=await browser.newPage();limited.setDefaultTimeout(9000);
  await limited.addInitScript(()=>Object.defineProperty(window,'indexedDB',{value:undefined}));
