@@ -87,6 +87,7 @@ function volume(n){state.volume=n;$('volume').value=n;if(master)master.gain.valu
 $('volume').oninput=e=>volume(+e.target.value);
 $('sound').onclick=()=>{if(state.volume)lastVolume=state.volume;volume(state.volume?0:lastVolume);projectChanged()};
 function selectTab(k){
+ if(k==='effects')effectClipId=(state.clips.find(q=>q.id===selected)||locate()?.c)?.id||'';
  if(k==='matte'&&!layers().includes(sel())){const q=layers().find(a=>a.start<=t&&a.end>t)||layers()[0];if(q)selected=q.id}
  if(k==='words'||k==='captions'){const list=state[k];if(!list.includes(sel()))selected=(list.find(a=>a.start<=t&&a.end>t)||list[0])?.id}
  if(k==='media'&&!sel()?.src)selected=locate()?.c.id;

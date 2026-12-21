@@ -14,7 +14,7 @@ try{
  const base=new URL('../dist/evpro/vidcut/',import.meta.url);
  const read=name=>readFile(new URL(name,base),'utf8');
  const css=await read('vidcut.css');
- let html=(await read('index.html')).replace('<link href="vidcut.css" rel="stylesheet">',()=>'<style>'+css+'</style>');
+ let html=(await read('index.html')).replace('<link href="vidcut.css?v=1220b" rel="stylesheet">',()=>'<style>'+css+'</style>');
  const icons=[['favicon-32.png','image/png',32],['favicon.svg','image/svg+xml',32],['apple-touch-icon.png','image/png',180]];
  async function verifyIcons(embedded){
   const check=await page.evaluate(async()=>{
@@ -40,13 +40,54 @@ try{
  await page.route('https://vidcut.test/**',serve);
  await page.goto('https://vidcut.test/index.html');
  await verifyIcons(false);
+ // Visibility must be independent from the version of the external stylesheet.
+ await page.waitForSelector('#newProj');
+ for(const [width,height] of [[1320,850],[390,844],[320,680],[844,390]]){
+  await page.setViewportSize({width,height});
+  const visibility=async (home)=>assert.deepEqual(await page.evaluate(()=>[
+   ...['#home','#stage','#rail','#timeline','header'].map(s=>!!document.querySelector(s).getClientRects().length),
+   document.documentElement.scrollWidth<=innerWidth+1
+  ]),[home,!home,!home,!home,!home,true]);
+  await visibility(true);await page.click('#example');await visibility(false);
+  await page.click('#homeBtn');await visibility(true)
+ }
+ await page.setViewportSize({width:1320,height:850});
+ await page.evaluate(()=>document.querySelector('link[rel=stylesheet]').disabled=true);
+ await page.click('#example');assert.equal(await page.isVisible('#home'),false);
+ await page.click('#homeBtn');assert.equal(await page.isVisible('#stage'),false);
+ await page.evaluate(()=>document.querySelector('link[rel=stylesheet]').disabled=false);
+ await page.click('#example');await page.click('nav [data-tab=effects]');
+ await page.click('#splitForTransition');await page.click('#videoRow [data-join="0"]');
+ await page.click('[data-transition=wipe]');
+ assert.ok(await page.isVisible('[data-join].applied'));
+ await page.click('#undo');assert.ok(!await page.isVisible('[data-join].applied'));
+ await page.click('#redo');assert.ok(await page.isVisible('[data-join].applied'));
+ await page.click('nav [data-tab=audioPane]');
+ await page.evaluate(()=>{
+  const voices=[['Clara','es-CU',true],['Ana','es-MX',false],['John','en-US',true]];
+  speechSynthesis.getVoices=()=>voices.map(([name,lang,localService])=>({name,lang,localService,voiceURI:name}));
+  voiceOptions()
+ });
+ assert.equal(await page.locator('#voiceSelect option').count(),2);
+ await page.check('#voiceOnline');await page.fill('#voiceFilter','español');
+ assert.equal(await page.locator('#voiceSelect option').count(),2);
+ await page.selectOption('#voiceStyle','1');assert.equal(await page.inputValue('#voiceRate'),'1.2');
+ await page.uncheck('#voiceOnline');assert.equal(await page.locator('#voiceSelect option').count(),1);
+ await page.route('https://vidcut.test/',r=>r.fulfill({contentType:'text/html',body:'Bonaire'}));
+ await page.click('#backEditor');await page.waitForURL('https://vidcut.test/');
+ await page.goto('https://vidcut.test/index.html');
+ await page.waitForSelector('.openSaved');await page.click('.openSaved');
+ await page.waitForSelector('[data-join].applied');
+ await page.click('#homeBtn');await page.click('#backSite');await page.waitForURL('https://vidcut.test/');
+ console.log('PASS Home and workspace separated, responsive widths, stale CSS, transition joins, saved edits, voice privacy and both Bonaire buttons');
+
  await page.unroute('https://vidcut.test/**',serve);
  for(const [name,mime] of icons){
   const bytes=await readFile(new URL(name,base));
   html=html.replace('href="'+name+'"','href="data:'+mime+';base64,'+bytes.toString('base64')+'"')
  }
  const standalone=output+'/EV-Pro-VidCut.html';
- for(const tag of html.matchAll(/<script src="(\w+\.js)"><\/script>/g)){
+ for(const tag of html.matchAll(/<script src="(\w+\.js)\?v=1220b"><\/script>/g)){
   const src=await read(tag[1]);html=html.replace(tag[0],()=>'<script>\n'+src.replace(/<\/script/gi,'<\\/script')+'\n</script>')
  }
  assert.equal(html.includes('script src'),false);
@@ -118,8 +159,8 @@ try{
  });
  await page.getByText('original.webm',{exact:true}).first().waitFor();
  await page.waitForFunction(()=>!loading);
- await page.evaluate(()=>seek(.9));await page.click('#split');assert.equal(await page.locator('#videoRow button').count(),2);
- await page.click('#undo');assert.equal(await page.locator('#videoRow button').count(),1);
+ await page.evaluate(()=>seek(.9));await page.click('#split');assert.equal(await page.locator('#videoRow [data-seg]').count(),2);
+ await page.click('#undo');assert.equal(await page.locator('#videoRow [data-seg]').count(),1);
  await page.click('nav [data-tab=words]');await page.click('#addText');await page.fill('#copy','Sol');
  await page.click('#layer');await page.click('#maskLink');await page.click('#key');
  await page.evaluate(()=>seek(1.7));await page.click('#key');
@@ -231,8 +272,8 @@ try{
  await page.fill('#photoSeconds','0.5');await page.press('#photoSeconds','Tab');
  await page.waitForFunction(()=>state.clips[0].b===.5);
  await page.click('[data-kind=image] .ico');
- assert.equal(await page.locator('#videoRow button').count(),3);
- await page.click('#undo');assert.equal(await page.locator('#videoRow button').count(),2);
+ assert.equal(await page.locator('#videoRow [data-seg]').count(),3);
+ await page.click('#undo');assert.equal(await page.locator('#videoRow [data-seg]').count(),2);
  await page.click('#file');const allSaved=page.waitForEvent('download');await page.click('#saveProj');
  const allFile=await allSaved;
  await page.click('#file');await page.setInputFiles('#project',await allFile.path());await page.waitForSelector('#relink');

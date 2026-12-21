@@ -115,7 +115,7 @@ dialog [hidden]{display:none}
 
 /* Keep the editor out of the tab order and layout until a project is open. */
 body.atHome{display:block;min-height:100dvh;height:auto;background:radial-gradient(ellipse at 80% 0,#172326,transparent 55%),#101216}
-body.atHome>header,body.atHome>main,body.atHome>#timeline,body:not(.atHome)>#home{display:none}
+body.atHome>#workspace,body:not(.atHome)>#home{display:none!important}
 #home{max-width:1220px;padding:0 clamp(20px,5vw,68px) 55px;margin:auto}
 .homeBar,.projectsHead,.actions,.projectMeta{display:flex;align-items:center;gap:12px}
 .homeBar{height:84px}
@@ -195,3 +195,25 @@ body.atHome>header,body.atHome>main,body.atHome>#timeline,body:not(.atHome)>#hom
  #saveStatus{display:block;overflow:hidden;text-overflow:ellipsis;max-width:clamp(55px,100vw - 309px,160px);font-size:10px}
  #homeBtn{flex:none}
 }
+
+.returnSite{color:var(--mint);background:#20322f;padding:7px 10px;flex:none}
+#videoRow .joinClip{position:absolute;top:50%;transform:translate(-50%,-50%);width:26px;height:30px;min-height:0;padding:0;background:#121c27;border:1px solid #96aaba;border-radius:7px;color:white;font-size:19px;touch-action:manipulation;z-index:1;box-shadow:0 2px 5px #0005}
+#videoRow .joinClip.applied,#videoRow .joinClip:hover{background:var(--mint);color:#122928;border-color:#cdfae6}
+#transitionPair{max-width:100%;text-overflow:ellipsis}
+#effectsUI .line button{white-space:normal}
+#effectsUI>label:first-child{margin-top:0}
+#voiceTools{border-top:1px solid var(--line);margin-top:14px}
+#voiceTools .optIn{display:flex;gap:7px;align-items:center}
+#voiceTools .optIn input{width:auto;margin:0}
+#voiceTools small{overflow-wrap:anywhere}
+#voiceTools input[type=range]{accent-color:var(--mint)}
+nav button[data-tab=effects]{font-size:10px}
+@media(max-width:1080px){header .logo b{display:none}header .logo{padding:0;border:0}header{gap:5px;padding-inline:10px}}
+@media(max-width:740px){
+ header .logo,#saveStatus{display:none}
+ #homeBrand{font-size:15px}#backEditor,#backSite{font-size:12px;padding:5px 7px}
+ .homeBar{gap:6px}#example{padding:5px}#example svg{display:none}
+ nav button{flex:1 0 auto;min-width:40px}#rail{min-width:0;grid-template-columns:minmax(0,1fr)}
+ #videoRow .joinClip{width:28px;height:32px}#timeline .bar{min-width:0}#zoom{min-width:0}
+}
+@media(max-width:390px){#homeBrand svg{display:none}.homeBar{gap:3px}header{padding-inline:4px;gap:2px}#file,#export{padding-inline:6px}#homeBrand{font-size:14px}}

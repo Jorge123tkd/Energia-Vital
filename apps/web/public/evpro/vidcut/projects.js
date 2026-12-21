@@ -1,6 +1,22 @@
 'use strict';
 // The catalog is separate from edits and originals. Home never reads media blobs.
-const atHome=()=>document.body.classList.contains('atHome');
+const atHome=()=>$('workspace').hidden;
+function showScreen(home){
+ // Detach the inactive screen from layout and keyboard navigation, even with stale CSS.
+ const active=$(home?'home':'workspace'),inactive=$(home?'workspace':'home');
+ inactive.inert=true;inactive.hidden=true;
+ document.body.classList.toggle('atHome',home);
+ active.hidden=false;active.inert=false;
+ $('message').classList.remove('on');
+ window.scrollTo(0,0);
+ $(home?'newProj':'homeBtn').focus({preventScroll:true})
+}
+function returnToSite(){
+ if(loading||exporting)return;
+ const url=location.protocol==='file:'?'https://bnergiv.com/':'/';
+ void beforeSwitch(()=>{releaseProject();location.assign(url)})
+}
+$('backEditor').onclick=$('backSite').onclick=returnToSite;
 const stores=['cards','edits','originals'];
 const database=new Promise(resolve=>{
  let request;
@@ -120,17 +136,17 @@ function replace(s,card=null,example=false){
  undo=[];redo=[];state=s;selected=state.words[0]?.id||state.clips[0]?.id;
  session={id:card?.id||crypto.randomUUID?.()||uid()+'_'+crypto.getRandomValues(new Uint32Array(2)).join('-'),version:card?.version||0,change:0,time:card?.time||0};
  t=example?2.1:clamp(session.time,0,length());tab='media';dirty=false;drag=scrub=null;
- lastVolume=state.volume||85;drawShape=false;drawPoints=[];voiceText='';voiceURI='';voicePitch=voiceRate=1;
+ lastVolume=state.volume||85;drawShape=false;drawPoints=[];resetVoiceSettings();
  $('zoom').value=1;$('scroller').scrollLeft=0;$('pane').scrollTop=0;
  showImportNote([]);pruneAssets();
- document.body.classList.remove('atHome');window.scrollTo(0,0);refresh();void seek(t);
+ showScreen(false);effectClipId='';refresh();void seek(t);
  if(card&&!card.needsFiles)saveStatus('Guardado');
  else if(example)saveStatus('Ejemplo');
  else{projectChanged();void saveActive()}
 }
 function releaseProject(){
  clearTimeout(saveTimer);pause();session=null;dirty=false;active=null;seekJob++;state=fresh();undo=[];redo=[];pruneAssets();
- $('popup').close();document.body.classList.add('atHome');$('projectSearch').value='';window.scrollTo(0,0);
+ $('popup').close();showScreen(true);$('projectSearch').value='';
  void loadCards()
 }
 async function beforeSwitch(next){
@@ -250,12 +266,14 @@ function projectMenu(){
  <button class="primary wide" id="saveLocal">Guardar ahora</button>
  <div class="menuGrid"><button id="settings">Ajustes del proyecto</button><button id="allProjects">Mis proyectos</button>
  <button id="createAnother">Nuevo proyecto</button><button id="loadProj">Abrir .vidcut</button></div>
+ <button class="wide" id="siteMenu">← Volver a Bonaire</button>
  <button class="wide" id="saveProj">Descargar copia .vidcut</button>
  <p>La copia incluye tus ediciones. Conserva los archivos originales para abrirla en otro equipo.</p>
  <details><summary>Atajos de teclado</summary><p>Espacio · reproducir o pausar<br>Flechas · un fotograma<br>S · dividir<br>Supr · eliminar selección<br>Ctrl Z / Ctrl Y · deshacer / rehacer<br>Ctrl S · guardar en este navegador</p></details>
  <button data-close class="wide">Volver al editor</button>
  <small style="text-align:center;margin-top:12px">EV Pro VidCut · ${document.querySelector('meta[name=version]').content}</small>`);
  saveStatus($('saveStatus').textContent,$('saveStatus').classList.contains('warn'));
+ $('siteMenu').onclick=returnToSite;
  $('settings').onclick=()=>configureProject(true);
  $('saveLocal').onclick=async()=>{if(await saveActive(true)){$('popup').close();notify($('saveStatus').textContent)}};
  $('saveProj').onclick=()=>{saveProject();$('popup').close()};
@@ -274,7 +292,7 @@ $('example').onclick=()=>replace(sample(),null,true);
 $('projectSearch').oninput=renderProjects;
 $('file').onclick=projectMenu;
 document.addEventListener('input',e=>{
- if(e.target.closest('header,main')&&e.target.id!=='voiceText')projectChanged()
+ if(e.target.closest('header,main')&&!e.target.closest('#voiceTools'))projectChanged()
 });
 document.addEventListener('lostpointercapture',e=>{if(!atHome()&&(e.target===canvas||e.target===$('trackBody')))projectChanged()});
 document.addEventListener('visibilitychange',()=>{

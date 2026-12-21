@@ -1,10 +1,10 @@
 'use strict';
-// Speech preview uses only voices reported local by the device.
+// Speech preview keeps network voices off until the user explicitly opts in.
 // Narration buffers are scheduled against each clip's play clock and mixed into export.
 const narrationSources=new Map(),narrationNodes=new Set();
 let voiceText='',voiceURI='',voiceRate=1,voicePitch=1,voiceReading=false;
 const speech=window.speechSynthesis;
-function stopVoice(){if(voiceReading){speech?.cancel();voiceReading=false}if($('voiceStop'))$('voiceStop').disabled=true}
+function stopVoice(){if(voiceReading){speaking=null;voiceReading=false;speech?.cancel()}if($('voiceStop'))$('voiceStop').disabled=true}
 function stopNarration(){for(const n of narrationNodes){try{n.stop()}catch{}}narrationNodes.clear()}
 function startNarration(at,span){
  stopNarration();if(!audio||!master||span<=0)return;
@@ -28,33 +28,64 @@ async function readNarration(file){
  if(!Number.isFinite(buffer.duration)||buffer.duration<.05||buffer.duration>600)throw Error('El audio debe durar entre 0,05 segundos y 10 minutos.');
  return {kind:'audio',file,name:file.name,size:file.size,buffer}
 }
+const voiceStyles=[
+ ['Natural',1,1],['Reel dinámico',1.2,1.1],['Relato grave',.9,.8],
+ ['Documental',.9,.9],['Anuncio',1.1,1.2],['Comedia',1.2,1.5],['Suspenso',.8,.7]
+];
+let voiceStyle=0,onlineVoices=false,voiceQuery='',voiceList=[],speaking=null;
+function resetVoiceSettings(){
+ stopVoice();voiceStyle=0;onlineVoices=false;voiceQuery=voiceText=voiceURI='';voiceRate=voicePitch=1
+}
 function voiceOptions(){
  const select=$('voiceSelect');if(!select)return;
- const voices=(speech?.getVoices()||[]).filter(v=>v.localService).sort((a,b)=>Number(b.lang.startsWith('es'))-Number(a.lang.startsWith('es'))||a.lang.localeCompare(b.lang)||a.name.localeCompare(b.name));
- if(!voices.some(v=>v.voiceURI===voiceURI))voiceURI=voices[0]?.voiceURI||'';
- select.replaceChildren(...voices.map(v=>new Option(v.name+' · '+v.lang,v.voiceURI)));
- if(!voices.length)select.add(new Option('Sin voces locales disponibles',''));
- select.value=voiceURI;select.disabled=!voices.length;$('voicePlay').disabled=!voices.length;$('voiceAvailability').textContent=voices.length?'Voces locales disponibles: '+voices.length:'Instala una voz en el sistema operativo o importa una narración de audio.';
+ const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+ const spanish=v=>/^es\b/i.test(v.lang.replace('_','-'));
+ const available=speech?.getVoices()||[];
+ voiceList=available.filter(v=>(v.localService||onlineVoices)&&norm(v.name+' '+v.lang+(spanish(v)?' español':'')).includes(norm(voiceQuery.trim())))
+  .sort((a,b)=>Number(spanish(b))-Number(spanish(a))||Number(b.localService)-Number(a.localService)||a.lang.localeCompare(b.lang)||a.name.localeCompare(b.name));
+ const key=v=>JSON.stringify([v.name,v.lang,v.voiceURI,v.localService]);
+ if(!voiceList.some(v=>key(v)===voiceURI))voiceURI=voiceList.length?key(voiceList[0]):'';
+ select.replaceChildren(...voiceList.map(v=>new Option(v.name+' · '+v.lang+(v.localService?'':' · En línea'),key(v))));
+ if(!voiceList.length)select.add(new Option(voiceQuery?'Sin coincidencias':'Sin voces disponibles',''));
+ select.value=voiceURI;select.disabled=$('voicePlay').disabled=!voiceList.length;
+ $('voiceAvailability').textContent=voiceList.length?voiceList.filter(spanish).length+' en español · '+voiceList.length+' en total':voiceQuery?'Prueba con otro nombre o idioma.':'Activa voces en línea si están disponibles o instala voces en el dispositivo.';
 }
 speech?.addEventListener?.('voiceschanged',voiceOptions);
+function setupSpeech(){
+ $('voiceOnline').checked=onlineVoices;
+ $('voiceFilter').value=voiceQuery;
+ $('voiceStyle').replaceChildren(...voiceStyles.map(([name],i)=>new Option(name,i)),new Option('Personalizado',-1));
+ $('voiceStyle').value=voiceStyle;
+ voiceOptions();
+ $('voiceText').oninput=e=>{stopVoice();voiceText=e.target.value};
+ $('voiceSelect').onchange=e=>{stopVoice();voiceURI=e.target.value};
+ $('voiceOnline').onchange=e=>{stopVoice();onlineVoices=e.target.checked;voiceOptions()};
+ $('voiceFilter').oninput=e=>{stopVoice();voiceQuery=e.target.value;voiceOptions()};
+ $('voiceStyle').onchange=e=>{
+  stopVoice();voiceStyle=+e.target.value;if(voiceStyle<0)return;
+  const [,rate,pitch]=voiceStyles[voiceStyle];
+  $('voiceRate').value=voiceRate=rate;$('voicePitch').value=voicePitch=pitch
+ };
+ $('voiceRate').oninput=$('voicePitch').oninput=()=>{
+  stopVoice();$('voiceStyle').value=voiceStyle=-1;voiceRate=+$('voiceRate').value;voicePitch=+$('voicePitch').value
+ };
+ $('useCaptions').onclick=()=>{stopVoice();$('voiceText').value=voiceText=state.captions.map(q=>q.text).join(' ').slice(0,2500)};
+ $('voicePlay').onclick=()=>{
+  const voice=voiceList[$('voiceSelect').selectedIndex];
+  if(!voice||(!onlineVoices&&!voice.localService)||!voiceText.trim())return notify('Escribe texto y elige una voz disponible.');
+  pause();const u=new SpeechSynthesisUtterance(voiceText);u.voice=voice;u.lang=voice.lang;u.rate=voiceRate;u.pitch=voicePitch;
+  u.onend=()=>{if(speaking===u){speaking=null;voiceReading=false;if($('voiceStop'))$('voiceStop').disabled=true}};
+  u.onerror=e=>{if(speaking===u&&!['interrupted','canceled'].includes(e.error))notify('Elige otra voz. Esta no se pudo reproducir.');u.onend()};
+  speaking=u;voiceReading=true;$('voiceStop').disabled=false;speech.speak(u)
+ };
+ $('voiceStop').onclick=stopVoice;$('voiceImport').onclick=$('addNarration').onclick=()=>$('audioPick').click()
+}
 function panelAudio(){
  const ui=$('audioUI'),q=state.narration.find(a=>a.id===selected);
- const voiceTools='<h3>Texto a voz · escuchar</h3><label>Texto<textarea id="voiceText" maxlength="2500" rows="4">'+esc(voiceText)+'</textarea></label><button id="useCaptions" class="wide">Usar subtítulos del proyecto</button><label>Voz<select id="voiceSelect"></select></label><small id="voiceAvailability"></small><div class="line"><label>Velocidad<input id="voiceRate" type="range" min=".5" max="2" step=".1" value="'+voiceRate+'"></label><label>Tono<input id="voicePitch" type="range" min=".5" max="2" step=".1" value="'+voicePitch+'"></label></div><div class="line"><button id="voicePlay">▶ Escuchar</button><button id="voiceStop" disabled>Detener</button></div><p>La síntesis del dispositivo sirve para comprobar texto, ritmo y pronunciación. Para incluir una voz en el video, importa su WAV, MP3 u otro audio compatible.</p>';
+ const voiceTools='<div id="voiceTools"><h3>Texto a voz</h3><label>Texto<textarea id="voiceText" maxlength="2500" rows="4">'+esc(voiceText)+'</textarea></label><button id="useCaptions" class="wide">Usar subtítulos del proyecto</button><label>Buscar por voz o idioma<input type="search" id="voiceFilter" placeholder="Español, es-MX, nombre…"></label><label class="optIn"><input type="checkbox" id="voiceOnline">Mostrar voces en línea</label><small>Al escuchar una voz en línea, el navegador puede enviar el texto al servicio de voz.</small><label>Voz<select id="voiceSelect"></select></label><small id="voiceAvailability"></small><label>Estilo de lectura<select id="voiceStyle"></select></label><div class="line"><label>Velocidad<input id="voiceRate" type="range" min=".5" max="2" step=".1" value="'+voiceRate+'"></label><label>Tono<input id="voicePitch" type="range" min=".5" max="2" step=".1" value="'+voicePitch+'"></label></div><div class="line"><button id="voicePlay">▶ Escuchar</button><button id="voiceStop" disabled>Detener</button></div><p>La vista previa usa las voces del navegador. Para incluir una narración en la exportación, añade el archivo de audio a la pista.</p><button id="voiceImport" class="wide">Añadir narración desde archivo</button></div>';
  ui.innerHTML='<h3>Pista de audio</h3><button class="wide primary" id="addNarration">Importar narración o música</button><div id="audioList">'+state.narration.map(a=>'<button data-id="'+a.id+'" class="item '+(a===q?'active':'')+'"><b>'+esc(narrationSources.get(a.audio)?.name||'Audio')+'</b><small>'+stamp(a.start)+' – '+stamp(a.end)+'</small></button>').join('')+'</div>'+
  (q?'<label>Inicio en montaje · s<input type="number" id="audioStart" min="0" step=".01" value="'+q.start+'"></label><label>Inicio del audio original · s<input type="number" id="audioOffset" min="0" step=".01" value="'+q.offset+'"></label><label>Duración · s<input type="number" id="audioDuration" min=".05" step=".01" value="'+rnd(q.end-q.start)+'"></label><label>Volumen de la pista<input type="range" id="audioGain" min="0" max="2" step=".05" value="'+q.gain+'"></label><button id="audioRemove" class="wide danger">Eliminar audio</button>':'')+voiceTools;
- voiceOptions();
- $('voiceText').oninput=e=>voiceText=e.target.value;$('voiceSelect').onchange=e=>{stopVoice();voiceURI=e.target.value};
- $('voiceRate').oninput=e=>voiceRate=+e.target.value;$('voicePitch').oninput=e=>voicePitch=+e.target.value;
- $('useCaptions').onclick=()=>{$('voiceText').value=voiceText=state.captions.map(q=>q.text).join(' ').slice(0,2500)};
- $('voicePlay').onclick=()=>{
-  const voice=speech?.getVoices().find(v=>v.localService&&v.voiceURI===voiceURI);
-  if(!voice||!voiceText.trim())return notify('Escribe un texto y elige una voz disponible.');
-  pause();const u=new SpeechSynthesisUtterance(voiceText);u.voice=voice;u.lang=voice.lang;u.rate=voiceRate;u.pitch=voicePitch;
-  u.onend=()=>{voiceReading=false;if($('voiceStop'))$('voiceStop').disabled=true};
-  u.onerror=e=>{if(voiceReading&&e.error!=='interrupted'&&e.error!=='canceled')notify('El dispositivo no pudo reproducir esa voz.');u.onend()};
-  voiceReading=true;$('voiceStop').disabled=false;speech.speak(u)
- };
- $('voiceStop').onclick=stopVoice;$('addNarration').onclick=()=>$('audioPick').click();
+ setupSpeech();
  if(q){
   const apply=()=>{
    const start=+$('audioStart').value,offset=+$('audioOffset').value,duration=+$('audioDuration').value,max=narrationSources.get(q.audio).buffer.duration;

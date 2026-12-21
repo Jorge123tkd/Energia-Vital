@@ -84,21 +84,49 @@ function mountTextPreviews(q){
  host.parentElement.ontoggle=()=>{if(host.parentElement.open)startEffectPreviews()};
  all('[data-style]').forEach(b=>b.onclick=()=>{checkpoint();q.fx=+b.dataset.style;$('fx').value=q.fx;all('[data-style]').forEach(a=>a.classList.toggle('active',a===b));seek(q.start).then(()=>render())});
 }
+function transitionControls(index){
+ const list=state.clips;
+ if(list.length===1)return '<p>Una transición une dos imágenes o videos. Añade otro medio o divide este clip.</p><div class="line"><button id="splitForTransition">Dividir clip</button><button id="nextForTransition">Añadir medio</button></div>';
+ const i=Math.min(index,list.length-2),left=list[i],kind=left.transition?.kind||'cut';
+ return '<label>Entre clips<select id="transitionPair">'+list.slice(0,-1).map((q,j)=>'<option value="'+j+'" '+(i===j?'selected':'')+'>'+esc((j+1)+' → '+(j+2)+' · '+sources.get(q.src).name+' → '+sources.get(list[j+1].src).name)+'</option>').join('')+'</select></label>'+
+ '<div class="previewGrid">'+transitions.map(([key,label])=>'<button type="button" data-transition="'+key+'" aria-pressed="'+(kind===key)+'" class="'+(kind===key?'active':'')+'"><canvas width="128" height="72" data-demo-transition="'+key+'"></canvas>'+esc(label)+'</button>').join('')+'</div>'+
+ '<label>Duración en segundos<input type="number" id="transitionTime" min=".15" max="3" step=".05" value="'+(left.transition?.seconds??.6)+'"></label><button id="previewTransition" class="wide">▶ Ver transición</button><small>Elige Corte para quitar la transición.</small>'
+}
+function bindTransitions(){
+ const pair=$('transitionPair');
+ if(!pair){
+  $('nextForTransition').onclick=()=>$('pick').click();
+  $('splitForTransition').onclick=async()=>{
+   const c=state.clips[0];if(c.b-c.a<=.102)return notify('Añade otro medio. El clip es demasiado corto para dividirlo.');
+   pause();selected=c.id;
+   if(t<=.05||t>=length()-.05)await seek(length()/2);
+   if(state.clips[0]!==c||atHome())return;
+   split();selected=c.id;selectTab('effects')
+  };return
+ }
+ const i=Number(pair.value),left=state.clips[i],time=$('transitionTime');
+ pair.onchange=()=>{effectClipId=state.clips[+pair.value].id;pause();panelEffects()};
+ const apply=kind=>{
+  const seconds=Number(time.value);
+  if(!Number.isFinite(seconds)||seconds<.15||seconds>3){time.value=left.transition?.seconds??.6;notify('Elige entre 0,15 y 3 segundos.');return}
+  pause();checkpoint();left.transition={kind,seconds};tracks();render();
+  for(const btn of all('[data-transition]')){
+   const active=kind===btn.dataset.transition;btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',String(active))
+  }
+ };
+ all('[data-transition]').forEach(b=>b.onclick=()=>{apply(b.dataset.transition);notify((b.dataset.transition==='cut'?'Corte':b.textContent)+' · '+(i+1)+' → '+(i+2))});
+ time.onchange=()=>apply(left.transition?.kind||'cut');
+ $('previewTransition').onclick=async()=>{pause();await seek(Math.max(offsetOf(left),offsetOf(left)+left.b-left.a-Math.max(.5,(left.transition?.seconds||.6)/2)));if(!atHome()&&state.clips[i]===left)void play()}
+}
 function panelEffects(){
  const ui=$('effectsUI');
  const c=state.clips.find(c=>c.id===effectClipId)||state.clips.find(c=>c.id===selected)||locate()?.c;
  if(!c){ui.innerHTML='<p>Importa una imagen o un video primero.</p>';return}
- effectClipId=c.id;const src=sources.get(c.src),i=state.clips.indexOf(c),next=state.clips[i+1],tr=c.transition??{kind:'cut',seconds:.6},key=c.key??defaultKey();
- ui.innerHTML='<label>Clip<select id="effectClip">'+state.clips.map((q,n)=>'<option value="'+q.id+'" '+(q===c?'selected':'')+'>'+esc((n+1)+' · '+sources.get(q.src).name)+'</option>').join('')+'</select></label>'+
- '<h3>Transición al clip siguiente</h3><div class="previewGrid">'+transitions.map(([k,n])=>'<button type="button" data-transition="'+k+'" class="'+(tr.kind===k?'active':'')+'" '+(!next?'disabled':'')+'><canvas width="128" height="72" data-demo-transition="'+k+'"></canvas>'+esc(n)+'</button>').join('')+'</div>'+
- (next?'<label>Duración · segundos<input type="number" id="transitionTime" min=".15" max="3" step=".05" value="'+tr.seconds+'"></label><button id="previewTransition" class="wide">▶ Ver transición en el montaje</button>':'<p>Añade o divide un clip para utilizar la transición.</p>')+
- '<h3>Eliminar fondo por color</h3>'+(src.video||src.image?'<label><input type="checkbox" id="chromaEnabled" '+(key.enabled?'checked':'')+'> Activar croma</label><label>Color que desaparece<input type="color" id="chromaColor" value="'+key.color+'"></label><label>Tolerancia<input type="range" id="chromaThreshold" min="0" max="100" value="'+key.threshold+'"></label><label>Suavidad del borde<input type="range" id="chromaSoftness" min="0" max="100" value="'+key.softness+'"></label><p>Utiliza un fondo uniforme. El color de Lienzo quedará detrás; los textos marcados Detrás se muestran entre el fondo y la persona. El croma no es segmentación por IA.</p>':'<p>Importa una imagen o un video para eliminar un fondo por color.</p>');
+ effectClipId=c.id;const src=sources.get(c.src),i=state.clips.indexOf(c),key=c.key??defaultKey();
+ ui.innerHTML=transitionControls(i)+'<h3>Eliminar fondo por color</h3><label>Clip para croma<select id="effectClip">'+state.clips.map((q,n)=>'<option value="'+q.id+'" '+(q===c?'selected':'')+'>'+esc((n+1)+' · '+sources.get(q.src).name)+'</option>').join('')+'</select></label>'+
+ (src.video||src.image?'<label><input type="checkbox" id="chromaEnabled" '+(key.enabled?'checked':'')+'> Activar croma</label><label>Color que desaparece<input type="color" id="chromaColor" value="'+key.color+'"></label><label>Tolerancia<input type="range" id="chromaThreshold" min="0" max="100" value="'+key.threshold+'"></label><label>Suavidad del borde<input type="range" id="chromaSoftness" min="0" max="100" value="'+key.softness+'"></label><p>Utiliza un fondo uniforme. El color de Lienzo quedará detrás; los textos marcados Detrás se muestran entre el fondo y la persona. El croma no es segmentación por IA.</p>':'<p>Importa una imagen o un video para eliminar un fondo por color.</p>');
  $('effectClip').onchange=e=>{effectClipId=e.target.value;const q=state.clips.find(q=>q.id===effectClipId);pause();void seek(offsetOf(q));panelEffects()};
- all('[data-transition]').forEach(b=>b.onclick=()=>{pause();checkpoint();c.transition={...tr,kind:b.dataset.transition};panelEffects();render()});
- if(next){
-  $('transitionTime').onchange=e=>{const seconds=Number(e.target.value);if(!Number.isFinite(seconds)||seconds<.15||seconds>3){e.target.value=tr.seconds;return}pause();checkpoint();c.transition={...tr,seconds};panelEffects()};
-  $('previewTransition').onclick=async()=>{pause();await seek(Math.max(offsetOf(c),offsetOf(c)+c.b-c.a-Math.max(.5,tr.seconds/2)));void play()}
- }
+ bindTransitions();
  if(src.video||src.image){
   const edit=(k,value)=>{c.key={...defaultKey(),...c.key,[k]:value};render()};
   $('chromaEnabled').onchange=e=>{pause();checkpoint();edit('enabled',e.target.checked)};

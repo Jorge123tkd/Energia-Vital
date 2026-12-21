@@ -121,7 +121,7 @@ function showImportNote(messages){
 }
 function setLoading(flag){
  loading=flag;
- for(const id of ['addFiles','addImages','addVideos','addAudio','homeBtn','file','export','addNarration']){
+ for(const id of ['addFiles','addImages','addVideos','addAudio','homeBtn','backEditor','file','export','addNarration']){
   if($(id))$(id).disabled=flag||(id==='export'&&!length())
  }
  $('addFiles').setAttribute('aria-busy',String(flag))

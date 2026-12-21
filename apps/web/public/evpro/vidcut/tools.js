@@ -110,11 +110,23 @@ function tracks(){
    return `<button class="seg ${src?.image?'photo ':''}${selected===q.id?'active':''}" data-seg="${q.id}" title="${esc(label)}" style="left:${a*100/n}%;width:${d*100/n}%;${src?'background-image:url('+src.thumb+')':''}"><span>${esc(label)}</span></button>`
   }).join('')
  }
+ let elapsed=0;
+ for(const [i,c] of state.clips.slice(0,-1).entries()){
+  elapsed+=c.b-c.a;
+  const kind=c.transition?.kind||'cut',btn=document.createElement('button');
+  const name=transitions.find(([k])=>k===kind)?.[1]||'Corte';
+  btn.className='joinClip'+(kind==='cut'?'':' applied');btn.type='button';
+  btn.style.left=(elapsed*100/n)+'%';btn.dataset.join=String(i);
+  btn.title='Transición '+(i+1)+' → '+(i+2)+' · '+name;
+  btn.setAttribute('aria-label',btn.title);btn.textContent=kind==='cut'?'+':'⋈';
+  btn.onclick=()=>{if(!loading&&!exporting){pause();selected=c.id;void seek(offsetOf(c)+c.b-c.a);selectTab('effects')}};
+  $('videoRow').append(btn)
+ }
 }
 let scrub=null;
 const clock=e=>clamp((e.clientX-$('trackBody').getBoundingClientRect().left)/$('trackBody').offsetWidth*length(),0,length());
 $('trackBody').onpointerdown=e=>{
- if(exporting)return;pause();let seg=e.target.closest('[data-seg]'),q=seg?find(seg.dataset.seg):null;
+ if(exporting||e.target.closest('[data-join]'))return;pause();let seg=e.target.closest('[data-seg]'),q=seg?find(seg.dataset.seg):null;
  $('trackBody').setPointerCapture(e.pointerId);
  let pos=clock(e);if(q){selected=q.id;tab=q.audio?'audioPane':q.src?'media':state.words.includes(q)?'words':'captions'}
  scrub={q,pos,a:q?.start,b:q?.end,moved:false};
