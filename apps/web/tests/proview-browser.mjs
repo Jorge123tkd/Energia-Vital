@@ -6,6 +6,43 @@ const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swifts
 try{
  if(process.env.EV_VISUAL_EVIDENCE)await mkdir(process.env.EV_VISUAL_EVIDENCE,{recursive:true});
  {
+ const weather=await browser.newPage({viewport:{width:1360,height:800},reducedMotion:'no-preference'});
+ const issues=[];weather.on('pageerror',e=>issues.push(e.message));
+ weather.setDefaultTimeout(9000);
+ await weather.goto('http://127.0.0.1:5173/proview/index.html');
+ const q=s=>weather.locator(s);
+ await q('#material').selectOption('ev.proview.taller.oficina@1');await q('#add').click();
+ await q('#fitSelection').click();
+ await q('#cameraAz').evaluate(el=>{el.value='180';el.dispatchEvent(new Event('input'))});
+ await q('#workspaceSettings').click();await q('#ambientMode').selectOption('night');await q('#workspaceSettings').click();
+ const canvas=q('#gpuDrawing');
+ const sample=()=>canvas.evaluate(el=>{
+  if(el.hidden)throw Error('GPU unavailable '+document.querySelector('#info')?.textContent+' '+document.querySelector('#status')?.textContent);
+  const gl=el.getContext('webgl2'),bytes=new Uint8Array(el.width*el.height*4);
+  gl.readPixels(0,0,el.width,el.height,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+  let luma=0,warm=0;
+  for(let i=0;i<bytes.length;i+=4){luma+=bytes[i]+bytes[i+1]+bytes[i+2];if(bytes[i]>180&&bytes[i]>bytes[i+2]+40)warm++}
+  return {luma,warm,error:gl.getError()}
+ });
+ const shot=async key=>{if(process.env.EV_VISUAL_EVIDENCE)await q('#viewportSurface').screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/light-'+key+'.png'})};
+ const before=await sample();
+ await q('#addBulb').click();
+ const after=await sample();console.log('Lighting unlit / lit',before,after);
+ assert.ok(after.luma>before.luma&&after.warm>before.warm);
+ await shot('office');
+ await q('#workspaceSettings').click();await q('#ambientLamps').uncheck();
+ assert.ok((await sample()).luma<after.luma);
+ await q('#ambientMode').selectOption('rain');await q('#workspaceSettings').click();
+ const wet=await sample();assert.equal(wet.error,0);
+ assert.equal(await q('#weatherOverlay').isVisible(),false);
+ await weather.waitForFunction(()=>{const c=document.querySelector('#gpuDrawing'),url=c.toDataURL();const last=window.previousRain;window.previousRain=url;return last&&last!==url});
+ await shot('rain');
+ await q('#workspaceSettings').click();await q('#ambientMode').selectOption('sunny');await q('#ambientMode').selectOption('night');
+ assert.ok(await q('#ambientLamps').isChecked());assert.equal((await sample()).error,0);
+ assert.deepEqual(issues,[]);await weather.close();
+ console.log('PASS real GPU, lit office, switch, depth rain animation, daytime and automatic night reset');
+ }
+ {
   const workshop=await browser.newPage({acceptDownloads:true,viewport:{width:1440,height:900}}),errors=[];
   workshop.on('pageerror',e=>{errors.push(e.message);console.log('Workshop error',e.message)});
   workshop.setDefaultTimeout(7500);

@@ -1,6 +1,7 @@
+import {createRain,exposureShader,rainVolume} from './rain-volume.js';
 import {createSunDepth} from './sun-depth.js';
 // Local WebGL2 renderer. Uses the same measured material surfaces as SVG.
-import {ambientSettings,streetLampSources} from './ambient-view.js';
+import {ambientSettings,streetLampSources,litRooms} from './ambient-view.js';
 import {visualSurfaces} from './view3d.js';
 import {terrainVertices,objectVertices} from './geometry.js';
 const rgb=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255);
@@ -54,12 +55,12 @@ export function gpuMeshKey(scene,library,selection,showTerrain,plan){
 }
 export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true,{plan=gpuDetailPlan(scene),cache=null}={}){
  const data=[],surface=[],ids=[''];let detailBudget=plan.budget,simplifiedCount=0,faceCount=0,cacheHits=0,cacheFaces=0;
- const nextCache=new Map();
+ const nextCache=new Map(),lit=litRooms(scene,library);
  function face(p,color,id,selected=false,local=null,finish=0,emissive=false){
   const a=p[0],b=p[1],c=p[2],u=[b.x-a.x,b.y-a.y,b.z-a.z],v=[c.x-a.x,c.y-a.y,c.z-a.z],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],len=Math.hypot(...n)||1;
   const shade=.57+.43*Math.abs((n[0]*.3+n[1]*.4+n[2]*.866)/len),base=rgb(color),col=base.map((x,i)=>selected?Math.min(1,x*shade*.92+[1,.68,.12][i]*.08):x*shade);
   const pick=[(id&255)/255,((id>>8)&255)/255,((id>>16)&255)/255];
-  for(let i=1;i<p.length-1;i++)for(const q of [p[0],p[i],p[i+1]]){data.push(q.x,q.y,q.z,...col,...pick);surface.push(...(local?local(q):[0,0,0]),finish+(emissive?8:0))}
+  for(let i=1;i<p.length-1;i++)for(const q of [p[0],p[i],p[i+1]]){data.push(q.x,q.y,q.z,...col,...pick);surface.push(...(local?local(q):[0,0,0]),finish+Number(emissive)*8)}
  }
  if(showTerrain)for(const tri of terrainTriangles(terrainVertices(scene.terrain)))face(tri,'#345349',0);
  const groundCount=data.length/9;
@@ -73,7 +74,7 @@ export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true,
   else if(cache&&cacheFaces+faces.length<=30000){nextCache.set(o.id,{key,faces});cacheFaces+=faces.length}
   detailBudget-=faces.length;faceCount+=faces.length;
   const finish=FINISH_PATTERN[o.visual?.finish]??0,local=finish?localCoordinates(o):null;
-  for(const f of faces)face(f.polygon,f.color,id,selection.has(o.id),local,finish,f.emissive===true);
+  for(const f of faces)face(f.polygon,f.color,id,selection.has(o.id),local,FINISH_PATTERN[f.finish]??finish,f.emissive?1:f.windowPane&&lit.has(o.id)?2:0);
  }
  if(cache){cache.clear();for(const [id,entry] of nextCache)cache.set(id,entry)}
  return {groundCount,vertices:new Float32Array(data),surface:new Float32Array(surface),ids,count:data.length/9,stats:{objects:scene.objects.length,faceCount,simplifiedCount,cacheHits,cacheFaces}};
@@ -93,6 +94,35 @@ export function createGpuViewport(canvas){
  in vec3 localPos;flat in int finish;flat in int emissive;uniform vec3 ambientTint;uniform float lampEmission;uniform bool sunlight;uniform bool picking;uniform bool hasReference;uniform bool showFinishes;
  uniform int lampCount;uniform vec4 lampSources[16];uniform vec4 referenceBounds;uniform float referenceOpacity;uniform float referenceRotation;uniform sampler2D referenceTexture;out vec4 result;
  // Analytic texture in local metres, with frequency attenuation at a distance.
+ uniform float rainTime;
+ uniform bool raining;
+ uniform vec3 eye;
+ ${exposureShader}
+ float hashCell(vec2 p){return fract(sin(dot(p,vec2(41.31,73.77)))*12345.67);}
+ float noiseAt(vec2 uv){
+  vec2 a=floor(uv),f=fract(uv);f=f*f*(3.-2.*f);
+  return mix(mix(hashCell(a),hashCell(a+vec2(1,0)),f.x),mix(hashCell(a+vec2(0,1)),hashCell(a+vec2(1,1)),f.x),f.y);
+ }
+ vec3 coat(vec3 base,vec3 p,vec3 n,float layer){
+  float up=abs(n.z),angle=max(.0,dot(n,eye));
+  float rim=pow(1.-clamp(angle,0.,1.),3.);
+  vec3 reflectDir=reflect(-eye,n);
+  vec3 sky=mix(vec3(.24,.31,.36),vec3(.74,.85,.92),smoothstep(-.22,.91,reflectDir.z));
+  float glint=pow(max(0.,dot(reflectDir,normalize(vec3(-.4,.25,.88)))),24.);
+  if(!raining)return mix(base,sky,layer*(.24+.76*rim))+vec3(glint*layer*.48);
+  float outside=exposure(p);
+  vec2 st=p.xy;
+  float puddle=smoothstep(.38,.8,noiseAt(st*.84)+noiseAt(st*3.2)*.18);
+  vec2 cell=st*2.55;
+  float age=fract(rainTime*1.74+hashCell(floor(cell)));
+  float dist=length(fract(cell)-.5)-age*.44;
+  float ripple=(1.-smoothstep(.007,.029+fwidth(dist),abs(dist)))*(1.-age)*clamp(1.-fwidth(cell.x)*2.,0.,1.);
+  float drops=noiseAt(vec2((p.x+p.y)*95.,(p.z+rainTime*.73)*4.));
+  float horizontal=smoothstep(.56,.93,up);
+  float amount=outside*mix(.19+.36*smoothstep(.52,.87,drops),.62+.35*puddle,horizontal);
+  vec3 wet=mix(base*(1.-.33*amount),sky,clamp(.13*layer+amount*(.22+.38*rim+.12*puddle),0.,.78));
+  return wet+vec3(.78,.92,1.)*amount*(glint*.42+ripple*.46*horizontal);
+ }
  float wave(float x){float width=fwidth(x);return sin(x)*clamp(1.0-width*.5,0.0,1.0);}
  float finishTone(vec3 p,int kind){
   float grain=wave(p.y*180.0+p.z*170.0+2.5*wave(p.x*12.0));
@@ -110,12 +140,20 @@ export function createGpuViewport(canvas){
   vec2 d=worldXY-referenceBounds.xy-referenceBounds.zw*0.5;float a=referenceRotation;
   vec2 uv=(mat2(cos(a),-sin(a),sin(a),cos(a))*d)/referenceBounds.zw+0.5;
   if(hasReference&&ground==1&&all(greaterThanEqual(uv,vec2(0.0)))&&all(lessThanEqual(uv,vec2(1.0))))result=vec4(mix(color,texture(referenceTexture,vec2(uv.x,1.0-uv.y)).rgb,referenceOpacity),1.0);
-  else {vec3 shaded=color*(showFinishes?finishTone(localPos,finish):1.0);result=vec4(clamp(mix(shaded*ambientTint,shaded,float(emissive)*lampEmission),0.0,1.0),1.0);}
+  else {vec3 shaded=color*(showFinishes?finishTone(localPos,finish):1.0);result=vec4(clamp(mix(shaded*ambientTint,shaded,min(1.,float(emissive))*lampEmission),0.0,1.0),1.0);}
+  vec3 pos3=vec3(worldXY,worldZ);
+  vec3 normal=cross(dFdx(pos3),dFdy(pos3));
+  normal=length(normal)>1.e-12?normalize(normal):eye;
+  if(dot(normal,eye)<0.)normal=-normal;
+  float layer=showFinishes?(finish==5?.68:finish==1?.39:finish==2?.47:finish==6?.17:finish==3?.06:0.):0.;
+  if(raining||layer>0.)result.rgb=coat(result.rgb,pos3,normal,layer);
   if(lampEmission>0.0){
    float illumination=0.0;
-   for(int i=0;i<16;i++){if(i>=lampCount)break;vec4 p=lampSources[i];if(worldZ>p.z)continue;
-    float f=max(0.0,1.0-length(vec3(worldXY,worldZ)-p.xyz)/p.w);illumination+=f*f;}
-   result.rgb=clamp(result.rgb+result.rgb*min(2.4,illumination*3.0)*vec3(1.0,.84,.59),0.0,1.0);
+   for(int i=0;i<16;i++){if(i>=lampCount)break;vec4 p=lampSources[i];if(worldZ>p.z+.08)continue;
+    float f=max(0.0,1.0-length(vec3(worldXY,worldZ)-p.xyz)/p.w);illumination+=f*f*(.18+.82*abs(dot(normal,normalize(p.xyz-pos3+vec3(.0001)))));}
+   result.rgb=clamp(result.rgb+(result.rgb+vec3(.18,.14,.09))*min(2.8,illumination*3.4)*vec3(1.,.78,.46),0.,1.);
+   if(emissive==1)result.rgb=vec3(1.,.94,.74);
+   if(emissive==2)result.rgb=mix(vec3(.84,.51,.21),vec3(1.,.87,.58),.56+.22*normal.z+.14*sin(worldZ*2.));
   }
   if(sunlight&&all(greaterThanEqual(lightCoord,vec3(0.)))&&all(lessThanEqual(lightCoord.xy,vec2(1.)))){
    float lit=texture(sunDepth,vec3(lightCoord.xy,min(1.,lightCoord.z-.000012)));
@@ -128,8 +166,17 @@ export function createGpuViewport(canvas){
  for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12)}
  gl.bindBuffer(gl.ARRAY_BUFFER,surfaceBuffer);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.FLOAT,false,16,0);
  const light=createSunDepth(gl,shader);
- let sun=null;
- const loc=Object.fromEntries(['sunMatrix','sunDepth','sunlight','ambientTint','lampEmission','lampCount','lampSources[0]','showFinishes','axisU','axisV','axisD','bounds','depthRange','picking','hasReference','referenceBounds','referenceTexture','referenceOpacity','referenceRotation'].map(k=>[k,gl.getUniformLocation(program,k)]));
+ let sun=null,roof=null,rain=null,frame=null,lastFrame=0;
+ const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+ function schedule(){
+  if(frame!==null||reduced?.matches||disposed||canvas.hidden||!canvas.isConnected||last?.ambient.mode!=='rain')return;
+  frame=requestAnimationFrame(now=>{
+   frame=null;
+   if(disposed||!canvas.isConnected||canvas.hidden||reduced?.matches||last?.ambient.mode!=='rain')return;
+   if(now-lastFrame>=(last.quality==='low'?80:40)){lastFrame=now;draw()}else schedule()
+  })
+ }
+ const loc=Object.fromEntries(['eye','raining','rainTime','roofMatrix','roofDepth','hasRoof','sunMatrix','sunDepth','sunlight','ambientTint','lampEmission','lampCount','lampSources[0]','showFinishes','axisU','axisV','axisD','bounds','depthRange','picking','hasReference','referenceBounds','referenceTexture','referenceOpacity','referenceRotation'].map(k=>[k,gl.getUniformLocation(program,k)]));
  let mesh=null,lastKey='',last=null,referenceData='',referenceReady=false,disposed=false,rebuilds=0;const faceCache=new Map();const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([52,83,73,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  function loadReference(ref){const data=ref?.data??'';if(data===referenceData)return;referenceData=data;referenceReady=false;if(!data)return;const image=new Image();image.onload=()=>{if(disposed||gl.isContextLost()||referenceData!==data)return;gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);referenceReady=true;draw()};image.src=data;}
  function draw(picking=false){
@@ -138,6 +185,10 @@ export function createGpuViewport(canvas){
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   // Match SVG xMidYMid meet exactly, including letterboxing.
   const [x,y,bw,bh]=viewBox,scale=Math.min(w/bw,h/bh),vw=w/scale,vh=h/scale;
+  const wet=!picking&&last.ambient.mode==='rain';
+  const seconds=reduced?.matches?0:performance.now()*.001;
+  if(wet&&!rain){rain=createRain(gl,shader);roof=createSunDepth(gl,shader)}
+  const roofMatrix=wet&&mesh.count>mesh.groundCount?roof.update(mesh,{x:0,y:0,z:1},vao):null;
   const matrix=!picking&&sun&&mesh.count>mesh.groundCount?light.update(mesh,sun,vao):null;
   gl.viewport(0,0,w,h);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.disable(gl.DITHER);gl.disable(gl.CULL_FACE);
   gl.clearColor(...(picking?[0,0,0,1]:[0,0,0,0]));gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -145,13 +196,21 @@ export function createGpuViewport(canvas){
   gl.uniform4f(loc.bounds,x-(vw-bw)/2,-y-bh-(vh-bh)/2,vw,vh);gl.uniform2f(loc.depthRange,depth[0],depth[1]);gl.uniform1i(loc.picking,picking?1:0);gl.uniform1i(loc.showFinishes,last.showFinishes?1:0);gl.uniform3fv(loc.ambientTint,last.ambient.tint);gl.uniform1f(loc.lampEmission,last.ambient.emission);gl.uniform1i(loc.lampCount,last.lamps.length);if(last.lamps.length)gl.uniform4fv(loc["lampSources[0]"],last.lamps.flat());const ref=last.reference;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(loc.referenceTexture,0);gl.uniform1i(loc.hasReference,ref&&referenceReady?1:0);gl.uniform4f(loc.referenceBounds,ref?.x??0,ref?.y??0,ref?.widthM??1,ref?.heightM??1);gl.uniform1f(loc.referenceOpacity,ref?.opacity??1);gl.uniform1f(loc.referenceRotation,(ref?.rotation??0)*Math.PI/180);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,light.texture);gl.uniform1i(loc.sunDepth,1);gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(loc.sunlight,matrix?1:0);if(matrix)gl.uniformMatrix4fv(loc.sunMatrix,false,matrix);
+  gl.uniform3fv(loc.eye,camera.d);gl.uniform1f(loc.rainTime,seconds);gl.uniform1i(loc.raining,wet?1:0);
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,roof?.texture??light.texture);gl.uniform1i(loc.roofDepth,2);gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(loc.hasRoof,roofMatrix?1:0);if(roofMatrix)gl.uniformMatrix4fv(loc.roofMatrix,false,roofMatrix);
   gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+  if(wet){
+   mesh.rainBox??=rainVolume(mesh);
+   rain.draw(camera,[x-(vw-bw)/2,-y-bh-(vh-bh)/2,vw,vh],depth,mesh.rainBox,roofMatrix,seconds,last.quality);
+   schedule()
+  }
  }
  return {render(scene,library,selection,showTerrain,camera,viewBox,depth,referenceView='axon',showFinishes=true,ambient=ambientSettings(),quality='detail'){
   if(gl.isContextLost())throw Error('Contexto gráfico perdido');
   const pixels=Math.max(1e-9,Math.min(canvas.clientWidth/viewBox[2],canvas.clientHeight/viewBox[3])),plan=gpuDetailPlan(scene,quality,pixels),key=gpuMeshKey(scene,library,selection,showTerrain,plan);
   if(key!==lastKey){mesh=buildGpuMesh(scene,library,selection,showTerrain,{plan,cache:faceCache});rebuilds++;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,surfaceBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.surface,gl.STATIC_DRAW);lastKey=key}
-  last={camera,viewBox,depth,showFinishes,ambient,lamps:ambient.emission?streetLampSources(scene,library):[],reference:showTerrain&&['top','axon'].includes(referenceView)?scene.references?.top??null:null};loadReference(last.reference);draw();return {...mesh.stats,rebuilds,vertices:mesh.count,bufferBytes:mesh.vertices.byteLength+mesh.surface.byteLength};
+  last={camera,viewBox,depth,showFinishes,ambient,quality,lamps:ambient.emission?streetLampSources(scene,library):[],reference:showTerrain&&['top','axon'].includes(referenceView)?scene.references?.top??null:null};loadReference(last.reference);draw();return {...mesh.stats,rebuilds,vertices:mesh.count,bufferBytes:mesh.vertices.byteLength+mesh.surface.byteLength};
  },setShadows(direction){
   if(!direction&&!sun)return;
   if(direction&&sun&&sun.x===direction.x&&sun.y===direction.y&&sun.z===direction.z)return;
@@ -161,5 +220,5 @@ export function createGpuViewport(canvas){
   draw(true);const pixel=new Uint8Array(4),x=Math.floor((clientX-r.left)*canvas.width/r.width),y=canvas.height-1-Math.floor((clientY-r.top)*canvas.height/r.height);
   if(x>=0&&x<canvas.width&&y>=0&&y<canvas.height)gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
   draw();return mesh.ids[pixel[0]+256*pixel[1]+65536*pixel[2]]||'';
- },dispose(){disposed=true;faceCache.clear();light.dispose();gl.deleteTexture(texture);gl.deleteBuffer(buffer);gl.deleteBuffer(surfaceBuffer);gl.deleteVertexArray(vao);gl.deleteProgram(program)}};
+ },dispose(){disposed=true;if(frame!==null)cancelAnimationFrame(frame);rain?.dispose();roof?.dispose();faceCache.clear();light.dispose();gl.deleteTexture(texture);gl.deleteBuffer(buffer);gl.deleteBuffer(surfaceBuffer);gl.deleteVertexArray(vao);gl.deleteProgram(program)}};
 }

@@ -1,0 +1,52 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {ambientSettings,litRooms,streetLampSources} from '../src/lib/proview/ambient-view.js';
+import {createScene,objectFromMaterial,validateScene,addObject,decodeScene,encodeScene} from '../src/lib/proview/geometry.js';
+import {createMaterialLibrary} from '../src/lib/proview/material-library.js';
+import {buildGpuMesh} from '../src/lib/proview/gpu-viewport.js';
+import {localAxis} from '../src/lib/proview/spatial-tools.js';
+import {visualSurfaces} from '../src/lib/proview/view3d.js';
+import {rainVolume} from '../src/lib/proview/rain-volume.js';
+import {ceilingPosition} from '../src/lib/proview/fixtures.js';
+import {lightMatrix} from '../src/lib/proview/sun-depth.js';
+const load=name=>JSON.parse(readFileSync(new URL('../../../docs/proview/'+name+'.json',import.meta.url)));
+const library=createMaterialLibrary(load('material-package.schema'));
+for(const k of ['iluminacion','exteriores','taller'])library.import(JSON.stringify(load(k+'.evp-materials')));
+const get=id=>library.get('ev.proview.'+id,1).material;
+const base=createScene('luces',22,12);
+const room=objectFromMaterial(get('taller.oficina'),'room',{x:4,y:6,z:1.3});
+room.rotation.z=65;
+const scene=addObject(base,room);
+test('An empty shop has no light and an installed light follows the rotated ceiling',()=>{
+ assert.equal(litRooms(scene,library).size,0);
+ assert.equal(streetLampSources(scene,library).length,0);
+ let s=scene;
+ for(const k of ['bombillo','plafon']){
+  const m=get('luz.'+k),pos=ceilingPosition(room,m.dimensions,s.objects,localAxis);
+  const f=objectFromMaterial(m,k,pos);f.rotation={...room.rotation};
+  assert.ok(pos.z>room.position.z);
+  assert.ok(visualSurfaces(f,m).some(p=>p.emissive));
+  s=addObject(s,f);
+ }
+ assert.equal(streetLampSources(s,library).length,2);
+ const neighbour={...room,id:'other',position:{...room.position,x:11}};
+ const snapshot=encodeScene(addObject(s,neighbour));
+ const restored=decodeScene(snapshot);
+ assert.deepEqual([...litRooms(restored,library)],['room']);
+ const mesh=buildGpuMesh(restored,library);
+ assert.ok(mesh.surface.some((v,i)=>i%4===3&&v===21));
+ assert.ok(mesh.surface.some((v,i)=>i%4===3&&v===5));
+ assert.equal(encodeScene(restored),snapshot);
+ assert.equal(ambientSettings('night').emission,1);
+ assert.equal(ambientSettings('night',false).emission,0);
+ assert.equal(ambientSettings('rain').emission,0);
+});
+test('The rain volume covers the scene and the roof is closer to the sky than the floor',()=>{
+ const mesh=buildGpuMesh(validateScene(scene),library);
+ const [x,y,w,h,z]=rainVolume(mesh);
+ assert.ok(x<=0&&y<=0&&w>=22&&h>=12&&z>2.6);
+ const m=lightMatrix(mesh,{x:0,y:0,z:1});
+ assert.ok(m.every(Number.isFinite));assert.ok(m[10]<0);
+ assert.ok(m[10]*2.5+m[14]<m[14]);
+});

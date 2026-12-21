@@ -116,3 +116,9 @@ En Edición libre, + Arista y + Centro permiten pulsar sobre el signo de inserci
 ### 18 de diciembre de 2026 · Acceso desde un proyecto
 
 En la versión web 2e8e8fd, se entra desde la instalación del proyecto en Ingeniería civil. El usuario regresa a Ingeniería desde el visor y al expediente desde el menú lateral. Se retiraron las entradas independientes de Bonaire y la barra adicional del editor. El directorio conserva la carga de archivos bajo demanda. Consulta la [revisión de accesos, tarifas y resultados en USD](STUDIO-REVISION-2026-12-18.md).
+
+### 20 de diciembre de 2026 · Ambiente y acabados
+
+En vista 3D, el modo nocturno enciende los emisores instalados. Se permite apagarlos para comparar la escena. Para una taquilla o una oficina se ofrecen bombillo y plafón en las herramientas del contenedor. Los huecos acristalados solo se iluminan si hay una de estas lámparas dentro. Las piezas se guardan por separado. Se mantiene un máximo de 16 focos para los efectos de iluminación local. La luz es ilustrativa, sin trazado de rebotes ni cálculo de lux.
+
+La lluvia de WebGL2 usa posiciones del modelo y profundidad desde el cielo para excluir superficies cubiertas. El sombreado simula reflejos, salpicaduras y escurrimiento según la orientación. La reducción de movimiento deja una vista estática. SVG conserva el tinte del ambiente y las luces sin animar precipitación. El efecto visual no modifica potencias, inventarios, geometrías ni parámetros solares. Las superficies impermeables y los charcos son una representación visual, sin modelar escorrentía o drenaje.

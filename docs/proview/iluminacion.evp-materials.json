@@ -1,0 +1,36 @@
+{
+  "format": "ev-proview-materials",
+  "schemaVersion": 1,
+  "packageId": "ev.proview.starter.luces",
+  "revision": 1,
+  "title": "Iluminación de interiores",
+  "license": "CC0-1.0",
+  "materials": [
+    {
+      "id": "ev.proview.luz.bombillo",
+      "revision": 1,
+      "name": "Bombillo con portalámparas",
+      "category": "electrical",
+      "discipline": "electrical",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "dimensions": {"lengthM": 0.14, "widthM": 0.14, "heightM": 0.22},
+      "appearance": {"color": "#fff0c4"},
+      "source": "Diseño propio para visualizar iluminación. Sin potencia asignada ni datos de fotometría."
+    },
+    {
+      "id": "ev.proview.luz.plafon",
+      "revision": 1,
+      "name": "Lámpara de techo · plafón LED",
+      "category": "electrical",
+      "discipline": "electrical",
+      "geometry": "box",
+      "unit": "ud",
+      "technicalStatus": "illustrative",
+      "dimensions": {"lengthM": 0.56, "widthM": 0.24, "heightM": 0.065},
+      "appearance": {"color": "#fff7dc"},
+      "source": "Diseño propio de una luminaria con difusor. Sin potencia asignada ni datos de fotometría."
+    }
+  ]
+}

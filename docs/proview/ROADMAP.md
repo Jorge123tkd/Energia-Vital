@@ -129,3 +129,7 @@ Al insertar en arista, Ctrl / Cmd o la casilla Anillo recorren las caras cuadric
 
 ### 20 diciembre: edición multiabertura, disolver malla y energía instantánea
 Código preparado y regresiones básicas aprobadas. Nueva lista de aberturas exige certificar lectores antiguos antes de publicar. Simulación de escenarios directos sin pronóstico ni datos de inversor; confirmar cantidad/potencia uniforme en Studio y conservar estudios existentes. Pendiente comprobación visual real, meteorología con datos reales opcionales y transferencia temporal al balance eléctrico.
+
+### 20 de diciembre · Alumbrado y lluvia en el modelo
+
+Aceptar solo si un local vacío queda sin emisión, los botones de bombillo y plafón añaden objetos independientes, las ventanas se activan con luz interior, se recuperan las piezas al guardar y el modo nocturno respeta encendido y apagado. Verificar animación sin superposición CSS y transición de lluvia a día sin errores de WebGL. Medir el coste adicional del mapa superior y de la animación en dispositivos reales antes de generalizar el rendimiento. Sin dependencias externas.

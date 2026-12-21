@@ -1,3 +1,5 @@
+import {isFixture,fixtureSurfaces} from './fixtures.js';
+import {litRooms} from './ambient-view.js';
 import {curvedSurfaces,deformSurfaces} from './modeling.js';
 import {validateScene,terrainVertices,objectVertices} from './geometry.js';
 import {containerSurfaces,isContainerStyle} from './parametric-container.js';
@@ -45,6 +47,7 @@ function originalSurfaces(o,material){
  const {lengthM:L,widthM:W,heightM:H}=o.dimensions;
  const a=rad(o.rotation.x),b=rad(o.rotation.y),c=rad(o.rotation.z);
  const world=([x,y,z])=>{const y1=y*Math.cos(a)-z*Math.sin(a),z1=y*Math.sin(a)+z*Math.cos(a),x2=x*Math.cos(b)+z1*Math.sin(b),z2=-x*Math.sin(b)+z1*Math.cos(b);return {x:x2*Math.cos(c)-y1*Math.sin(c)+o.position.x,y:x2*Math.sin(c)+y1*Math.cos(c)+o.position.y,z:z2+o.position.z}};
+ if(isFixture(o))return fixtureSurfaces(o,world,color);
  if(o.materialRef.id.startsWith('ev.proview.taller.presilla.')&&o.geometry==='box'){
   const mid=o.materialRef.id.endsWith('.media'),faces=[];
   function prism(ring,b,t,c){
@@ -114,7 +117,7 @@ export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35,library
  if(s.objects.length>1000)throw Error('Vista 3D preliminar limitada a 1000 objetos');
  const a=rad(azimuthDeg),e=rad(elevationDeg),ca=Math.cos(a),sa=Math.sin(a),ce=Math.cos(e),se=Math.sin(e);
  const project=p=>({u:p.x*ca+p.y*sa,v:se*(-p.x*sa+p.y*ca)+ce*p.z,depth:ce*(p.x*sa-p.y*ca)+se*p.z});
- const faces=[];
+ const faces=[],lit=litRooms(s,library);
  for(const o of s.objects){
   const material=s.objects.length<=150||o.cabin||o.id===library?.interiorId?library?.get(o.materialRef.id,o.materialRef.revision,o.id)?.material:null;
   const surfaces=visualSurfaces(o,material);
@@ -123,7 +126,7 @@ export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35,library
    const signed=(q.u-p.u)*(r.v-p.v)-(q.v-p.v)*(r.u-p.u);
    // Right-handed camera: outward near faces have positive signed area.
    if(signed<=1e-10)continue;
-   faces.push({objectId:o.id,face:i,color:surfaces[i].color,emissive:surfaces[i].emissive===true,polygon,depth:polygon.reduce((n,p)=>n+p.depth,0)/polygon.length});
+   faces.push({objectId:o.id,face:i,color:surfaces[i].color,emissive:surfaces[i].emissive===true,litWindow:!!surfaces[i].windowPane&&lit.has(o.id),polygon,depth:polygon.reduce((n,p)=>n+p.depth,0)/polygon.length});
   }
  }
  faces.sort((a,b)=>a.depth-b.depth||a.objectId.localeCompare(b.objectId)||a.face-b.face);

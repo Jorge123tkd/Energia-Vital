@@ -126,7 +126,13 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={},p
     const inner=(u,v)=>box(u,v,side===-1?y0+skin:y1-shelf,side===-1?y0+shelf:y1-skin,bottom+t,top-t,dark);
     if(shelf>skin){inner(a,a+t);inner(b-t,b)}
    }else if(type==='window'){
-    line(a+t,b-t,bottom+t,top-t,skin*.33,'#6d9caf');
+    // Recess glazing behind the frame, with an inner seal and sill.
+    const g=Math.min(t*.15,.009),y=side===-1?y0+skin*.58:y1-skin*.58;
+    box(a+t,b-t,y-.002,y+.002,bottom+t,top-t,parts.infill??'#709db0');
+    for(const pane of out.slice(-6)){pane.windowPane=true;pane.finish='glass'}
+    for(const x of [a+t,b-t-g])line(x,x+g,bottom+t,top-t,skin*.55,dark);
+    line(a+t,b-t,bottom+t,bottom+t+g,skin*.55,dark);
+    line(a+t,b-t,top-t-g,top-t,skin*.55,dark);
     line((a+b)/2-t/2,(a+b)/2+t/2,bottom+t,top-t,skin,metal);
    }else if(!interior){
     line(a+t,b-t,bottom,top-t,skin*.5,doors);

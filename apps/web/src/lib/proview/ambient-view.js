@@ -1,3 +1,4 @@
+import {isFixture} from './fixtures.js';
 import {objectVertices} from './geometry.js';
 // Presentation-only environment; does not modify scene, solar position,
 // irradiance, shadow geometry or energy estimates.
@@ -23,11 +24,33 @@ export function ambientColor(color,ambient=ambientSettings(),emissive=false){
 export function streetLampSources(scene,library){
  const out=[];
  for(const o of scene.objects){
-  if(library.get(o.materialRef.id,o.materialRef.revision)?.material?.appearance?.detail?.style!=='streetLight')continue;
+  if(isFixture(o)){
+   const p=o.position;out.push([p.x,p.y,p.z,4.2]);
+   if(out.length===16)break;
+   continue
+  }
+  if(library?.get(o.materialRef.id,o.materialRef.revision)?.material?.appearance?.detail?.style!=='streetLight')continue;
   const v=objectVertices({...o,form:undefined}),p=v[0],x=v[4],y=v[2],z=v[1];
   const at=k=>p[k]+.812*(x[k]-p[k])+.5*(y[k]-p[k])+.911*(z[k]-p[k]);
   out.push([at('x'),at('y'),at('z'),Math.max(2,o.dimensions.heightM*1.85)]);
   if(out.length===16)break;
  }
  return out;
+}
+
+// Test in the room's oriented box. A lamp in a neighbouring unit must not activate its windows.
+export function litRooms(scene,library){
+ const bulbs=scene.objects.filter(isFixture);
+ const rooms=new Set();
+ if(!bulbs.length)return rooms;
+ for(const o of scene.objects){
+  if(!o.cabin||o.form&&o.form.kind!=='cage')continue;
+  const v=objectVertices({...o,form:undefined}),origin=v[0];
+  const axes=[4,2,1].map(i=>['x','y','z'].map(k=>v[i][k]-origin[k]));
+  if(bulbs.some(({position:p})=>axes.every(axis=>{
+   const t=(axis[0]*(p.x-origin.x)+axis[1]*(p.y-origin.y)+axis[2]*(p.z-origin.z))/axis.reduce((n,x)=>n+x*x,0);
+   return t>0&&t<1
+  })))rooms.add(o.id)
+ }
+ return rooms
 }
