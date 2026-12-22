@@ -1,5 +1,6 @@
 <script lang="ts">
  import {onMount,onDestroy} from 'svelte';
+ import {estimate,pages,priceIndex} from '../lib/studio-economy.js';
  import {askEditor} from '../lib/proview/dialog.js';
  import {installation,classification,classified,readSnapshot,cents,fields,fileCosts,loadYear,restoreCosts,totals,workbook,type AnnualRow,type Costs} from '../lib/studio-annual.js';
  let {owner,request,generation,locked=$bindable(false)}:{owner:string;request:Parameters<typeof loadYear>[0];generation:string;locked?:boolean}=$props();
@@ -10,6 +11,16 @@
  let busy=$state(false),error=$state(''),progress=$state(''),dirty=$state(false),query=$state(''),filter=$state('all'),offset=$state(0);
  let active=$state.raw<AnnualRow|null>(null),form=$state<string[]>([]),formError=$state(''),dialog:HTMLDialogElement;
  let controller:AbortController|undefined;
+ let recorded=$state.raw(new Map<string,any>()),priceBook=$state.raw(new Map<string,any>()),loadedPrivate=$state(false),reference=$state(''),posting=$state(false);
+ const annualUrl=()=>'/api/admin/economy/annual?'+new URLSearchParams({year,generation});
+ const estimateTotals=$derived.by(()=>{
+  const values=fields.map(()=>null as null|number);let unresolved=0;
+  for(const row of data||[]){
+   const summary=estimate(row.lines,priceBook);unresolved+=summary.missing;
+   summary.amounts.forEach((value,i)=>{if(value!==null){const next=(values[i]??0)+value;if(Number.isSafeInteger(next))values[i]=next;else throw Error('Revisa las cantidades del presupuesto.')}})
+  }
+  return {values,unresolved}
+ });
  let totalsYear=$derived(totals(data||[],costs));
  let visible=$derived((data||[]).filter(r=>(r.client+' '+r.project).toLowerCase().includes(query.trim().toLowerCase())&&(filter==='all'||(filter==='cash'?r.received>0:filter==='missing'?(r.received||r.approved!==null)&&!Object.hasOwn(costs,r.id):!r.request))));
  $effect(()=>{locked=dirty||busy||!!active;return()=>{locked=false}});
@@ -29,6 +40,7 @@
  }
  function recall(y:string){
   if(!/^20[0-9]{2}$/.test(y)||Number(y)>Number(current))return;
+  recorded=new Map();priceBook=new Map();loadedPrivate=false;
   year=y;data=null;storedRows=null;stored=Object.create(null);costs=stored;offset=0;query='';filter='all';error='';date='';savedHere=false;
   try{
    const saved=sessionStorage.getItem(prefix()+y);if(!saved)return;
@@ -48,6 +60,21 @@
    if(!live)return;
    const next=classified(fresh,classification(data||[]));
    const checked=restoreCosts(JSON.parse(fileCosts(data||[],costs,year,generation)),next,year,generation);
+   progress='Consultando fichas de costo y gastos registrados…';
+   const signal=controller.signal;
+   const [tariffs,products,cards,reports]=await Promise.all([
+    pages(request,'/api/quotes/tariffs/manage','tariffs',signal),request('/api/admin/products','GET',undefined,signal),
+    pages(request,'/api/admin/economy/product','items',signal),pages(request,annualUrl(),'items',signal)
+   ]);
+   if(!live)return;
+   const currentRows=new Map(next.map(r=>[r.id,r]));
+   for(const report of reports){
+    const row=currentRows.get(report.entity);
+    if(!row||row.dossier!==report.payload.dossier||row.request!==report.payload.request)throw Error('Un gasto corresponde a un vínculo que cambió. Revisa el expediente antes de cerrar el año.');
+    checked[report.entity]=report.payload.values
+   }
+   totals(next,checked);
+   priceBook=priceIndex(tariffs,products.products,cards);recorded=new Map(reports.map(r=>[r.entity,r]));loadedPrivate=true;
    data=next;costs=checked;offset=0;query='';filter='all';date=new Date().toISOString();remember();
   }catch(e){
    controller.abort();
@@ -61,10 +88,23 @@
   dirty=true;remember();
  }
  function edit(r:AnnualRow){
+  reference=recorded.get(r.id)?.payload.note||'';
   formError='';active=r;form=fields.map((_,i)=>Object.hasOwn(costs,r.id)?(costs[r.id][i]/100).toFixed(2):'');dialog.showModal();
  }
+ async function record(){
+  if(!data||posting||!active?.request||!loadedPrivate||!reference.trim())return;
+  posting=true;formError='';
+  try{
+   const row=active,values=form.map(cents);
+   const updated=Object.assign(Object.create(null),costs,{[row.id]:values});
+   totals(data,updated);
+   const result=await request(annualUrl(),'POST',{entity:row.id,expected:recorded.get(row.id)?.revision||0,payload:{request:row.request,dossier:row.dossier,values,note:reference.trim()}});
+   if(!live)return;
+   recorded=new Map(recorded).set(row.id,result);costs=updated;active=null;dialog.close();remember()
+  }catch(e){formError=(e as Error).message}finally{posting=false}
+ }
  function apply(e:SubmitEvent){
-  e.preventDefault();if(!active||!data)return;
+  e.preventDefault();if(!active||!data||posting)return;
   try{const updated=Object.assign(Object.create(null),costs,{[active.id]:form.map(cents)});totals(data,updated);costs=updated;dirty=true;active=null;dialog.close();offset=0;remember()}
   catch(e){formError=(e as Error).message}
  }
@@ -128,8 +168,15 @@
    {/each}
    <small>Se muestran los proyectos de la página y filtro actuales. El total incluye el año completo.</small>
   </details>
-  <h2>Costos informados · USD</h2>
-  <div class="breakdown">{#each fields as f,i}<div><span>{f}</span><strong>{money(t.expenses[i])}</strong></div>{/each}<div><span>Total</span><strong>{money(t.expenses.reduce((a,b)=>a+b,0))}</strong></div></div>
+  {#if loadedPrivate}
+  <h2>Costos previstos · USD</h2>
+  <p>Referencia a precios internos vigentes. Se usan partidas aprobadas con la misma descripción, unidad y precio de venta. Los importes que se cobran por flete e impuestos no demuestran cuánto pagó la empresa.</p>
+  <div class="breakdown">{#each fields as f,i}<div><span>{i===1?'Mano de obra':f}</span><strong>{money(estimateTotals.values[i])}</strong></div>{/each}</div>
+  {#if estimateTotals.unresolved}<p class="warn">{estimateTotals.unresolved} partidas requieren ficha o revisión. Las cifras previstas son parciales.</p>{/if}
+  {:else}<p class="warn">Consulta de esta pestaña. Vuelve a consultar para obtener las fichas y los gastos actualizados de Studio.</p>{/if}
+  <h2>Gastos registrados · USD</h2>
+  <p>Pagos efectivos anotados por proyecto. Las estimaciones se muestran aparte. La copia local solo se conserva en esta pestaña o en el archivo exportado.</p>
+  <div class="breakdown">{#each fields as f,i}<div><span>{f}</span><strong>{money(Object.keys(costs).length?t.expenses[i]:null)}</strong></div>{/each}<div><span>Total</span><strong>{money(Object.keys(costs).length?t.expenses.reduce((a,b)=>a+b,0):null)}</strong></div></div>
   {#if t.missing+t.incomplete}<p class="warn">{t.missing+t.incomplete} proyectos aprobados o cobrados necesitan una revisión de costos. El resultado queda pendiente.</p>{/if}
   <p>{data.length} proyectos consultados · {t.count} con cobros o costos · {t.unlinked} sin vínculo comercial. Los proyectos sin vínculo no aportan cobros a este informe.</p>
   <div class="toolbar"><input type="search" aria-label="Buscar trabajo" placeholder="Expediente o proyecto" bind:value={query} oninput={()=>offset=0}/>
@@ -141,7 +188,7 @@
     {@const cost=Object.hasOwn(costs,r.id)?costs[r.id].reduce((a,b)=>a+b,0):null}
     <tr><td>{r.client}<strong>{r.project}</strong><small>{r.request?r.status:'Sin vínculo comercial'}</small></td>
      <td>{money(r.budget)}</td><td>{money(r.approved)}</td><td>{r.request?money(r.received):'—'}{#if r.pending}<small>Por verificar · {money(r.pending)}</small>{/if}</td>
-     <td>{money(cost)}</td><td>{cost===null?'—':money(r.received-cost)}</td>
+     <td>{money(cost)}{#if cost!==null}<small>{recorded.has(r.id)&&JSON.stringify(recorded.get(r.id).payload.values)===JSON.stringify(costs[r.id])?'Studio · R'+recorded.get(r.id).revision:'Copia local'}</small>{/if}</td><td>{cost===null?'—':money(r.received-cost)}</td>
      <td><button disabled={busy} onclick={()=>edit(r)}>{cost===null?'Anotar costos':'Revisar costos'}</button></td></tr>
    {:else}<tr><td colspan="7">Sin proyectos para esta selección</td></tr>{/each}</tbody>
   </table></div>
@@ -153,11 +200,23 @@
   <p>Guarda la copia privada para conservar costos y partidas de montaje al cerrar sesión. Si cambia la versión del presupuesto, vuelve a revisar la selección. No se modifica el presupuesto del cliente.</p>
  </details>
 </section>
-<dialog bind:this={dialog} class="annual" aria-label="Costos reales en USD" oncancel={()=>active=null}>
- {#if active}<form onsubmit={apply}><h2>{active.project} · {year}</h2><p>Pagos efectivos en USD. Introduce 0 cuando no hubo gastos. Registra cada pago una sola vez.</p>
- {#each fields as f,i}<label>{f}<input required type="text" inputmode="decimal" bind:value={form[i]}/></label>{/each}
- {#if formError}<p role="alert" class="warn">{formError}</p>{/if}
- <div class="toolbar"><button type="button" onclick={()=>form=form.map(v=>v.trim()||'0')}>Completar vacíos con cero</button><button type="button" onclick={()=>{dialog.close();active=null}}>Cancelar</button><button class="primary">Aplicar al cierre</button></div></form>{/if}
+<dialog bind:this={dialog} class="annual" aria-label="Costos reales en USD" oncancel={e=>{if(posting)e.preventDefault();else active=null}}>
+ {#if active}{@const projection=estimate(active.lines,priceBook)}<form onsubmit={apply}><h2>{active.project} · {year}</h2><p>Pagos efectivos en USD. Introduce 0 cuando no hubo gastos. Registra cada pago una sola vez.</p>
+
+ {#if loadedPrivate&&projection.items.length}
+ <details><summary>Partidas del presupuesto y costo previsto</summary>
+  {#each projection.items as line}<p>{line.label} · {line.amount===null?'Revisar ficha':money(line.amount)+' USD · '+line.source+' R'+line.revision}</p>{/each}
+ </details>
+ {/if}
+ <fieldset disabled={posting}>
+ {#each fields as f,i}<label>{f}{#if loadedPrivate&&projection.amounts[i]!==null} <small>Previsto · {money(projection.amounts[i])} USD</small>{/if}<input required type="text" inputmode="decimal" bind:value={form[i]}/></label>{/each}
+ {#if loadedPrivate&&active.request}
+  <label>Referencia del comprobante o del cierre<textarea maxlength="500" bind:value={reference}></textarea></label>
+  <button class="primary" type="button" disabled={!reference.trim()||posting} onclick={record}>Registrar pagos en Studio</button>
+  <p>Guarda los totales del año para este proyecto como una revisión. Para una simulación usa Aplicar al cierre, que modifica solo la copia local.</p>
+ {/if}
+ {#if formError}<p role="alert"  class="warn">{formError}</p>{/if}
+ <div class="toolbar"><button type="button" onclick={()=>form=form.map(v=>v.trim()||'0')}>Completar vacíos con cero</button><button type="button" onclick={()=>{dialog.close();active=null}}>Cancelar</button><button class="primary">Aplicar al cierre</button></div></fieldset></form>{/if}
 </dialog>
 <style>
  .stamp{color:#385a5c;font-size:13px}

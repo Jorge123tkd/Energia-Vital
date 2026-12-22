@@ -62,3 +62,20 @@ test('Montaje aprobado separado de piezas, jornada pagada, cobros parciales y se
  assert.throws(()=>readSnapshot({...saved,rows:[row,row]},'admin',generation,year));
  assert.ok(Buffer.from(workbook(copy.rows,copy.costs,year)).includes('<v>1350</v>'));
 });
+
+import {fillDefaults,estimate,priceIndex,pages} from '../src/lib/studio-economy.js';
+test('Internal estimates honor units and quantities, ignore unpriced and ambiguous matches and never book cash',()=>{
+ const items=[{label:'Montaje (hour)',quantity:2.5,sale:2000,amount:5000},{label:'Panel (unit)',quantity:3,sale:9000,amount:27000},{label:'Flete (trip)',quantity:1,sale:4000,amount:4000},{label:'Otro',amount:50}];
+ const tariffs=[{name:'Montaje',category:'labor',unit:'hour',active:1,sale_cents:2000,cost_cents:705},{name:'Flete',category:'transport',unit:'trip',active:1,sale_cents:4000,cost_cents:2200}];
+ const refs=priceIndex(tariffs,[{id:'product',name:'Panel',currency:'USD',price:90}],[{entity:'product',payload:{cost:6000}}]);
+ assert.deepEqual(estimate(items,refs).amounts,[18000,1763,2200,null,null]);
+ assert.equal(estimate(items,refs).missing,1);
+ assert.equal(estimate(items,priceIndex([...tariffs,...tariffs],[],[])).missing,4);
+ assert.equal(totals([{...p,lines:items}],{}).balance,null);
+ assert.deepEqual(fillDefaults({supplier:'',payment:'Ya pactado'},{supplier:'EV',payment:'Base',customer:'Ajeno'}),{supplier:'EV',payment:'Ya pactado'});
+});
+test('Private lookup reads every page and rejects a repeated cursor',async()=>{
+ const rows=await pages(async url=>url.includes('after=')?{items:[2],next:null}:{items:[1],next:'a'},'/test?year=2026');
+ assert.deepEqual(rows,[1,2]);
+ await assert.rejects(pages(async()=>({items:[],next:'a'}),'/test'))
+});

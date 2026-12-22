@@ -1,3 +1,4 @@
+import {economyRoutes} from './economy';
 import {connectionStatus,saveConnection,bankCredentials} from '../payment-connections';
 import {Hono,type Context} from 'hono';
 import type {Env} from '../types';
@@ -8,6 +9,7 @@ import {ShopError,readCart,quote,replay,reference,bankOrigin,bankResult,type Pro
 type Bindings={Bindings:Env;Variables:{user?:JwtPayload}};
 type C=Context<Bindings>;
 export const shopRoutes=new Hono<Bindings>();
+shopRoutes.route('/admin/economy',economyRoutes);
 const now=()=>new Date().toISOString();
 const available=(env:Env)=>!!env.BONAIRE_BANK&&!!bankOrigin(env.BANK_CHECKOUT_ORIGIN);
 const columns='id,customer_id,method,currency,amount,lines,instructions,status,customer_ref,created_at';

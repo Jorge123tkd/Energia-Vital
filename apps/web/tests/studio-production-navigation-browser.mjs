@@ -50,11 +50,12 @@ try{
    if(m==='GET'&&p==='/api/admin/orders')return reply({orders:[],more:false});
    if(m==='GET'&&p==='/api/admin/checkout/connections')return reply({enabled:true,providers:[{provider:'bank',configured:true,revision:1,connected:true}]});
    if(p==='/api/warehouse/procurement/suppliers'&&m==='GET')return reply({suppliers:[],next:null});
-   if(p==='/api/quotes/tariffs/manage'&&m==='GET')return reply({tariffs:[{code:'labor',revision:1,name:'Montaje',unit:'hour',sale_cents:2000,cost_cents:700,active:1}],next:null});
+   if(p.startsWith('/api/admin/economy/')&&m==='GET')return reply({items:[],next:null});
+   if(p==='/api/quotes/tariffs/manage'&&m==='GET')return reply({tariffs:[{code:'labor',category:'labor',revision:1,name:'Montaje',unit:'hour',sale_cents:2000,cost_cents:700,active:1}],next:null});
    if(p==='/api/quotes/tariffs/manage/services')return reply({services:[],next:null});
    if(p==='/api/quotes/contracts/project/'+projectId)return reply({project_id:projectId,request_id:'qa'});
    if(p==='/api/finance/requests/qa')return reply({request_id:'qa',summary:{report_count:1},truncated:{reports:false},reports:[{id:'a',request_id:'qa',amount_usd_cents:90000,reported_on:'2026-01-07',verification_status:'verified_manual'}]});
-   if(p==='/api/quotes/requests/qa')return reply({request_id:'qa',truncated:false,versions:[{request_id:'qa',currency:'USD',total_cents:150000,items:[{description:'Montaje (hour)',line_total_usd_cents:50000},{description:'Panel',line_total_usd_cents:100000}],id:'quoteQA',title:'Presupuesto de prueba',version_no:1,status:'approved_internal',created_at:'2026-01-02T00:00:00Z',reviewed_at:'2026-01-03T00:00:00Z'}]});
+   if(p==='/api/quotes/requests/qa')return reply({request_id:'qa',truncated:false,versions:[{request_id:'qa',currency:'USD',total_cents:150000,items:[{description:'Montaje (hour)',quantity:25,unit_price_usd_cents:2000,line_total_usd_cents:50000},{description:'Panel',line_total_usd_cents:100000}],id:'quoteQA',title:'Presupuesto de prueba',version_no:1,status:'approved_internal',created_at:'2026-01-02T00:00:00Z',reviewed_at:'2026-01-03T00:00:00Z'}]});
    if(p==='/api/studio/v1/catalog')return reply({products:[{id:'web-demo',name:'Panel comercial QA',brand:'Solar',model:'QA-600'}],hasMore:false});
    if(p==='/api/quotes/contracts/project/'+projectId+'/capabilities')return reply({project_id:projectId,mode:'v2',request_id:'qa',can_edit_drafts:contractPreviewCase,can_deliver:false});
    if(p==='/api/studio/v1/admin/members')return reply({members:[],next:null});
@@ -125,6 +126,7 @@ try{
  await annual.locator('select').first().selectOption('2026');
  await annual.getByRole('button',{name:'Consultar año'}).click();
  await annual.getByRole('button',{name:'Anotar costos'}).click();
+ await annual.locator('.breakdown').first().getByText(/175[.,]00/).waitFor();
  const financial=page.getByRole('dialog',{name:'Costos reales en USD'});
  for(const [i,v] of ['400','100','50','10','20'].entries())await financial.locator('input').nth(i).fill(v);
  await financial.getByRole('button',{name:'Aplicar al cierre'}).click();
@@ -134,7 +136,13 @@ try{
  const savedCosts=page.waitForEvent('download');await annual.getByRole('button',{name:'Guardar costos en archivo'}).click();assert.equal(JSON.parse(await readFile(await (await savedCosts).path(),'utf8')).entries.length,1);
  console.log('PASS annual USD, 900 verified less 580 outflows, local export');
  await nav.getByRole('button',{name:'Catálogo comercial',exact:true}).click();
- await page.getByText('Panel comercial QA',{exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Panel comercial QA',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Ficha de costo',exact:true}).click();
+ const card=page.getByRole('dialog',{name:'Ficha de costo'});
+ await card.getByLabel('Costo por unidad en USD').fill('90.50');
+ await card.getByText(/59[.,]50/).waitFor();await card.getByRole('button',{name:'Cancelar'}).click();
+ await nav.getByRole('button',{name:'Configuración',exact:true}).click();
+ await page.getByRole('region',{name:'Valores predeterminados'}).getByLabel('Plazo habitual').waitFor();
  const reads=()=>calls.filter(c=>c.p==='/api/finance/requests/qa').length;
  const n=reads();
  await nav.getByRole('button',{name:'Resultados anuales',exact:true}).click();

@@ -37,7 +37,7 @@ export function activity(year,link,quotes,finance){
  const lines=Array.isArray(approved?.items)?approved.items.map(item=>{
   requireThat(typeof item.description==='string'&&ok(item.line_total_usd_cents),'La partida aprobada no tiene un importe válido.');
   const label=item.description.trim();
-  return {label,amount:item.line_total_usd_cents,selected:/^(?:montaje|mano de obra)(?:$| [(-]| de | del | para )/i.test(label)};
+  return {label,amount:item.line_total_usd_cents,...(Number.isFinite(item.quantity)&&ok(item.unit_price_usd_cents)?{quantity:item.quantity,sale:item.unit_price_usd_cents}:{}),selected:/^(?:montaje|mano de obra)(?:$| [(-]| de | del | para )/i.test(label)};
  }):[];
  return {...(lines.length?{lines,version:approved.version_no}:{}),budget:latest?.total_cents??null,approved:approved?.total_cents??null,received,pending};
 }
@@ -134,7 +134,7 @@ export function workbook(rows,costs,year){
  const t=totals(rows,costs),a=[['Año','Expediente','Proyecto','Estado','Presupuesto USD','Aprobado USD','Cobrado USD','Por verificar USD',...fields.map(x=>x+' USD'),'Resultado USD','Revisión','Montaje aprobado USD (incluido en aprobado)']];
  for(const r of rows){
   const values=Object.hasOwn(costs,r.id)?costs[r.id]:null;
-  a.push([year,r.client,r.project,r.status,...[r.budget,r.approved,r.received,r.pending,...(values||fields.map(()=>null)),values?r.received-values.reduce(add,0):null].map(amount),!r.request?'Sin vínculo':values?'Costos informados':r.received||r.approved!==null?'Revisar costos':'Sin cierre',amount(installation(r))]);
+  a.push([year,r.client,r.project,r.status,...[r.budget,r.approved,r.received,r.pending,...(values||fields.map(()=>null)),values?r.received-values.reduce(add,0):null].map(amount),!r.request?'Sin vínculo':values?'Gastos registrados':r.received||r.approved!==null?'Revisar costos':'Sin cierre',amount(installation(r))]);
  }
  a.push([year,'TOTAL','Todos los proyectos','',...[t.budget,t.approved,t.received,t.pending,...t.expenses,t.balance].map(amount),t.balance==null?'Cierre pendiente':'Resultado de caja',t.classified?amount(t.assembly):'']);
  return annualWorkbook(a);

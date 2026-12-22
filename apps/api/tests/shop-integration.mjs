@@ -222,3 +222,29 @@ const updated=await prof('/login','',{email:'newhire@example.invalid',password:'
 assert.equal(updated.user.id,employees.engineer);
 assert.ok(await comparePassword(originalPassword,db.prepare("SELECT password_hash FROM customers WHERE id='guest2'").get().password_hash));
 console.log('PASS professional password changes revoke sessions without changing customer credential');
+
+// Private company figures never appear in a product record or in checkout.
+{
+ const route='/admin/economy/product';
+ await request(route,'mod',undefined,403);await request(route,'buyer',undefined,401);
+ const record={entity:'p',expected:0,payload:{cost:700,note:'Recibo QA'}};
+ const added=await request(route,'owner',record,201);assert.equal(added.revision,1);
+ assert.equal(added.payload.currency,'CUP');assert.equal(added.actor,'owner');
+ await request(route,'owner',record,409);
+ await request(route,'owner',{...record,expected:1,payload:{cost:-5,note:''}},400);
+ await request(route,'owner',{...record,expected:1,payload:{cost:900,note:'Revisión QA'}},201);
+ const latest=await request(route,'owner');assert.equal(latest.items.length,1);
+ assert.equal(latest.items[0].payload.cost,900);
+ assert.throws(()=>db.exec("DELETE FROM studio_economic_revisions"));
+ assert.throws(()=>db.exec("UPDATE studio_economic_revisions SET payload='{}'"));
+ const defaults={entity:'company',expected:0,payload:{supplier:'Bonaire QA',notices_supplier:'',payment:'',schedule:'',warranty:'',changes:'',obligations:'',delivery:''}};
+ await request('/admin/economy/defaults','owner',defaults,201);
+ const annual='/admin/economy/annual?year=2026&generation=test';
+ const totals={entity:'demo-proj',expected:0,payload:{values:[100,200,300,400,500],request:'test-economy',dossier:'test-dossier',note:'Cierre QA'}};
+ await request(annual,'owner',totals,409);
+ db.exec("INSERT INTO requests(id,title,type,description,preferred_date) VALUES('test-economy','Test','installation','Test','2026-12-20');INSERT INTO warehouse_project_links(project_id,request_id,linked_by) VALUES('demo-proj','test-economy','owner')");
+ await request(annual,'owner',totals,201);await request(annual,'owner',totals,409);
+ assert.equal((await request(annual,'owner')).items[0].payload.values[1],200);
+ assert.equal((await request(annual.replace('2026','2025'),'owner')).items.length,0);
+ console.log('PASS business revisions, admin boundaries, product costs, contract defaults, linked annual report')
+}

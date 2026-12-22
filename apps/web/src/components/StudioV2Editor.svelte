@@ -1,6 +1,7 @@
 <script lang="ts">
  import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
  const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
+ import StudioDefaults from './StudioDefaults.svelte';
  import StudioCommercial from './StudioCommercial.svelte';
  import StudioContractDirectory from './StudioContractDirectory.svelte';
  import StudioAnnual from './StudioAnnual.svelte';
@@ -16,14 +17,14 @@
  let {activeProject='',token,account,onExit,onLogout,business,onCatalog,catalogQa=false,onOpenTechnical,production=false}:{activeProject?:string;token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;business?:import("svelte").Snippet<[string,string]>;onCatalog?:()=>Promise<void>;catalogQa?:boolean;production?:boolean;onOpenTechnical?:(target:TechnicalTarget)=>void}=$props();
  let catalogOpen=$state(false);
  let catalogNavigationLocked=$state(false);
- let navigation=$state<'home'|'dossiers'|'projects'|'library'|'templates'|'retired'|'tariffs'|'annual'|'products'|'economy'|'contracts'>('home');
+ let navigation=$state<'home'|'dossiers'|'projects'|'library'|'templates'|'retired'|'tariffs'|'annual'|'products'|'economy'|'contracts'|'defaults'>('home');
  let navigationOpen=$state(false);
  let catalogKind=$state<'library'|'templates'>('library');
  const workspaceMenu=[{id:'home',label:'Panel principal',icon:'⌂'},{id:'dossiers',label:'Expedientes',icon:'▦'},{id:'projects',label:'Proyectos',icon:'▤'},{id:'library',label:'Biblioteca técnica',icon:'▥'},{id:'templates',label:'Plantillas',icon:'▧'},{id:'economy',label:'Gestión económica',icon:'$'}] as const;
- const financeMenu=[{id:'economy',label:'Resumen económico',icon:'▦'},{id:'products',label:'Catálogo comercial',icon:'▤'},{id:'tariffs',label:'Tarifas y precios',icon:'$'},{id:'annual',label:'Resultados anuales',icon:'▥'},{id:'contracts',label:'Contratos',icon:'▧'},{id:'home',label:'Volver a Studio',icon:'←'}] as const;
+ const financeMenu=[{id:'economy',label:'Resumen económico',icon:'▦'},{id:'products',label:'Catálogo comercial',icon:'▤'},{id:'tariffs',label:'Tarifas y precios',icon:'$'},{id:'annual',label:'Resultados anuales',icon:'▥'},{id:'contracts',label:'Contratos',icon:'▧'},{id:'defaults',label:'Configuración',icon:'⚙'},{id:'home',label:'Volver a Studio',icon:'←'}] as const;
  const inFinance=$derived(account.role==='admin'&&financeMenu.some(item=>item.id===navigation&&item.id!=='home'));
  const displayedMenu=$derived(inFinance?financeMenu:workspaceMenu.filter(item=>item.id!=='projects'&&(item.id!=='economy'||account.role==='admin')));
- const economicDescription:Record<string,string>={products:'Gestiona productos, precios, categorías y publicación en Bonaire.',tariffs:'Define el precio de venta y el costo interno de cada servicio o material.',annual:'Revisa los cobros verificados y los gastos de cada proyecto.',contracts:'Retoma un contrato desde el expediente y el proyecto correspondientes.',economy:'Elige el área que necesitas consultar.'};
+ const economicDescription:Record<string,string>={defaults:'Define las condiciones que se repiten en los contratos de la empresa.',products:'Gestiona productos, precios, categorías y publicación en Bonaire.',tariffs:'Define el precio de venta y el costo interno de cada servicio o material.',annual:'Revisa los cobros verificados y los gastos de cada proyecto.',contracts:'Retoma un contrato desde el expediente y el proyecto correspondientes.',economy:'Elige el área que necesitas consultar.'};
  type Row={id:string;name:string;type:string;archived:number;projectCount:number};
  type ProjectRow={id:string;name:string;status:string};
  let projectDirectory=$state<Row|null>(null),projectRows=$state.raw<ProjectRow[]>([]),projectNext=$state<string|null>(null),projectCursor=$state(''),projectPrevious=$state<string[]>([]),projectIndexRevision=$state<number|null>(null),projectQuery=$state(''),projectSearch=$state(''),projectDirectoryError=$state('');
@@ -388,6 +389,8 @@
  <StudioCommercial {token} bind:locked={catalogNavigationLocked}/>
  {:else if production&&inFinance&&!denied&&navigation==='contracts'}
  <StudioContractDirectory {request} {token} {generation} bind:locked={catalogNavigationLocked}/>
+ {:else if production&&inFinance&&navigation==='defaults'&&!denied}
+ <StudioDefaults {request} bind:locked={catalogNavigationLocked}/>
  {:else if production&&navigation==='annual'&&account.role==='admin'&&!denied}
  {#key generation+account.email}<StudioAnnual owner={account.email} {request} {generation} bind:locked={catalogNavigationLocked}/>{/key}
  {:else if production&&navigation==='tariffs'&&account.role==='admin'&&!denied}

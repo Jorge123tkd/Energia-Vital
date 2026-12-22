@@ -1,4 +1,5 @@
 <script lang="ts">
+ import ProductCost from './ProductCost.svelte';
  import CompactCategory from "./CompactCategory.svelte";
  import {askEditor as bnDecision} from '../lib/proview/dialog.js';
  const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
@@ -12,9 +13,9 @@
   import AdminProductReviews from './AdminProductReviews.svelte';
 
   type Section = 'products' | 'services' | 'gallery' | 'site';
-  let { token, tab, products, services, categories, onRefresh, studio=false, editorLocked=$bindable(false) }: {
+  let { token, tab, products, services, categories, onRefresh, studio=false,costCards,updateCost,editorLocked=$bindable(false) }: {
     token: string; tab: Section; products: any[]; services: any[]; categories: any[];
-    onRefresh: () => Promise<void>; studio?:boolean;editorLocked?:boolean;
+    onRefresh: () => Promise<void>; studio?:boolean;costCards?:Map<string,any>;updateCost?:(item:any)=>void;editorLocked?:boolean;
   } = $props();
 
   let busy = $state(false);
@@ -43,7 +44,8 @@
     Math.min(productPage,productPages)*productPageSize));
   let modal = $state<'category' | 'product' | 'service' | 'gallery' | 'gallery-edit' | null>(null);
   let notice = $state('');
-  $effect(()=>{if(studio){editorLocked=!!modal||busy;return()=>{editorLocked=false}}});
+  let costing=$state(false);
+  $effect(()=>{if(studio){editorLocked=!!modal||busy||costing;return()=>{editorLocked=false}}});
   function resultDialog(node:HTMLDialogElement){node.showModal();return {destroy(){node.close()}}}
   let recentShare=$state<{kind:'producto'|'servicio'|'galeria';id:string;title:string}|null>(null);
   let error = $state('');
@@ -521,7 +523,8 @@
               <div class="p-3 space-y-2">
                 <div class="flex justify-between gap-2"><h3 class="font-semibold text-slate-900">{p.name}</h3><span class="text-xs whitespace-nowrap {p.is_active ? 'text-emerald-700' : 'text-orange-600'}">{p.is_active ? 'Publicado' : 'Oculto'}</span></div>
                 <p class="text-xs text-slate-500 line-clamp-2">{p.short_description || p.description || 'Sin descripción'}</p>
-                <p class="font-bold">{p.price == null ? 'Consultar precio' : Number(p.price).toLocaleString('es-CU') + ' ' + (p.currency || 'USD')}</p>
+                {#if studio&&costCards&&updateCost}<ProductCost {token} product={p} record={costCards.get(p.id)} updated={updateCost} lock={value=>costing=value}/>{/if}
+                <p class="font-bold">{studio?'Venta · ':''}{p.price == null ? 'Consultar precio' : Number(p.price).toLocaleString('es-CU') + ' ' + (p.currency || 'USD')}</p>
                 <div class="flex flex-wrap items-center gap-2">
                   {#if p.is_active}<SharePublication kind="producto" id={p.id} title={p.name} />{/if}
                   <button type="button" class="admin-secondary flex-1" onclick={() => editProduct(p)}>✎ Editar</button>
