@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {encodeMaterialZip,readMaterialFile} from '../src/lib/proview/material-zip.js';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {readFile,mkdir} from 'node:fs/promises';
@@ -79,6 +80,17 @@ try{
  await child.locator('#fullscreenToggle').click();
  await page.waitForFunction(()=>!document.fullscreenElement);
  console.log('PASS fullscreen in the actual integrated ProView iframe');
+ const sample=await readFile(new URL('../../../docs/proview/bonaire-movilidad.evp-materials.json',import.meta.url),'utf8');
+ await child.locator('#materialFile').setInputFiles({name:'flota.zip',mimeType:'application/zip',buffer:Buffer.from(encodeMaterialZip(sample))});
+ await child.locator('#libraryPreview').waitFor();
+ assert.equal(await child.locator('#packageRows input:checked').count(),6);
+ await child.locator('#confirmMaterialImport').click();
+ await child.locator('#material').selectOption('ev.proview.bonaire.moto-urbana@1');
+ const exported=page.waitForEvent('download');
+ await child.locator('#exportOneZip').click();
+ const manifest=JSON.parse(new TextDecoder().decode(await readMaterialFile(await readFile(await (await exported).path()))));
+ assert.equal(manifest.materials[0].id,'ev.proview.bonaire.moto-urbana');
+ console.log('PASS material ZIP preview, import and individual export in Studio');
  await child.locator('#workspaceView').click();await child.locator('#planMode').click();
  assert.equal(await page.locator('iframe[title="EV Pro Ingeniería original"]').count(),0);
  await child.locator('#material').selectOption('ev.proview.solar.fv.320.demo@1');await child.locator('#add').click();
@@ -116,7 +128,7 @@ try{
 
  await child.locator('#rightContextTabs [data-context=inventory]').click();await child.locator('#sendInventory').click();
  const review=page.locator('dialog.ev-proview-preview[open]');
- await review.locator('select').selectOption('new');
+ await review.waitFor();assert.equal(await review.locator('select').inputValue(),'new');
  await review.getByRole('button',{name:'Guardar y salir',exact:true}).click();
  await page.locator('dialog[data-proview-decision] [type=submit]').click();
  const retry=page.getByRole('button',{name:'Reintentar guardado QA'});
@@ -209,6 +221,7 @@ try{
  await review.waitFor();
  // Another operator advances the revision before this save.
  state={...state,revision:'concurrent-r2'};
+ await review.locator('select').selectOption('only');
  await review.getByRole('button',{name:'Guardar',exact:true}).click();
  await page.getByText(/Revisión desactualizada/).waitFor();
  assert.equal(writes,2);

@@ -80,3 +80,25 @@ test('Openings cut all four container faces, avoid overlap, survive save and rem
  const front=changeCabinOpening(d,changeCabinOpening(d,c,'a5',null),'a4',{side:'back',offset:0});
  assert.equal(front.openings[4].side,'back');
 });
+test('ZIP catalog validates the same records, deduplicates and rejects tampered data and paths',async()=>{
+ const {encodeMaterialZip,readMaterialFile}=await import('../src/lib/proview/material-zip.js');
+ const raw=library.export({packageId:'ev.proview.demo.mixed',title:'Catálogo',revision:1,refs:library.list().map(r=>r.material)});
+ const zip=encodeMaterialZip(raw),data=await readMaterialFile(zip);
+ assert.equal(new TextDecoder().decode(data),raw);
+ const second=createMaterialLibrary(load('material-package.schema'));
+ assert.equal(second.import(data).added,library.list().length);
+ assert.equal(second.import(data).added,0);
+ for(const offset of [31,103,zip.length-12]){const bad=zip.slice();bad[offset]^=1;await assert.rejects(()=>readMaterialFile(bad),/ZIP/)}
+ await assert.rejects(()=>readMaterialFile(zip.subarray(0,11)),/ZIP/);
+});
+test('Mobility sample renders in bounds, then imports again without duplicate records',async()=>{
+ const lib=createMaterialLibrary(load('material-package.schema'));
+ const raw=JSON.stringify(load('bonaire-movilidad.evp-materials'));
+ assert.equal(lib.import(raw).added,6);assert.equal(lib.import(raw).repeated,6);
+ for(const {material:m} of lib.list()){
+  const obj=objectFromMaterial(m,'model',{x:0,y:0,z:0}),faces=visualSurfaces(obj,m);
+  if(m.appearance.detail.style==='vehicleMotorcycle')assert.ok(faces.length>200);
+  for(const f of faces)for(const p of f.polygon)for(const [i,k] of ['x','y','z'].entries())
+   assert.ok(Math.abs(p[k])<=m.dimensions[['lengthM','widthM','heightM'][i]]/2+1e-6,m.id+' '+k);
+ }
+});

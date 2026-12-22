@@ -12,14 +12,14 @@ export function exteriorSurfaces(o,style,world,color,parts={}){
  const box=(x0,x1,y0,y1,z0,z1,c)=>{const v=[[x0,y0,z0],[x0,y0,z1],[x0,y1,z0],[x0,y1,z1],[x1,y0,z0],[x1,y0,z1],[x1,y1,z0],[x1,y1,z1]];for(const ids of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])face(ids.map(i=>v[i]),c)};
  // Wheel cylinders use a physical radius limited by length and height.
  function wheel(x,y,z,r,halfWidth){
-  const n=12,ring=Array.from({length:n},(_,i)=>[x+r/L*Math.cos(i*2*Math.PI/n),z+r/H*Math.sin(i*2*Math.PI/n)]);
+  const n=24,ring=Array.from({length:n},(_,i)=>[x+r/L*Math.cos(i*2*Math.PI/n),z+r/H*Math.sin(i*2*Math.PI/n)]);
   const p=(a,i)=>[ring[i][0],a,ring[i][1]],lo=y-halfWidth,hi=y+halfWidth;
   for(const sign of [-1,1]){
    const hub=(radius,offset)=>ring.map((_,i)=>[x+radius*(ring[i][0]-x),y+sign*(halfWidth+offset),z+radius*(ring[i][1]-z)]);
    const rim=hub(.64,.002),cap=hub(.25,.004);
    face(sign<0?rim:rim.reverse(),metal);face(sign<0?cap:cap.reverse(),glass);
-   // Four shallow alloy spokes on each visible wheel face.
-   for(let j=0;j<n;j+=3){const p=(f,i)=>[x+f*(ring[i][0]-x),y+sign*(halfWidth+.005),z+f*(ring[i][1]-z)];
+   // Shallow alloy spokes on each visible wheel face.
+   for(let j=0;j<n;j+=style==='vehicleMotorcycle'?2:4){const p=(f,i)=>[x+f*(ring[i][0]-x),y+sign*(halfWidth+.005),z+f*(ring[i][1]-z)];
     face([p(.25,j),p(.67,j),p(.61,(j+1)%n),p(.25,(j+1)%n)],metal)}
 
   }
@@ -62,6 +62,18 @@ export function exteriorSurfaces(o,style,world,color,parts={}){
     face([[.155,y,deck+.04],[.19,y,deck+.04],[.19,sign*.486,deck+.09],[.155,sign*.486,deck+.09]],metal);
    }
   }
+  // Glass trim, mirrors, recessed grille and running lights.
+  for(const sign of [-1,1]){
+   const y=sign*.451;
+   box(.152,.205,y-.045,y+.045,deck+.048,deck+.102,body);
+   box(.149,.152,y-.036,y+.036,deck+.056,deck+.094,glass);
+   face([[.498,sign*.21,deck-.106],[.498,sign*.38,deck-.092],[.498,sign*.38,deck-.073],[.498,sign*.21,deck-.09]],'#f5ffff');
+   box(-.478,.456,sign*.421-.002,sign*.421+.002,z+.005,z+.027,rubber);
+  }
+  for(let i=0;i<4;i++){
+   const h=deck-.122-i*.021;
+   face([[.4995,-.136,h],[.4995,.136,h],[.4995,.136,h+.006],[.4995,-.136,h+.006]],metal);
+  }
   for(const y of [-.29,.29]){
    face([[.497,y-.087,deck-.16],[.497,y+.087,deck-.16],[.497,y+.087,deck-.105],[.497,y-.087,deck-.096]],lamp);
    face([[-.494,y+.08,deck-.154],[-.494,y-.08,deck-.154],[-.494,y-.08,deck-.071],[-.494,y+.08,deck-.071]],'#ce453e');
@@ -72,7 +84,30 @@ export function exteriorSurfaces(o,style,world,color,parts={}){
   const r=Math.min(L*.16,H*.26),z=-.5+r/H;
   for(const x of [-.32,.32])wheel(x,0,z,r,.115);
   shell([[-.15,-.26],[.078,-.26],[.17,.04],[.12,.13],[-.13,.068]],-.17,.17,metal);
-  shell([[-.11,.083],[.11,.048],[.185,.18],[.138,.268],[.015,.282],[-.092,.208]],-.238,.238,body);
+  // Tank with tapered shoulders, rounded wheel guards and finned engine.
+  const section=(x,z,w,h)=>Array.from({length:12},(_,i)=>[x,w*Math.cos(i*Math.PI/6),z+h*Math.sin(i*Math.PI/6)]);
+  const rings=[[-.115,.145,.058,.048],[-.052,.165,.196,.103],[.05,.181,.238,.117],[.124,.17,.19,.086],[.17,.152,.08,.043]].map(t=>section(...t));
+  face([...rings[0]].reverse(),body);face(rings.at(-1),body);
+  for(let i=1;i<rings.length;i++)for(let j=0;j<12;j++){
+   const a=rings[i-1],b=rings[i],k=(j+1)%12;face([a[j],a[k],b[k],b[j]],body);
+  }
+  pole(.05,0,.29,.302,.021,.051,1,metal);
+  for(const x of [-.32,.32]){
+   const point=(i,y,k)=>[x+k*r/L*Math.cos(.47+i*.218),y,z+k*r/H*Math.sin(.47+i*.218)];
+   for(let i=0;i<10;i++){
+    face([point(i,-.141,1.1),point(i,.141,1.1),point(i+1,.141,1.1),point(i+1,-.141,1.1)],body);
+    for(const y of [-.141,.141])face([point(i,y,1.1),point(i+1,y,1.1),point(i+1,y,1.035),point(i,y,1.035)],body);
+   }
+  }
+  for(let i=0;i<5;i++)box(-.079,.076,-.186,.186,-.112+i*.031,-.101+i*.031,i%2?metal:rubber);
+  for(const sign of [-1,1]){
+   const y=sign*.344;
+   pole(.17,y,.394,.464,.005,.013,1,metal);
+   shell([[.145,.442],[.193,.442],[.2,.48],[.182,.495],[.151,.491]],y-.067,y+.067,glass);
+   box(.218,.254,sign*.206-.037,sign*.206+.037,.222,.252,'#ffac32');
+   box(-.40,-.355,sign*.145-.04,sign*.145+.04,.192,.226,'#bc3027');
+  }
+  box(-.384,-.345,-.075,.075,.088,.167,'#dfdfd8');
   shell([[-.394,.22],[-.10,.115],[-.052,.16],[-.112,.218],[-.362,.29]],-.197,.197,rubber);
   for(const y of [-.16,.16]){
    shell([[.299,z],[.331,z],[.203,.38],[.172,.38]],y-.022,y+.022,metal);
@@ -80,7 +115,11 @@ export function exteriorSurfaces(o,style,world,color,parts={}){
   }
   shell([[-.35,-.096],[-.11,-.229],[-.092,-.162],[-.327,-.025]],.199,.29,metal);
   box(.16,.21,-.484,.484,.369,.405,rubber);
-  shell([[.214,.195],[.308,.24],[.292,.352],[.195,.33]],-.149,.149,lamp);
+  const lens=section(.298,.293,.119,.075),rim=section(.273,.293,.134,.086),base=section(.195,.293,.085,.054);
+  face(lens,lamp);
+  for(let j=0;j<12;j++){
+   const k=(j+1)%12;face([rim[j],rim[k],lens[k],lens[j]],metal);face([base[j],base[k],rim[k],rim[j]],rubber);
+  }
  }else if(style==='streetLight'){
   box(-.47,-.20,-.40,.40,-.5,-.478,metal);
   pole(-.335,0,-.478,-.377,.056,.274,.88,metal);
