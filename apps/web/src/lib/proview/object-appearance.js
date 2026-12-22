@@ -9,8 +9,13 @@ export const FINISHES=Object.freeze({original:null,steel:'#87949d',aluminum:'#c1
 export const PART_LABELS=Object.freeze({body:'Cuerpo',roof:'Techo',doors:'Puertas',frame:'Marco y postes',hardware:'Herrajes',dispenser:'Dispensador',cells:'Células',backsheet:'Cara posterior',infill:'Relleno'});
 const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 export function validateObjectAppearance(value){
- if(!record(value)||Object.keys(value).some(k=>!['parts','finish','pump','breakers','roofWave','facade','road','landscape'].includes(k)))throw Error('Apariencia visual inválida');
+ if(!record(value)||Object.keys(value).some(k=>!['parts','finish','pump','breakers','roofWave','facade','road','landscape','light'].includes(k)))throw Error('Apariencia visual inválida');
  const out={};
+ if(value.light!==undefined){
+  const l=value.light;
+  if(!record(l)||Object.keys(l).sort().join()!=='color,intensity'||typeof l.color!=='string'||!/^#[0-9a-f]{6}$/i.test(l.color)||!Number.isInteger(l.intensity)||l.intensity<0||l.intensity>200)throw Error('Luz inválida');
+  out.light={color:l.color.toLowerCase(),intensity:l.intensity};
+ }
  if(value.finish!==undefined){if(typeof value.finish!=='string'||!Object.hasOwn(FINISHES,value.finish))throw Error('Acabado inválido');if(value.finish!=='original')out.finish=value.finish}
  if(value.parts!==undefined){
   if(!record(value.parts)||Object.keys(value.parts).some(k=>!PARTS.includes(k)))throw Error('Parte visual inválida');

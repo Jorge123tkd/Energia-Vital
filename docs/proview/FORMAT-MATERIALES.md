@@ -28,3 +28,9 @@ En una escena, northDeg opcional permite indicar el ángulo horario desde +Y al 
 ## 20 de diciembre · Iluminación
 
 El paquete ilustrativo iluminacion.evp-materials.json contiene ev.proview.luz.bombillo y ev.proview.luz.plafon, ambos en revisión 1. Son unidades eléctricas con envolvente box y se colocan como objetos independientes, también desde las opciones del contenedor. Su aspecto no modifica la ficha ni asigna consumo o certificación. La activación de ventanas se determina por la posición del centro de los emisores visibles en la caja orientada de cada local. Para mover el conjunto se deben seleccionar también las lámparas. La escena y los paquetes siguen en versión 1.
+
+## 21 de diciembre de 2026 · Aberturas, iluminación e inventario
+
+La escena conserva la revisión 1 con extensiones de instancia. Las aberturas admiten left, right, front y back en el contenedor ordinario. El frente personalizado sustituye visualmente la puerta doble mientras haya aberturas en esa cara. Se mantiene el límite de 24 por contenedor, más el límite físico de cada cara. Sin cambios en el dispensador. La opción visual.light contiene color RGB hexadecimal e intensity entero de 0 a 200. Cero apaga el emisor, 100 es la referencia visual. Para el vidrio se toma la fuente interior de mayor intensidad. Se mantienen 16 fuentes locales de iluminación y el interruptor nocturno. Sin cálculo de potencia ni iluminancia.
+
+Al revisar el guardado se propone añadir partidas nuevas cuando el cálculo es válido. Sincronizar cantidades o retirar partidas exige una elección explícita. No implica salida de almacén. Usar editor actualizado para abrir escenas con los campos nuevos. Pruebas en proview-lights-rain.test.mjs. Sin publicación.

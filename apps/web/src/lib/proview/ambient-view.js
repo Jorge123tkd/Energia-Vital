@@ -21,36 +21,42 @@ export function ambientColor(color,ambient=ambientSettings(),emissive=false){
 }
 
 // Bounded, visual-only local illumination (not a photometric study).
-export function streetLampSources(scene,library){
+export const lightSettings=o=>o.visual?.light??{color:'#ffc776',intensity:100};
+export const lightRGB=light=>[1,3,5].map(i=>parseInt(light.color.slice(i,i+2),16)*light.intensity/25500);
+export const litColor=light=>'#'+lightRGB(light).map(x=>Math.min(255,Math.round(x*255)).toString(16).padStart(2,'0')).join('');
+export function streetLampSources(scene,library){return emissionSources(scene,library).map(t=>t.position)}
+export function emissionSources(scene,library){
  const out=[];
  for(const o of scene.objects){
+  const light=lightSettings(o);if(!light.intensity)continue;
   if(isFixture(o)){
-   const p=o.position;out.push([p.x,p.y,p.z,4.2]);
+   const p=o.position;out.push({position:[p.x,p.y,p.z,4.2],light});
    if(out.length===16)break;
    continue
   }
   if(library?.get(o.materialRef.id,o.materialRef.revision)?.material?.appearance?.detail?.style!=='streetLight')continue;
   const v=objectVertices({...o,form:undefined}),p=v[0],x=v[4],y=v[2],z=v[1];
   const at=k=>p[k]+.812*(x[k]-p[k])+.5*(y[k]-p[k])+.911*(z[k]-p[k]);
-  out.push([at('x'),at('y'),at('z'),Math.max(2,o.dimensions.heightM*1.85)]);
+  out.push({position:[at('x'),at('y'),at('z'),Math.max(2,o.dimensions.heightM*1.85)],light});
   if(out.length===16)break;
  }
  return out;
 }
 
 // Test in the room's oriented box. A lamp in a neighbouring unit must not activate its windows.
-export function litRooms(scene,library){
- const bulbs=scene.objects.filter(isFixture);
- const rooms=new Set();
+export function litRooms(scene,library){return new Set(roomLights(scene,library).keys())}
+export function roomLights(scene,library){
+ const bulbs=scene.objects.filter(o=>isFixture(o)&&lightSettings(o).intensity>0).sort((a,b)=>lightSettings(b).intensity-lightSettings(a).intensity);
+ const rooms=new Map();
  if(!bulbs.length)return rooms;
  for(const o of scene.objects){
   if(!o.cabin||o.form&&o.form.kind!=='cage')continue;
   const v=objectVertices({...o,form:undefined}),origin=v[0];
   const axes=[4,2,1].map(i=>['x','y','z'].map(k=>v[i][k]-origin[k]));
-  if(bulbs.some(({position:p})=>axes.every(axis=>{
+  const lamp=bulbs.find(({position:p})=>axes.every(axis=>{
    const t=(axis[0]*(p.x-origin.x)+axis[1]*(p.y-origin.y)+axis[2]*(p.z-origin.z))/axis.reduce((n,x)=>n+x*x,0);
    return t>0&&t<1
-  })))rooms.add(o.id)
+  }));if(lamp)rooms.set(o.id,lamp.visual?.light??null)
  }
  return rooms
 }

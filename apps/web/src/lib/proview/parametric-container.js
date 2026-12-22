@@ -26,13 +26,15 @@ export function dispenserLayout(dimensions,pump={face:'left',offset:0,openingM:1
 // Individual wall openings. Old presets are read without mutating saved scenes.
 // Offset is a normalized position across the available wall after fitting the aperture.
 export const CABIN_OPENING_LIMIT=24;
-const cabinDimensions=d=>{
+const endFace=side=>side==='front'||side==='back';
+const cabinDimensions=(d,side)=>{
  const {lengthM:L,widthM:W,heightM:H}=d,post=Math.min(.115,L*.14,W*.14),r=Math.min(.13,H*.13);
- return {span:L-2*post,bodyA:-L/2+post,low:-H/2+r,high:H/2-r};
+ const length=endFace(side)?W:L;
+ return {span:length-2*post,bodyA:-length/2+post,low:-H/2+r,high:H/2-r};
 };
 const openingWidth=(kind,span)=>Math.min(kind==='door'?.94:kind==='kiosk'?1.7:1.25,span*(kind==='door'?.7:.8));
 export function cabinOpeningSpecs(d,cabin){
- const {span}=cabinDimensions(d);
+ const {span}=cabinDimensions(d,cabin?.side);
  if(!cabin||cabin.layout==='standard'&&!cabin.openings)return [];
  if(cabin.openings)return cabin.openings.map(x=>({...x}));
  const door=['office','door'].includes(cabin.layout),win=cabin.layout!=='door',gap=span*.045;
@@ -42,8 +44,9 @@ export function cabinOpeningSpecs(d,cabin){
   ...(win?[{id:'legacy-window',kind:cabin.layout==='office'?'window':cabin.layout,side:cabin.side,offset:offset(a+dw+(door?gap:0),ww),widthM:ww}]:[])];
 }
 export function cabinOpeningRects(d,cabin){
- const {span,bodyA,low,high}=cabinDimensions(d),available=high-low;
+ const {low,high}=cabinDimensions(d),available=high-low;
  return cabinOpeningSpecs(d,cabin).map(x=>{
+  const {span,bodyA}=cabinDimensions(d,x.side);
   const width=Math.min(x.widthM??openingWidth(x.kind,span),span*.94),a=bodyA+(span-width)*x.offset;
   return {...x,a,b:a+width,bottom:x.kind==='door'?low:low+available*.4,
    top:x.kind==='door'?low+Math.min(2.1,available*.94):low+available*.86};
@@ -53,7 +56,7 @@ export function validateCabinOpenings(d,openings){
  if(!Array.isArray(openings)||openings.length>CABIN_OPENING_LIMIT)throw Error('Máximo 24 aberturas por contenedor');
  const ids=new Set(),result=openings.map(o=>{
   if(!o||Object.keys(o).sort().join()!=='id,kind,offset,side,widthM'||typeof o.id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(o.id)||ids.has(o.id)||
-   !['door','window','kiosk'].includes(o.kind)||!['left','right'].includes(o.side)||!Number.isFinite(o.offset)||o.offset<0||o.offset>1||
+   !['door','window','kiosk'].includes(o.kind)||!['left','right','front','back'].includes(o.side)||!Number.isFinite(o.offset)||o.offset<0||o.offset>1||
    !Number.isFinite(o.widthM)||o.widthM<=0||o.widthM>2)throw Error('Abertura inválida');
   ids.add(o.id);return {...o};
  });
@@ -65,13 +68,13 @@ export function validateCabinOpenings(d,openings){
 }
 // Add at the requested point or the nearest genuinely free position on that wall.
 export function addCabinOpening(d,cabin,kind,side,offset,id){
- const {span}=cabinDimensions(d),old=cabinOpeningSpecs(d,cabin);
+ const {span}=cabinDimensions(d,side),old=cabinOpeningSpecs(d,cabin);
  const widthM=openingWidth(kind,span),candidates=[offset,...Array.from({length:101},(_,i)=>i/100)].sort((a,b)=>Math.abs(a-offset)-Math.abs(b-offset));
  for(const pos of candidates){
   const next=[...old,{id,kind,side,offset:pos,widthM}];
   try{return {layout:'standard',side,offset:pos,openings:validateCabinOpenings(d,next)}}catch(e){if(!/solapan/.test(e.message))throw e}
  }
- throw Error('No cabe otra abertura en ese lado del contenedor');
+ throw Error('No cabe otra abertura en '+({front:'el frente',back:'la parte trasera',left:'el lado izquierdo',right:'el lado derecho'})[side]+'. Elige otra cara o mueve una abertura.');
 }
 export function changeCabinOpening(d,cabin,id,patch){
  const old=cabinOpeningSpecs(d,cabin);
@@ -104,31 +107,35 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={},p
  const cut=layout&&layout.face!=='front'?(layout.face==='left'?[layout.start,layout.end]:[-layout.end,-layout.start]):null;
  // Divide the rib faces around real openings. All dimensions are relative to
  // the existing clear span, so an edited enclosure keeps the openings inside.
- const spans=[];
+ const spans=[],ends={front:[],back:[]};
  if(!fuel&&cabin){
-  let side=-1;
-  const line=(a,b,bottom,top,depth,c)=>box(a,b,side===-1?y0:y1-depth,side===-1?y0+depth:y1,bottom,top,c);
+  function install(item){
+  const end=endFace(item.side),side=item.side==='left'||item.side==='front'?-1:1;
+  const y0=end?x0:-W/2,y1=end?x1:W/2;
+  const wallBox=(a,b,c,e,z,h,t)=>end?box(c,e,a,b,z,h,t):box(a,b,c,e,z,h,t);
+
+  const line=(a,b,bottom,top,depth,c)=>wallBox(a,b,side===-1?y0:y1-depth,side===-1?y0+depth:y1,bottom,top,c);
   function aperture(a,w,bottom,top,type){
    const b=a+w,t=Math.min(.055,w*.1,(top-bottom)*.1);
    // Cut the skin behind the full fascia and sill, avoiding coplanar faces.
    const ledge=type==='kiosk';
-   spans.push({a,b,bottom:ledge?bottom-t:bottom,top:ledge?Math.min(high,top+2*t):top,side});
+   (end?ends[item.side]:spans).push({a,b,bottom:ledge?bottom-t:bottom,top:ledge?Math.min(high,top+2*t):top,side});
    line(a,a+t,bottom,top,skin,metal);line(b-t,b,bottom,top,skin,metal);
    line(a+t,b-t,top-t,top,skin,metal);
    if(type!=='door')line(a+t,b-t,bottom,bottom+t,skin,metal);
    if(type==='kiosk'){
     // Countertop, sunshade fascia and rolled shutter stay inside the envelope.
-    const shelf=Math.min(.38,W*.32),slat=Math.min(.035,(top-bottom)*.035);
+    const shelf=Math.min(.38,(end?L:W)*.32),slat=Math.min(.035,(top-bottom)*.035);
     line(a,b,bottom-t,bottom,shelf,parts.frame??'#f0af53');
     line(a,b,top,Math.min(high,top+2*t),shelf,parts.roof??'#f0af53');
     for(let i=0;i<5;i++)line(a+t,b-t,top-t-(i+1)*slat,top-t-i*slat,skin,i%2?metal:'#bac5c7');
     // Recess the inner reveals to make the opening legible from both sides.
-    const inner=(u,v)=>box(u,v,side===-1?y0+skin:y1-shelf,side===-1?y0+shelf:y1-skin,bottom+t,top-t,dark);
+    const inner=(u,v)=>wallBox(u,v,side===-1?y0+skin:y1-shelf,side===-1?y0+shelf:y1-skin,bottom+t,top-t,dark);
     if(shelf>skin){inner(a,a+t);inner(b-t,b)}
    }else if(type==='window'){
     // Recess glazing behind the frame, with an inner seal and sill.
     const g=Math.min(t*.15,.009),y=side===-1?y0+skin*.58:y1-skin*.58;
-    box(a+t,b-t,y-.002,y+.002,bottom+t,top-t,parts.infill??'#6d9caf');
+    wallBox(a+t,b-t,y-.002,y+.002,bottom+t,top-t,parts.infill??'#6d9caf');
     for(const pane of out.slice(-6)){pane.windowPane=true;pane.finish='glass'}
     for(const x of [a+t,b-t-g])line(x,x+g,bottom+t,top-t,skin*.55,dark);
     line(a+t,b-t,bottom+t,bottom+t+g,skin*.55,dark);
@@ -137,17 +144,17 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={},p
    }else if(!interior){
     // Recessed leaf, edge seals, brushed latch plate and lever.
     const lo=side<0?y0:y1-skin,hi=side<0?y0+skin:y1,mid=(bottom+top)/2;
-    box(a+t,b-t,lo+skin*.25,hi-skin*.25,bottom,top-t,doors);
+    wallBox(a+t,b-t,lo+skin*.25,hi-skin*.25,bottom,top-t,doors);
     for(const u of [a+t,b-1.14*t])line(u,u+.14*t,bottom,top-t,skin*.6,dark);
     for(const h of [bottom+.16*(top-bottom),top-.19*(top-bottom)])line(a+.86*t,a+1.23*t,h,h+1.9*t,skin,metal);
     line(b-3*t,b-2*t,mid-1.45*t,mid+1.45*t,skin,dark);
     const sy=side<0?y0:y1;
-    box(b-4.55*t,b-2.28*t,Math.min(sy,sy-side*skin*.24),Math.max(sy,sy-side*skin*.24),mid+.14*t,mid+.53*t,metal);
+    wallBox(b-4.55*t,b-2.28*t,Math.min(sy,sy-side*skin*.24),Math.max(sy,sy-side*skin*.24),mid+.14*t,mid+.53*t,metal);
    }
   }
-  for(const item of cabinOpeningRects(dimensions,cabin)){
-   side=item.side==='left'?-1:1;aperture(item.a,item.b-item.a,item.bottom,item.top,item.kind);
+   aperture(item.a,item.b-item.a,item.bottom,item.top,item.kind);
   }
+  for(const item of cabinOpeningRects(dimensions,cabin))install(item);
  }
  // Side wall surface: repeated trapezoidal ribs with fixed dimensions and end clipping.
  for(const side of [-1,1]){
@@ -180,8 +187,21 @@ export function containerSurfaces(dimensions,style,color,detail,world,parts={},p
   for(let i=0;i<points.length-1;i++){const [a,da]=points[i],[c,dc]=points[i+1];if(c-a<1e-9)continue;add([[bodyA+a,y0+post,z1-.02-da],[bodyA+c,y0+post,z1-.02-dc],[bodyA+c,y1-post,z1-.02-dc],[bodyA+a,y1-post,z1-.02-da]],i===1||i===3?tone(roof,.74):roof)}
  }
  // Rear end and double door leaves; hardware does not stretch with length.
- box(x1-post,x1,y0+post,y1-post,low,high,body);
- if(layout?.face==='front'){
+ // Only replace the factory end on a face with custom openings.
+ function splitEnd(holes,a,b){
+  let edge=y0+post;
+  for(const h of holes.sort((u,v)=>u.a-v.a)){
+   box(a,b,edge,h.a,low,high,body);
+   box(a,b,h.a,h.b,low,h.bottom,body);
+   box(a,b,h.a,h.b,h.top,high,body);
+   edge=h.b;
+  }
+  box(a,b,edge,y1-post,low,high,body);
+ }
+ if(ends.back.length)splitEnd(ends.back,x1-skin,x1);
+ else box(x1-post,x1,y0+post,y1-post,low,high,body);
+ if(ends.front.length)splitEnd(ends.front,x0,x0+skin);
+ else if(layout?.face==='front'){
   box(x0,x0+skin,y0+post,-layout.end,low,high,doors);
   box(x0,x0+skin,-layout.start,y1-post,low,high,doors);
  }else for(const [a,b] of [[y0+post,-.012],[.012,y1-post]]){

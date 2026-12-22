@@ -88,7 +88,7 @@ const origin='https://bnergiv.com';
 const auth='Bearer fake.header.signature';
 test('Studio bridge read-only and fail closed',async()=>{
  let calls=[];
- const env={ADMIN_SESSION_API:{fetch:async req=>{calls.push(req);return Response.json({user:{id:'staff-1',role:'operator'}})}},STUDIO_API:{fetch:async req=>{calls.push(req);return Response.json({error:'Studio aún no habilitado'},{status:503,headers:{'Set-Cookie':'bad=1','Cache-Control':'public'}})}}};
+ const env={ADMIN_SESSION_API:{fetch:async req=>{calls.push(req);return Response.json({user:{id:'staff-1',role:'admin'}})}},STUDIO_API:{fetch:async req=>{calls.push(req);return Response.json({error:'Studio aún no habilitado'},{status:503,headers:{'Set-Cookie':'bad=1','Cache-Control':'public'}})}}};
  const call=(path='/api/studio/v1/me',opts={})=>onRequest({request:new Request((opts.origin||origin)+path,{method:opts.method||'GET',headers:{...(opts.auth===false?{}:{Authorization:auth}),...(opts.headers||{})}}),env:opts.env??env});
  assert.equal((await call(undefined,{auth:false})).status,401);assert.equal(calls.length,0);
  assert.equal((await call(undefined,{method:'POST'})).status,405);
@@ -101,6 +101,7 @@ test('Studio bridge read-only and fail closed',async()=>{
  assert.equal(res.status,503);assert.equal(res.headers.get('set-cookie'),null);assert.equal(res.headers.get('cache-control'),'private, no-store');
  assert.equal(calls.length,2);assert.equal(new URL(calls[1].url).pathname,'/v1/catalog');assert.equal(calls[1].headers.get('Cookie'),null);assert.equal(calls[1].headers.get('Authorization'),auth);assert.equal(calls[1].redirect,'manual');
  env.ADMIN_SESSION_API.fetch=async()=>new Response(null,{status:401});assert.equal((await call()).status,401);assert.equal(calls.length,2);
+ env.ADMIN_SESSION_API.fetch=async()=>Response.json({user:{role:'operator'}});assert.equal((await call()).status,403);assert.equal(calls.length,2);
  env.ADMIN_SESSION_API.fetch=async()=>Response.json({user:{role:'customer'}});assert.equal((await call()).status,403);
  env.ADMIN_SESSION_API.fetch=async()=>Response.json({user:{role:'admin'}});env.STUDIO_API.fetch=async()=>Response.redirect('https://evil.invalid');assert.equal((await call()).status,502);
 });
@@ -127,11 +128,12 @@ test('native activation bridge: existing staff only, no cookies or refresh token
  enabled=true;
  assert.equal((await call('/login','POST',credentials,{Origin:origin})).status,403);
  assert.equal((await call('/login','POST',credentials,{Cookie:'secret=x'})).status,403);
+ assert.equal((await call('/login','POST',credentials)).status,403);centralRole='admin';
  let res=await call('/login','POST',credentials);assert.equal(res.status,200);
  const result=await res.json();assert.equal(result.access_token,'fake.header.signature');assert.equal(result.refresh_token,undefined);assert.equal(result.user.role,'worker');
  const centralLogin=calls.find(c=>new URL(c.req.url).pathname.endsWith('/login'));assert.equal(centralLogin.req.headers.get('CF-Connecting-IP'),'192.0.2.5');assert.deepEqual(await centralLogin.req.json(),credentials);
  allowed=false;assert.equal((await call('/login','POST',credentials)).status,403);assert.ok(new URL(calls.at(-1).req.url).pathname.endsWith('/logout'));
- allowed=true;centralRole='customer';assert.equal((await call('/login','POST',credentials)).status,403);assert.ok(new URL(calls.at(-1).req.url).pathname.endsWith('/logout'));centralRole='operator';
+ allowed=true;centralRole='customer';assert.equal((await call('/login','POST',credentials)).status,403);assert.ok(new URL(calls.at(-1).req.url).pathname.endsWith('/logout'));centralRole='admin';
  assert.equal((await call('/v1/activation/challenge','POST',{deviceId:'pc'})).status,200);
  assert.equal((await call('/v1/devices/pc/projects/p/changes?after=2')).status,200);
  assert.equal((await call('/v1/projects/p/sections/task-1','PUT',{})).status,404);
@@ -176,10 +178,13 @@ test('internal publication suggestions never publish directly and review require
  const env={ADMIN_SESSION_API:{fetch:async()=>Response.json({user:{id:'staff',role}})},
  STUDIO_API:{fetch:async req=>{seen.push(req);return Response.json({automaticPublishing:false})}}};
  const call=(route,method='GET',data)=>onRequest({request:new Request(origin+'/api/studio'+route,{method,headers:{Authorization:auth,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)}),env});
+ assert.equal((await call('/v1/publication-proposals')).status,403);
+ assert.equal((await call('/v1/publication-proposals','POST',{kind:'catalog'})).status,403);
+ assert.equal(seen.length,0);role='admin';
  assert.equal((await call('/v1/publication-proposals')).status,200);
  assert.equal((await call('/v1/publication-proposals','POST',{kind:'catalog'})).status,200);
  assert.equal(seen.at(-1).method,'POST');
- assert.equal((await call('/v1/admin/publication-proposals/abc/decision','POST',{decision:'accept'})).status,403);
+ role='operator';assert.equal((await call('/v1/admin/publication-proposals/abc/decision','POST',{decision:'accept'})).status,403);
  role='admin';
  assert.equal((await call('/v1/admin/publication-proposals/abc/decision','POST',{decision:'reject'})).status,200);
  assert.equal((await call('/v1/publication-proposals/abc','DELETE')).status,405);
@@ -187,9 +192,10 @@ test('internal publication suggestions never publish directly and review require
 });
 
 test('assigned staff may submit only validated task/material row routes through bridge',async()=>{
- const requests=[];const env={ADMIN_SESSION_API:{fetch:async()=>Response.json({user:{id:'staff',role:'operator'}})},
+ let role='operator';const requests=[];const env={ADMIN_SESSION_API:{fetch:async()=>Response.json({user:{id:'staff',role}})},
  STUDIO_API:{fetch:async req=>{requests.push(req);return Response.json({revision:2})}}};
  const call=(path,method='GET',data)=>onRequest({request:new Request(origin+'/api/studio'+path,{method,headers:{Authorization:auth,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)}),env});
+ assert.equal((await call('/v1/projects/p/sections/task-one','PUT',{})).status,403);assert.equal(requests.length,0);role='admin';
  assert.equal((await call('/v1/projects/p/sections/task-one','PUT',{baseRevision:1,operationId:'op',data:{title:'One',status:'pending',dueDate:''}})).status,200);
  assert.equal(requests.at(-1).method,'PUT');
  assert.equal((await call('/v1/projects/p/sections/material-one','PUT',{baseRevision:1,operationId:'op'})).status,200);
@@ -300,7 +306,7 @@ test('Studio route is a dedicated app, not a nested commercial admin page',()=>{
  const frame=readFileSync(new URL('../src/components/StudioEngineeringFrame.svelte',import.meta.url),'utf8');
  const entry=readFileSync(new URL('../src/components/StudioEntrance.svelte',import.meta.url),'utf8');
  const bridge=readFileSync(new URL('../public/studio-engineering/bridge.js',import.meta.url),'utf8');
- assert.match(admin,/\{#if token && ownId && tab === 'studio' && studioUiEnabled\}[\s\S]*?<StudioEntrance[\s\S]*?\{:else\}[\s\S]*?<header class="sticky/);
+ assert.match(admin,/\{#if token && ownId && tab === 'studio' && staffRole==='admin' && studioUiEnabled\}[\s\S]*?<StudioEntrance[\s\S]*?\{:else\}[\s\S]*?<header class="sticky/);
  assert.doesNotMatch(frame,/Abrir EV Pro Online|<dialog[^>]*>\s*<iframe/);
  assert.match(frame,/function saveDialog[\s\S]*?node\.showModal\(\)/);
  assert.match(frame,/\{@render business\(section,commercialProject\)\}/);

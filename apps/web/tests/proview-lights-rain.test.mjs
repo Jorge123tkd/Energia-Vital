@@ -50,3 +50,33 @@ test('The rain volume covers the scene and the roof is closer to the sky than th
  assert.ok(m.every(Number.isFinite));assert.ok(m[10]<0);
  assert.ok(m[10]*2.5+m[14]<m[14]);
 });
+test('Individual light is persistent, tints the room, and zero disables the source',async()=>{
+ const {roomLights,emissionSources,lightRGB}=await import('../src/lib/proview/ambient-view.js');
+ const m=get('luz.bombillo'),f=objectFromMaterial(m,'lamp',ceilingPosition(room,m.dimensions,scene.objects,localAxis));
+ const set=intensity=>decodeScene(encodeScene(addObject(scene,{...f,visual:{light:{color:'#00aaff',intensity}}})));
+ const s=set(150),[{light}]=emissionSources(s,library);
+ assert.deepEqual(lightRGB(light),[0,1,1.5]);assert.deepEqual(roomLights(s,library).get('room'),light);
+ assert.ok(buildGpuMesh(s,library).surface.some((v,i)=>i%4===3&&v===24));
+ assert.equal(litRooms(set(0),library).size,0);assert.equal(streetLampSources(set(0),library).length,0);
+ for(const n of [-1,201,40.1,'100'])assert.throws(()=>set(n),/Luz/);
+});
+test('Openings cut all four container faces, avoid overlap, survive save and removal',async()=>{
+ const {addCabinOpening,changeCabinOpening,cabinOpeningRects,containerSurfaces}=await import('../src/lib/proview/parametric-container.js');
+ const d={lengthM:12,widthM:2.5,heightM:2.5};
+ let c={layout:'standard',side:'left',offset:.5};
+ for(const [side,kind] of [['left','kiosk'],['left','kiosk'],['right','door'],['right','door'],['front','window'],['back','door']]){
+  c=addCabinOpening(d,c,kind,side,.5,'a'+(c.openings?.length??0));
+ }
+ assert.equal(c.openings.length,6);
+ assert.throws(()=>addCabinOpening(d,c,'kiosk','front',.5,'more'),/No cabe/);
+ assert.throws(()=>changeCabinOpening(d,c,'a1',{offset:.5}),/solapan/);
+ const after=decodeScene(encodeScene(addObject(base,{...room,dimensions:d,cabin:c}))).objects[0].cabin;
+ assert.deepEqual(cabinOpeningRects(d,after),cabinOpeningRects(d,c));
+ const faces=containerSurfaces(d,'container','#667788',{},x=>x,{},undefined,after,true);
+ assert.ok(faces.some(f=>f.windowPane&&f.polygon.every(([x])=>x< -5.9)));
+ for(const {polygon} of faces)for(const [x,y,z] of polygon)assert.ok(Math.abs(x)<=6.0001&&Math.abs(y)<=1.2501&&Math.abs(z)<=1.2501);
+ assert.equal(changeCabinOpening(d,c,'a4',null).openings.length,5);
+ assert.throws(()=>changeCabinOpening(d,c,'a4',{side:'back',offset:0}),/solapan/);
+ const front=changeCabinOpening(d,changeCabinOpening(d,c,'a5',null),'a4',{side:'back',offset:0});
+ assert.equal(front.openings[4].side,'back');
+});

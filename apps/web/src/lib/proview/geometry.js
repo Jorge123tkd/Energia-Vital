@@ -40,7 +40,7 @@ export function validateObject(o){
  if(o.form!==undefined)custom.form=validateForm(o.form);
  if(o.cabin!==undefined){
   fields(o.cabin,['layout','side','offset'],['openings']);
-  if(o.geometry!=='box'||!['standard','window','door','kiosk','office'].includes(o.cabin.layout)||!['left','right'].includes(o.cabin.side)||finite(o.cabin.offset,1)<0)fail('Abertura de contenedor inválida');
+  if(o.geometry!=='box'||!['standard','window','door','kiosk','office'].includes(o.cabin.layout)||!['left','right','front','back'].includes(o.cabin.side)||finite(o.cabin.offset,1)<0)fail('Abertura de contenedor inválida');
   custom.cabin={...o.cabin,...(o.cabin.openings!==undefined?{openings:validateCabinOpenings(dimensions(o.dimensions,o.geometry),o.cabin.openings)}:{})};
  }
  const visual=o.visual===undefined?{}:validateObjectAppearance(o.visual);

@@ -97,7 +97,8 @@
  let exitAfterSave=false;
  let saveInventory=$state('only'),saveElectrical=$state(false);
  function saveDialog(node:HTMLDialogElement){
-  saveInventory='only';saveElectrical=false;node.showModal();
+  saveInventory=proviewPreview?.added?.length&&!proviewPreview.inventoryError?'new':'only';
+  saveElectrical=false;node.showModal();
   return {destroy(){node.close()}};
  }
  function cancelReview(){if(proviewSaving||proviewSavePending)return;proviewPreview=null;proviewError='';proviewNotice='';proviewFrame?.focus()}
@@ -762,6 +763,7 @@
  {#each proviewPreview.removed as row}<p>Retirada propuesta: {row.name}</p>{/each}
  </div>
  {#if proviewWriteAllowed()&&proviewExclusive&&proviewPreview.designRaw}{#if proviewSavePending}<button type="button" disabled={proviewSaving} onclick={()=>saveEmbeddedProview(proviewSaveChoice,proviewSyncChoice,false,proviewElectricalChoice)}>{proviewLabel('Reintentar guardado')}</button><button type="button" disabled={proviewSaving} onclick={abandonProviewPending}>Consultar revisión y cerrar intento</button>{:else}
+ <small>Las partidas nuevas se proponen para el inventario consolidado. Revisa los cambios y retiros antes de sincronizar. Guardar el diseño no descuenta existencias.</small>
  <label class="ev-transfer">Materiales del proyecto
  <select bind:value={saveInventory} disabled={proviewSaving||proviewSaveBlocked}>
  <option value="only">Solo diseño · mantener el inventario</option>

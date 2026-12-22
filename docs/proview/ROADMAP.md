@@ -133,3 +133,9 @@ Código preparado y regresiones básicas aprobadas. Nueva lista de aberturas exi
 ### 20 de diciembre · Alumbrado y lluvia en el modelo
 
 Aceptar solo si un local vacío queda sin emisión, los botones de bombillo y plafón añaden objetos independientes, las ventanas se activan con luz interior, se recuperan las piezas al guardar y el modo nocturno respeta encendido y apagado. Verificar animación sin superposición CSS y transición de lluvia a día sin errores de WebGL. Medir el coste adicional del mapa superior y de la animación en dispositivos reales antes de generalizar el rendimiento. Sin dependencias externas.
+
+## 21 de diciembre de 2026 · Aberturas, iluminación e inventario
+
+La escena conserva la revisión 1 con extensiones de instancia. Las aberturas admiten left, right, front y back en el contenedor ordinario. El frente personalizado sustituye visualmente la puerta doble mientras haya aberturas en esa cara. Se mantiene el límite de 24 por contenedor, más el límite físico de cada cara. Sin cambios en el dispensador. La opción visual.light contiene color RGB hexadecimal e intensity entero de 0 a 200. Cero apaga el emisor, 100 es la referencia visual. Para el vidrio se toma la fuente interior de mayor intensidad. Se mantienen 16 fuentes locales de iluminación y el interruptor nocturno. Sin cálculo de potencia ni iluminancia.
+
+Al revisar el guardado se propone añadir partidas nuevas cuando el cálculo es válido. Sincronizar cantidades o retirar partidas exige una elección explícita. No implica salida de almacén. Usar editor actualizado para abrir escenas con los campos nuevos. Pruebas en proview-lights-rain.test.mjs. Sin publicación.
