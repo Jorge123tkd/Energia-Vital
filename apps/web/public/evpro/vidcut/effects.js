@@ -104,8 +104,8 @@ function warmAt(at){
 function warmCut(pos){
  const next=state.clips[state.clips.indexOf(pos.c)+1];
  if(!next||!blended.has(pos.c.transition?.kind))return;
- const first=warmEdge(otherSide(next,false)),last=warmEdge(otherSide(pos.c,true));
- return Promise.all([first,last])
+ // Keep the incoming edge until the first half has finished.
+ return warmEdge(otherSide(next,false))
 }
 function drawClipTransition(c,pos,at){
  const join=joinAt(pos,at);if(!join)return;
@@ -122,7 +122,7 @@ function drawClipTransition(c,pos,at){
  finally{bounds=prior}
  const phase=.5+(entering?1:-1)*u*.5,p=phase*phase*(3-2*phase);
  const current=transitionBuffer.getContext('2d');current.drawImage(c.canvas,0,0);
- Motion.mix(c,entering?layerCanvas:transitionBuffer,entering?transitionBuffer:layerCanvas,tr.kind,p)
+ Motion.mix(c,entering?layerCanvas:transitionBuffer,entering?transitionBuffer:layerCanvas,tr.kind,p,q.src===pos.c.src)
 }
 const chromaCanvas=document.createElement('canvas'),chromaContext=chromaCanvas.getContext('2d',{willReadFrequently:true});
 function drawChroma(c,src,key){
@@ -287,7 +287,7 @@ function videoPanel(ui,c){
  function choose(key){
   pause();checkpoint();kind=key;
   if(kind==='none')delete c.look;
-  else c.look={kind,amount:+amount.value};
+  else{if(+amount.value===0)amount.value=80;c.look={kind,amount:+amount.value}}
   const start=offsetOf(c),duration=c.b-c.a;
   if(t<=start+.01||t>=start+duration-.01||locate()?.c!==c||joinAt(locate(),t))void seek(start+duration*.5);
   else render();

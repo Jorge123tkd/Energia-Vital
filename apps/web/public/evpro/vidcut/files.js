@@ -132,7 +132,7 @@ async function recordCompatible(res,type){
  exporting=true;
  modal('Exportando','<p id="percent">0 %</p><progress id="pct" max="1" value="0"></progress><p>Mantén esta pestaña visible hasta terminar.</p><button id="stopExport">Cancelar exportación</button>');
  function restore(){
-  if(finished)return;finished=true;pause();stream?.getTracks().forEach(v=>v.stop());releaseStill();stopExport=null;exporting=false;
+  if(finished)return;finished=true;pause();stream?.getTracks().forEach(v=>v.stop());releaseStill();forgetEdges();stopExport=null;exporting=false;
   refresh();seek(back);
   if(aborted||!pieces.length){$('popup').close();notify(problem||'Exportación cancelada.');return}
   const ext=type.includes('mp4')?'.mp4':'.webm',blob=new Blob(pieces,{type:type.split(';')[0]});

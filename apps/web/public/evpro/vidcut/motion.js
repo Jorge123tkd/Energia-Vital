@@ -104,8 +104,14 @@ const Motion=(()=>{
   }
   c.restore()
  }
- function cutout(c,b,trace){
-  c.save();c.beginPath();trace();c.closePath();c.clip();c.drawImage(b,0,0);c.restore()
+ function cutout(c,b,trace,accent=0){
+  c.save();c.beginPath();trace();c.closePath();c.clip();zoom(c,b,1+.23*accent);c.restore();
+  if(accent>0){
+   c.save();c.globalAlpha=accent;
+   const unit=Math.max(.7,Math.min(c.canvas.width,c.canvas.height)/260);
+   c.lineJoin='round';c.strokeStyle='#14204066';c.lineWidth=unit*3;c.stroke();
+   c.strokeStyle='#fffae5';c.lineWidth=unit*1.35;c.stroke();c.restore()
+  }
  }
  function chalk(c,b,p,ring){
   const w=c.canvas.width,h=c.canvas.height,r=Math.hypot(w,h);
@@ -141,7 +147,7 @@ const Motion=(()=>{
    c.fillRect(x,y,d*1.5,d)
   }
  }
- function mix(c,a,b,kind,p){
+ function mix(c,a,b,kind,p,sameSource=false){
   const w=c.canvas.width,h=c.canvas.height,r=Math.hypot(w,h);
   if(p<=0||p>=1){const src=p>=1?b:a;if(src!==c.canvas)c.drawImage(src,0,0);return}
   c.save();
@@ -171,13 +177,13 @@ const Motion=(()=>{
      const th=i*tau/100,d=size*(.696+.094*Math.sin(th*7)+.053*Math.cos(th*11)+.06*random(i));
      c.lineTo(w/2+d*Math.cos(th),h/2+d*Math.sin(th))
     }
-   })
+   },sameSource?Math.sin(Math.PI*p):0)
   }else if(kind==='tiles'||kind==='blinds'){
    const nx=kind==='blinds'?9:Math.ceil(8*w/Math.max(w,h)),ny=kind==='blinds'?1:Math.ceil(8*h/Math.max(w,h));
    cutout(c,b,()=>{for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
     const u=clamp(p*1.64-.64*(ny===1?i/nx:random(i*10+j)),0,1);
     if(u)c.rect(i*w/nx,j*h/ny,u*w/nx+1,(ny===1?1:u)*h/ny+1)
-   }})
+   }},sameSource?Math.sin(Math.PI*p):0)
   }else if(kind==='push'||kind==='rise'){
    const dx=kind==='push'?Math.round(p*w):0,dy=kind==='rise'?Math.round(p*h):0;
    c.drawImage(a,-dx,-dy);c.drawImage(b,kind==='push'?w-dx:0,kind==='rise'?h-dy:0)

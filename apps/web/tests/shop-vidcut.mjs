@@ -63,6 +63,13 @@ try{
  assert.equal(await page.evaluate(()=>state.clips[0].transition.kind),'chalk');
  await page.click('[data-group=Formas]');assert.equal(await page.locator('[data-transition]:visible').count(),6);
  await page.click('[data-transition=star]');
+ const splitPixels=await page.evaluate(async()=>{
+  await seek(state.clips[0].b);
+  const withShape=canvas.toDataURL('image/png'),tr=state.clips[0].transition;
+  delete state.clips[0].transition;render();const plain=canvas.toDataURL('image/png');
+  state.clips[0].transition=tr;render();return withShape!==plain
+ });
+ assert.ok(splitPixels,'a shape is visible even across a split of the same source');
  await page.waitForTimeout(750);await page.screenshot({path:output+'/formas.png'});
  await page.click('#removeTransition');assert.equal(await page.locator('[data-join].applied').count(),0);
  await page.click('#videoRow [data-join="0"]');

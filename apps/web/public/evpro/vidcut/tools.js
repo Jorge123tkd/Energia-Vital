@@ -111,7 +111,7 @@ function tracks(){
  for(const [list,id] of [[state.clips,'videoRow'],[state.words,'textRow'],[state.captions,'capRow'],[state.narration,'audioRow']]){
   let start=0;$(id).innerHTML=list.map(q=>{
    const src=q.src&&sources.get(q.src),a=src?start:q.start,d=src?q.b-q.a:q.end-q.start;start+=d;
-   const label=src?src.name:q.audio?narrationSources.get(q.audio)?.name||'Audio':q.text;
+   const label=src?(q.look&&q.look.kind!=='none'?'✦ '+src.name:src.name):q.audio?narrationSources.get(q.audio)?.name||'Audio':q.text;
    return `<button class="seg ${src?.image?'photo ':''}${selected===q.id?'active':''}" data-seg="${q.id}" title="${esc(label)}" style="left:${a*100/n}%;width:${d*100/n}%;${src?'background-image:url('+src.thumb+')':''}"><span>${esc(label)}</span></button>`
   }).join('')
  }

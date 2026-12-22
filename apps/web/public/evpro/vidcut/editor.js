@@ -118,10 +118,16 @@ async function play(done=null,until=Infinity){
   if(after?.video&&after!==pos.src)prepareVideo(after)?.catch(()=>{});
   const start=performance.now(),initial=t;startNarration(initial,Math.max(0,pos.offset+pos.c.b-pos.c.a-initial));
   let lastPaint=-Infinity,slowFrames=0;
+  let edgeDue=blended.has(pos.c.transition?.kind)&&!!after;
   function tick(){
    if(!playing||id!==run)return;
    let local=v?v.currentTime:pos.c.a+initial-pos.offset+(performance.now()-start)/1000;
    let end=rnd(pos.offset+pos.c.b-pos.c.a);
+   if(edgeDue&&local>=(pos.c.a+pos.c.b)/2){
+    edgeDue=false;
+    const frame=warmEdge(otherSide(pos.c,true));
+    frame?.catch(e=>{if(id===run){if(exporting)fail(e);else notify(e.message)}})
+   }
    if(until<=end&&pos.offset+local-pos.c.a>=until-.002){pause();void seek(until);return}
    if(local>=pos.c.b-.002||v?.ended){
     v?.pause();stopNarration();t=end;
