@@ -91,7 +91,7 @@ async function nativeRequest(request,env,url,path){
       const data=await result.json();
       if(!bearer('Bearer '+data.access_token))return fail(502,'Respuesta de sesión inválida');
       issued='Bearer '+data.access_token;
-      if(!data.user||!['admin','operator'].includes(data.user.role))return fail(403,'Acceso de personal no autorizado');
+      if(!data.user||data.user.role!=='admin')return fail(403,'Acceso de personal no autorizado');
       const me=await studio('/v1/me',issued);
       if(!me.ok)return fail([401,403].includes(me.status)?403:503,'Cuenta no autorizada o Studio no disponible');
       const member=(await me.json()).user;
@@ -104,7 +104,7 @@ async function nativeRequest(request,env,url,path){
     if(staff.status===401||staff.status===403)return fail(staff.status,'Acceso de personal no autorizado');
     if(!staff.ok)return fail(503,'No se pudo verificar la sesión');
     const staffRole=(await staff.json()).user?.role;
-    if(!['admin','operator'].includes(staffRole))return fail(403,'Acceso de personal no autorizado');
+    if(staffRole!=='admin')return fail(403,'Acceso de personal no autorizado');
     if(engineering){
       if(staffRole!=='admin')return fail(403,'Solo administrador');
       if(method!=='GET'&&!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))return fail(400,'Formato inválido');
@@ -149,7 +149,7 @@ export async function onRequest({request,env}){
     if(auth.status===401||auth.status===403)return fail(auth.status,'Acceso de personal no autorizado');
     if(!auth.ok)return fail(503,'No se pudo verificar la sesión');
     const staff=(await auth.json()).user;
-    if(!staff||!['admin','operator'].includes(staff.role))return fail(403,'Acceso de personal no autorizado');
+    if(!staff||staff.role!=='admin')return fail(403,'Acceso de personal no autorizado');
     if(adminOnly&&staff.role!=='admin')return fail(403,'Solo administrador');
     if(pdfRoute){
       const membership=await env.STUDIO_API.fetch(new Request('https://studio.internal/v1/me',{headers:{Authorization:authorization},redirect:'manual'}));

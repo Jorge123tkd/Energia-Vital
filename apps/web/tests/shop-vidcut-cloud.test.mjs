@@ -20,6 +20,7 @@ const plan={name:'Mi álbum',parts:[[hash,bytes.length]]};
 const doc={type:'EV-VidCut-1',state:{name:plan.name,library:['foto']},refs:[{name:'foto.jpg',kind:'image',id:'foto',size:bytes.length,blocks:[hash]}]};
 test('Private account isolation and strict paths fail closed',async()=>{
  const env=environment(),hit=client(env);
+ assert.equal((await client(env,'mod')()).status,403);
  assert.equal((await hit('projects','GET',null,'new',{Authorization:''})).status,401);
  assert.equal((await client(env,'expired')()).status,401);
  assert.equal((await client(env,'client')()).status,403);

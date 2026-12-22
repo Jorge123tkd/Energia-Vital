@@ -25,8 +25,8 @@
  });
  let currency=$derived(totals[0]?.[0]||'');
  let possible=$derived(totals.length===1&&rows.every(r=>!r.reason)&&!!cfg&&!waiting&&!stale);
- let transfer=$derived(possible&&cfg?.manual&&cfg.currency===currency);
- let online=$derived(possible&&cfg?.online&&currency==='CUP');
+ let transfer=$derived(possible&&cfg?.simulated&&cfg.manual&&cfg.currency===currency);
+ let online=$derived(possible&&cfg?.simulated&&cfg.online&&currency==='CUP');
  let chosen=$derived(method==='transfer'&&transfer||method==='bank'&&online);
  let summary=$derived(rows.map(r=>r.qty+' × '+(r.p?.name||r.id).slice(0,75)+' · '+r.id).join('\n'));
  const message=(m:SalesManager)=>'https://wa.me/'+m.phone.replace(/\D/g,'')+'?text='+encodeURIComponent('Hola, me interesa este carrito de Bonaire. ¿Me confirman disponibilidad y precio?\n'+summary);
@@ -142,7 +142,7 @@
     {#if totals.length>1}<p>Separa los artículos por moneda para pagar.</p>{/if}
     {#if rows.some(r=>r.reason)}<p>Las partidas sin precio o bajo pedido requieren consulta.</p>{/if}
     {#if !user}
-     <p>Inicia sesión para confirmar el pedido. Tu carrito se conserva.</p>
+     <p>{cfg?.simulated?'Inicia sesión para confirmar el pedido. Tu carrito se conserva.':'Compra por WhatsApp o inicia sesión para pedir una cotización.'}</p>
      <button class="shop-btn solid" onclick={()=>navigate('/entrar?next=%2Fcarrito')}>Entrar para comprar</button>
      <button class="shop-btn" onclick={()=>navigate('/registro?next=%2Fcarrito')}>Crear cuenta</button>
     {:else if !customer}<p>Para comprar utiliza una cuenta de cliente.</p>
@@ -158,7 +158,7 @@
      <button class="shop-btn" disabled={busy||unknownRequest} onclick={()=>submit(true)}>Solicitar cotización</button>
      <button class="shop-link" onclick={()=>navigate('/mis-solicitudes')}>Mis solicitudes</button>
     {/if}
-    {#each sales as rep}<a class="shop-btn wa" href={message(rep)} target="_blank" rel="noopener noreferrer">WhatsApp · {rep.name}</a>{/each}
+    {#each sales as rep}<a class="shop-btn wa" href={message(rep)} target="_blank" rel="noopener noreferrer">Comprar por WhatsApp · {rep.name}</a>{/each}
    </aside>
   </div>
  {:else if !waiting}

@@ -354,7 +354,7 @@
  <div class:ev-studio-directory-links-open={navigationOpen} class="ev-studio-directory-links">
  <div class="ev-studio-directory-brand"><img src="/studio-engineering/favicon.svg" alt=""/><div><strong>ENERGÍA VITAL</strong><small>PRO STUDIO</small></div></div>
  <p class="ev-studio-directory-label">{inFinance?'GESTIÓN ECONÓMICA':'GESTIÓN DE EXPEDIENTES'}</p>
- {#each displayedMenu as item}<button type="button" class:ev-studio-directory-active={navigation===item.id} aria-current={navigation===item.id?'page':undefined} disabled={busy||dirty||!!pending||!!mutationPending||!!modal?.open||catalogNavigationLocked||historyOpen||assetLoading||((item.id==='library'||item.id==='templates'||item.id==='retired')&&!generation)} onclick={()=>navigateWorkspace(item.id)}><span aria-hidden="true">{item.icon}</span>{item.label}</button>{/each}
+ {#each displayedMenu as item}<button type="button" class:ev-studio-directory-active={navigation===item.id} aria-current={navigation===item.id?'page':undefined} disabled={busy||dirty||!!pending||!!mutationPending||!!modal?.open||catalogNavigationLocked||historyOpen||assetLoading||((item.id==='library'||item.id==='templates')&&!generation)} onclick={()=>navigateWorkspace(item.id)}><span aria-hidden="true">{item.icon}</span>{item.label}</button>{/each}
  <p class="ev-studio-directory-label">{inFinance?'ACCESO PRIVADO':'INGENIERÍA ONLINE'}</p>
  <p class="ev-studio-directory-account">Cuenta de Bonaire<br/><small>Guardado privado por revisión</small></p>
  </div></aside>{/if}

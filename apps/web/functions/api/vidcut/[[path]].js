@@ -41,7 +41,7 @@ async function handle(request,env){
  const auth=await env.ADMIN_SESSION_API.fetch(new Request('https://bonaire.internal/api/auth/admin/me',{headers:{Authorization:token},redirect:'manual'}));
  if(!auth.ok)fail([401,403].includes(auth.status)?auth.status:503,'No se pudo verificar tu sesión en Bonaire.');
  const user=(await auth.json()).user;
- if(!['admin','operator'].includes(user?.role)||!user.id||!/^[a-zA-Z0-9_-]{1,100}$/.test(user.id))fail(403,'Solo para el equipo de Bonaire.');
+ if(user?.role!=='admin'||!user.id||!/^[a-zA-Z0-9_-]{1,100}$/.test(user.id))fail(403,'Solo para el equipo de Bonaire.');
  const owner=String(user.id),bucket=env.VIDCUT_PRIVATE;
  if(!bucket)fail(503,'El almacenamiento privado de VidCut aún no está activado en Bonaire.');
  const [,slot,op]=route,root='vidcut/v1/'+owner+'/',catalog=root+'projects/';

@@ -28,6 +28,6 @@ export function environment(){
   if(new URL(req.url).pathname!=='/api/auth/admin/me')throw Error('unexpected path');
   const who=req.headers.get('Authorization').split('.')[1];
   if(who==='expired')return Response.json({},{status:401});
-  return Response.json({user:{id:who,role:who==='client'?'customer':'admin'}})
+  return Response.json({user:{id:who,role:who==='client'?'customer':who==='mod'?'operator':'admin'}})
  }}}
 }

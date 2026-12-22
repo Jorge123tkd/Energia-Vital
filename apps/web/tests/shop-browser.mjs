@@ -18,7 +18,7 @@ try{
    const reply=(json,status=200)=>route.fulfill({status,json,headers:{'access-control-allow-origin':host,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,OPTIONS,POST,PUT'}});
    if(m==='OPTIONS')return reply({});
    if(p==='/api/public/products')return reply({products:[{id:'p',price:125,currency:'USD',stock_status:'in_stock',stock_quantity:3,name:'Panel 600 W'}],has_more:false});
-   if(p==='/api/public/checkout')return active?reply({version:1,manual:true,online:false,currency:'USD'}):reply({error:'No disponible'},404);
+   if(p==='/api/public/checkout')return active?reply({version:1,simulated:true,manual:true,online:false,currency:'USD'}):reply({error:'No disponible'},404);
    if(p==='/api/auth/me')return reply({user:{id:'buyer',name:'Prueba',role:'customer',account_type:'customer'}});
    if(p==='/api/private/orders'&&m==='GET')return reply({orders:[]});
    if(p.startsWith('/api/private/orders')&&m==='POST'){

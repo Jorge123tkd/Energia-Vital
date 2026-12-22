@@ -27,7 +27,10 @@ const settings=async(env:Env)=>{
  const row=await env.DB.prepare('SELECT manual,online,currency,instructions,version FROM shop_settings WHERE id=1').first<Config>();
  if(!row)throw new ShopError('Los pedidos no están habilitados.',503);return row;
 };
-const config=(s:Config,env:Env)=>({manual:!!s.manual,online:!!s.online&&available(env),currency:s.currency,version:s.version});
+// Transfers are kept only for isolated simulations and reconciliation of old orders.
+const simulated=(env:Env)=>env.ENVIRONMENT==='qa';
+const config=(s:Config,env:Env)=>({simulated:simulated(env),manual:simulated(env)&&!!s.manual,online:simulated(env)&&!!s.online&&available(env),currency:simulated(env)?s.currency:'USD',version:s.version});
+const unavailable=()=>new ShopError('Para compras nuevas contacta con Bonaire por WhatsApp.',409);
 async function order(c:C,admin=false){
  const o=await c.env.DB.prepare('SELECT '+columns+' FROM shop_orders WHERE id=?'+(admin?'':' AND customer_id=?'))
   .bind(c.req.param('id'),...(admin?[]:[owner(c)])).first<Order>();
@@ -48,12 +51,17 @@ const safe=(fn:(c:C)=>Promise<Response>)=>async(c:C)=>{
 };
 shopRoutes.get('/public/checkout',safe(async c=>c.json(config(await settings(c.env),c.env))));
 shopRoutes.get('/admin/checkout/connections',requireAdminAuth,safe(async c=>c.json(await connectionStatus(c.env))));
-shopRoutes.put('/admin/checkout/connections',requireAdminAuth,safe(async c=>c.json(await saveConnection(c.env,owner(c),await payload(c)))));
+shopRoutes.put('/admin/checkout/connections',requireAdminAuth,safe(async c=>{
+ const body=await payload(c);
+ if(!simulated(c.env)&&body.provider==='bank'&&body.action!=='remove')throw unavailable();
+ return c.json(await saveConnection(c.env,owner(c),body));
+}));
 shopRoutes.get('/admin/checkout',requireAdminAuth,safe(async c=>{
  const s=await settings(c.env);
- return c.json({...config(s,c.env),instructions:s.instructions,connected:available(c.env)});
+ return c.json({...config(s,c.env),instructions:simulated(c.env)?s.instructions:"",connected:simulated(c.env)&&available(c.env)});
 }));
 shopRoutes.put('/admin/checkout',requireAdminAuth,safe(async c=>{
+ if(!simulated(c.env))throw unavailable();
  const b=await payload(c);
  if(Object.keys(b).some(k=>!['manual','online','version','currency','instructions'].includes(k))||
   typeof b.online!=='boolean'||typeof b.manual!=='boolean'||!Number.isInteger(b.version)||
@@ -71,6 +79,7 @@ shopRoutes.post('/private/orders',requireCustomerAuth,safe(async c=>{
  const existing=()=>db.prepare('SELECT '+columns+' FROM shop_orders WHERE customer_id=? AND attempt=?').bind(owner(c),cart.attempt).first<Order>();
  const old=await existing();
  if(old)return c.json({order:receipt(replay(old,cart))});
+ if(!simulated(c.env))throw unavailable();
  const s=await settings(c.env);
  if(cart.version!==s.version||(cart.method==='bank'?!s.online||!available(c.env)||cart.currency!=='CUP':!s.manual||s.currency!==cart.currency))
   throw new ShopError('La forma de pago cambió o no admite esta moneda. Actualiza el carrito.',409);
@@ -127,6 +136,7 @@ function bank(admin:boolean){return safe(async c=>{
  const o=await order(c,admin),b=await payload(c);
  if(o.method!=='bank'||!['start','status'].includes(b.action)||admin&&b.action!=='status')throw new ShopError('Operación no admitida.');
  if(o.status!=='pending')return c.json({order:receipt(o)});
+ if(!simulated(c.env)&&b.action==='start')throw unavailable();
  if(!available(c.env)||b.action==='start'&&!(await settings(c.env)).online)throw new ShopError('El cobro bancario está desactivado.',503);
  const verified=await reconcile(c.env,o,b.action);
  const latest=await order(c,admin);

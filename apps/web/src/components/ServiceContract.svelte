@@ -118,7 +118,7 @@
   if(!historyOnly&&!data.issued&&!data.signed&&!data.approved){
    const owner=data;
    try{
-    const defaults=await apiRequest('/api/admin/economy/defaults',{headers:auth(),cache:'no-store'});
+    const defaults=await apiRequest('/api/admin/economy/defaults',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
     if(data===owner&&defaults.items?.[0]){terms=fillDefaults(terms,defaults.items[0].payload);notice='Se aplicaron los valores predeterminados de la empresa. Revisa las condiciones antes de guardar.'}
    }catch{notice='Sin acceso a valores predeterminados. Completa las condiciones del borrador.'}
   }

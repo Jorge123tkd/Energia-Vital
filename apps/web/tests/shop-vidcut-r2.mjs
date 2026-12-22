@@ -18,7 +18,7 @@ bucket_name="vidcut-local-test"
 writeFileSync(join(folder,'worker.js'),script+`
 export default {fetch(req,env){
  const request=new Request('https://bnergiv.com'+new URL(req.url).pathname,req);
- const auth={fetch:async()=>Response.json({user:{role:'operator',id:'test'}})};
+ const auth={fetch:async()=>Response.json({user:{role:'admin',id:'test'}})};
  return onRequest({request,env:{VIDCUT_PRIVATE:env.VIDCUT_PRIVATE,ADMIN_SESSION_API:auth}})
 }}`);
 const cli=spawn(resolve('node_modules/.bin/wrangler'),['dev','--local','--ip','127.0.0.1','--port','8817'],{cwd:folder,detached:true,stdio:'inherit',env:{...process.env,WRANGLER_SEND_METRICS:'false'}});

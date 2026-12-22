@@ -9,7 +9,7 @@ for(const file of readdirSync('apps/api/migrations').filter(v=>v.endsWith('.sql'
 function prepare(sql){const stmt=db.prepare(sql);let args=[];return {
  bind(...v){args=v;return this},first:async()=>stmt.get(...args),all:async()=>({results:stmt.all(...args)}),run:async()=>({meta:stmt.run(...args)})
 }}
-const env={DB:{prepare},JWT_SECRET:crypto.randomUUID()+crypto.randomUUID()};
+const env={ENVIRONMENT:'qa',DB:{prepare},JWT_SECRET:crypto.randomUUID()+crypto.randomUUID()};
 const tokens={};
 for(const [user,role] of [['owner','admin'],['mod','operator'],['buyer','customer'],['guest2','customer']]){
  const type=role==='customer'?'customer':'admin';
@@ -30,6 +30,16 @@ await request('/admin/checkout','mod',undefined,403);
 await request('/admin/checkout','owner',{...config,online:true},409,'PUT');
 await request('/admin/checkout','owner',config,200,'PUT');
 assert.equal((await request('/public/checkout')).instructions,undefined);
+env.ENVIRONMENT='production';
+const live=await request('/public/checkout');
+assert.equal(live.manual,false);assert.equal(live.online,false);
+await request('/private/orders','buyer',cart,409);
+await request('/private/orders','buyer',{...cart,method:'bank'},409);
+await request('/admin/checkout','owner',config,409,'PUT');
+await request('/admin/checkout/connections','owner',{provider:'bank',action:'replace'},409,'PUT');
+assert.equal(db.prepare('SELECT COUNT(*) n FROM shop_orders').get().n,0);
+env.ENVIRONMENT='qa';
+console.log('PASS production rejects both legacy payment methods even when previously enabled');
 await request('/private/orders','buyer',{...cart,items:[{...item,unit:1}]},409);
 const {order}=await request('/private/orders','buyer',cart,201);
 assert.equal(order.amount,2500);assert.equal((await request('/private/orders','buyer',cart)).order.id,order.id);

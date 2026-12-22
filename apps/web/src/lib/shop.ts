@@ -4,7 +4,7 @@ import {askEditor} from './proview/dialog.js';
 export type CartItem={id:string;qty:number};
 export type Product={id:string;name:string;price?:number|null;currency?:string;stock_status?:string;stock_quantity?:number|null;primary_image_url?:string};
 export type Order={id:string;method:'transfer'|'bank';amount:number;currency:string;status:'pending'|'review'|'paid'|'cancelled';instructions:string;customer_ref?:string;bank_ref?:string;created_at:string;name?:string;lines:(CartItem&{name:string;unit:number})[]};
-export type Settings={version:number;manual:boolean;online:boolean;currency:string;instructions?:string;connected?:boolean};
+export type Settings={simulated?:boolean;version:number;manual:boolean;online:boolean;currency:string;instructions?:string;connected?:boolean};
 export const orderState={pending:'Pendiente de pago',review:'En revisión bancaria',paid:'Pago confirmado',cancelled:'Cancelado'};
 const key='bonaire-cart-v1';
 function read(raw:string|null):CartItem[]{

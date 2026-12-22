@@ -486,7 +486,7 @@
 {/if}
 
 
-{#if token && ownId && tab === 'studio' && studioUiEnabled}
+{#if token && ownId && tab === 'studio' && staffRole==='admin' && studioUiEnabled}
   {#key ownId}<StudioEntrance {token} onExit={()=>chooseTab('requests')} onLogout={logout}/>{/key}
 {:else}
 <div class="w-full min-w-0 max-w-none mx-auto px-3 sm:px-5 xl:px-8 py-5 xl:py-7 min-h-screen bg-slate-50">
@@ -520,8 +520,8 @@
                 <a href="/perfil" class="block px-3 py-2.5 rounded-lg text-sm text-slate-700 hover:bg-slate-50">Mi perfil</a>
                  <button type="button" onclick={() => {calendarOpen=true;accountMenu=false;}}
                    class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">🗓️ Calendario del equipo</button>
-                {#if studioUiEnabled}<button type="button" onclick={() => chooseTab('studio')} class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-bold text-teal-800 hover:bg-teal-50">EV Pro Studio</button>{/if}
-          <a href="/evpro/vidcut/" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">EV Pro VidCut</a>
+                {#if staffRole==='admin'&&studioUiEnabled}<button type="button" onclick={() => chooseTab('studio')} class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-bold text-teal-800 hover:bg-teal-50">EV Pro Studio</button>{/if}
+          {#if staffRole==='admin'}<a href="/evpro/vidcut/"  class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">EV Pro VidCut</a>{/if}
                 <a href="/evpro/downloads.html" class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-teal-800 hover:bg-teal-50">Descargas</a>
                 <a href="/" class="block px-3 py-2.5 rounded-lg text-sm text-slate-700 hover:bg-slate-50">Ver sitio público</a>
                 <button type="button" onclick={()=>{accountMenu=false;void openTelegramLink();}}
@@ -559,8 +559,8 @@
           <a href="/perfil" class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 text-center">Mi perfil</a>
            <button type="button" onclick={() => {calendarOpen=true;mobileMenu=false;}}
              class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-semibold text-teal-800">🗓️ Calendario</button>
-          {#if studioUiEnabled}<button type="button" onclick={() => chooseTab('studio')} class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-bold text-teal-800">EV Pro Studio</button>{/if}
-          <a href="/evpro/vidcut/" class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-teal-800 text-center">EV Pro VidCut</a>
+          {#if staffRole==='admin'&&studioUiEnabled}<button type="button" onclick={() => chooseTab('studio')} class="rounded-xl border border-teal-200 px-3 py-3 text-sm font-bold text-teal-800">EV Pro Studio</button>{/if}
+          {#if staffRole==='admin'}<a href="/evpro/vidcut/"  class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-teal-800 text-center">EV Pro VidCut</a>{/if}
           <a href="/evpro/downloads.html" class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-teal-800 text-center">Descargas</a>
           <a href="/" class="rounded-xl border border-slate-200 px-3 py-3 text-sm font-semibold text-slate-700 text-center">Ver sitio público</a>
           <button type="button" onclick={()=>{mobileMenu=false;void openTelegramLink();}}

@@ -2,7 +2,7 @@
  import {onMount} from 'svelte';
  import {checkout,confirmShop,modal} from '../lib/shop';
  let {token}:{token:string}=$props();
- const labels={bank:'Banco en línea',paypal:'PayPal',stripe:'Stripe / tarjetas',applepay:'Apple Pay'};
+ const labels={paypal:'PayPal',stripe:'Stripe / tarjetas',applepay:'Apple Pay'};
  type Provider=keyof typeof labels;
  type Connection={provider:Provider;revision:number;configured:boolean;connected:boolean;changed:string};
  type State={enabled:boolean;providers:Connection[]};
@@ -33,7 +33,7 @@
 </script>
 <section class="connections" aria-label="Conexiones de pago">
  <div class="shop-heading"><h3>Conexiones de pago</h3><button type="button" class="shop-link" disabled={busy} onclick={refresh}>Actualizar</button></div>
- <small>La transferencia con revisión manual usa las instrucciones del banco. Las API se gestionan por separado.</small>
+ <small>Conecta una cuenta de comercio admitida por cada proveedor.</small>
  {#if error}<p role="alert" class="shop-warning">{error}</p>{/if}
  {#if message}<p role="status" class="shop-instructions">{message}</p>{/if}
  {#if connections&&!connections.enabled}<p class="shop-warning">Falta configurar la clave privada del servidor para guardar credenciales.</p>{/if}
@@ -41,10 +41,10 @@
   <article>
    <strong>{labels[row.provider]}</strong>
    <small>{row.configured?'Clave guardada · revisión '+row.revision:'Sin credenciales guardadas'}{row.connected?'':' · Conector pendiente'}</small>
-   {#if row.provider!=='bank'}<small>Cobro directo aún desactivado; pendiente de integración y autorización comercial.</small>{/if}
+   <small>Cobro directo pendiente de integración y autorización comercial.</small>
    {#if row.provider==='applepay'}<small>Requiere procesador compatible, comercio autorizado y verificación del dominio. El ID y la clave corresponderán a ese procesador.</small>{/if}
    <div class="shop-heading">
-    <button type="button" class="shop-btn" disabled={busy||!connections?.enabled||!row.connected} onclick={()=>{editError='';current=row}}>{row.configured?'Cambiar credenciales':'Configurar API'}</button>
+    <button type="button" class="shop-btn" disabled={busy} onclick={()=>{editError='';current=row}}>{row.configured?'Cambiar credenciales':'Configurar API'}</button>
     {#if row.configured}<button type="button" class="shop-btn danger" disabled={busy} onclick={()=>void change(row)}>Quitar clave</button>{/if}
    </div>
   </article>
@@ -54,8 +54,17 @@
  {@const row=current}
  <dialog use:modal class="bonaire-modal" aria-label="Configurar API" oncancel={e=>{if(busy)e.preventDefault();else current=null}}>
   <h2>API de {labels[row.provider]}</h2>
-  <p>Los datos se validan con el conector privado. Las claves anteriores no se muestran. Introduce únicamente credenciales de comercio.</p>
-  {#if row.provider==='bank'}<small>Desactiva el cobro bancario en línea y concilia los pedidos pendientes antes de cambiar la conexión.</small>{/if}
+  {#if row.provider==='applepay'}<p>Se necesita un procesador compatible, un comercio autorizado y la verificación del dominio. Aquí se usa la conexión del procesador.</p>{/if}
+  {#if !connections?.enabled||!row.connected}
+   {#if !connections}<p>Actualiza la conexión con el servidor para comprobar los requisitos.</p>
+   {:else}
+    <p>{connections.enabled?'Clave privada lista.':'Falta configurar BONAIRE_PAYMENT_MASTER en el servidor de Bonaire.'}</p>
+    <p>{row.connected?'Conector disponible.':'Falta vincular el servicio privado BONAIRE_'+row.provider.toUpperCase()+'.'}</p>
+   {/if}
+   <p>Cuando el servidor pueda validar y proteger las credenciales, aparecerá el formulario.</p>
+   <button type="button" class="shop-btn" onclick={()=>current=null}>Cerrar</button>
+  {:else}
+  <p>Introduce únicamente las credenciales del comercio. Las claves anteriores permanecen ocultas.</p>
   <form autocomplete="off" onsubmit={e=>{e.preventDefault();void change(row,e.currentTarget)}}>
    <label>{row.provider==='paypal'?'ID de cliente':row.provider==='stripe'?'Clave pública':row.provider==='applepay'?'Identificador del procesador / comercio':'Identificador del comercio'}<input autocomplete="off" name="identifier" required minlength="2" maxlength="256" spellcheck="false"/></label>
    <label>Clave secreta nueva<input name="secret" type="password" required minlength="8" maxlength="2048" autocomplete="new-password" spellcheck="false"/></label>
@@ -63,6 +72,7 @@
    <div class="shop-heading"><button type="button" class="shop-btn" disabled={busy} onclick={()=>current=null}>Cancelar</button>
     <button type="submit" class="shop-btn solid" disabled={busy}>{busy?'Validando…':'Validar y guardar'}</button></div>
   </form>
+  {/if}
  </dialog>
 {/if}
 <style>

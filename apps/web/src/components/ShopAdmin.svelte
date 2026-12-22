@@ -26,15 +26,6 @@
   finally{loading=false}
  }
  onMount(()=>{void load()});
- async function save(){
-  if(!settings||busy||!await confirmShop('Los cambios se aplicarán a los pedidos nuevos. Los anteriores conservan sus instrucciones originales.','Guardar configuración'))return;
-  busy=true;error='';
-  try{
-   const {manual,online,currency,instructions,version}=settings;
-   const res=await checkout('admin/checkout',{manual,online,currency,instructions,version},token,'PUT');
-   settings.version=res.version;notice='Métodos de pago guardados.';
-  }catch(e){error=(e as Error).message}finally{busy=false}
- }
  async function decide(status:'paid'|'cancelled'|'status'){
   const o=selected;if(!o||busy)return;
   if(status!=='status'&&(!checked||!await confirmShop(status==='paid'?'¿Confirmas que el abono de '+money(o.amount,o.currency)+' figura en el banco?':'¿Cancelar y devolver al inventario las unidades reservadas? Confirma que no se haya recibido dinero.','Confirmar')))return;
@@ -81,25 +72,9 @@
  <div class="shop-layout payment-layout">
   <section class="shop-card">
    <h3>Formas de pago</h3>
-   {#if settings}
-    <form onsubmit={e=>{e.preventDefault();void save()}}>
-     <fieldset disabled={busy||loading}>
-      <label class="shop-check"><input type="checkbox" bind:checked={settings.manual}/>Transferencia bancaria</label>
-      {#if settings.manual}
-       <label>Moneda<select bind:value={settings.currency}><option>CUP</option><option>USD</option><option>MLC</option></select></label>
-       <label>Instrucciones para el comprador<textarea rows="4" required minlength="10" maxlength="500" bind:value={settings.instructions} placeholder="Beneficiario, banco y referencia que debe indicar el cliente"></textarea></label>
-       <small>Se muestran al titular del pedido. No escribas contraseñas, PIN ni claves privadas.</small>
-      {/if}
-      <label class="shop-check"><input type="checkbox" disabled={!settings.connected} bind:checked={settings.online}/>Banco en línea · CUP</label>
-      <small>{settings.connected?'La confirmación se consulta en el servicio bancario.':'Pendiente de conexión al servicio bancario del comercio.'}</small>
-     </fieldset>
-     <button class="shop-btn solid" disabled={busy||loading}>Guardar métodos de pago</button>
-     <button class="shop-link" type="button" disabled={busy||loading} onclick={()=>{settings=null;void load()}}>Recargar configuración</button>
-    </form>
-   {:else}
-    <label class="shop-check"><input type="checkbox" disabled/>Transferencia bancaria</label>
-    <label class="shop-check"><input type="checkbox" disabled/>Banco en línea · CUP</label>
-   {/if}
+   <h4>Comprar por WhatsApp</h4>
+   <p>Los clientes coordinan la compra con un vendedor desde el catálogo o el carrito. La solicitud de cotización sigue disponible.</p>
+   <small>Se conservan los pedidos anteriores para su revisión. Configurar una API no activa cobros nuevos.</small>
    </section><section class="shop-card"><PaymentConnections {token}/>
   </section>
  </div>

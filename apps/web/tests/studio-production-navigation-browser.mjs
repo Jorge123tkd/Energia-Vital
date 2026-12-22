@@ -48,7 +48,7 @@ try{
    if(m==='GET'&&p==='/api/admin/services')return reply({services:[]});
    if(m==='GET'&&p==='/api/admin/checkout')return reply({version:1,currency:'USD',online:false,manual:false,connected:false});
    if(m==='GET'&&p==='/api/admin/orders')return reply({orders:[],more:false});
-   if(m==='GET'&&p==='/api/admin/checkout/connections')return reply({enabled:true,providers:[{provider:'bank',configured:true,revision:1,connected:true}]});
+   if(m==='GET'&&p==='/api/admin/checkout/connections')return reply({enabled:true,providers:[{provider:'paypal',configured:true,revision:1,connected:true}]});
    if(p==='/api/warehouse/procurement/suppliers'&&m==='GET')return reply({suppliers:[],next:null});
    if(p.startsWith('/api/admin/economy/')&&m==='GET')return reply({items:[],next:null});
    if(p==='/api/quotes/tariffs/manage'&&m==='GET')return reply({tariffs:[{code:'labor',category:'labor',revision:1,name:'Montaje',unit:'hour',sale_cents:2000,cost_cents:700,active:1}],next:null});
@@ -409,6 +409,11 @@ try{
  assert.equal(await connection.getByLabel('Clave secreta nueva').inputValue(),'');
  if(process.env.EV_VISUAL_EVIDENCE)await page.screenshot({path:process.env.EV_VISUAL_EVIDENCE+'/pagos.png'});
  await connection.getByRole('button',{name:'Cancelar'}).click();
+ await page.locator('article').filter({hasText:'Apple Pay'}).getByRole('button',{name:'Configurar API'}).click();
+ await connection.getByText(/BONAIRE_APPLEPAY/).waitFor();
+ assert.equal(await connection.locator('input').count(),0);
+ await connection.getByRole('button',{name:'Cerrar'}).click();
+ assert.equal(await page.getByText('Transferencia bancaria',{exact:true}).count(),0);
  assert.equal(calls.slice(firstCount).filter(x=>!['OPTIONS','GET'].includes(x.m)).length,0);
  assert.deepEqual(errors,[]);
  console.log('PASS compact admin categories, outside tap, Escape, VidCut and payment form, zero changes');
