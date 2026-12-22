@@ -13,7 +13,7 @@ function showScreen(home){
 }
 function returnToSite(){
  if(loading||exporting)return;
- const url=location.protocol==='file:'?'https://bnergiv.com/':'/';
+ const url=location.protocol==='file:'?'https://bnergiv.com/admin':'/admin';
  void beforeSwitch(()=>{releaseProject();location.assign(url)})
 }
 $('backEditor').onclick=$('backSite').onclick=returnToSite;
@@ -308,7 +308,7 @@ function projectMenu(){
  <div id="cloudControls"></div>
  <div class="menuGrid"><button id="settings">Ajustes del proyecto</button><button id="allProjects">Mis proyectos</button>
  <button id="createAnother">Nuevo proyecto</button><button id="loadProj">Abrir .vidcut</button></div>
- <button class="wide" id="siteMenu">← Volver a Bonaire</button>
+ <button class="wide" id="siteMenu">← Volver a administración</button>
  <button class="wide" id="saveProj">Descargar copia .vidcut</button>
  <p>La copia incluye tus ediciones. Conserva los archivos originales para abrirla en otro equipo.</p>
  <details><summary>Atajos de teclado</summary><p>Espacio · reproducir o pausar<br>Flechas · un fotograma<br>S · dividir<br>Supr · eliminar selección<br>Ctrl Z / Ctrl Y · deshacer / rehacer<br>Ctrl S · guardar en este navegador</p></details>

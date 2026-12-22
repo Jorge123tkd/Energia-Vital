@@ -12,9 +12,9 @@
   import AdminProductReviews from './AdminProductReviews.svelte';
 
   type Section = 'products' | 'services' | 'gallery' | 'site';
-  let { token, tab, products, services, categories, onRefresh }: {
+  let { token, tab, products, services, categories, onRefresh, studio=false, editorLocked=$bindable(false) }: {
     token: string; tab: Section; products: any[]; services: any[]; categories: any[];
-    onRefresh: () => Promise<void>;
+    onRefresh: () => Promise<void>; studio?:boolean;editorLocked?:boolean;
   } = $props();
 
   let busy = $state(false);
@@ -43,6 +43,7 @@
     Math.min(productPage,productPages)*productPageSize));
   let modal = $state<'category' | 'product' | 'service' | 'gallery' | 'gallery-edit' | null>(null);
   let notice = $state('');
+  $effect(()=>{if(studio){editorLocked=!!modal||busy;return()=>{editorLocked=false}}});
   function resultDialog(node:HTMLDialogElement){node.showModal();return {destroy(){node.close()}}}
   let recentShare=$state<{kind:'producto'|'servicio'|'galeria';id:string;title:string}|null>(null);
   let error = $state('');

@@ -1,6 +1,8 @@
 <script lang="ts">
  import {askEditor as askStudioDialog} from '../lib/proview/dialog.js';
  const askStudio=(text:string)=>askStudioDialog(text,{titleText:'Bonaire · Confirmación',accept:'Confirmar'});
+ import StudioCommercial from './StudioCommercial.svelte';
+ import StudioContractDirectory from './StudioContractDirectory.svelte';
  import StudioAnnual from './StudioAnnual.svelte';
  import StudioTariffs from './StudioTariffs.svelte';
  import DossierPacket from './DossierPacket.svelte';
@@ -14,10 +16,14 @@
  let {activeProject='',token,account,onExit,onLogout,business,onCatalog,catalogQa=false,onOpenTechnical,production=false}:{activeProject?:string;token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;business?:import("svelte").Snippet<[string,string]>;onCatalog?:()=>Promise<void>;catalogQa?:boolean;production?:boolean;onOpenTechnical?:(target:TechnicalTarget)=>void}=$props();
  let catalogOpen=$state(false);
  let catalogNavigationLocked=$state(false);
- let navigation=$state<'home'|'dossiers'|'projects'|'library'|'templates'|'retired'|'tariffs'|'annual'|'products'>('home');
+ let navigation=$state<'home'|'dossiers'|'projects'|'library'|'templates'|'retired'|'tariffs'|'annual'|'products'|'economy'|'contracts'>('home');
  let navigationOpen=$state(false);
  let catalogKind=$state<'library'|'templates'>('library');
- const workspaceMenu=[{id:'home',label:'Panel principal',icon:'⌂'},{id:'dossiers',label:'Expedientes',icon:'▦'},{id:'projects',label:'Proyectos',icon:'▤'},{id:'library',label:'Biblioteca técnica',icon:'▥'},{id:'templates',label:'Plantillas',icon:'▧'},{id:'products',label:'Catálogo comercial',icon:'▤'},{id:'tariffs',label:'Tarifas y precios',icon:'$'},{id:'annual',label:'Resultados anuales',icon:'▥'},{id:'retired',label:'Expedientes retirados',icon:'↧'}] as const;
+ const workspaceMenu=[{id:'home',label:'Panel principal',icon:'⌂'},{id:'dossiers',label:'Expedientes',icon:'▦'},{id:'projects',label:'Proyectos',icon:'▤'},{id:'library',label:'Biblioteca técnica',icon:'▥'},{id:'templates',label:'Plantillas',icon:'▧'},{id:'economy',label:'Gestión económica',icon:'$'}] as const;
+ const financeMenu=[{id:'economy',label:'Resumen económico',icon:'▦'},{id:'products',label:'Catálogo comercial',icon:'▤'},{id:'tariffs',label:'Tarifas y precios',icon:'$'},{id:'annual',label:'Resultados anuales',icon:'▥'},{id:'contracts',label:'Contratos',icon:'▧'},{id:'home',label:'Volver a Studio',icon:'←'}] as const;
+ const inFinance=$derived(account.role==='admin'&&financeMenu.some(item=>item.id===navigation&&item.id!=='home'));
+ const displayedMenu=$derived(inFinance?financeMenu:workspaceMenu.filter(item=>item.id!=='projects'&&(item.id!=='economy'||account.role==='admin')));
+ const economicDescription:Record<string,string>={products:'Gestiona productos, precios, categorías y publicación en Bonaire.',tariffs:'Define el precio de venta y el costo interno de cada servicio o material.',annual:'Revisa los cobros verificados y los gastos de cada proyecto.',contracts:'Retoma un contrato desde el expediente y el proyecto correspondientes.',economy:'Elige el área que necesitas consultar.'};
  type Row={id:string;name:string;type:string;archived:number;projectCount:number};
  type ProjectRow={id:string;name:string;status:string};
  let projectDirectory=$state<Row|null>(null),projectRows=$state.raw<ProjectRow[]>([]),projectNext=$state<string|null>(null),projectCursor=$state(''),projectPrevious=$state<string[]>([]),projectIndexRevision=$state<number|null>(null),projectQuery=$state(''),projectSearch=$state(''),projectDirectoryError=$state('');
@@ -111,8 +117,7 @@
   catalogOpen=false;
   if(selected)clearEditor();else closeProjectDirectory();
   navigation=next;navigationOpen=false;
-  if(next==='products')void onCatalog?.();
-  else if(next==='library'||next==='templates'){if(!generation||denied)return;catalogKind=next;catalogOpen=true}
+  if(next==='library'||next==='templates'){if(!generation||denied)return;catalogKind=next;catalogOpen=true}
   else if(next==='retired')void showHistory();
  }
  function openSavedProject(p:ProjectRow,startView?:'export'|'projectBackup'){
@@ -305,7 +310,11 @@
   if(!active||!production||denied||!generation||href!==location.href)return;
   const dossier=route.get('expediente'),wanted=route.get('proyecto');
   try{
-   if(!dossier&&!wanted)return;
+   if(!dossier&&!wanted){
+    const target=financeMenu.find(item=>item.id===route.get('economia'));
+    if(target&&account.role==='admin')navigation=target.id;
+    return
+   }
    navigation='dossiers';
    if(!dossier||route.getAll('expediente').length!==1||route.getAll('proyecto').length>1||
       !/^[A-Za-z0-9_-]{1,100}$/.test(dossier)||wanted!==null&&!/^[A-Za-z0-9_-]{1,100}$/.test(wanted))throw Error('El enlace del proyecto está incompleto.');
@@ -330,6 +339,7 @@
    if(activeProject)params.set('proyecto',activeProject);
    params.set('g',generation);
   }
+  if(inFinance&&!selected&&!denied)params.set('economia',navigation);
   next.hash=params.toString();
   if(next.href!==location.href)history.replaceState(history.state,'',next);
  });
@@ -342,17 +352,17 @@
  <button class="ev-studio-directory-toggle" type="button" aria-expanded={navigationOpen} onclick={()=>navigationOpen=!navigationOpen}>☰ Menú de Studio</button>
  <div class:ev-studio-directory-links-open={navigationOpen} class="ev-studio-directory-links">
  <div class="ev-studio-directory-brand"><img src="/studio-engineering/favicon.svg" alt=""/><div><strong>ENERGÍA VITAL</strong><small>PRO STUDIO</small></div></div>
- <p class="ev-studio-directory-label">GESTIÓN DE EXPEDIENTES</p>
- {#each workspaceMenu.filter(item=>item.id!=='projects') as item}<button type="button" class:ev-studio-directory-active={navigation===item.id} aria-current={navigation===item.id?'page':undefined} disabled={busy||dirty||!!pending||!!mutationPending||!!modal?.open||catalogNavigationLocked||historyOpen||assetLoading||((item.id==='library'||item.id==='templates'||item.id==='retired')&&!generation)} onclick={()=>navigateWorkspace(item.id)}><span aria-hidden="true">{item.icon}</span>{item.label}</button>{/each}
- <p class="ev-studio-directory-label">INGENIERÍA ONLINE</p>
+ <p class="ev-studio-directory-label">{inFinance?'GESTIÓN ECONÓMICA':'GESTIÓN DE EXPEDIENTES'}</p>
+ {#each displayedMenu as item}<button type="button" class:ev-studio-directory-active={navigation===item.id} aria-current={navigation===item.id?'page':undefined} disabled={busy||dirty||!!pending||!!mutationPending||!!modal?.open||catalogNavigationLocked||historyOpen||assetLoading||((item.id==='library'||item.id==='templates'||item.id==='retired')&&!generation)} onclick={()=>navigateWorkspace(item.id)}><span aria-hidden="true">{item.icon}</span>{item.label}</button>{/each}
+ <p class="ev-studio-directory-label">{inFinance?'ACCESO PRIVADO':'INGENIERÍA ONLINE'}</p>
  <p class="ev-studio-directory-account">Cuenta de Bonaire<br/><small>Guardado privado por revisión</small></p>
  </div></aside>{/if}
  <main class="max-w-[1540px] mx-auto p-4 sm:p-8 space-y-4 min-w-0 ev-v2-content" class:ev-v2-dossier-open={production&&!!selected}>
- <div class="ev-business-title" class:ev-v2-detail-hero={production&&!!selected}><p>ENERGÍA VITAL · INGENIERÍA {production&&selected?' / EXPEDIENTES':''}</p><h1 class="text-2xl font-bold">{individualProject?project?.name:selected?selected.name:production?(navigation==='home'?'Panel principal':workspaceMenu.find(item=>item.id===navigation)?.label||'Expedientes'):'Expedientes V2'}</h1><p class="text-sm" >{navigation==='products'?'Productos publicados en Bonaire. La biblioteca técnica reúne las referencias de diseño.':navigation==='annual'?'Presupuestos, cobros y pagos por trabajo en USD. Solo administración.':navigation==='tariffs'?'Define el precio de venta y el costo interno de cada servicio o material.':onOpenTechnical?(production?('Abre el proyecto en el editor completo de ingeniería. Los adjuntos se consultan cuando los necesitas.'):'Directorio de pruebas V2. Abre el proyecto seleccionado en la interfaz integral sin recuperar el espacio global.'):'Piloto de edición técnica selectiva. Gestiona datos técnicos y metadatos del expediente sin cargar el espacio global. Biblioteca y editor integral aún en desarrollo.'}</p></div>
+ <div class="ev-business-title" class:ev-v2-detail-hero={production&&!!selected}><p>ENERGÍA VITAL · {inFinance?'ECONOMÍA':'INGENIERÍA'} {production&&selected?' / EXPEDIENTES':''}</p><h1 class="text-2xl font-bold">{individualProject?project?.name:selected?selected.name:production?(navigation==='home'?'Panel principal':displayedMenu.find(item=>item.id===navigation)?.label||'Expedientes'):'Expedientes V2'}</h1><p class="text-sm" >{inFinance?economicDescription[navigation]:navigation==='home'?'Accede a la gestión de la empresa o continúa el trabajo de ingeniería.':onOpenTechnical?(production?('Abre el proyecto en el editor completo de ingeniería. Los adjuntos se consultan cuando los necesitas.'):'Directorio de pruebas V2. Abre el proyecto seleccionado en la interfaz integral sin recuperar el espacio global.'):'Piloto de edición técnica selectiva. Gestiona datos técnicos y metadatos del expediente sin cargar el espacio global. Biblioteca y editor integral aún en desarrollo.'}</p></div>
  {#if production&&navigation==='home'&&!selected&&!catalogOpen&&!historyOpen}
  <section class="ev-studio-directory-hero"><div><p>EV Pro Studio</p><h2>Expedientes y proyectos</h2><p>Busca un cliente o crea su expediente para añadir instalaciones y abrir Ingeniería.</p></div><div class="flex flex-wrap gap-2"><button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={busy} onclick={()=>navigateWorkspace('dossiers')}>Abrir expedientes</button>
  {#if indexRevision!==null}<button type="button" class="bg-white text-teal-900 rounded-lg px-4 py-2 font-semibold" disabled={!canManage} onclick={()=>showManagement('create')}>Crear expediente</button>{/if}</div></section>
- {#if !busy&&!error}<div class="ev-studio-directory-metrics"><article><small>Expedientes {next||previous.length?'en esta página':'consultados'}</small><strong>{rows.length}</strong></article><article><small>Proyectos de estos expedientes</small><strong>{rows.reduce((sum,r)=>sum+r.projectCount,0)}</strong></article><article><small>Expedientes archivados en esta página</small><strong>{rows.filter(r=>r.archived===1).length}</strong></article></div>{/if}
+
  {/if}
  <p class="text-sm ev-v2-network" class:ev-v2-offline={!online} role="status">{online?'Red disponible · los guardados requieren confirmación del servidor':'Sin conexión · los cambios abiertos permanecen en memoria; no recargues ni cierres la página.'}</p>
  {#if error}<p role="alert" class="bg-amber-50 p-3 rounded-lg break-words">{error}</p>{/if}
@@ -368,14 +378,24 @@
  {#if historyDetail}{#if historyDetail.deleted&&historyDetail.revision!==historyDetail.currentRevision}<p class="text-sm">Para recuperar el expediente completo, consulta su última revisión retirada.</p>{/if}<p class="font-semibold">{historyDetail.company.name} · revisión {historyDetail.revision}</p>{#each historyDetail.projects as p (p.id)}<label class="flex items-center gap-2 border-t py-2"><input type="checkbox" checked={historyChecked.includes(p.id)} disabled={busy||!!mutationPending||historyDetail.deleted||!p.retired} onchange={e=>historyChecked=e.currentTarget.checked?[...new Set([...historyChecked,p.id])]:historyChecked.filter(x=>x!==p.id)}/>{p.name} · {p.retired?'Retirado':'Activo'}</label>{/each}<p class="text-sm">La restauración se realiza desde una revisión verificada. Los proyectos activos no se sobrescriben.</p><div class="flex flex-wrap gap-2"><button type="button" class="border rounded px-3 py-2" disabled={busy||!!mutationPending} onclick={()=>{historyDetail=null;historyChecked=[];if(!historyList)void showHistory(historyDossier)}}>Volver a revisiones</button><button type="button" class="bg-teal-800 text-white rounded px-3 py-2" disabled={busy||(!historyDetail.deleted&&!historyChecked.length)||(historyDetail.deleted&&historyDetail.revision!==historyDetail.currentRevision)} onclick={restoreHistory}>{mutationPending?'Reintentar restauración':historyDetail.deleted?'Recuperar expediente completo':'Recuperar selección'}</button>{#if mutationPending}<button type="button" class="border rounded px-3 py-2" disabled={busy} onclick={managementCopy}>Descargar operación pendiente</button>{/if}</div>{/if}
  </section>
  {/if}
- {#if production&&navigation==='products'&&account.role==='admin'&&business&&!denied}
- <div class="ev-module-card ev-commercial-list">{@render business('catalog','')}</div>
+ {#if production&&inFinance&&!denied&&navigation==='economy'}
+ <div class="grid sm:grid-cols-2 gap-4">
+  {#each financeMenu.filter(m=>!['economy','home'].includes(m.id)) as m}
+   <button type="button" class="ev-module-card text-left space-y-2 p-5 bg-white rounded-xl border" disabled={busy} onclick={()=>navigateWorkspace(m.id)}><strong class="block text-lg text-teal-800">{m.label} →</strong><span class="block text-sm">{economicDescription[m.id]}</span></button>
+  {/each}
+ </div>
+ {:else if production&&inFinance&&!denied&&navigation==='products'}
+ <StudioCommercial {token} bind:locked={catalogNavigationLocked}/>
+ {:else if production&&inFinance&&!denied&&navigation==='contracts'}
+ <StudioContractDirectory {request} {token} {generation} bind:locked={catalogNavigationLocked}/>
  {:else if production&&navigation==='annual'&&account.role==='admin'&&!denied}
  {#key generation+account.email}<StudioAnnual owner={account.email} {request} {generation} bind:locked={catalogNavigationLocked}/>{/key}
  {:else if production&&navigation==='tariffs'&&account.role==='admin'&&!denied}
  <section class="ev-module-card"><StudioTariffs {token} bind:locked={catalogNavigationLocked}/></section>
  {:else if catalogOpen&&catalogQa}
  {#key generation+catalogKind}<StudioV2Catalog {generation} {request} {production} initialKind={catalogKind} bind:navigationLocked={catalogNavigationLocked} onClose={()=>{catalogOpen=false;catalogNavigationLocked=false;navigation="dossiers"}}/>{/key}
+ {:else if production&&!selected&&(navigation==='home'||inFinance)}
+ <!-- The home and economic screens do not render the dossier directory. -->
  {:else if !selected}
  {#if !production&&catalogQa&&generation&&!denied&&!historyOpen}<button type="button" class="border rounded-lg px-3 py-2" disabled={busy||!!mutationPending||!!modal?.open} onclick={()=>{closeProjectDirectory();catalogKind="library";navigation="library";catalogOpen=true}}>{production?'Biblioteca técnica':'Abrir biblioteca V2'}</button>{/if}
  {#if indexRevision!==null}<div class="flex flex-wrap gap-2">{#if !production||navigation!=='home'}<button type="button" class="bg-teal-800 text-white rounded-lg px-4 py-2" disabled={!canManage} onclick={()=>showManagement('create')}>Nuevo expediente</button>{/if}<button type="button" class="border rounded-lg px-3 py-2" disabled={!canManage} onclick={()=>{navigation="retired";void showHistory()}}>Expedientes retirados</button></div>{/if}

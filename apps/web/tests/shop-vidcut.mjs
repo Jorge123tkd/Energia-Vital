@@ -14,7 +14,7 @@ try{
  const base=new URL('../dist/evpro/vidcut/',import.meta.url);
  const read=name=>readFile(new URL(name,base),'utf8');
  const css=await read('vidcut.css');
- let html=(await read('index.html')).replace('<link href="vidcut.css?v=1221c" rel="stylesheet">',()=>'<style>'+css+'</style>');
+ let html=(await read('index.html')).replace('<link href="vidcut.css?v=1221d" rel="stylesheet">',()=>'<style>'+css+'</style>');
  const icons=[['favicon-32.png','image/png',32],['favicon.svg','image/svg+xml',32],['apple-touch-icon.png','image/png',180]];
  async function verifyIcons(embedded){
   const check=await page.evaluate(async()=>{
@@ -73,13 +73,13 @@ try{
  assert.equal(await page.locator('#voiceSelect option').count(),2);
  await page.selectOption('#voiceStyle','1');assert.equal(await page.inputValue('#voiceRate'),'1.2');
  await page.uncheck('#voiceOnline');assert.equal(await page.locator('#voiceSelect option').count(),1);
- await page.route('https://vidcut.test/',r=>r.fulfill({contentType:'text/html',body:'Bonaire'}));
- await page.click('#backEditor');await page.waitForURL('https://vidcut.test/');
+ await page.route('https://vidcut.test/admin',r=>r.fulfill({contentType:'text/html',body:'Bonaire'}));
+ await page.click('#backEditor');await page.waitForURL('https://vidcut.test/admin');
  await page.goto('https://vidcut.test/index.html');
  await page.waitForSelector('.openSaved');await page.click('.openSaved');
  await page.waitForSelector('[data-join].applied');
- await page.click('#homeBtn');await page.click('#backSite');await page.waitForURL('https://vidcut.test/');
- console.log('PASS Home and workspace separated, responsive widths, stale CSS, transition joins, saved edits, voice privacy and both Bonaire buttons');
+ await page.click('#homeBtn');await page.click('#backSite');await page.waitForURL('https://vidcut.test/admin');
+ console.log('PASS Home and workspace separated, responsive widths, stale CSS, transition joins, saved edits, voice privacy and both Admin buttons');
 
  await page.unroute('https://vidcut.test/**',serve);
  for(const [name,mime] of icons){
@@ -87,7 +87,7 @@ try{
   html=html.replace('href="'+name+'"','href="data:'+mime+';base64,'+bytes.toString('base64')+'"')
  }
  const standalone=output+'/EV-Pro-VidCut.html';
- for(const tag of html.matchAll(/<script src="(\w+\.js)\?v=1221c"><\/script>/g)){
+ for(const tag of html.matchAll(/<script src="(\w+\.js)\?v=1221d"><\/script>/g)){
   const src=await read(tag[1]);html=html.replace(tag[0],()=>'<script>\n'+src.replace(/<\/script/gi,'<\\/script')+'\n</script>')
  }
  assert.equal(html.includes('script src'),false);

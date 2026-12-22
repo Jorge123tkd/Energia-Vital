@@ -44,7 +44,7 @@ try{
    if(m==='GET'&&p==='/api/admin/gallery')return reply({gallery:[]});
    if(m==='GET'&&p==='/api/admin/settings')return reply({settings:[]});
    if(m==='GET'&&p==='/api/admin/extras/gallery/categories')return reply({categories:[]});
-   if(m==='GET'&&p==='/api/admin/products')return reply({products:[]});
+   if(m==='GET'&&p==='/api/admin/products')return reply({products:page.url().includes('ev-pro-studio')?[{id:'web-demo',name:'Panel comercial QA',brand:'Solar',model:'QA-600',price:150,currency:'USD',category_id:'sx',is_active:1}]:[]});
    if(m==='GET'&&p==='/api/admin/services')return reply({services:[]});
    if(m==='GET'&&p==='/api/admin/checkout')return reply({version:1,currency:'USD',online:false,manual:false,connected:false});
    if(m==='GET'&&p==='/api/admin/orders')return reply({orders:[],more:false});
@@ -112,6 +112,14 @@ try{
  console.log('PASS dossier fields, 168 municipalities and cancellation without mutation');
  const nav=page.getByRole('complementary',{name:'Navegación de EV Pro Studio'});
  assert.equal(await page.getByRole('button',{name:/ProView/i}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Expedientes retirados'}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Abrir expediente',exact:true}).count(),0);
+ assert.equal(await nav.getByRole('button',{name:'Tarifas y precios'}).count(),0);
+ await nav.getByRole('button',{name:'Gestión económica'}).click();
+ assert.equal(await nav.getByRole('button',{name:'Expedientes',exact:true}).count(),0);
+ await nav.getByRole('button',{name:'Contratos',exact:true}).click();
+ await page.getByRole('region',{name:'Contratos por expediente'}).getByRole('button',{name:/Expediente sintético/}).click();
+ await page.getByRole('button',{name:/Abrir contrato →/}).waitFor();
  await nav.getByRole('button',{name:'Resultados anuales',exact:true}).click();
  const annual=page.getByRole('region',{name:'Resultados anuales en USD'});
  await annual.locator('select').first().selectOption('2026');
@@ -144,6 +152,7 @@ try{
  await page.getByRole('button',{name:'Nueva tarifa'}).click();
  await page.getByLabel('Costo interno USD').fill('4.50');
  await page.getByRole('button',{name:'Cancelar'}).click();
+ await nav.getByRole('button',{name:'Volver a Studio'}).click();
  await nav.getByRole('button',{name:'Expedientes',exact:true}).click();
  await page.getByRole('button',{name:'Opciones del expediente Expediente sintético'}).click();
  await page.locator('.ev-action-sheet[open]').getByText('Ver proyectos del expediente').click();
