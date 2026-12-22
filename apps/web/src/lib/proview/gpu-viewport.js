@@ -44,14 +44,24 @@ export function gpuDetailPlan(scene,quality='detail',pixelsPerM=1){
  if(!GPU_QUALITY.includes(quality)||!Number.isFinite(pixelsPerM)||pixelsPerM<=0)throw Error('Calidad gráfica inválida');
  const threshold=quality==='auto'?18:quality==='low'?64:0;
  const simplified=new Set(scene.objects.filter(o=>Math.hypot(o.dimensions.lengthM,o.dimensions.widthM,o.dimensions.heightM)*pixelsPerM<threshold).map(o=>o.id));
- return {simplified,budget:quality==='low'?12000:60000};
+ // Switch detail at discrete screen sizes to avoid rebuilding on every zoom tick.
+ const vehicleDetail=quality==='low'?0:quality==='detail'?2:1;
+ return {simplified,budget:quality==='low'?12000:60000,vehicleDetail,pixelsPerM};
 }
 // Only inputs that affect the geometry buffer; large reference images,
 // camera positions and solar/presentation settings do not belong in this key.
+function closeVehicle(o,material,plan,selection){
+ return !!(plan.vehicleDetail&&material?.appearance?.detail?.style?.startsWith('vehicle')&&
+  (selection.has(o.id)||o.dimensions.lengthM*plan.pixelsPerM>=(plan.vehicleDetail===2?68:125)))
+}
 export function gpuMeshKey(scene,library,selection,showTerrain,plan){
  const materials=new Map();
  for(const o of scene.objects){const k=o.materialRef.id+'@'+o.materialRef.revision;if(!materials.has(k)){const m=library?.get(o.materialRef.id,o.materialRef.revision)?.material;materials.set(k,m?[m.geometry,m.dimensions,m.appearance]:null)}}
- return JSON.stringify([library?.interiorId??null,showTerrain?scene.terrain:null,scene.objects,[...selection].sort(),[...materials],plan.budget,[...plan.simplified]]);
+ const close=scene.objects.filter(o=>{
+  const info=materials.get(o.materialRef.id+'@'+o.materialRef.revision);
+  return closeVehicle(o,{appearance:info?.[2]},plan,selection)
+ }).map(o=>o.id);
+ return JSON.stringify([close,library?.interiorId??null,showTerrain?scene.terrain:null,scene.objects,[...selection].sort(),[...materials],plan.budget,[...plan.simplified]]);
 }
 export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true,{plan=gpuDetailPlan(scene),cache=null}={}){
  const data=[],surface=[],ids=[''];let detailBudget=plan.budget,simplifiedCount=0,faceCount=0,cacheHits=0,cacheFaces=0;
@@ -66,8 +76,9 @@ export function buildGpuMesh(scene,library,selection=new Set(),showTerrain=true,
  const groundCount=data.length/9;
  for(const o of scene.objects){
   const id=ids.push(o.id)-1,original=library?.get(o.materialRef.id,o.materialRef.revision,o.id)?.material,m=detailBudget>0&&(!plan.simplified.has(o.id)||o.id===library?.interiorId)?original:null;
-  const key=cache?JSON.stringify([o,m?.geometry,m?.dimensions,m?.appearance]):null,entry=cache?.get(o.id);
-  let faces=entry&&entry.key===key?entry.faces:visualSurfaces(o,m);
+  const detailed=closeVehicle(o,m,plan,selection);
+  const key=cache?JSON.stringify([detailed,o,m?.geometry,m?.dimensions,m?.appearance]):null,entry=cache?.get(o.id);
+  let faces=entry&&entry.key===key?entry.faces:visualSurfaces(o,m,detailed);
   if(entry&&entry.key===key)cacheHits++;
   if(faces.length>detailBudget&&m){faces=visualSurfaces(o,null);simplifiedCount++;}
   else if(!m&&original)simplifiedCount++;

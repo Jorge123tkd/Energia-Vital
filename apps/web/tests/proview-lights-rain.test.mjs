@@ -96,9 +96,21 @@ test('Mobility sample renders in bounds, then imports again without duplicate re
  const raw=JSON.stringify(load('bonaire-movilidad.evp-materials'));
  assert.equal(lib.import(raw).added,6);assert.equal(lib.import(raw).repeated,6);
  for(const {material:m} of lib.list()){
-  const obj=objectFromMaterial(m,'model',{x:0,y:0,z:0}),faces=visualSurfaces(obj,m);
+  const obj=objectFromMaterial(m,'model',{x:0,y:0,z:0}),faces=visualSurfaces(obj,m,true);
+  assert.ok(visualSurfaces(obj,m).length<150);
   if(m.appearance.detail.style==='vehicleMotorcycle')assert.ok(faces.length>200);
   for(const f of faces)for(const p of f.polygon)for(const [i,k] of ['x','y','z'].entries())
    assert.ok(Math.abs(p[k])<=m.dimensions[['lengthM','widthM','heightM'][i]]/2+1e-6,m.id+' '+k);
  }
+});
+test('The renderer adds vehicle detail on approach, reuses it and respects low quality',async()=>{
+ const {gpuDetailPlan,gpuMeshKey}=await import('../src/lib/proview/gpu-viewport.js');
+ const m=get('civil.exterior.moto'),s=addObject(base,objectFromMaterial(m,'bike',{x:5,y:4,z:.6})),cache=new Map();
+ function render(q,px){
+  const plan=gpuDetailPlan(s,q,px);
+  return {key:gpuMeshKey(s,library,new Set(),true,plan),stats:buildGpuMesh(s,library,new Set(),true,{cache,plan}).stats};
+ }
+ const far=render('auto',22),near=render('auto',120),again=render('auto',121),low=render('low',120);
+ assert.ok(far.stats.faceCount<150&&near.stats.faceCount>200&&low.stats.faceCount<150);
+ assert.notEqual(near.key,far.key);assert.equal(again.key,near.key);assert.equal(again.stats.cacheHits,1);
 });

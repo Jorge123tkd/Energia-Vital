@@ -142,3 +142,5 @@ Al revisar el guardado se propone añadir partidas nuevas cuando el cálculo es 
 
 ## 21 de diciembre · Editor, ZIP y movilidad
 Probar en el marco de Studio la importación de las seis fichas de movilidad, la exportación individual y la conservación del proyecto al cambiar de revisión. El editor crea una variante desde medidas y color de un objeto con ficha. Los cambios de vértices y aberturas se conservan en la escena. Se mantienen los conjuntos separados. Las motos usan guardabarros curvos, depósito, motor y espejos. Los vehículos llevan ruedas de 24 segmentos y más detalle de carrocería. Pendiente validación visual con el usuario.
+
+El control de complejidad detectó que el nivel cercano de los vehículos excedía las 150 caras permitidas para modelos ligeros. WebGL usa el detalle al acercarse o seleccionar y conserva la versión ligera en ahorro. El respaldo SVG usa el modelo detallado en escenas de hasta 24 objetos. Se prueban límites, cambio de nivel y reutilización de geometría sin modificar el inventario.

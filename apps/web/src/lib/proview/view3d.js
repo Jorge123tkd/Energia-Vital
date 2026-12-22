@@ -35,13 +35,13 @@ export function materialSurfaces(o){
 
 // Display-only detailed surfaces. The original material identity, dimensions
 // and inventory remain unchanged. No inferred manufacturer data.
-export function visualSurfaces(o,material){
- if(!o.form)return originalSurfaces(o,material);
+export function visualSurfaces(o,material,closeUp=false){
+ if(!o.form)return originalSurfaces(o,material,closeUp);
  if(o.form.kind!=='cage')return curvedSurfaces(o,partColor(o,'body',finishColor(o)));
  const {form,...source}=o;
- return deformSurfaces(o,originalSurfaces(source,material));
+ return deformSurfaces(o,originalSurfaces(source,material,closeUp));
 }
-function originalSurfaces(o,material){
+function originalSurfaces(o,material,closeUp){
  const color=finishColor(o),parts=o.visual?.parts??{},base=materialSurfaces(o).map(polygon=>({polygon,color:partColor(o,'body',color)}));
  const d=material?.appearance?.detail??(material?.geometry==='pvModule'?{style:'pv',frameWidthM:.025,cellRows:6,cellColumns:10}:null);
  const {lengthM:L,widthM:W,heightM:H}=o.dimensions;
@@ -67,7 +67,7 @@ function originalSurfaces(o,material){
  if(isContainerStyle(d.style))return containerSurfaces(o.dimensions,d.style,color,d,world,parts,o.visual?.pump,o.cabin,d.interior===true)??base;
  if(isEquipmentStyle(d.style))return equipmentSurfaces(o,d,world,color,parts)??base;
  if(isLandscapeStyle(d.style))return landscapeSurfaces(o,d.style,world,color,parts)??base;
- if(isExteriorStyle(d.style))return exteriorSurfaces(o,d.style,world,color,parts)??base;
+ if(isExteriorStyle(d.style))return exteriorSurfaces(o,d.style,world,color,parts,closeUp)??base;
  if(isRoadStyle(d.style))return roadSurfaces(o,d.style,world,color,parts)??base;
  if(isFacadeStyle(d.style))return facadeSurfaces(o,d.style,world,color,parts)??base;
  if(isProfileStyle(d.style))return profileSurfaces(o,d.style,world,partColor(o,'body',color))??base;
@@ -122,7 +122,7 @@ export function projectAxonometric(scene,{azimuthDeg=135,elevationDeg=35,library
  const faces=[],lit=roomLights(s,library);
  for(const o of s.objects){
   const material=s.objects.length<=150||o.cabin||o.id===library?.interiorId?library?.get(o.materialRef.id,o.materialRef.revision,o.id)?.material:null;
-  const surfaces=visualSurfaces(o,material);
+  const surfaces=visualSurfaces(o,material,s.objects.length<=24);
   for(let i=0;i<surfaces.length;i++){
    const polygon=surfaces[i].polygon.map(project),[p,q,r]=polygon;
    const signed=(q.u-p.u)*(r.v-p.v)-(q.v-p.v)*(r.u-p.u);

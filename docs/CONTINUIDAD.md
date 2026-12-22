@@ -1442,3 +1442,8 @@ Validación posterior P2.1: run 49018820340 geometry SUCCESS (24 casos), browser
 - a32fb74 pasó ambos trabajos comerciales (50958569336), geometría, integración y guardas. En 50958569314 el escenario de revisión desactualizada dejó abierta la confirmación de incorporar materiales. Se verifica la nueva opción por defecto al añadir y se escoge solo diseño en la prueba de concurrencia.
 - Se añade importación y exportación ZIP de un manifiesto de fichas con revisión y selección previas. Editor de variante desde nombre, medida y color de objeto. Detalles en motos y automóviles. Ejemplo de seis fichas en docs/proview/bonaire-movilidad.evp-materials.json.
 - 6 pruebas locales de ambiente, contenedor, paquete y vehículos superadas, ZIP cruzado entre Node y Python en modo almacenado y DEFLATE, sin duplicados al repetir. Comprobar la nueva secuencia real de navegador. Sin publicar ni tocar cuentas.
+
+## 21 dic 2026 · Rendimiento de vehículos y alta inicial del secreto
+- 40bade4 en 50959189259 detectó que los vehículos de detalle excedían el presupuesto de 150 caras en el modelo ligero. Se mantienen las dos resoluciones, selección o acercamiento en WebGL y versión ligera en ahorro. Pruebas locales del catálogo exterior original, detalle y caché correctas.
+- scripts/preparar-clave-pagos.mjs permite comprobar y preparar una versión de Worker con secreto solo para alta inicial, previa lectura de nombres de secretos y cantidad de conexiones cifradas. No se ejecutó contra Cloudflare. Prueba simulada de protecciones correcta.
+- 16 pruebas locales combinadas de VidCut, economía, ProView y script pasaron. Siguiente paso verificar CI del cambio y documentar prioridades para gestión. Sin despliegue.
