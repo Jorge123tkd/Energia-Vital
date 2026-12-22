@@ -17,14 +17,14 @@
  let {activeProject='',token,account,onExit,onLogout,business,onCatalog,catalogQa=false,onOpenTechnical,production=false}:{activeProject?:string;token:string;account:{email:string;role:string};onExit:()=>void;onLogout:()=>Promise<void>;business?:import("svelte").Snippet<[string,string]>;onCatalog?:()=>Promise<void>;catalogQa?:boolean;production?:boolean;onOpenTechnical?:(target:TechnicalTarget)=>void}=$props();
  let catalogOpen=$state(false);
  let catalogNavigationLocked=$state(false);
- let navigation=$state<'home'|'dossiers'|'projects'|'library'|'templates'|'retired'|'tariffs'|'annual'|'products'|'economy'|'contracts'|'defaults'>('home');
+ let navigation=$state<'home'|'dossiers'|'projects'|'library'|'templates'|'retired'|'tariffs'|'annual'|'products'|'economy'|'contracts'|'downloads'|'defaults'>('home');
  let navigationOpen=$state(false);
  let catalogKind=$state<'library'|'templates'>('library');
  const workspaceMenu=[{id:'home',label:'Panel principal',icon:'⌂'},{id:'dossiers',label:'Expedientes',icon:'▦'},{id:'projects',label:'Proyectos',icon:'▤'},{id:'library',label:'Biblioteca técnica',icon:'▥'},{id:'templates',label:'Plantillas',icon:'▧'},{id:'economy',label:'Gestión económica',icon:'$'}] as const;
- const financeMenu=[{id:'economy',label:'Resumen económico',icon:'▦'},{id:'products',label:'Catálogo comercial',icon:'▤'},{id:'tariffs',label:'Tarifas y precios',icon:'$'},{id:'annual',label:'Resultados anuales',icon:'▥'},{id:'contracts',label:'Contratos',icon:'▧'},{id:'defaults',label:'Configuración',icon:'⚙'},{id:'home',label:'Volver a Studio',icon:'←'}] as const;
+ const financeMenu=[{id:'economy',label:'Resumen económico',icon:'▦'},{id:'products',label:'Catálogo comercial',icon:'▤'},{id:'tariffs',label:'Tarifas y precios',icon:'$'},{id:'annual',label:'Resultados anuales',icon:'▥'},{id:'contracts',label:'Contratos',icon:'▧'},{id:'downloads',label:'Descargas',icon:'↓'},{id:'defaults',label:'Configuración',icon:'⚙'},{id:'home',label:'Volver a Studio',icon:'←'}] as const;
  const inFinance=$derived(account.role==='admin'&&financeMenu.some(item=>item.id===navigation&&item.id!=='home'));
  const displayedMenu=$derived(inFinance?financeMenu:workspaceMenu.filter(item=>item.id!=='projects'&&(item.id!=='economy'||account.role==='admin')));
- const economicDescription:Record<string,string>={defaults:'Define las condiciones que se repiten en los contratos de la empresa.',products:'Gestiona productos, precios, categorías y publicación en Bonaire.',tariffs:'Define el precio de venta y el costo interno de cada servicio o material.',annual:'Revisa los cobros verificados y los gastos de cada proyecto.',contracts:'Retoma un contrato desde el expediente y el proyecto correspondientes.',economy:'Elige el área que necesitas consultar.'};
+ const economicDescription:Record<string,string>={downloads:'Descarga inventarios, fichas de costo y resultados por proyecto.',defaults:'Define las condiciones que se repiten en los contratos de la empresa.',products:'Gestiona productos, precios, categorías y publicación en Bonaire.',tariffs:'Define el precio de venta y el costo interno de cada servicio o material.',annual:'Revisa los cobros verificados y los gastos de cada proyecto.',contracts:'Retoma un contrato desde el expediente y el proyecto correspondientes.',economy:'Elige el área que necesitas consultar.'};
  type Row={id:string;name:string;type:string;archived:number;projectCount:number};
  type ProjectRow={id:string;name:string;status:string};
  let projectDirectory=$state<Row|null>(null),projectRows=$state.raw<ProjectRow[]>([]),projectNext=$state<string|null>(null),projectCursor=$state(''),projectPrevious=$state<string[]>([]),projectIndexRevision=$state<number|null>(null),projectQuery=$state(''),projectSearch=$state(''),projectDirectoryError=$state('');
@@ -384,6 +384,20 @@
   {#each financeMenu.filter(m=>!['economy','home'].includes(m.id)) as m}
    <button type="button" class="ev-module-card text-left space-y-2 p-5 bg-white rounded-xl border" disabled={busy} onclick={()=>navigateWorkspace(m.id)}><strong class="block text-lg text-teal-800">{m.label} →</strong><span class="block text-sm">{economicDescription[m.id]}</span></button>
   {/each}
+ </div>
+ {:else if production&&inFinance&&!denied&&navigation==='downloads'}
+ <div class="space-y-5">
+  <StudioCommercial {token} downloads/>
+  <section class="ev-module-card rounded-2xl border bg-white p-5 grid gap-3">
+   <h2 class="text-xl font-bold">Resultados por año y proyecto</h2>
+   <p>Consulta el año y elige ⋯ para descargar la selección. El informe puede contener ajustes de la sesión.</p>
+   {#key generation+account.email}<StudioAnnual owner={account.email} {request} {generation} bind:locked={catalogNavigationLocked}/>{/key}
+  </section>
+  <section class="ev-module-card p-5 bg-white rounded-2xl border">
+   <h2 class="text-xl font-bold">Presupuestos y contratos</h2>
+   <p class="my-3">Elige el expediente y el proyecto para consultar los documentos y sus versiones.</p>
+   <button type="button" class="admin-secondary" disabled={catalogNavigationLocked||busy} onclick={()=>navigateWorkspace('contracts')}>Buscar contrato</button>
+  </section>
  </div>
  {:else if production&&inFinance&&!denied&&navigation==='products'}
  <StudioCommercial {token} bind:locked={catalogNavigationLocked}/>

@@ -1470,3 +1470,8 @@ Validación posterior P2.1: run 49018820340 geometry SUCCESS (24 casos), browser
 - 54df9ae superó la compilación de entrega del servidor. La comprobación TypeScript señaló un parámetro de ruta opcional en la carga de fotos. Se valida el identificador antes de usarlo.
 - Misma ficha de alta en Studio y Administración. Moderación usa solo categorías activas y registro para revisión. Los productos elegidos en el presupuesto conservan su ID y el informe recupera la revisión privada de costo al aprobar. Las partidas antiguas conservan su tratamiento anterior.
 - Pruebas locales de resultados anuales 7/7. Pendiente validación integral y descargas. Sin publicar.
+
+## 22 dic 2026 · Descargas de Gestión económica
+- ee0b995 superó las seis comprobaciones de 50964395680 y 50964395713. Verificadas en la API el alta conjunta, la moderación, el reintento y la revisión histórica del presupuesto sin descontar existencias.
+- Añadido el apartado Descargas con filtro de inventario, PDF y Excel con opción ZIP, menús ⋯ en catálogo, presupuestos aprobados y resultados. La información incompleta se marca y el presupuesto de consulta omite los costos privados.
+- 9/9 pruebas locales de resultados y exportaciones. Se amplía la navegación en navegador con el cálculo de la ficha y las tres descargas. Pendientes validación CI, revisión de documentos y paquete Windows. Sin desplegar.

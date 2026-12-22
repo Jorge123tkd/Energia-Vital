@@ -1,4 +1,5 @@
 <script lang="ts">
+ import EconomyFiles from './EconomyFiles.svelte';
  import ProductCost from './ProductCost.svelte';
  import CompactCategory from "./CompactCategory.svelte";
  import {askEditor as bnDecision} from '../lib/proview/dialog.js';
@@ -536,6 +537,7 @@
             {#each categories as cat (cat.id)}<option value={cat.id}>{cat.name}</option>{/each}
           </select>
         </label>
+        {#if studio&&costCards&&visibleProducts.length}<EconomyFiles label="inventario filtrado" name="Inventario" build={t=>t.inventory(visibleProducts,categories,costCards)}/>{/if}
         <span class="text-sm text-slate-500 whitespace-nowrap py-2">{visibleProducts.length} resultados · Destacados {productFeaturedCount}/5</span>
       </div>
       <div class="grid grid-cols-1 min-[520px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
@@ -546,7 +548,7 @@
                 <div class="flex justify-between gap-2"><h3 class="font-semibold text-slate-900">{p.name}</h3><span class="text-xs whitespace-nowrap {p.is_active ? 'text-emerald-700' : 'text-orange-600'}">{p.is_active ? 'Publicado' : 'Oculto'}</span></div>
                 <p class="text-xs text-slate-500 line-clamp-2">{p.short_description || p.description || 'Sin descripción'}</p>
                 {#if p.sku}<p class="text-xs text-slate-600">{p.sku} · {p.warehouse} · {p.stock_quantity??'—'} {p.inventory_unit}</p>{/if}
-                {#if studio&&costCards&&updateCost}<ProductCost {token} product={p} record={costCards.get(p.id)} updated={updateCost} lock={value=>costing=value}/>{/if}
+                {#if studio&&costCards&&updateCost}<EconomyFiles label={p.name} name={'Ficha-'+(p.sku||p.id)} build={t=>t.inventory([p],categories,costCards)}/><ProductCost {token} product={p} record={costCards.get(p.id)} updated={updateCost} lock={value=>costing=value}/>{/if}
                 <p class="font-bold">{studio?'Venta · ':''}{p.price == null ? 'Consultar precio' : Number(p.price).toLocaleString('es-CU') + ' ' + (p.currency || 'USD')}</p>
                 <div class="flex flex-wrap items-center gap-2">
                   {#if p.is_active}<SharePublication kind="producto" id={p.id} title={p.name} />{/if}

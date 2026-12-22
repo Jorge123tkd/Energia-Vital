@@ -1,4 +1,5 @@
 <script lang="ts">
+ import EconomyFiles from './EconomyFiles.svelte';
  import {onMount,onDestroy} from 'svelte';
  import {estimate,pages,priceIndex} from '../lib/studio-economy.js';
  import {askEditor} from '../lib/proview/dialog.js';
@@ -188,7 +189,8 @@
   <p>{data.length} proyectos consultados · {t.count} con cobros o costos · {t.unlinked} sin vínculo comercial. Los proyectos sin vínculo no aportan cobros a este informe.</p>
   <div class="toolbar"><input type="search" aria-label="Buscar trabajo" placeholder="Expediente o proyecto" bind:value={query} oninput={()=>offset=0}/>
    <select aria-label="Mostrar proyectos" bind:value={filter} onchange={()=>offset=0}><option value="all">Todos</option><option value="cash">Con cobros</option><option value="missing">Revisar costos</option><option value="unlinked">Sin vínculo</option></select>
-   <span>El filtro solo afecta la tabla.</span>
+   {#if visible.length}<EconomyFiles label="resultados filtrados" name={'Resultados-'+year} build={t=>t.closing(visible,costs,year)}/>{/if}
+   <span>El filtro se aplica a la tabla y a las descargas de ⋯. Los totales superiores corresponden al año completo.</span>
   </div>
   <div class="scroll"><table><thead><tr><th>Expediente / proyecto</th><th>Presupuesto</th><th>Aprobado</th><th>Cobrado</th><th>Costos</th><th>Resultado</th><th>Acción</th></tr></thead>
    <tbody>{#each visible.slice(offset,offset+25) as r (r.id)}
@@ -196,7 +198,7 @@
     <tr><td>{r.client}<strong>{r.project}</strong><small>{r.request?r.status:'Sin vínculo comercial'}</small></td>
      <td>{money(r.budget)}</td><td>{money(r.approved)}</td><td>{r.request?money(r.received):'—'}{#if r.pending}<small>Por verificar · {money(r.pending)}</small>{/if}</td>
      <td>{money(cost)}{#if cost!==null}<small>{recorded.has(r.id)&&JSON.stringify(recorded.get(r.id).payload.values)===JSON.stringify(costs[r.id])?'Studio · R'+recorded.get(r.id).revision:'Copia local'}</small>{/if}</td><td>{cost===null?'—':money(r.received-cost)}</td>
-     <td><button disabled={busy} onclick={()=>edit(r)}>{cost===null?'Anotar costos':'Revisar costos'}</button></td></tr>
+     <td><EconomyFiles label={r.project} name={'Proyecto-'+year+'-'+r.id} build={t=>t.closing([r],costs,year)}/> <button disabled={busy} onclick={()=>edit(r)}>{cost===null?'Anotar costos':'Revisar costos'}</button></td></tr>
    {:else}<tr><td colspan="7">Sin proyectos para esta selección</td></tr>{/each}</tbody>
   </table></div>
   {#if visible.length>25}<div class="toolbar"><button disabled={!offset} onclick={()=>offset-=25}>Anterior</button>{offset+1}–{Math.min(offset+25,visible.length)} de {visible.length}<button disabled={offset+25>=visible.length} onclick={()=>offset+=25}>Siguiente</button></div>{/if}

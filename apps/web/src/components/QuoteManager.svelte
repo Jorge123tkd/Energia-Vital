@@ -1,4 +1,5 @@
 <script lang="ts">
+ import EconomyFiles from './EconomyFiles.svelte';
  import {askEditor as bnDecision} from '../lib/proview/dialog.js';
  const confirmAction=(message:string)=>bnDecision(message,{titleText:'Bonaire',accept:'Confirmar'});
   import { onMount } from 'svelte';
@@ -242,6 +243,7 @@
           <p class="text-xs font-semibold">{v.issued_at?'Emitida al cliente':states[v.status]||v.status}</p>
         </div>
       </div>
+      {#if canReview&&v.status==='approved_internal'&&(!v.customer_decision||v.customer_decision.decision==='accept')}<EconomyFiles label={'presupuesto '+v.version_no} name={'Presupuesto-'+v.id+'-R'+v.version_no} build={t=>t.budget(v)}/>{/if}
       <button type="button" class="border rounded px-3 py-2 text-xs" onclick={()=>outputQuote(v,'print')}>Imprimir / guardar PDF</button>
       <button type="button" class="border rounded px-3 py-2 text-xs" onclick={()=>outputQuote(v,'html')}>Descargar HTML imprimible</button>
       {#if !scopeQuery&&canReview&&v.status==='approved_internal'&&(!v.customer_decision||v.customer_decision.decision==='accept')}<button type="button" disabled={busy||loading} class="border rounded px-3 py-2 text-xs font-semibold text-teal-800" onclick={()=>exportQuoteZip(v)}>Descargar ZIP comercial aprobado</button>{/if}

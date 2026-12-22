@@ -141,6 +141,23 @@ try{
  const card=page.getByRole('dialog',{name:'Ficha de costo'});
  await card.getByLabel('Costo por unidad en USD').fill('90.50');
  await card.getByText(/59[.,]50/).waitFor();await card.getByRole('button',{name:'Cancelar'}).click();
+ await page.getByRole('button',{name:/Nuevo equipo/}).click();
+ const intake=page.getByRole('dialog',{name:'Datos del equipo'});
+ await intake.getByLabel('Compra por unidad en USD').fill('90');
+ await intake.getByLabel('Gastos por unidad en USD').fill('5');
+ await intake.getByText(/Costo unitario · 95[.,]00/).waitFor();
+ await intake.getByRole('button',{name:'Cerrar formulario'}).click();
+ await nav.getByRole('button',{name:'Descargas',exact:true}).click();
+ await page.getByRole('heading',{name:'Inventario y fichas de costo'}).waitFor();
+ for(const [label,extension,signature] of [['Descargar PDF','pdf','%PDF'],['Descargar Excel','xlsx','PK'],['PDF y Excel en ZIP','zip','PK']]){
+  const pending=page.waitForEvent('download');
+  await page.getByRole('button',{name:label,exact:true}).first().click();
+  const download=await pending,body=await readFile(await download.path());
+  assert.equal(download.suggestedFilename(),'Bonaire-Inventario.'+extension);
+  assert.ok(body.subarray(0,signature.length).equals(Buffer.from(signature))&&body.includes('Panel comercial QA'));
+  if(extension==='zip')assert.ok(body.includes('.pdf')&&body.includes('.xlsx'));
+ }
+ console.log('PASS combined product intake and filtered inventory PDF, Excel, ZIP');
  await nav.getByRole('button',{name:'Configuración',exact:true}).click();
  await page.getByRole('region',{name:'Valores predeterminados'}).getByLabel('Plazo habitual').waitFor();
  const reads=()=>calls.filter(c=>c.p==='/api/finance/requests/qa').length;

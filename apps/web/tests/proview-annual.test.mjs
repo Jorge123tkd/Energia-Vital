@@ -86,3 +86,26 @@ test('A linked quote uses its frozen cost, even after a new price or a matching 
  assert.equal(estimate([line],book).amounts[0],19000);
  assert.equal(estimate([{...line,quoteId:'unknown'}],book).missing,1);
 });
+
+import {inventory,closing,budget,fileBytes} from '../src/lib/economic-downloads.js';
+test('Descargas Bonaire · PDF paginado, valoración parcial, Excel sin fórmulas y ZIP',()=>{
+ const products=Array.from({length:34},(_,i)=>({id:String(i),name:i?'Batería (litio)':'=PI()',price:150,currency:'USD',stock_quantity:2,category_id:'c'}));
+ const cards=new Map([['0',{revision:2,payload:{cost:9500}}]]);
+ const report=inventory(products,[{id:'c',name:'Energía'}],cards);
+ const pdf=Buffer.from(report.pdf()).toString('latin1');
+ assert.match(pdf,/^%PDF-1.4/);assert.ok(pdf.includes('Valor parcial 190.00 USD'));assert.ok(pdf.includes('Pág. 3'));
+ const offset=Number(pdf.split('startxref\n')[1].split('\n')[0]);assert.equal(pdf.slice(offset,offset+4),'xref');
+ const indexes=pdf.slice(offset).split('\n').slice(3);
+ for(let n=0;n<indexes.length&&indexes[n]!=='trailer';n++)assert.ok(pdf.slice(Number(indexes[n].slice(0,10))).startsWith((n+1)+' 0 obj'));
+ const excel=Buffer.from(report.excel());assert.ok(excel.includes('=PI()')&&!excel.includes('<f>'));assert.ok(excel.includes('<v>55</v>'));
+ const zip=Buffer.from(fileBytes('zip','Inventario',report));assert.ok(zip.includes('Inventario.xlsx')&&zip.includes('Inventario.pdf'));
+ assert.throws(()=>inventory([],[],cards));assert.throws(()=>fileBytes('csv','a',report));
+ assert.ok(Buffer.from(closing([p],{},year).pdf()).includes('Resultado Pendiente'));
+});
+test('El presupuesto exportado solo incluye los importes comerciales',()=>{
+ const b=budget({version_no:2,title:'Prueba',subtotal_cents:20000,total_cents:20000,discount_cents:0,taxes_cents:0,freight_cents:0,
+  items:[{description:'Panel',quantity:2,unit_price_usd_cents:10000,line_total_usd_cents:20000,product_id:'PRIVADO',cost:987654}]});
+ for(const f of [b.excel(),b.pdf()]){
+  const buf=Buffer.from(f);assert.ok(buf.includes('Panel')&&buf.includes('200'));assert.ok(!buf.includes('PRIVADO')&&!buf.includes('987654'))
+ }
+});

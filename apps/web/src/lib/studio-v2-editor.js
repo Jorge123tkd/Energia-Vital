@@ -288,7 +288,7 @@ export function privateProjectZip(json){
  const enc=new TextEncoder(),files=[['LEEME.txt',enc.encode('EV Pro Studio. Copia privada de un proyecto confirmado, incluye datos confidenciales. No entregar a clientes. No es un respaldo de expediente completo ni un formato de restauración aprobado.\n')],['Proyecto_privado.json',json]];
  return privateOutputZip(files);
 }
-function privateOutputZip(files){
+export function privateOutputZip(files){
  const enc=new TextEncoder();
  const parts=[],central=[];let offset=0,centralSize=0;
  const table=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i>>>1)^((i&1)?0xedb88320:0);return i>>>0});
@@ -358,15 +358,19 @@ export function supplierRequestDraft(project,revision,siteIds){
 }
 
 export function annualWorkbook(table){return supplierWorkbook(table,true)}
-function supplierWorkbook(table,annual=false){
+export function economyWorkbook(table,kind){
+ if(!['Inventario','Presupuesto','Tarifas'].includes(kind)||!table.length||table[0].length>20)throw Error('Formato de hoja desconocido.');
+ return supplierWorkbook(table,true,kind);
+}
+function supplierWorkbook(table,annual=false,kind=''){
  const enc=new TextEncoder(),xml=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  // Inline strings, not formulas: even material names starting with =, + or @ are inert.
  const rows=table.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{const ref=String.fromCharCode(65+j)+(i+1);const num=annual?typeof v==='number'&&Number.isFinite(v):i>0&&j===4&&typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v)&&Number.isFinite(Number(v));return num?'<c r="'+ref+'"><v>'+Number(v)+'</v></c>':'<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>'}).join('')+'</row>').join('');
- const sheet='<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+(annual?[12,32,36,20,22,20,20,22,19,21,26,20,20,22,25,33]:[22,35,52,12,22,18,18,22]).map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows+'</sheetData><autoFilter ref="A1:'+(annual?'O':'H')+''+table.length+'"/></worksheet>';
+ const sheet='<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+(kind?table[0].map((_,j)=>Math.min(55,Math.max(16,...table.slice(0,150).map(r=>String(r[j]??'').length+3)))):annual?[12,32,36,20,22,20,20,22,19,21,26,20,20,22,25,33]:[22,35,52,12,22,18,18,22]).map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows+'</sheetData><autoFilter ref="A1:'+String.fromCharCode(64+table[0].length)+''+table.length+'"/></worksheet>';
  const entries={
  '[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
  '_rels/.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
- 'xl/workbook.xml':'<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+(annual?'Cierre USD':'Solicitud EXW')+'"  sheetId="1" r:id="rId1"/></sheets></workbook>',
+ 'xl/workbook.xml':'<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+(kind||(annual?'Cierre USD':'Solicitud EXW'))+'"  sheetId="1" r:id="rId1"/></sheets></workbook>',
  'xl/_rels/workbook.xml.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
  'xl/worksheets/sheet1.xml':sheet};
  return privateOutputZip(Object.entries(entries).map(([name,value])=>[name,enc.encode(value)]));
