@@ -20,7 +20,9 @@ export async function runRelease(cfg,op){
  const before=await inspect();
  const journal=readJournal();
  check(before.web===previous||Object.hasOwn(cfg.predecessors||{},before.web)||before.web===candidate,'Pages tiene otra versión. No se sobrescribe.');
- const current=before.apiTag===tag;
+ const compatible=!!cfg.compatibleTag&&before.apiTag===cfg.compatibleTag;
+ const current=before.apiTag===tag||compatible;
+ if(cfg.compatibleTag&&before.web===previous)check(current,'Gestión está activa pero su servidor no coincide con la entrega verificada.');
  check(current||before.api===worker||!!cfg.previousTag&&before.apiTag===cfg.previousTag,'El Worker comercial activo ha cambiado. No se sobrescribe.');
  if(current)check(before.pending.length===0,'El Worker nuevo no coincide con la base de datos.');
  if(journal){
@@ -74,15 +76,15 @@ export async function runRelease(cfg,op){
  }
  const verified=await poll(async()=>{
   const active=await inspect();
-  check(active.apiTag===tag&&!active.pending.length&&stable(before,active)&&sameWeb(before,active),'No se confirma el servidor nuevo o cambió Pages.');
+  check((current?active.api===before.api&&active.apiTag===before.apiTag:active.apiTag===tag)&&!active.pending.length&&stable(before,active)&&sameWeb(before,active),'No se confirma el servidor nuevo o cambió Pages.');
   await op.apiChecks(active);return active
  },wait,'Worker');
- save('api',{version:verified.api,tag,d1:43});
+ save('api',{version:verified.api,tag:verified.apiTag,d1:43});
  await verifyPublic(false,before.web);files();
  if(cfg.privateVidcut)await op.storage(false,false);
  const ready=await inspect();
  check(stable(verified,ready)&&sameWeb(verified,ready)&&verified.api===ready.api&&!ready.pending.length,'Hay cambios ajenos antes de publicar Pages.');
- log('3/3 · Publicando la web y verificando bnergiv.com.');
+ log((current?'':'3/3 · ')+'Publicando la web y verificando bnergiv.com.');
  save('estado',{...record,attempt:'web'});await send('web');
  const active=await poll(async()=>{
   const state=await inspect();

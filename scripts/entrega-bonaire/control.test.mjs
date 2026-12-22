@@ -70,3 +70,14 @@ test('R2 no verificado o cambios simultáneos detienen el envío antes de migrar
   assert.deepEqual(m.attempts,[])
  }
 });
+test('Desde Gestión se conserva el servidor equivalente y se publica exclusivamente Pages',async()=>{
+ const settings={...cfg,compatibleTag:'gestion'};
+ const m=mock({pending:[],apiTag:'gestion',api:'worker-2'});
+ assert.equal(await runRelease(settings,m.op),'PUBLICACION_COMPLETA_VERIFICADA');
+ assert.deepEqual(m.attempts,['web']);assert.ok(!m.calls.includes('backup'));
+ assert.equal(await runRelease(settings,m.op),'YA_PUBLICADO_Y_VERIFICADO');
+ for(const patch of [{pending:['043']},{apiTag:'otra'}]){
+  const unexpected=mock({pending:[],apiTag:'gestion',...patch});
+  await assert.rejects(runRelease(settings,unexpected.op));assert.deepEqual(unexpected.attempts,[])
+ }
+});

@@ -1,5 +1,13 @@
 BONAIRE  /  ENERGÍA VITAL
-Gestión económica · 22 de diciembre de 2026 · {{VERSION}}
+EV Pro VidCut 2026.12.22.1 y Gestión económica · 22 de diciembre de 2026 · {{VERSION}}
+
+PROBAR LAS NOVEDADES
+
+• Abre https://bnergiv.com/evpro/vidcut/ después de publicar. En Proyecto comprueba la versión 2026.12.22.1. Antes de probar cambios guarda una copia .vidcut del proyecto y conserva tus originales.
+• En Transiciones elige la unión entre dos clips con el signo + en la pista. En Dibujo encontrarás Tiza, Tiza circular, Papel rasgado y Mancha de tinta. En Formas hay Estrella, Corazón, Círculo, Rombo, Persianas y Mosaico. En Cámara hay Mezcla, Empuje, Ascenso, Zoom rápido, Fuga de luz y Glitch. Clásicas conserva las seis opciones anteriores, incluido Corte.
+• Puedes elegir un diseño con una sola toma y usar Dividir y aplicar. Con dos clips, Ver unión reproduce el cambio con tus medios. Ajusta la duración de 0,15 a 3 segundos. Si el clip es corto la transición se acorta. Para respetar los tiempos de audio y video, cada mitad mezcla la toma que se reproduce con un fotograma del otro clip.
+• Para transformar un clip completo, entra en Efectos y selecciona el video o la imagen. Prueba los grupos Color, Retro, Luz y Cámara. Ajusta la intensidad con el deslizador. Cada clip admite un estilo además del croma y su transición. Quitar recupera el aspecto original. Los textos del primer plano quedan encima.
+• Usa una versión compatible para reabrir los nuevos estilos. El HTML portátil permite editar en local. La sincronización en línea funciona desde la web autorizada.
 
 PUBLICAR DESDE WINDOWS
 
@@ -11,7 +19,7 @@ PUBLICAR DESDE WINDOWS
 
 4. Espera PUBLICACION_COMPLETA_VERIFICADA. El publicador comprueba los servicios y archivos públicos. Si se interrumpe o se detiene, conserva el mensaje y la carpeta Bonaire-Publicacion-{{VERSION}} en tu perfil de Windows. Revisa el estado con REVISAR.cmd. Evita repetir un envío incierto o restaurar una base sobre cambios nuevos. No compartas credenciales, tokens ni registros privados.
 
-QUÉ CAMBIA
+GESTIÓN ECONÓMICA INCLUIDA
 
 • En EV Pro Studio → Gestión económica están el catálogo compartido con la web, las tarifas, los resultados anuales, los contratos por expediente, las descargas y los valores predeterminados.
 • Nuevo equipo guarda el código, la cantidad inicial, el almacén y la ficha de costo en USD. El moderador puede registrar desde Administración web. La publicación queda a cargo del administrador. Los productos antiguos sin costo deben completarse.
@@ -26,10 +34,15 @@ Abre https://bnergiv.com/admin/ev-pro-studio y entra en Gestión económica. Fil
 
 ALCANCE TÉCNICO
 
-Se admiten las versiones web 0fe2e46, bd290be y 6ecf07e, con el servidor compatible y el historial comercial verificado a partir de 041. Con otra versión el proceso se detiene. La revisión puede indicar que falta evpro-vidcut-private. Solo durante la publicación se crea si falta y se exige que esté sin dominios públicos. Si otra etapa falla, el contenedor puede quedar creado.
+Se admiten las versiones web 0fe2e46, bd290be, 6ecf07e y 880690d, con el servidor compatible y el historial comercial verificado a partir de 041. Con otra versión el proceso se detiene. La revisión puede indicar que falta evpro-vidcut-private. Solo durante la publicación se crea si falta y se exige que esté sin dominios públicos. Si otra etapa falla, el contenedor puede quedar creado.
 
-El publicador registra un punto de recuperación D1 antes de aplicar las migraciones pendientes 042 y 043. La recuperación de Cloudflare tiene retención limitada. El servidor comercial energia-vital-api se actualiza antes de Pages, en energia-vital-web, rama main. Se conservan las variables del servidor. No se despliega la aplicación de escritorio ni se sustituye evpro-sync-api. Si falla una etapa, las anteriores pueden seguir aplicadas.
+Si ya tienes la entrega 880690d con su servidor y su base de datos verificados, se conserva la API y solo se envía la nueva web a Pages. Desde una entrega anterior compatible, el paquete incluye la actualización de Gestión económica y comprueba qué etapas faltan.
+
+El publicador registra un punto de recuperación D1 antes de aplicar las migraciones pendientes 042 y 043. La recuperación de Cloudflare tiene retención limitada. Si es necesario, el servidor comercial energia-vital-api se actualiza antes de Pages, en energia-vital-web, rama main. Se conservan las variables del servidor. No se despliega la aplicación de escritorio ni se sustituye evpro-sync-api. Si falla una etapa, las anteriores pueden seguir aplicadas.
 
 Validación automatizada de esta versión
+https://github.com/Jorge123tkd/Energia-Vital/actions/runs/51101067149
+
+Validación de la base de Gestión económica
 https://github.com/Jorge123tkd/Energia-Vital/actions/runs/51085433010
 https://github.com/Jorge123tkd/Energia-Vital/actions/runs/51085433007
