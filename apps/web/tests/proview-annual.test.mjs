@@ -79,3 +79,10 @@ test('Private lookup reads every page and rejects a repeated cursor',async()=>{
  assert.deepEqual(rows,[1,2]);
  await assert.rejects(pages(async()=>({items:[],next:'a'}),'/test'))
 });
+test('A linked quote uses its frozen cost, even after a new price or a matching name',async()=>{
+ const {priceIndex,estimate}=await import('../src/lib/studio-economy.js');
+ const book=priceIndex([{active:true,name:'Panel',unit:'ud',sale_cents:15000,cost_cents:12000,category:'material'}],[],[],[{quote_id:'q',line_index:0,product_id:'p',cost:9500,cost_revision:1}]);
+ const line={productId:'p',quoteId:'q',lineIndex:0,label:'Panel (ud)',quantity:2,sale:15000,amount:30000};
+ assert.equal(estimate([line],book).amounts[0],19000);
+ assert.equal(estimate([{...line,quoteId:'unknown'}],book).missing,1);
+});

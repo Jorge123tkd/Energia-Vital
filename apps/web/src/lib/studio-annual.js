@@ -34,10 +34,10 @@ export function activity(year,link,quotes,finance){
   if(r.verification_status==='verified_manual')received=add(received,r.amount_usd_cents);
   if(r.verification_status==='reported')pending=add(pending,r.amount_usd_cents);
  }
- const lines=Array.isArray(approved?.items)?approved.items.map(item=>{
+ const lines=Array.isArray(approved?.items)?approved.items.map((item,lineIndex)=>{
   requireThat(typeof item.description==='string'&&ok(item.line_total_usd_cents),'La partida aprobada no tiene un importe válido.');
   const label=item.description.trim();
-  return {label,amount:item.line_total_usd_cents,...(Number.isFinite(item.quantity)&&ok(item.unit_price_usd_cents)?{quantity:item.quantity,sale:item.unit_price_usd_cents}:{}),selected:/^(?:montaje|mano de obra)(?:$| [(-]| de | del | para )/i.test(label)};
+  return {label,...(item.product_id?{productId:item.product_id,quoteId:approved.id,lineIndex}:{}),amount:item.line_total_usd_cents,...(Number.isFinite(item.quantity)&&ok(item.unit_price_usd_cents)?{quantity:item.quantity,sale:item.unit_price_usd_cents}:{}),selected:/^(?:montaje|mano de obra)(?:$| [(-]| de | del | para )/i.test(label)};
  }):[];
  return {...(lines.length?{lines,version:approved.version_no}:{}),budget:latest?.total_cents??null,approved:approved?.total_cents??null,received,pending};
 }

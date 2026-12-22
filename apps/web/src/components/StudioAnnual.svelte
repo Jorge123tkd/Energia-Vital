@@ -74,7 +74,14 @@
     checked[report.entity]=report.payload.values
    }
    totals(next,checked);
-   priceBook=priceIndex(tariffs,products.products,cards);recorded=new Map(reports.map(r=>[r.entity,r]));loadedPrivate=true;
+   const ids=[...new Set(next.flatMap(row=>(row.lines||[]).flatMap(l=>l.quoteId?[l.quoteId]:[])))];
+   const historical:any[]=[];
+   for(let i=0;i<ids.length;i+=60){
+    const res=await request('/api/admin/economy/approved-costs','POST',{ids:ids.slice(i,i+60)},signal);
+    if(!live)return;
+    historical.push(...res.items);
+   }
+   priceBook=priceIndex(tariffs,products.products,cards,historical);recorded=new Map(reports.map(r=>[r.entity,r]));loadedPrivate=true;
    data=next;costs=checked;offset=0;query='';filter='all';date=new Date().toISOString();remember();
   }catch(e){
    controller.abort();
@@ -170,7 +177,7 @@
   </details>
   {#if loadedPrivate}
   <h2>Costos previstos · USD</h2>
-  <p>Referencia a precios internos vigentes. Se usan partidas aprobadas con la misma descripción, unidad y precio de venta. Los importes que se cobran por flete e impuestos no demuestran cuánto pagó la empresa.</p>
+  <p>Los productos vinculados usan la ficha guardada al aprobar. Para las demás partidas se estima el costo actual si coinciden descripción, unidad y venta. Los importes que se cobran por flete e impuestos no demuestran cuánto pagó la empresa.</p>
   <div class="breakdown">{#each fields as f,i}<div><span>{i===1?'Mano de obra':f}</span><strong>{money(estimateTotals.values[i])}</strong></div>{/each}</div>
   {#if estimateTotals.unresolved}<p class="warn">{estimateTotals.unresolved} partidas requieren ficha o revisión. Las cifras previstas son parciales.</p>{/if}
   {:else}<p class="warn">Consulta de esta pestaña. Vuelve a consultar para obtener las fichas y los gastos actualizados de Studio.</p>{/if}

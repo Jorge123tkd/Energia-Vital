@@ -266,7 +266,7 @@
       { id: 'payments', title: 'Pedidos y pagos' },
       { id: 'staff', title: 'Personal y permisos' },
     ] : []),
-    ...(staffRole === 'operator' ? [{id:'products',title:'Productos publicados'},{id:'services',title:'Servicios publicados'},{id:'gallery',title:'Galería publicada'}] : []),
+    ...(staffRole === 'operator' ? [{id:'products',title:'Productos'},{id:'services',title:'Servicios publicados'},{id:'gallery',title:'Galería publicada'}] : []),
     ...(staffRole === 'admin' ? [{ id: 'notifications', title: 'Notificaciones a clientes' }] : [])
   ]);
   const menuGroups=[{title:'Operaciones',ids:['requests','appointments','brigades','customers']},{title:'Contenido y ventas',ids:['products','services','gallery','site']},{title:'Gestión',ids:['payments','assistant-usage','staff','notifications']}];
@@ -833,8 +833,9 @@
     {:else if staffRole === 'admin' && tab === 'assistant-usage'}
       <AdminAssistantUsage {token} onCustomer={id=>openDossier(id)} />
     {:else if staffRole === 'operator' && ['products','services','gallery'].includes(tab)}
-      <p class="rounded-xl bg-teal-50 border border-teal-100 p-3 mb-4 text-sm text-teal-900">Contenido público para compartir. La edición y publicación siguen reservadas a los administradores.</p>
-      {#if tab==='products'}<CatalogPage />{:else if tab==='services'}<ServicesPage />{:else}<GalleryPage />{/if}
+      {#if tab==='products'}
+        <AdminContent {token} tab="products" products={[]} services={[]} categories={[]} intakeOnly onRefresh={async()=>{}} />
+        <CatalogPage />{:else if tab==='services'}<ServicesPage />{:else}<GalleryPage />{/if}
     {:else if staffRole === 'admin' && tab === 'payments'}
       <ShopAdmin {token}/>
     {:else if staffRole === 'admin' && (tab === 'products' || tab === 'services' || tab === 'gallery' || tab === 'site')}

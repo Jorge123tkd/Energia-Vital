@@ -1,4 +1,4 @@
-export type AnnualRow={lines?:{label:string;amount:number;selected:boolean;sale?:number;quantity?:number}[];version?:number;id:string;client:string;project:string;dossier:string;request:string;status:string;budget:number|null;approved:number|null;received:number;pending:number};
+export type AnnualRow={lines?:{productId?:string;quoteId?:string;lineIndex?:number;label:string;amount:number;selected:boolean;sale?:number;quantity?:number}[];version?:number;id:string;client:string;project:string;dossier:string;request:string;status:string;budget:number|null;approved:number|null;received:number;pending:number};
 export type Costs=Record<string,number[]>;
 export const fields:string[];
 export function cents(value:string):number;

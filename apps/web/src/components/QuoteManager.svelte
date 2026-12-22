@@ -8,7 +8,7 @@
   import {downloadApprovedQuoteZip} from '../lib/commercial-quote-zip';
   import {selectedQuoteMaterials,type ProjectMaterialChoice} from '../lib/quote-materials.js';
 
-  type Item={description:string;quantity:number;unit_price_usd_cents:number;
+  type Item={product_id?:string;description:string;quantity:number;unit_price_usd_cents:number;
     line_total_usd_cents:number};
   type Version={customer_decision?:{decision:string;note:string;source:string;evidence?:string;decided_at:string}|null;id:string;request_id:string;version_no:number;title:string;currency:string;
     items:Item[];subtotal_cents:number;taxes_cents:number;freight_cents:number;
@@ -17,7 +17,7 @@
     stock_notes:string|null;tax_notes:string|null;freight_notes:string|null;
     internal_notes:string|null;status:string;created_by_email:string;studio_project_id?:string|null;studio_dossier_id?:string|null;studio_generation?:string|null;studio_revision?:string|null;
     issued_at?:string|null;reviewed_by_email?:string|null;review_reason?:string|null;created_at:string;updated_at:string};
-  type ItemEdit={key:number;description:string;quantity:number;price_usd:number|undefined};
+  type ItemEdit={product_id?:string;key:number;description:string;quantity:number;price_usd:number|undefined};
   let {token,requestId,canReview=false,residentialProposal=null,startEditor=false,showContracts=true,manageContractHistory=false,onUseContract,projectMaterials=[],projectHasAutomatic=false,scopeQuery='',projectRevision='',deliveryEnabled=false}:{scopeQuery?:string;projectRevision?:string;deliveryEnabled?:boolean;token:string;requestId:string;canReview?:boolean;startEditor?:boolean;showContracts?:boolean;manageContractHistory?:boolean;projectMaterials?:ProjectMaterialChoice[];projectHasAutomatic?:boolean;onUseContract?: (id:string)=>Promise<void>|void;residentialProposal?:{revision:number;items:{description:string;quantity:number;unit_price_usd_cents:number}[];stockNotes:string;planningNotes:string;canImport:boolean}|null}=$props();
   let versions:Version[]=$state([]),loading=$state(false),busy=$state(false),
     editorOpen=$state(false),error=$state(''),success=$state(''),truncated=$state(false);
@@ -42,7 +42,7 @@
   }
   function addTariff(){
     const t=tariffs.find(t=>t.code===tariffId);if(!t||items.length>=60||t.sale_cents==null)return;
-    const entry={key:++nextKey,description:(t.name+' ('+t.unit+')').slice(0,180),quantity:1,price_usd:t.sale_cents/100};
+    const entry={key:++nextKey,...(tariffSource==='products'?{product_id:t.code}:{}),description:(t.name+' ('+t.unit+')').slice(0,180),quantity:1,price_usd:t.sale_cents/100};
     items=items.length===1&&!items[0].description?[entry]:[...items,entry];tariffId='';
   }
   const states:Record<string,string>={
@@ -63,7 +63,7 @@
   function toggleMaterial(id:string,checked:boolean){materialSelection=checked?[...new Set([...materialSelection,id])]:materialSelection.filter(x=>x!==id)}
   function importProjectMaterials(){if(busy)return;try{const existing=items.filter(i=>i.description.trim()||i.price_usd!==undefined);const rows=selectedQuoteMaterials(projectMaterials,materialSelection,60-existing.length);items=[...existing,...rows.map(r=>({...r,key:++nextKey,price_usd:undefined}))];materialSelection=[];materialOpen=false;error='';success='Partidas seleccionadas incorporadas. Introduce el precio de venta de cada una.'}catch(e){error=(e as Error).message}}
   async function emptyItems(){if(items.some(i=>i.description.trim())&&!await confirmAction('¿Vaciar las partidas del formulario? El presupuesto guardado no cambia hasta guardar.'))return;items=[];materialSelection=[];}
-  async function copyPreviousItems(){const previous=versions.find(v=>v.id!==editingDraft?.id);if(!previous)return;if(!await confirmAction('¿Sustituir las partidas del formulario por las de la versión '+previous.version_no+'? Revisa cantidades y precios.'))return;items=previous.items.map(i=>({key:++nextKey,description:i.description,quantity:i.quantity,price_usd:i.unit_price_usd_cents/100}));}
+  async function copyPreviousItems(){const previous=versions.find(v=>v.id!==editingDraft?.id);if(!previous)return;if(!await confirmAction('¿Sustituir las partidas del formulario por las de la versión '+previous.version_no+'? Revisa cantidades y precios.'))return;items=previous.items.map(i=>({key:++nextKey,...('product_id' in i&&typeof i.product_id==='string'?{product_id:i.product_id}:{}),description:i.description,quantity:i.quantity,price_usd:i.unit_price_usd_cents/100}));}
   function openQuoteDialog(node:HTMLDialogElement){node.showModal();return {destroy(){if(node.open)node.close()}}}
   async function closeQuoteEditor(){if(!busy&&await confirmAction('¿Cerrar el editor? Las modificaciones no guardadas se perderán.'))editorOpen=false;}
   async function reload(){
@@ -82,7 +82,7 @@
     expectedLatest=latest?.id||null;editingDraft=latest?.status==='draft'?{id:latest.id,updated_at:latest.updated_at,version_no:latest.version_no}:null;
     title=last?.title||'Propuesta comercial';
     items=last?.items?.length?last.items.map(i=>({
-      key:++nextKey,description:i.description,quantity:i.quantity,
+      key:++nextKey,...('product_id' in i&&typeof i.product_id==='string'?{product_id:i.product_id}:{}),description:i.description,quantity:i.quantity,
       price_usd:i.unit_price_usd_cents/100
     })):[];materialSelection=[];materialFilter='';materialOpen=false;
     taxesUsd=(last?.taxes_cents||0)/100;
@@ -101,7 +101,7 @@
   async function importResidential(){
     const p=residentialProposal;if(!p?.canImport||busy)return;
     if(!await confirmAction('¿Sustituir las partidas de este borrador por el levantamiento residencial guardado? Las versiones anteriores no cambian.'))return;
-    items=p.items.map(i=>({key:++nextKey,description:i.description,quantity:i.quantity,price_usd:i.unit_price_usd_cents/100}));
+    items=p.items.map(i=>({key:++nextKey,...('product_id' in i&&typeof i.product_id==='string'?{product_id:i.product_id}:{}),description:i.description,quantity:i.quantity,price_usd:i.unit_price_usd_cents/100}));
     stockNotes=p.stockNotes;title='Propuesta residencial';
     taxesUsd=0;freightUsd=0;discountUsd=0;
     internalNotes=['Origen: levantamiento residencial revisión '+p.revision+'. Revisa impuestos, transporte y descuentos.',p.planningNotes,internalNotes].filter(Boolean).join('\n').slice(0,1000);
@@ -116,7 +116,7 @@
       const body={
         expected_latest_id:expectedLatest,title:title.trim(),
         items:items.map(i=>({
-          description:i.description.trim(),quantity:Number(i.quantity),
+          ...(i.product_id?{product_id:i.product_id}:{}),description:i.description.trim(),quantity:Number(i.quantity),
           unit_price_usd_cents:cents(i.price_usd)
         })),
         taxes_usd_cents:cents(taxesUsd),freight_usd_cents:cents(freightUsd),
@@ -344,7 +344,8 @@
           {#each items as i (i.key)}
             <div class="grid grid-cols-1 sm:grid-cols-[1fr_85px_115px_auto] gap-2 items-end">
               <label class="block text-xs font-semibold">Descripción
-                <input type="text" bind:value={i.description} minlength="3" maxlength="180" required
+                {#if i.product_id}<small class="block text-teal-800">Producto vinculado · editar el nombre lo desvincula</small>{/if}
+                <input type="text" bind:value={i.description} oninput={()=>{i.product_id=undefined}} minlength="3" maxlength="180" required
                   class="block w-full mt-1 border rounded-lg p-2"/>
               </label>
               <label class="block text-xs font-semibold">Cantidad

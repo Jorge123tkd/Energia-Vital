@@ -40,6 +40,7 @@ adminRoutes.get('/product-intake/categories',requireStaffAuth,async c=>{
 adminRoutes.post('/product-intake',requireStaffAuth,c=>registerProduct(c,true));
 adminRoutes.post('/product-intake/:id/image',requireStaffAuth,async c=>{
  const id=c.req.param('id'),actor=c.var.user.user_id;
+ if(!id)return c.notFound();
  const allowed=`SELECT 1 FROM studio_product_intake i JOIN products p ON p.id=i.product_id
    WHERE i.actor=? AND i.product_id=? AND p.is_active=0 AND p.created_at=p.updated_at
    AND datetime(i.created_at)>datetime('now','-1 hour') AND (SELECT count(*) FROM product_images WHERE product_id=p.id)<15`;

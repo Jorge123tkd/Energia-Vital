@@ -1465,3 +1465,8 @@ Validación posterior P2.1: run 49018820340 geometry SUCCESS (24 casos), browser
 - Se revisó el estado de 802d14c y las pruebas anteriores, y se preparó la migración 043. Alta con código único, costo y gastos unitarios, origen y control de reintento. El moderador registra un producto pendiente de publicación, sin consultar otros costos. Se comprueba el permiso en la escritura.
 - Se conserva el identificador al presupuestar y se registra la revisión del costo al aprobar internamente. El presupuesto no descuenta existencias. Borradores sin ficha requieren completarla antes de publicar.
 - Las 43 migraciones pasaron en SQLite vacío con comprobación de integridad. Añadidos casos de API para CI. Siguiente paso verificar esas pruebas y terminar el formulario y las descargas. Estado intermedio sin publicar.
+
+## 21 dic 2026 · Alta comercial y costos vinculados
+- 54df9ae superó la compilación de entrega del servidor. La comprobación TypeScript señaló un parámetro de ruta opcional en la carga de fotos. Se valida el identificador antes de usarlo.
+- Misma ficha de alta en Studio y Administración. Moderación usa solo categorías activas y registro para revisión. Los productos elegidos en el presupuesto conservan su ID y el informe recupera la revisión privada de costo al aprobar. Las partidas antiguas conservan su tratamiento anterior.
+- Pruebas locales de resultados anuales 7/7. Pendiente validación integral y descargas. Sin publicar.

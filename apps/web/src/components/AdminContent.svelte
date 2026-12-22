@@ -13,9 +13,9 @@
   import AdminProductReviews from './AdminProductReviews.svelte';
 
   type Section = 'products' | 'services' | 'gallery' | 'site';
-  let { token, tab, products, services, categories, onRefresh, studio=false,costCards,updateCost,editorLocked=$bindable(false) }: {
+  let { token, tab, products, services, categories, onRefresh, studio=false,intakeOnly=false,costCards,updateCost,editorLocked=$bindable(false) }: {
     token: string; tab: Section; products: any[]; services: any[]; categories: any[];
-    onRefresh: () => Promise<void>; studio?:boolean;costCards?:Map<string,any>;updateCost?:(item:any)=>void;editorLocked?:boolean;
+    onRefresh: () => Promise<void>; studio?:boolean;intakeOnly?:boolean;costCards?:Map<string,any>;updateCost?:(item:any)=>void;editorLocked?:boolean;
   } = $props();
 
   let busy = $state(false);
@@ -36,7 +36,7 @@
   let visibleProducts = $derived.by(() => {
     const term = productSearch.trim().toLocaleLowerCase('es');
     return products.filter(p => (!productCategory || p.category_id === productCategory) &&
-      (!term || [p.id, p.name, p.brand, p.model, p.short_description].some(v =>
+      (!term || [p.id, p.sku,p.warehouse, p.name, p.brand, p.model, p.short_description].some(v =>
         String(v || '').toLocaleLowerCase('es').includes(term))));
   });
   let productPages = $derived(Math.max(1, Math.ceil(visibleProducts.length / productPageSize)));
@@ -98,7 +98,12 @@
   const slug = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-  function resetProduct() { editingProduct = ''; product = blankProduct(); product.category_id = categories[0]?.id || ''; productPhoto = null; productPhotos = []; productImageUrl = ''; }
+  let intakeCategories=$state<any[]>([]);
+  const choices=$derived(intakeOnly?intakeCategories:categories);
+  const newCard=()=>({attempt:crypto.randomUUID(),sku:'',unit:'ud',warehouse:'Principal',note:'',purchase:undefined as number|undefined,extra:0 as number|undefined});
+  let card=$state(newCard());
+  let initialCost=$derived(card.purchase===undefined||card.extra===undefined?null:Math.round(card.purchase*100)+Math.round(card.extra*100));
+  function resetProduct() { card=newCard();editingProduct = ''; product = blankProduct();product.is_active=!intakeOnly;product.category_id = choices[0]?.id || ''; productPhoto = null; productPhotos = []; productImageUrl = ''; }
   function resetService() { editingService = ''; service = blankService(); servicePhoto = null; servicePhotos = []; serviceImageUrl = ''; }
   function editProduct(p: any) {
     editingProduct = p.id; product = { ...blankProduct(), ...p, price: p.price ?? undefined, stock_quantity: p.stock_quantity ?? undefined,
@@ -145,13 +150,21 @@
       let id = editingProduct;
       if (id) await api.updateAdminProduct(token, id, data);
       else {
-        const result = await api.createAdminProduct(token, { ...data, slug: slug(product.name) + '-' + Date.now() });
-        id = result.id;
+        if(initialCost===null||product.price===undefined||product.stock_quantity===undefined)throw Error('Completa el precio, la existencia inicial y el costo unitario.');
+        const intake={...card,purchase:Math.round(card.purchase!*100),extra:Math.round(card.extra!*100)};
+        const result=await (intakeOnly?api.submitProduct:api.createAdminProduct)(token,{...data,intake});
+        id=result.id;
       }
-      if (productPhotos.length) {
-        for (const photo of productPhotos) await api.uploadProductImage(token, id, photo, product.name);
-      } else if (productImageUrl.trim()) await api.setProductImageUrl(token, id, productImageUrl.trim());
-      await onRefresh(); if(product.is_active&&id)recentShare={kind:'producto',id,title:product.name}; resetProduct(); modal = null; notice = 'Producto guardado y visible según su estado de publicación.';
+      let warning='';
+      try{
+        if(productPhotos.length){
+          for(const photo of productPhotos)await api.uploadProductImage(token,id,photo,product.name,intakeOnly);
+        }else if(!intakeOnly&&productImageUrl.trim())await api.setProductImageUrl(token,id,productImageUrl.trim());
+      }catch{warning=' No se confirmaron todas las fotos. Revisa la ficha guardada antes de adjuntarlas de nuevo.'}
+      if(product.is_active&&id&&!intakeOnly)recentShare={kind:'producto',id,title:product.name};
+      const message=intakeOnly?'Producto y costo registrados. Pendiente de publicación por el administrador.':editingProduct?'Cambios guardados.':'Producto, existencias y costo registrados.';
+      resetProduct();modal=null;notice=message+warning;
+      try{await onRefresh()}catch{notice+=' Actualiza el catálogo para ver los cambios.'}
     });
   }
   async function saveService(event: SubmitEvent) {
@@ -471,7 +484,16 @@
   {#if error}<div role="alert" class="rounded-xl border border-red-200 bg-red-50 text-red-800 p-4">{error}</div>{/if}
   {#if notice}<dialog class="bonaire-modal" use:resultDialog aria-label="Resultado del cambio" onclose={()=>notice=''}><h2>Bonaire</h2><p role="status">{notice}</p>{#if recentShare}<div class="flex items-center gap-2 text-sm font-semibold">Compartir ahora <SharePublication {...recentShare} /></div>{/if}<button class="shop-btn solid" type="button" onclick={()=>notice=''}>Aceptar</button></dialog>{/if}
 
-  {#if tab === 'products'}
+  {#if intakeOnly}
+    <section class="mb-6 rounded-2xl bg-white border p-5 flex flex-wrap justify-between items-center gap-4">
+      <div><h2 class="font-bold text-xl">Alta de productos</h2><p class="text-sm text-slate-600 mt-1">Registra la ficha de costo y las existencias. Un administrador revisa la publicación.</p></div>
+      <button type="button" class="admin-primary" disabled={busy} onclick={()=>execute(async()=>{
+        intakeCategories=(await api.intakeCategories(token)).categories;
+        if(!intakeCategories.length)throw Error('Pide al administrador que habilite una categoría para este equipo.');
+        resetProduct();modal='product';
+      })}>+ Añadir producto</button>
+    </section>
+  {:else if tab === 'products'}
     <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
       <div class="flex flex-wrap gap-3 justify-between items-start">
         <div><h2 class="text-2xl font-bold text-slate-900">Catálogo de equipos ({products.length})</h2>
@@ -523,6 +545,7 @@
               <div class="p-3 space-y-2">
                 <div class="flex justify-between gap-2"><h3 class="font-semibold text-slate-900">{p.name}</h3><span class="text-xs whitespace-nowrap {p.is_active ? 'text-emerald-700' : 'text-orange-600'}">{p.is_active ? 'Publicado' : 'Oculto'}</span></div>
                 <p class="text-xs text-slate-500 line-clamp-2">{p.short_description || p.description || 'Sin descripción'}</p>
+                {#if p.sku}<p class="text-xs text-slate-600">{p.sku} · {p.warehouse} · {p.stock_quantity??'—'} {p.inventory_unit}</p>{/if}
                 {#if studio&&costCards&&updateCost}<ProductCost {token} product={p} record={costCards.get(p.id)} updated={updateCost} lock={value=>costing=value}/>{/if}
                 <p class="font-bold">{studio?'Venta · ':''}{p.price == null ? 'Consultar precio' : Number(p.price).toLocaleString('es-CU') + ' ' + (p.currency || 'USD')}</p>
                 <div class="flex flex-wrap items-center gap-2">
@@ -865,9 +888,9 @@
           <h2 class="text-2xl font-bold text-slate-900">
             {modal === 'category' ? (editingCategory ? 'Editar categoría' : 'Nueva categoría') : modal === 'product' ? (editingProduct ? 'Editar equipo' : 'Nuevo equipo') : modal === 'service' ? (editingService ? 'Editar servicio' : 'Nuevo servicio') : modal === 'gallery' ? 'Añadir proyecto' : 'Editar proyecto'}
           </h2>
-          <p class="text-sm text-slate-500 mt-1">Completa la información y pulsa guardar para publicar los cambios.</p>
+          <p class="text-sm text-slate-500 mt-1">{intakeOnly?'La ficha de costo queda en el registro privado de Bonaire.':'Completa la información y revisa el estado de publicación.'}</p>
         </div>
-        <button class="admin-secondary" type="button" aria-label="Cerrar formulario" onclick={() => modal = null}>✕</button>
+        <button class="admin-secondary" type="button" aria-label="Cerrar formulario" disabled={busy} onclick={() => modal = null}>✕</button>
       </header>
       {#if error}<p role="alert" class="mb-4 border border-red-200 bg-red-50 text-red-700 rounded-lg p-3">{error}</p>{/if}
       {#if modal === 'category'}
@@ -896,7 +919,7 @@
       {:else if modal === 'product'}
         <form class="grid gap-3" onsubmit={saveProduct}>
             <label class="admin-label">Categoría
-              <select required class="admin-input" bind:value={product.category_id}><option value="">Selecciona una categoría</option>{#each categories as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select>
+              <select required class="admin-input" bind:value={product.category_id}><option value="">Selecciona una categoría</option>{#each choices as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select>
             </label>
             <label class="admin-label">Nombre del equipo
               <input required maxlength="120" class="admin-input" placeholder="Panel solar monocristalino 550 W" bind:value={product.name} />
@@ -915,14 +938,40 @@
               <textarea rows="3" class="admin-input" placeholder="Potencia: 550 W&#10;Eficiencia: ...&#10;Dimensiones: ..." bind:value={product.specifications}></textarea>
             </label>
             <div class="grid sm:grid-cols-2 gap-3">
-              <label class="admin-label">Precio (opcional)<input type="number" min="0" step="0.01" class="admin-input" bind:value={product.price} /></label>
+              <label class="admin-label">Precio de venta<input type="number" required={!editingProduct} min="0" step="0.01" class="admin-input" bind:value={product.price} /></label>
               <label class="admin-label">Moneda<select class="admin-input" bind:value={product.currency}><option value="USD">USD</option><option value="CUP">CUP</option><option value="MLC">MLC</option></select></label>
               <label class="admin-label">Inventario<select class="admin-input" bind:value={product.stock_status}><option value="in_stock">Disponible</option><option value="on_order">Bajo pedido</option><option value="out_of_stock">Agotado</option></select></label>
-              <label class="admin-label">Existencias<input type="number" min="0" step="1" class="admin-input" bind:value={product.stock_quantity} /></label>
+              <label class="admin-label">Existencias<input type="number" required={!editingProduct} min="0" step="1" class="admin-input" bind:value={product.stock_quantity} /></label>
               <label class="admin-label">Garantía (meses)<input type="number" min="0" step="1" class="admin-input" bind:value={product.warranty_months} /></label>
             </div>
+            {#if !editingProduct}
+             <fieldset class="grid gap-4 p-4 sm:p-5 border rounded-2xl bg-slate-50">
+              <legend class="text-base font-bold px-2">Inventario inicial</legend>
+              <div class="grid sm:grid-cols-3 gap-3">
+               <label class="admin-label">Código único<input class="admin-input uppercase" bind:value={card.sku} required maxlength="48" placeholder="EV-P600"/></label>
+               <label class="admin-label">Unidad<select class="admin-input" bind:value={card.unit}>{#each ['ud','m','m²','kg','caja','juego','rollo','par'] as u}<option value={u}>{u}</option>{/each}</select></label>
+               <label class="admin-label">Almacén<input required class="admin-input" maxlength="100" bind:value={card.warehouse}/></label>
+              </div>
+              <p class="text-sm text-slate-600">Usa el mismo código en todas las áreas. Si recibiste más unidades de un equipo existente, busca su ficha. Una cantidad positiva lo marca disponible.</p>
+             </fieldset>
+             <fieldset class="grid gap-4 p-4 sm:p-5 border border-teal-200 rounded-2xl bg-teal-50">
+              <legend class="text-base text-teal-900 font-bold px-2">Ficha de costo privada</legend>
+              <p class="text-sm text-teal-950">Introduce los importes por {card.unit}. Si el flete de 10 equipos costó 50 USD, suma 5 USD por equipo. Si el proveedor ya lo incluyó, deja los gastos en cero.</p>
+              <div class="grid sm:grid-cols-2 gap-3">
+               <label class="admin-label">Compra por unidad en USD<input class="admin-input" required type="number" min="0" step="0.01" bind:value={card.purchase}/></label>
+               <label class="admin-label">Gastos por unidad en USD<input class="admin-input" required type="number" min="0" step="0.01" bind:value={card.extra}/></label>
+              </div>
+              <label class="admin-label">Proveedor o referencia de compra<input class="admin-input" required={card.purchase===0} maxlength="500" bind:value={card.note} placeholder="Factura, lote o motivo del costo cero"/></label>
+              {#if initialCost!==null}
+               <output class="text-sm font-bold text-teal-950">Costo unitario · {(initialCost/100).toFixed(2)} USD
+                {#if product.currency==='USD'&&product.price!==undefined} · Margen unitario · {((Math.round(product.price*100)-initialCost)/100).toFixed(2)} USD{/if}
+               </output>
+              {/if}
+             </fieldset>
+            {/if}
             <ImagePicker max={15} label="Imágenes del equipo · selecciona varias fotos"
               onFiles={(files) => productPhotos = files} />
+            {#if !intakeOnly}
             <label class="admin-label">O usar una URL HTTPS de imagen (opcional)
               <input type="url" maxlength="600" class="admin-input" placeholder="https://…" bind:value={productImageUrl} />
             </label>
@@ -933,7 +982,8 @@
   Destacar en inicio · {productFeaturedCount}/5 publicados</label>
               <label class="flex gap-2 items-center text-sm"><input type="checkbox" bind:checked={product.is_active} /> Publicado</label>
             </div>
-            <button disabled={busy} class="admin-primary">{busy ? 'Guardando…' : editingProduct ? 'Guardar cambios del producto' : 'Publicar producto'}</button>
+            {/if}
+            <button disabled={busy} class="admin-primary">{busy ? 'Guardando…' : intakeOnly?'Guardar para revisión':editingProduct ? 'Guardar cambios del producto' : product.is_active?'Publicar producto':'Guardar producto'}</button>
           </form>
           {#if editingProduct}
             <div class="mt-5">

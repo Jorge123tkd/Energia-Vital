@@ -701,6 +701,8 @@ export const api = {
   updateAdminAppointment: (token: string, id: string, status: string) => patch(`/api/admin-customers/appointments/${id}`, { status }, withAdmin(token)),
   getAdminProducts: (token: string) => apiRequest('/api/admin/products', withAdmin(token)),
   getAdminServices: (token: string) => apiRequest('/api/admin/services', withAdmin(token)),
+  intakeCategories: (token:string) => apiRequest('/api/admin/product-intake/categories',withAdmin(token)),
+  submitProduct: (token:string,body:unknown) => post('/api/admin/product-intake',body,withAdmin(token)),
   createAdminProduct: (token: string, body: unknown) => post('/api/admin/products', body, withAdmin(token)),
   createAdminService: (token: string, body: unknown) => post('/api/admin/services', body, withAdmin(token)),
   updateAdminProduct: (token: string, id: string, body: unknown) => patch(`/api/admin/products/${id}`, body, withAdmin(token)),
@@ -712,10 +714,10 @@ export const api = {
   updateAdminCategory: (token: string, id: string, body: unknown) => patch(`/api/admin/categories/${id}`, body, withAdmin(token)),
   deleteAdminCategory: (token: string, id: string) =>
     apiRequest('/api/admin/categories/' + encodeURIComponent(id), withAdmin(token, {method:'DELETE'})),
-  uploadProductImage: (token: string, id: string, file: File, altText = '') => {
+  uploadProductImage: (token: string, id: string, file: File, altText = '',intake=false) => {
     const body = new FormData();
     body.append('file', file); body.append('alt_text', altText);
-    return apiRequest(`/api/admin/products/${id}/image`, withAdmin(token, { method: 'POST', body }));
+    return apiRequest(`/api/admin/${intake?'product-intake':'products'}/${id}/image`, withAdmin(token, { method: 'POST', body }));
   },
   uploadServiceImage: (token: string, id: string, file: File) => {
     const body = new FormData();
