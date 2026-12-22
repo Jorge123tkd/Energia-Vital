@@ -163,6 +163,7 @@ async function saveActive(explicit=false){
  return ok
 }
 function replace(s,card=null,example=false){
+ forgetEdges();
  pause();clearTimeout(saveTimer);$('popup').close();
  undo=[];redo=[];state=s;selected=state.words[0]?.id||state.clips[0]?.id;
  session={id:card?.id||crypto.randomUUID?.()||uid()+'_'+crypto.getRandomValues(new Uint32Array(2)).join('-'),version:card?.version||0,change:0,edits:0,persisted:0,needsFiles:!!card?.needsFiles,mediaKey:card?JSON.stringify(libraryIDs(s)):null,time:card?.time||0};
@@ -180,6 +181,7 @@ function replace(s,card=null,example=false){
  queueCloud(session)
 }
 function releaseProject(){
+ forgetEdges();
  clearTimeout(session?.cloudTimer);session?.cloudAbort?.abort();
  clearTimeout(saveTimer);pause();session=null;dirty=false;active=null;seekJob++;state=fresh();undo=[];redo=[];pruneAssets();
  $('popup').close();showScreen(true);$('projectSearch').value='';

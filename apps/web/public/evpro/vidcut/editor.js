@@ -83,9 +83,12 @@ async function seek(time){
    }catch(e){if(id===seekJob)notify(e.message)}
   }
  }
+ if(id!==seekJob)return;
+ const load=warmAt(t);
+ if(load)try{await load}catch(error){if(exporting)throw error;if(id===seekJob)notify(error.message)}
  if(id===seekJob)render()
 }
-async function play(done=null){
+async function play(done=null,until=Infinity){
  if(!length()||playing)return;
  try{enableAudio()}catch{notify('El navegador no permite mezclar el audio.')}
  if(t>=length()-.01)await seek(0);
@@ -95,6 +98,11 @@ async function play(done=null){
   const pos=locate()||{src:{},offset:0,c:{a:0,b:length()}},v=pos.src.video;
   active=pos.src;
   if(exporting){await originalStill(pos.src);if(id!==run)return}
+  const needed=warmAt(t);if(needed)await needed;
+  if(id!==run)return;
+  const warm=warmCut(pos);
+  if(warm){if(exporting)await warm;else warm.catch(e=>{if(id===run)notify(e.message)})}
+  if(id!==run)return;
   if(v){
    const loadingVideo=prepareVideo(pos.src);
    if(loadingVideo)await loadingVideo;
@@ -114,6 +122,7 @@ async function play(done=null){
    if(!playing||id!==run)return;
    let local=v?v.currentTime:pos.c.a+initial-pos.offset+(performance.now()-start)/1000;
    let end=rnd(pos.offset+pos.c.b-pos.c.a);
+   if(until<=end&&pos.offset+local-pos.c.a>=until-.002){pause();void seek(until);return}
    if(local>=pos.c.b-.002||v?.ended){
     v?.pause();stopNarration();t=end;
     if(end>=length()-.001){t=length();pause();render();if(done)done();return}
@@ -143,7 +152,7 @@ function volume(n){state.volume=n;$('volume').value=n;if(master)master.gain.valu
 $('volume').oninput=e=>volume(+e.target.value);
 $('sound').onclick=()=>{if(state.volume)lastVolume=state.volume;volume(state.volume?0:lastVolume);projectChanged()};
 function selectTab(k){
- if(k==='effects')effectClipId=(state.clips.find(q=>q.id===selected)||locate()?.c)?.id||'';
+ if(k==='effects'||k==='videoFx')effectClipId=(state.clips.find(q=>q.id===selected)||locate()?.c)?.id||'';
  if(k==='matte'&&!layers().includes(sel())){const q=layers().find(a=>a.start<=t&&a.end>t)||layers()[0];if(q)selected=q.id}
  if(k==='words'||k==='captions'){const list=state[k];if(!list.includes(sel()))selected=(list.find(a=>a.start<=t&&a.end>t)||list[0])?.id}
  if(k==='media'&&!sel()?.src)selected=locate()?.c.id;
@@ -175,7 +184,7 @@ function split(){
  if(q&&!q.src&&q.start+.05<t&&q.end-.05>t){
   checkpoint();let list=state.words.includes(q)?state.words:state.captions,copy={...q,id:uid(),start:rnd(t)};q.end=copy.start;list.splice(list.indexOf(q)+1,0,copy);selected=copy.id
  }else if(pos&&pos.c.a+.05<pos.local&&pos.local<pos.c.b-.05){
-  const {c,local}=pos;checkpoint();const next={...clip(c.src,local,c.b),...(c.key?{key:{...c.key}}:{}),...(c.transition?{transition:{...c.transition}}:{})};delete c.transition;c.b=local;state.clips.splice(state.clips.indexOf(c)+1,0,next);selected=next.id;tab='media'
+  const {c,local}=pos;checkpoint();const next={...clip(c.src,local,c.b),...(c.look?{look:{...c.look}}:{}),...(c.key?{key:{...c.key}}:{}),...(c.transition?{transition:{...c.transition}}:{})};delete c.transition;c.b=local;state.clips.splice(state.clips.indexOf(c)+1,0,next);selected=next.id;tab='media'
  }else return notify('Coloca el cabezal dentro del clip.');
  refresh()
 }

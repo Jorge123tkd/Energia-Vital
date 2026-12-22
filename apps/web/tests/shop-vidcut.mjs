@@ -14,7 +14,7 @@ try{
  const base=new URL('../dist/evpro/vidcut/',import.meta.url);
  const read=name=>readFile(new URL(name,base),'utf8');
  const css=await read('vidcut.css');
- let html=(await read('index.html')).replace('<link href="vidcut.css?v=1221d" rel="stylesheet">',()=>'<style>'+css+'</style>');
+ let html=(await read('index.html')).replace('<link href="vidcut.css?v=1222a" rel="stylesheet">',()=>'<style>'+css+'</style>');
  const icons=[['favicon-32.png','image/png',32],['favicon.svg','image/svg+xml',32],['apple-touch-icon.png','image/png',180]];
  async function verifyIcons(embedded){
   const check=await page.evaluate(async()=>{
@@ -57,7 +57,15 @@ try{
  await page.click('#homeBtn');assert.equal(await page.isVisible('#stage'),false);
  await page.evaluate(()=>document.querySelector('link[rel=stylesheet]').disabled=false);
  await page.click('#example');await page.click('nav [data-tab=effects]');
- await page.click('#splitForTransition');await page.click('#videoRow [data-join="0"]');
+ assert.equal(await page.locator('[data-transition]').count(),22);
+ await page.click('[data-transition=chalk]');
+ await page.click('#splitForTransition');
+ assert.equal(await page.evaluate(()=>state.clips[0].transition.kind),'chalk');
+ await page.click('[data-group=Formas]');assert.equal(await page.locator('[data-transition]:visible').count(),6);
+ await page.click('[data-transition=star]');
+ await page.waitForTimeout(750);await page.screenshot({path:output+'/formas.png'});
+ await page.click('#removeTransition');assert.equal(await page.locator('[data-join].applied').count(),0);
+ await page.click('#videoRow [data-join="0"]');
  await page.click('[data-transition=wipe]');
  assert.ok(await page.isVisible('[data-join].applied'));
  await page.click('#undo');assert.ok(!await page.isVisible('[data-join].applied'));
@@ -87,7 +95,7 @@ try{
   html=html.replace('href="'+name+'"','href="data:'+mime+';base64,'+bytes.toString('base64')+'"')
  }
  const standalone=output+'/EV-Pro-VidCut.html';
- for(const tag of html.matchAll(/<script src="(\w+\.js)\?v=1221d"><\/script>/g)){
+ for(const tag of html.matchAll(/<script src="(\w+\.js)\?v=1222a"><\/script>/g)){
   const src=await read(tag[1]);html=html.replace(tag[0],()=>'<script>\n'+src.replace(/<\/script/gi,'<\\/script')+'\n</script>')
  }
  assert.equal(html.includes('script src'),false);
@@ -198,14 +206,26 @@ try{
  console.log('PASS offline HTML, keyframed polygon vertices, project save, reopen and original video relink');
  // Exercise the same rendering path used by export, not just the thumbnails.
  await page.click('nav [data-tab=media]');await page.evaluate(()=>seek(.9));await page.click('#split');
- await page.click('nav [data-tab=effects]');await page.selectOption('#effectClip',await page.evaluate(()=>state.clips[0].id));
- assert.equal(await page.locator('canvas[data-demo-transition]').count(),6);
+ await page.click('nav [data-tab=effects]');
+ assert.equal(await page.locator('canvas[data-demo-transition]').count(),22);
+ await page.click('[data-transition=chalkRing]');await page.evaluate(()=>seek(.86));
+ assert.ok(await page.evaluate(()=>[...edgeFrames.values()].some(x=>x.frame)));
+ await page.click('[data-group="Clásicas"]');
  await page.click('[data-transition=black]');
  await page.waitForFunction(()=>state.clips[0].transition?.kind==='black');
  const result=await page.evaluate(async()=>{
   await seek(.89);const d=ctx.getImageData(8,8,1,1).data;return [...d]
  });assert.ok(result[0]<10&&result[1]<10&&result[2]<10,'transition really darkens the canvas');
- await page.check('#chromaEnabled');
+ await page.click('nav [data-tab=videoFx]');await page.selectOption('#effectClip',await page.evaluate(()=>state.clips[0].id));
+ assert.equal(await page.locator('[data-look]').count(),16);
+ await page.click('[data-look=prism]');
+ await page.fill('#lookAmount','63');await page.locator('#lookAmount').dispatchEvent('change');
+ assert.deepEqual(await page.evaluate(()=>state.clips[0].look),{kind:'prism',amount:63});
+ await page.screenshot({path:output+'/efectos.png'});
+ await page.click('#resetLook');await page.click('#undo');
+ assert.equal(await page.evaluate(()=>state.clips[0].look.amount),63);
+ await page.click('#redo');assert.equal(await page.evaluate(()=>!!state.clips[0].look),false);
+ await page.click('#chromaTools summary');await page.check('#chromaEnabled');
  await page.evaluate(async()=>{$('chromaColor').value='#224455';$('chromaColor').dispatchEvent(new Event('input'));await seek(.3)});
  const keyed=await page.evaluate(()=>[...ctx.getImageData(10,10,1,1).data]);
  assert.ok(Math.abs(keyed[0]-16)<6&&Math.abs(keyed[1]-21)<6&&Math.abs(keyed[2]-28)<6,'chroma reveals canvas background');
@@ -274,6 +294,15 @@ try{
  await page.click('[data-kind=image] .ico');
  assert.equal(await page.locator('#videoRow [data-seg]').count(),3);
  await page.click('#undo');assert.equal(await page.locator('#videoRow [data-seg]').count(),2);
+ await page.click('#videoRow [data-join="0"]');
+ await page.click('[data-transition=chalk]');await page.evaluate(()=>seek(.5));
+ const halves=await page.evaluate(()=>[.1,.9].map(x=>[...ctx.getImageData(canvas.width*x,canvas.height*.35,1,1).data]));
+ assert.ok(halves[0][0]<90&&halves[1][0]>170,'video and photo visible in the chalk wipe');
+ await page.setViewportSize({width:390,height:844});await page.waitForTimeout(650);
+ await page.screenshot({path:output+'/tiza-movil.png'});
+ assert.ok(await page.evaluate(()=>$('pane').scrollWidth<=$('pane').clientWidth+1));
+ await page.setViewportSize({width:1320,height:850});
+ await page.click('nav [data-tab=videoFx]');await page.click('[data-look=film]');
  await page.click('#file');const allSaved=page.waitForEvent('download');await page.click('#saveProj');
  const allFile=await allSaved;
  await page.click('#file');await page.setInputFiles('#project',await allFile.path());await page.waitForSelector('#relink');
@@ -283,6 +312,8 @@ try{
  });
  await page.waitForFunction(()=>!$('popup').open);
  assert.deepEqual(await page.evaluate(()=>[state.clips.length,state.clips[0].b,state.narration.length,libraryIDs(state).length]),[2,.5,1,3]);
+ assert.deepEqual(await page.evaluate(()=>[state.clips[0].transition.kind,state.clips[0].look.kind]),['chalk','film']);
+ console.log('PASS 22 transition options, 15 adjustable clip looks, split, two-source chalk pixels, undo/redo, saved file and relink');
  await page.setViewportSize({width:390,height:844});await page.waitForTimeout(100);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.screenshot({path:output+'/medios-movil.png'});

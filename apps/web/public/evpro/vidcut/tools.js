@@ -158,9 +158,9 @@ function refresh(){
  if(exporting)return;
  sizePreview();fitCanvas();
  $('title').value=state.name;$('ratio').innerHTML=icon('frame')+' '+layout()[0];$('total').textContent=stamp(length());volume(state.volume);
- all('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));all('#pane section').forEach(el=>el.classList.toggle('show',el.id===tab));
+ all('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));all('#pane section').forEach(el=>el.classList.toggle('show',el.id===(tab==='videoFx'?'effects':tab)));
  $('wordEditor').innerHTML=$('cueEditor').innerHTML=$('cutTools').innerHTML=$('maskUI').innerHTML='';
- if(['words','captions'].includes(tab))panelText();else if(tab==='media')panelMedia();else if(tab==='matte')panelMask();else if(tab==='effects')panelEffects();else if(tab==='audioPane')panelAudio();else panelLayout();
+ if(['words','captions'].includes(tab))panelText();else if(tab==='media')panelMedia();else if(tab==='matte')panelMask();else if(tab==='effects'||tab==='videoFx')panelEffects();else if(tab==='audioPane')panelAudio();else panelLayout();
  tracks();render();historyBtns();$('del').disabled=!sel();$('export').disabled=loading||!length()
 }
 window.addEventListener('resize',()=>{if(!document.body.classList.contains('atHome')){fitCanvas();tracks()}});

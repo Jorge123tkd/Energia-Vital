@@ -27,3 +27,13 @@ La aplicación web y el HTML portátil utilizan los mismos recursos. La compilac
 - Fotograma guarda una imagen del cabezal con los efectos y textos visibles en PNG, JPEG o WebP.
 - Usar un navegador actualizado. En equipos sin WebCodecs se mantiene la opción de captura en tiempo real hasta 30 FPS cuando MediaRecorder y la captura del lienzo están disponibles. Si falla una combinación, probar WebM, otra resolución, WAV para audio o la captura en tiempo real para video. El archivo final se monta en memoria. Comprobar clips cortos antes de mezclar material largo en dispositivos de memoria limitada. Mantener la pestaña visible durante la exportación.
 - Motor de medios integrado en la compilación: [Mediabunny 1.65.2](https://github.com/Vanilagy/mediabunny/tree/v1.65.2), MPL-2.0. El archivo generado engine.js conserva el aviso de licencia y el enlace al código fuente.
+
+## Transiciones y efectos · 2026.12.22.1
+
+Con un solo video ya puedes abrir **Efectos**, elegir un estilo y ajustar la intensidad de 0 a 100 %. Para volver al original usa **Quitar**. El croma sigue en ese panel y se puede combinar con un estilo. Al dividir, ambas partes conservan el efecto, que luego se puede cambiar de forma independiente. Los textos en primer plano se dibujan al final.
+
+En **Transiciones**, selecciona la unión en la pista o en el desplegable. Con un único clip puedes explorar la galería, elegir un diseño y tocar **Dividir y aplicar**. Si el cabezal está en un extremo se divide por la mitad. También puedes añadir otro medio y tocar el signo + de la unión. El botón **Ver unión** reproduce solo ese fragmento. Elige **Quitar** para dejar un corte.
+
+La galería conserva los seis modos anteriores, incluido Corte. Añade dieciséis estilos en Dibujo, Formas y Cámara. La duración de 0,15 a 3 segundos se limita al tamaño de los clips contiguos. Para conservar la duración del proyecto y la sincronía del audio, las transiciones nuevas combinan el fotograma en movimiento con el extremo del clip vecino. La caché mantiene hasta dos fotogramas de enlace. Las miniaturas usan paisajes de muestra. La vista principal y la exportación usan los medios del proyecto.
+
+Se pueden abrir los proyectos anteriores. Para continuar un montaje que use las nuevas opciones, abre la copia .vidcut en esta versión o una compatible posterior. El HTML portátil permite trabajar en local. Para usar el guardado en línea se necesita la versión web de Bonaire y una sesión autorizada.

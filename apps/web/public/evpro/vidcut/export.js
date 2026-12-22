@@ -201,7 +201,7 @@ async function exportPrecise(type,fmt,res,fps){
     for await(const index of frameSequence(timeline,fps,count,check)){
      check();
      if(track&&audioAt<samples&&audioAt<=index*sampleHz/fps)await audioBlock();
-     t=index/fps;render();await video.add(t,1/fps);encoded++;
+     t=index/fps;const edge=warmAt(t);if(edge)await edge;check();render();await video.add(t,1/fps);encoded++;
      if(index%10===0){progress(encoded/count);await new Promise(resolve=>setTimeout(resolve,0))}
     }
     if(encoded!==count)throw Error('La exportación no produjo todos los fotogramas.');
@@ -219,7 +219,7 @@ async function exportPrecise(type,fmt,res,fps){
   if(!aborted)console.warn('VidCut',e)
  }finally{
   for(const {input} of inputs.values())input.dispose();
-  releaseStill();stopExport=null;exporting=false;refresh();await seek(previous)
+  releaseStill();forgetEdges();stopExport=null;exporting=false;refresh();await seek(previous)
  }
  if(error){
   if(aborted){$('popup').close();notify(error);return}

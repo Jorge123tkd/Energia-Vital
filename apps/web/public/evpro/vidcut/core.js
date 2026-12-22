@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelectorAll(s)),clamp=(n,a,b)=>Math.max(a,Math.min(n,b)),rnd=v=>Math.round(v*1000)/1000;
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const paths={home:'M3 10l9-7 9 7v11h-6v-7H9v7H3z',image:'M3 4h18v16H3z M3 17l6-6 5 5 3-3 4 4 M16 8a1.5 1.5 0 1 0 0 .1',undo:'M9 5 3 10l6 5 M3 10h11a6 6 0 0 1 6 6v3',redo:'M15 5l6 5-6 5 M21 10H10a6 6 0 0 0-6 6v3',film:'M3 4h18v16H3zM8 4v16M16 4v16M3 9h5m8 0h5M3 15h5m8 0h5',text:'M4 8V4h16v4M12 4v16M8 20h8',cc:'M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M10 10a3 3 0 1 0 0 4M18 10a3 3 0 1 0 0 4',layers:'M2 7 12 2l10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',frame:'M3 5h18v14H3zM7 5v14M17 5v14',plus:'M12 5v14M5 12h14',minus:'M5 12h14',play:'M7 4 20 12 7 20Z',pause:'M8 5v14m8 0V5',prev:'M5 5v14M19 5 8 12l11 7z',next:'M19 5v14M5 5l11 7-11 7z',start:'M5 5v14M19 5 8 12l11 7z',max:'M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5',sound:'M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8m3-11q6 7 0 14',mute:'M3 9h4l6-5v16l-6-5H3zM17 10l5 5m0-5-5 5',download:'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5',folder:'M3 6V4h7l2 3h9v13H3zM3 10h18',scissors:'M9 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 8l12 12M9 16 21 4',trash:'M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7'};
+const paths={sparkle:'M10 3l2.3 6.7L19 12l-6.7 2.3L10 21l-2.3-6.7L1 12l6.7-2.3z M19 2v6m-3-3h6 M19 16v5m-2.5-2.5h5',join:'M3 5h7l7 14h4V5h-4l-7 14H3z',home:'M3 10l9-7 9 7v11h-6v-7H9v7H3z',image:'M3 4h18v16H3z M3 17l6-6 5 5 3-3 4 4 M16 8a1.5 1.5 0 1 0 0 .1',undo:'M9 5 3 10l6 5 M3 10h11a6 6 0 0 1 6 6v3',redo:'M15 5l6 5-6 5 M21 10H10a6 6 0 0 0-6 6v3',film:'M3 4h18v16H3zM8 4v16M16 4v16M3 9h5m8 0h5M3 15h5m8 0h5',text:'M4 8V4h16v4M12 4v16M8 20h8',cc:'M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M10 10a3 3 0 1 0 0 4M18 10a3 3 0 1 0 0 4',layers:'M2 7 12 2l10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',frame:'M3 5h18v14H3zM7 5v14M17 5v14',plus:'M12 5v14M5 12h14',minus:'M5 12h14',play:'M7 4 20 12 7 20Z',pause:'M8 5v14m8 0V5',prev:'M5 5v14M19 5 8 12l11 7z',next:'M19 5v14M5 5l11 7-11 7z',start:'M5 5v14M19 5 8 12l11 7z',max:'M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5',sound:'M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8m3-11q6 7 0 14',mute:'M3 9h4l6-5v16l-6-5H3zM17 10l5 5m0-5-5 5',download:'M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5',folder:'M3 6V4h7l2 3h9v13H3zM3 10h18',scissors:'M9 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 8l12 12M9 16 21 4',trash:'M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7'};
 function icon(k){return `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="${k==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="${k==='pause'?3.5:1.75}" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[k]}"/></svg>`}
 all('[data-icon]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon)));
 let serial=0,uid=()=>'i'+(++serial)+'_'+Date.now().toString(36);
@@ -109,17 +109,23 @@ function paint(c,q,time){
   c.fillStyle=q.color;c.fillText(line,0,yy)
  });c.restore()
 }
+function paintClip(brush,pos,at,visible,m){
+ const w=brush.canvas.width,h=brush.canvas.height;
+ const keyed=(pos?.src?.video||pos?.src?.image)&&pos.c.key?.enabled;
+ if(keyed){brush.fillStyle=state.bg;brush.fillRect(0,0,w,h)}
+ else base(brush,pos?.src,pos?.local);
+ for(const q of visible)if(q.behind)paint(brush,q,at);
+ if(keyed)drawChroma(brush,pos.src,pos.c.key);
+ else if((pos?.src?.video||pos?.src?.image)&&visible.some(q=>q.behind)){
+  brush.save();contour(brush,m);brush.clip();base(brush,pos.src,pos.local,true);brush.restore()
+ }else if(pos&&pos.c.src==='scene')base(brush,pos.src,pos.local,true);
+ const look=pos?.c.look;
+ if(look)Motion.look(brush,look.kind,look.amount/100,pos.local-pos.c.a,(pos.local-pos.c.a)/(pos.c.b-pos.c.a))
+}
 function render(){
  const pos=locate(),w=canvas.width,h=canvas.height,m=maskAt(t),visible=layers().filter(q=>q.start<=t&&t<q.end);
  bounds=[];
- const keyed=(pos?.src?.video||pos?.src?.image)&&pos.c.key?.enabled;
- if(keyed){ctx.fillStyle=state.bg;ctx.fillRect(0,0,w,h)}
- else base(ctx,pos?.src,pos?.local);
- for(const q of visible)if(q.behind)paint(ctx,q,t);
- if(keyed)drawChroma(ctx,pos.src,pos.c.key);
- else if((pos?.src?.video||pos?.src?.image)&&visible.some(q=>q.behind)){
-  ctx.save();contour(ctx,m);ctx.clip();base(ctx,pos.src,pos.local,true);ctx.restore()
- }else if(pos&&pos.c.src==='scene')base(ctx,pos.src,pos.local,true);
+ paintClip(ctx,pos,t,visible,m);
  if(pos)drawClipTransition(ctx,pos,t);
  for(const q of visible)if(!q.behind)paint(ctx,q,t);
  if(tab==='matte'&&!playing&&!exporting&&!isDemo()&&pos){
