@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { Env } from '../types';
-import { requireAdminAuth } from '../middleware';
+import { registerProduct } from './product-intake';
+import { requireAdminAuth,requireStaffAuth } from '../middleware';
 import { assistantUsageFilters, usageRowsSql, usageSummarySql } from '../assistant-usage';
 import { visitorSummarySql, visitorRowsSql } from '../telegram-visitor-usage';
 
@@ -31,6 +32,31 @@ async function uploadMedia(c: any, folder: 'products' | 'services' | 'site', own
   return { key, id, alt: cleanText(form.get('alt_text'), 180) } as const;
 }
 
+// Moderators can submit a new private listing. No access to previous costs or publication.
+adminRoutes.get('/product-intake/categories',requireStaffAuth,async c=>{
+ const {results}=await c.env.DB.prepare('SELECT id,name FROM categories WHERE is_active=1 ORDER BY sort_order,name').all();
+ return c.json({categories:results});
+});
+adminRoutes.post('/product-intake',requireStaffAuth,c=>registerProduct(c,true));
+adminRoutes.post('/product-intake/:id/image',requireStaffAuth,async c=>{
+ const id=c.req.param('id'),actor=c.var.user.user_id;
+ const allowed=`SELECT 1 FROM studio_product_intake i JOIN products p ON p.id=i.product_id
+   WHERE i.actor=? AND i.product_id=? AND p.is_active=0 AND p.created_at=p.updated_at
+   AND datetime(i.created_at)>datetime('now','-1 hour') AND (SELECT count(*) FROM product_images WHERE product_id=p.id)<15`;
+ if(!await c.env.DB.prepare(allowed).bind(actor,id).first())return c.json({error:'El alta ya no admite fotos.'},403);
+ const photo=await uploadMedia(c,'products',id);
+ if('error' in photo)return c.json({error:photo.error},400);
+ const url=new URL(c.req.url).origin+'/api/public/products/image/'+photo.id;
+ let applied=false;
+ try{
+  const result=await c.env.DB.prepare(`INSERT INTO product_images(id,product_id,r2_key,url,alt_text,is_primary,created_at)
+   SELECT ?,?,?,?,?,NOT EXISTS(SELECT 1 FROM product_images WHERE product_id=?),? WHERE EXISTS(${allowed})`)
+   .bind(photo.id,id,photo.key,url,photo.alt,id,new Date().toISOString(),actor,id).run();
+  applied=result.meta.changes===1;
+  if(!applied)return c.json({error:'El producto ya cambió. Revisa el alta.'},409);
+  return c.json({ok:true},201);
+ }finally{if(!applied)await c.env.BUCKET.delete(photo.key).catch(()=>{})}
+});
 // Middleware de autenticación
 adminRoutes.use('*', requireAdminAuth);
 
@@ -252,30 +278,11 @@ const featuredLimitResponse = (c: any) => c.json({
 // --- PRODUCTOS ---
 adminRoutes.get('/products', async (c) => {
   const { DB } = c.env;
-  const { results } = await DB.prepare(`SELECT p.*, (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS primary_image_url FROM products p ORDER BY p.sort_order ASC`).all();
+  const { results } = await DB.prepare(`SELECT p.*, i.sku, i.unit AS inventory_unit, i.warehouse, i.initial_qty, (SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS primary_image_url FROM products p LEFT JOIN studio_product_intake i ON i.product_id=p.id ORDER BY p.sort_order ASC`).all();
   return c.json({ products: results ?? [] });
 });
 
-adminRoutes.post('/products', async (c) => {
-  const { DB } = c.env;
-  const b = await c.req.json<any>();
-  const price = nullableNumber(b.price);
-  if (!cleanText(b.name, 120) || !cleanText(b.category_id, 100) || !validPrice(price)) return c.json({ error: 'Nombre, categoría y precio válido son necesarios.' }, 400);
-  if (b.is_featured && b.is_active !== false && !(await canFeature(c, 'products')))
-    return featuredLimitResponse(c);
-  const id = crypto.randomUUID();
-  const now = new Date().toISOString();
-  await DB.prepare(
-    'INSERT INTO products (id, category_id, name, slug, brand, model, description, short_description, price, currency, stock_quantity, stock_status, specifications, warranty_months, compatibility, purchase_url, is_featured, is_active, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).bind(
-    id, b.category_id, b.name, b.slug, b.brand || null, b.model || null, b.description || null,
-    b.short_description || null, price, b.currency || 'USD', nullableNumber(b.stock_quantity),
-    b.stock_status || 'in_stock', b.specifications || null, b.warranty_months || null,
-    b.compatibility || null, b.purchase_url || null, b.is_featured ? 1 : 0, b.is_active !== false ? 1 : 0,
-    b.sort_order || 0, now, now
-  ).run();
-  return c.json({ id, message: 'Producto creado' });
-});
+adminRoutes.post('/products',c=>registerProduct(c,false));
 
 adminRoutes.patch('/products/:id', async c => {
   const id = c.req.param('id');
@@ -283,6 +290,8 @@ adminRoutes.patch('/products/:id', async c => {
   if (!existing) return c.notFound();
   const b = await c.req.json<any>();
   const row = { ...existing, ...b };
+  if(!existing.is_active&&row.is_active&&!await c.env.DB.prepare("SELECT 1 FROM studio_economic_current WHERE kind='product' AND period='all' AND entity=?").bind(id).first())
+    return c.json({error:'Antes de publicar completa la ficha de costo en Gestión económica → Catálogo comercial.'},409);
   const name = cleanText(row.name, 120);
   const category = cleanText(row.category_id, 100);
   const price = nullableNumber(row.price);

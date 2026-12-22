@@ -1460,3 +1460,8 @@ Validación posterior P2.1: run 49018820340 geometry SUCCESS (24 casos), browser
 - En 6ef1cd4, AdminPage muestra al moderador el catálogo publicado, adminRoutes exige administrador, ProductCost se abre en Studio y QuoteManager copia descripción, cantidad y precio sin conservar el identificador del producto. Las últimas pruebas del código 8cf297a pasaron en 50959558937 y 50959558951.
 - Siguiente paso acordado como propuesta, alta de producto y ficha privada en la misma operación desde web o Studio, con permiso de alta limitado para moderación. Mantener código y revisión en el presupuesto, separar diseño, reserva y salida efectiva. Pendiente acordar publicación y validar formulario fiscal antes de implementar esa fase.
 - Solo documentación. Sin cambios de permisos, código, datos, declaraciones ni despliegues.
+
+## 21 dic 2026 · Actualización de catálogo, primera parte
+- Se revisó el estado de 802d14c y las pruebas anteriores, y se preparó la migración 043. Alta con código único, costo y gastos unitarios, origen y control de reintento. El moderador registra un producto pendiente de publicación, sin consultar otros costos. Se comprueba el permiso en la escritura.
+- Se conserva el identificador al presupuestar y se registra la revisión del costo al aprobar internamente. El presupuesto no descuenta existencias. Borradores sin ficha requieren completarla antes de publicar.
+- Las 43 migraciones pasaron en SQLite vacío con comprobación de integridad. Añadidos casos de API para CI. Siguiente paso verificar esas pruebas y terminar el formulario y las descargas. Estado intermedio sin publicar.

@@ -18,7 +18,7 @@ quoteRoutes.route('/tariffs',tariffRoutes);
 quoteRoutes.route('/residential',residentialRoutes);
 quoteRoutes.route('/contracts',contractRoutes);
 quoteRoutes.use('*',requireStaffAuth);
-type Item={description:string;quantity:number;unit_price_usd_cents:number;
+type Item={product_id?:string;description:string;quantity:number;unit_price_usd_cents:number;
   line_total_usd_cents:number};
 type QuoteInput={
   title:string;items:Item[];subtotal_cents:number;taxes_cents:number;
@@ -46,6 +46,12 @@ const cents=(v:unknown):v is number=>
   typeof v==='number'&&Number.isSafeInteger(v)&&v>=0&&v<=maxCents;
 const validId=(id:string|undefined):id is string=>typeof id==='string'&&id.length>0&&id.length<=128;
 
+async function productLinksValid(db:Env['DB'],items:Item[]){
+ const ids=[...new Set(items.map(i=>i.product_id).filter((x):x is string=>!!x))];
+ if(!ids.length)return true;
+ const row=await db.prepare('SELECT count(*) AS n FROM products WHERE id IN ('+ids.map(()=>'?').join(',')+')').bind(...ids).first<{n:number}>();
+ return row?.n===ids.length;
+}
 function validate(body:unknown):{data?:QuoteInput;error?:string}{
   const keys=['title','items','taxes_usd_cents','freight_usd_cents','discount_usd_cents',
     'valid_until','delivery_terms','warranty_terms','payment_terms','stock_notes',
@@ -58,8 +64,9 @@ function validate(body:unknown):{data?:QuoteInput;error?:string}{
     return {error:'Agrega entre 1 y 60 partidas.'};
   let subtotal=0;const items:Item[]=[];
   for(const raw of body.items){
-    if(!isObject(raw)||Object.keys(raw).some(k=>!['description','quantity','unit_price_usd_cents'].includes(k)))
+    if(!isObject(raw)||Object.keys(raw).some(k=>!['description','quantity','unit_price_usd_cents','product_id'].includes(k)))
       return {error:'Partida con campos no admitidos.'};
+    if(raw.product_id!==undefined&&(typeof raw.product_id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(raw.product_id)))return {error:'Código de producto inválido.'};
     const description=textField(raw.description,180,false);
     const quantity=raw.quantity;
     const unitPrice=raw.unit_price_usd_cents;
@@ -71,7 +78,7 @@ function validate(body:unknown):{data?:QuoteInput;error?:string}{
     const lineTotal=Math.round(Math.round(quantity*1000)*unitPrice/1000);
     if(!Number.isSafeInteger(lineTotal))return {error:'Total de partida demasiado alto.'};
     subtotal+=lineTotal;
-    items.push({description,quantity,unit_price_usd_cents:unitPrice,
+    items.push({...(typeof raw.product_id==='string'?{product_id:raw.product_id}:{}),description,quantity,unit_price_usd_cents:unitPrice,
       line_total_usd_cents:lineTotal});
   }
   const taxes=body.taxes_usd_cents??0;
@@ -159,6 +166,7 @@ quoteRoutes.post('/requests/:requestId/versions',async c=>{
     return c.json({error:'Existe otra versión. Actualiza el expediente antes de crear una revisión.'},409);
   if(previous?.status==='in_review')
     return c.json({error:'Ya existe una cotización pendiente de revisión.'},409);
+ if(!await productLinksValid(c.env.DB,parsed.data!.items))return c.json({error:'Una referencia del catálogo ya no existe. Revisa el presupuesto.'},409);
   const v=parsed.data!,id=crypto.randomUUID(),actor=c.var.user!.user_id as string;
   const now=new Date().toISOString(),num=(previous?.version_no||0)+1;
   const values=[id,requestId,num,v.title,JSON.stringify(v.items),v.subtotal_cents,
@@ -214,6 +222,7 @@ quoteRoutes.patch('/:id/draft',async c=>{
  if(parsed.error)return c.json({error:parsed.error},400);
  const db=c.env.DB,prior=await editableQuote(db,id);
  if(!prior||prior.status!=='draft'||prior.updated_at!==expected_updated_at||body.expected_latest_id!==id)return c.json({error:'El borrador cambió o ya no es editable.'},409);
+ if(!await productLinksValid(c.env.DB,parsed.data!.items))return c.json({error:'Una referencia del catálogo ya no existe. Revisa el presupuesto.'},409);
  const v=parsed.data!,actor=c.var.user!.user_id as string,now=new Date().toISOString();
  try{
   const writes=[

@@ -258,3 +258,42 @@ console.log('PASS professional password changes revoke sessions without changing
  assert.equal((await request(annual.replace('2026','2025'),'owner')).items.length,0);
  console.log('PASS business revisions, admin boundaries, product costs, contract defaults, linked annual report')
 }
+// Catalog intake is one unit of work. A duplicate code must roll back the product insert.
+{
+ const intake={sku:'EV-P600',unit:'ud',warehouse:'Principal',note:'Factura privada',extra:500,purchase:9000,attempt:crypto.randomUUID()};
+ const data={name:'Panel 600',category_id:'solar-demo',price:150,currency:'USD',stock_quantity:10,intake};
+ async function call(path,user,body,status,method=body?'POST':'GET'){
+  const result=await adminRoutes.request('https://example.invalid'+path,{method,headers:{Authorization:'Bearer '+tokens[user],'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined},env);
+  const raw=await result.text();assert.equal(result.status,status,path+' '+raw.slice(0,160));return JSON.parse(raw);
+ }
+ await call('/products','owner',{...data,intake:null},400);
+ await call('/products','mod',data,403);
+ await call('/product-intake','buyer',data,401);
+ await call('/product-intake','mod',{...data,is_active:true},403);
+ await call('/product-intake','mod',{...data,intake:{...intake,purchase:-1}},400);
+ await call('/product-intake/categories','mod',undefined,200);
+ const {id}=await call('/product-intake','mod',data,201);
+ assert.equal((await call('/product-intake','mod',data,200)).id,id);
+ await call('/product-intake','mod',{...data,price:300},409);
+ await call('/products','owner',{...data,intake:{...intake,sku:'ev-p600',attempt:crypto.randomUUID()}},409);
+ assert.equal(db.prepare("SELECT count(*) n FROM products WHERE name='Panel 600'").get().n,1);
+ const p=db.prepare('SELECT * FROM products WHERE id=?').get(id);
+ assert.equal(p.is_active,0);assert.equal(p.stock_quantity,10);assert.ok(!JSON.stringify(p).includes('Factura privada'));
+ await call('/products/'+id,'mod',{is_active:true},403,'PATCH');
+ await call('/products/'+draft.id,'owner',{is_active:true},409,'PATCH');
+ await call('/products/'+id,'owner',{is_active:true},200,'PATCH');
+ assert.equal((await call('/products','owner',undefined,200)).products.find(x=>x.id===id).sku,'EV-P600');
+ const other=await call('/products','owner',{...data,is_active:true,intake:{...intake,sku:'EV-P601',attempt:crypto.randomUUID()}},201);
+ assert.equal((await call('/products','owner',undefined,200)).products.find(x=>x.id===other.id).is_active,1);
+ const external=await publicRoutes.request('https://example.invalid/products/'+id,{},env);
+ assert.equal(external.status,200);assert.doesNotMatch(await external.text(),/Factura privada|purchase_cents|cost_revision|warehouse/);
+ const lines=JSON.stringify([{product_id:id,description:'Panel',quantity:2,unit_price_usd_cents:15000,line_total_usd_cents:30000}]);
+ db.prepare("INSERT INTO commercial_quote_versions(id,request_id,version_no,title,items_json,subtotal_cents,total_cents,created_by,created_at,updated_at) VALUES('quote-demo','test-economy',1,'Panel',?,30000,30000,'owner','2026','2026')").run(lines);
+ db.exec("UPDATE commercial_quote_versions SET status='in_review' WHERE id='quote-demo';UPDATE commercial_quote_versions SET status='approved_internal',reviewed_by='owner',reviewed_at='2026-12-21' WHERE id='quote-demo'");
+ await request('/admin/economy/product','owner',{entity:id,expected:1,payload:{cost:12100,note:'Nuevo precio'}},201);
+ await request('/admin/economy/approved-costs','mod',{ids:['quote-demo']},403);
+ const history=await request('/admin/economy/approved-costs','owner',{ids:['quote-demo']});
+ assert.equal(history.items[0].cost,9500);assert.equal(history.items[0].cost_revision,1);
+ assert.equal(db.prepare('SELECT stock_quantity FROM products WHERE id=?').get(id).stock_quantity,10);
+ console.log('PASS atomic intake, moderation, retry, publication and historical quote cost, no stock movement');
+}

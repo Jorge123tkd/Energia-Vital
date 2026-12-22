@@ -23,6 +23,17 @@ economyRoutes.get('/:kind',async c=>{
  const rows=result.results.slice(0,100);
  return c.json({items:rows.map(r=>({...r,payload:JSON.parse(r.payload)})),next:result.results.length>100?rows[99].entity:null})
 });
+// Load only the selected approvals. Private prices never enter the public quote JSON.
+economyRoutes.post('/approved-costs',async c=>{
+ const raw=await c.req.text();if(raw.length>10000)return c.json({error:'Consulta demasiado grande.'},400);
+ let ids;try{ids=JSON.parse(raw).ids}catch{}
+ if(!Array.isArray(ids)||!ids.length||ids.length>60||!ids.every(validId))return c.json({error:'Revisa los presupuestos.'},400);
+ const {results}=await c.env.DB.prepare(`SELECT s.quote_id,s.line_index,s.product_id,s.cost_revision,json_extract(r.payload,'$.cost') AS cost
+ FROM studio_quote_product_costs s LEFT JOIN studio_economic_revisions r ON r.kind='product' AND r.period='all'
+ AND r.entity=s.product_id AND r.revision=s.cost_revision
+ WHERE s.quote_id IN (${ids.map(()=>'?').join(',')})`).bind(...ids).all();
+ return c.json({items:results})
+});
 economyRoutes.post('/:kind',async c=>{
  const kind=c.req.param('kind'),q=c.req.query(),period=scope(kind,q.year,q.generation);
  const invalid=()=>c.json({error:'Revisa los importes, el proyecto y los datos de la ficha.'},400);
