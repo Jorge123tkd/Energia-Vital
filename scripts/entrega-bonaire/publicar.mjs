@@ -82,6 +82,18 @@ async function main(){
   log('Archivos correctos. Comprobando la sesión, las versiones activas y la base comercial…');
   const token=existingWranglerToken();
   const remote=services(cfg,token);
+  async function storage(active,provision){
+   must(!provision||!readOnly,'La revisión no puede crear almacenamiento.');
+   const {checkStorage}=await import('./lib/vidcut-private.mjs');
+   const ready=await checkStorage(cfg.account,token,provision);
+   must(ready||(!active&&readOnly),'Falta el contenedor privado de VidCut.');
+   log(ready?'R2 de VidCut verificado sin dominios públicos.':'Falta el contenedor privado de VidCut. La revisión no lo crea.');
+   if(active){
+    const r=await fetch('https://bnergiv.com/api/vidcut/projects',{redirect:'error',signal:AbortSignal.timeout(25000)});
+    must(r.status===401&&r.headers.get('cache-control')?.includes('no-store'),'No se confirmó la protección de VidCut.');
+    await r.body?.cancel()
+   }
+  }
   const stageIds=['d1','api','web'];
   function previous(){
    const seen=stageIds.filter(k=>existsSync(join(folder,k+'-envio.json'))).at(-1);
@@ -106,13 +118,13 @@ async function main(){
    const child=spawnSync(process.execPath,[cli,'--yes','wrangler@4.151.2',...argsFor(stage)],{cwd:working,env,stdio:['ignore','inherit','inherit'],timeout:600000});
    must(child.status===0&&!child.error,'Wrangler no confirmó la etapa '+stage)
   }
-  const result=await runRelease(cfg,{...remote,log,files,ask:async()=>mode==='--publicar',save,readJournal:previous,send,readOnly});
+  const result=await runRelease(cfg,{...remote,storage,log,files,ask:async()=>mode==='--publicar',save,readJournal:previous,send,readOnly});
   log('[OK] '+result+' · '+short);
-  if(!readOnly)log('Abre https://bnergiv.com/evpro/vidcut/ y https://bnergiv.com/conectividad . Comprueba también el inicio de sesión y un expediente de prueba.');
+  if(!readOnly)log('Abre https://bnergiv.com/admin/ev-pro-studio y comprueba Gestión económica, Descargas y un expediente de prueba.');
  }catch(e){
   log('[DETENIDO] '+String(e.message).split('\n')[0].slice(0,260));
   if(attempt)log('Último envío iniciado: '+attempt+'. No repitas el envío. REVISAR.cmd comprueba el estado sin publicar.');
-  else log('No se inició ningún envío en esta ejecución.');
+  else log('No se envió D1, Worker ni Pages en esta ejecución.'+(readOnly?'':' R2 puede haber quedado preparado.'));
   if(/auth|autentic|sesión|credencial|HTTP 40[13]/i.test(e.message))log('Para renovar el acceso en tu equipo usa npx --yes wrangler@4.151.2 login. No compartas credenciales.');
   process.exitCode=1
  }finally{

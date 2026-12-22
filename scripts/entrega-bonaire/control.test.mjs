@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {runRelease,schema} from './control.mjs';
 const cfg={previous:'baseline',candidate:'release',worker:'worker-1',tag:'bundle-2'};
 function mock(extra={}){
- const state={web:'baseline',pages:'deploy-1',api:'worker-1',apiTag:'',pending:['037','038','039','040','041'],warehouse:503,studio:'studio-1',generation:'g',catalog:'c',connections:0,...extra};
+ const state={web:'baseline',pages:'deploy-1',api:'worker-1',apiTag:'',pending:['042','043'],warehouse:503,studio:'studio-1',generation:'g',catalog:'c',connections:0,...extra};
  const records=[],calls=[],attempts=[];
  const op={
   readJournal:()=>records.findLast(([type])=>type==='estado')?.[1],
@@ -45,8 +45,28 @@ test('No continuar con cambios concurrentes',async()=>{
 test('No perder las conexiones existentes',async()=>{
  const m=mock(),send=m.op.send;m.op.send=async key=>{await send(key);m.state.connections=1};await assert.rejects(m.run());assert.deepEqual(m.attempts,['d1'])
 });
-test('Permitir solo prefijos exactos de las 41 migraciones',()=>{
- const names=Array.from({length:41},(_,i)=>i+'.sql'),rows=names.map((name,i)=>({name,id:i+1}));
- for(let i=36;i<=41;i++)assert.deepEqual(schema(rows.slice(0,i),names),names.slice(i));
- assert.throws(()=>schema(rows.slice(0,35),names));rows[21].name='distinta';assert.throws(()=>schema(rows,names))
+test('Permitir solo prefijos exactos de las 43 migraciones',()=>{
+ const names=Array.from({length:43},(_,i)=>i+'.sql'),rows=names.map((name,i)=>({name,id:i+1}));
+ for(let i=41;i<=43;i++)assert.deepEqual(schema(rows.slice(0,i),names),names.slice(i));
+ assert.throws(()=>schema(rows.slice(0,40),names));rows[21].name='distinta';assert.throws(()=>schema(rows,names))
+});
+test('Bases de Pages conocidas, etiqueta de servidor compatible y almacenamiento solo al autorizar',async()=>{
+ const v={...cfg,privateVidcut:true,predecessors:{vidcut:{}},previousTag:'bonaire-origin'};
+ const m=mock({web:'vidcut',api:'other',apiTag:'bonaire-origin'});
+ const log=[];
+ m.op.storage=async(active,provision)=>log.push([active,provision]);
+ m.op.verifyPublic=async(done,prior)=>assert.equal(done?'release':prior,m.state.web);
+ m.op.readOnly=true;await runRelease(v,m.op);assert.deepEqual(log,[[false,false]]);
+ m.op.readOnly=false;m.op.ask=async()=>false;
+ assert.equal(await runRelease(v,m.op),'CANCELADO_SIN_CAMBIOS');assert.equal(log.length,1);
+ m.op.ask=async()=>true;await runRelease(v,m.op);
+ assert.deepEqual(log.slice(1),[[false,true],[false,false],[true,false]]);
+ await runRelease(v,m.op);assert.deepEqual(log.at(-1),[true,false]);assert.equal(m.attempts.length,3)
+});
+test('R2 no verificado o cambios simultáneos detienen el envío antes de migrar',async()=>{
+ for(const swapped of [true,false]){
+  const m=mock();m.op.storage=async()=>{if(swapped)m.state.pages='ajeno';else throw Error('R2')};
+  await assert.rejects(runRelease({...cfg,privateVidcut:true},m.op));
+  assert.deepEqual(m.attempts,[])
+ }
 });

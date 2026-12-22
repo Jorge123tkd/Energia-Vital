@@ -2,7 +2,17 @@
 
 **Alcance acordado para una implementación gradual · 21 de diciembre de 2026**
 
-Complemento del [plan de gestión económica](Plan-Bonaire.md). Los flujos que siguen son propuestas. En la versión revisada el moderador consulta productos publicados, la ficha de costo se guarda por separado en Studio y el presupuesto recibe la descripción y el precio del producto.
+Complemento del [plan de gestión económica](Plan-Bonaire.md). Las funciones se incorporan por etapas.
+
+## Versión 880690d · 22 de diciembre de 2026
+
+Esta entrega integra la primera alta de equipo, existencias y ficha de costo en la web y en Studio. Un moderador puede registrar un producto para revisión del administrador. El sistema comprueba el código único, distingue costos en USD de la moneda de venta y evita repetir el alta al reenviar la misma solicitud.
+
+El presupuesto conserva el identificador del producto seleccionado y al aprobarlo se registra la revisión de costo disponible. El importe estimado se mantiene separado del gasto pagado. Las partidas libres y antiguas no se vinculan automáticamente a un producto por nombre. Reservas, entregas, devoluciones y conciliación con ProView quedan pendientes.
+
+En Gestión económica → Descargas hay filtros de inventario por búsqueda, categoría y almacén. Se generan PDF y Excel, por separado o en un ZIP. Los menús ⋯ permiten descargar la selección, una ficha, resultados anuales o por proyecto y una copia comercial de presupuestos aprobados. Los archivos de inventario y caja son internos. La descarga del presupuesto excluye costos privados. La documentación completa y los modelos tributarios se abordarán después.
+
+El resto del documento describe el objetivo y las siguientes fases. El despliegue se verifica por separado.
 
 ## La misma ficha en todas las áreas
 
