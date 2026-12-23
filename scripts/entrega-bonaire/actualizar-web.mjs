@@ -57,7 +57,7 @@ async function start(){
  const {files,...cfg}=JSON.parse(readFileSync(join(base,'lib','release.json'),'utf8'));
  const command=process.argv[2],readOnly=command==='--revisar';
  check(process.argv.length===3&&(readOnly||command==='--actualizar'),'Usa los accesos .cmd incluidos.');
- console.log('Bonaire · VidCut y ProView · '+(readOnly?'Solo revisión':'Actualizar la web en bnergiv.com'));
+ console.log('Bonaire · '+(cfg.sitemap?'Sitemap':'VidCut y ProView')+' · '+(readOnly?'Solo revisión':'Actualizar la web en bnergiv.com'));
  const temp=mkdtempSync(join(tmpdir(),'bonaire-web-'));
  try{
   const zip=join(temp,'web.zip'),root=join(temp,'web');
@@ -86,7 +86,12 @@ async function start(){
   }:null;
   const probe=async active=>{
    console.log('Verificando los recursos de '+(active?cfg.candidate:cfg.previous).slice(0,7)+' en bnergiv.com…');
-   await remote.verifyPublic(active)
+   await remote.verifyPublic(active);
+   if(cfg.sitemap){
+    const {checkSitemap}=await import('./lib/verificar-sitemap.mjs');
+    const count=await checkSitemap(active);
+    console.log(active?'Sitemap y robots.txt comprobados. Enlaces públicos: '+count:'Listas públicas accesibles. Enlaces previstos: '+count)
+   }
   };
   const save=final=>writeFileSync(join(folder,'verificado.json'),JSON.stringify(final));
   const send=before=>{
@@ -101,7 +106,12 @@ async function start(){
    const run=spawnSync(process.execPath,[cli,'--yes','wrangler@4.151.2','pages','deploy','dist','--project-name',project,'--branch','main','--commit-hash',cfg.candidate],{cwd:root,env:{...process.env,CLOUDFLARE_ACCOUNT_ID:cfg.account,CLOUDFLARE_API_TOKEN:token,WRANGLER_SEND_METRICS:'false',CI:'true',CLOUDFLARE_ENV:undefined},stdio:['ignore','inherit','inherit'],timeout:600000});
    check(!run.error&&run.status===0,'Wrangler no confirmó Pages. No repitas el envío.')
   };
-  console.log('[OK] '+await update(cfg,{current,probe,readOnly,send,save,storage}))
+  const result=await update(cfg,{current,probe,readOnly,send,save,storage});
+  console.log('[OK] '+result);
+  if(cfg.sitemap&&result!=='REVISION_CORRECTA_SIN_CAMBIOS'){
+   console.log('URL para Google Search Console');
+   console.log('https://bnergiv.com/sitemap.xml')
+  }
  }finally{try{rmSync(temp,{recursive:true,force:true,maxRetries:2})}catch{console.log('No se retiró la carpeta temporal.')}}
 }
 if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1])start().catch(e=>{
