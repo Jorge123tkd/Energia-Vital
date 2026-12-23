@@ -1,4 +1,5 @@
 /studio-engineering/*
+  X-Robots-Tag: noindex
   Cache-Control: no-cache, must-revalidate
 
 /evpro/stable-release.json
@@ -9,6 +10,7 @@
   X-Content-Type-Options: nosniff
 
 /proview/*
+  X-Robots-Tag: noindex
   Cache-Control: no-cache, must-revalidate
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
@@ -47,9 +49,5 @@
   X-Robots-Tag: noindex
 /conectividad
   X-Robots-Tag: noindex
-/proview/*
-  X-Robots-Tag: noindex
 /evpro/*
-  X-Robots-Tag: noindex
-/studio-engineering/*
   X-Robots-Tag: noindex

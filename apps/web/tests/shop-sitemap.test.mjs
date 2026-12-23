@@ -92,7 +92,10 @@ test('Robots discovery and private page exclusions are present in Pages assets',
   const config = JSON.parse(read('_routes.json'));
   assert.ok(config.include.includes('/sitemap.xml'));
   const headers = read('_headers');
+  const rules = headers.split('\n').filter(line => line.startsWith('/'));
+  assert.equal(rules.length, new Set(rules).size, 'Do not shadow an existing Pages rule');
+  assert.match(headers.split('/proview/*').at(-1), /Content-Security-Policy: .*script-src 'self'/);
   for (const path of ['/admin','/admin/*','/perfil','/entrar','/carrito','/evpro/*','/proview/*']) {
-    assert.ok(headers.includes('\n' + path + '\n  X-Robots-Tag: noindex'));
+    assert.ok(headers.includes(path + '\n  X-Robots-Tag: noindex'));
   }
 });
