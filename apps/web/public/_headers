@@ -17,3 +17,39 @@
 /evpro/vidcut/*
   Cache-Control: no-cache, must-revalidate
   X-Content-Type-Options: nosniff
+
+# Sitemap y visibilidad de las áreas de acceso privado
+/robots.txt
+  Cache-Control: public, max-age=300
+/admin
+  X-Robots-Tag: noindex
+/admin/*
+  X-Robots-Tag: noindex
+/entrar
+  X-Robots-Tag: noindex
+/registro
+  X-Robots-Tag: noindex
+/carrito
+  X-Robots-Tag: noindex
+/perfil
+  X-Robots-Tag: noindex
+/contacto
+  X-Robots-Tag: noindex
+/asistente
+  X-Robots-Tag: noindex
+/mis-solicitudes
+  X-Robots-Tag: noindex
+/notificaciones
+  X-Robots-Tag: noindex
+/jefe-brigada
+  X-Robots-Tag: noindex
+/studio-desktop-operations
+  X-Robots-Tag: noindex
+/conectividad
+  X-Robots-Tag: noindex
+/proview/*
+  X-Robots-Tag: noindex
+/evpro/*
+  X-Robots-Tag: noindex
+/studio-engineering/*
+  X-Robots-Tag: noindex

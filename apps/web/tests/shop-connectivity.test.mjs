@@ -1,3 +1,4 @@
+import './shop-sitemap.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {onRequest} from '../functions/api/[[path]].js';

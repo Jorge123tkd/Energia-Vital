@@ -23,3 +23,17 @@ assert.deepEqual(requests,['/health'],'Unauthenticated dedicated paths never inv
 const blocked=await hit('/api/auth/setup',{method:'POST'});assert.equal(blocked.status,404);
 const product=await hit('/api/public/products');assert.equal(product.status,200);assert.deepEqual(requests,['/health','/api/public/products']);
 console.log('PASS compiled Pages router preserves specific admin-session and Studio handlers; verifies commercial binding and blocks setup');
+
+const mapEnv = {...env, ADMIN_SESSION_API:{async fetch(request) {
+  const resource = new URL(request.url).pathname.split('/').pop();
+  return Response.json({[resource]:[{id:'demo',is_active:1}], page:1, has_more:false});
+}}};
+const sitemap = await worker.fetch(new Request('https://bnergiv.com/sitemap.xml'),mapEnv,ctx);
+assert.equal(sitemap.status,200);
+assert.match(sitemap.headers.get('Content-Type'),/^application\/xml/);
+const xml = await sitemap.text();
+for (const path of ['/', '/catalogo?product=demo', '/servicios?service=demo', '/galeria?project=demo']) {
+  assert.ok(xml.includes('<loc>https://bnergiv.com' + path + '</loc>'));
+}
+assert.equal(xml.match(/<loc>/g).length,8);
+console.log('PASS compiled Pages /sitemap.xml returns XML without a user session');

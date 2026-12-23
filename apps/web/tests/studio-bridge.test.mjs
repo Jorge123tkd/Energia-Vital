@@ -60,7 +60,7 @@ test('V2 alternative and history isolate metadata and private ZIP contains fixed
 test('Pages routes cover the same-origin API and sharing; bridge policies remain separate', () => {
  const config=JSON.parse(readFileSync(new URL('../public/_routes.json',import.meta.url),'utf8'));
  assert.equal(config.version,1);
- assert.deepEqual(config.include.sort(),['/api/*','/compartir/*'].sort());
+ assert.deepEqual(config.include.sort(),['/api/*','/compartir/*','/sitemap.xml'].sort());
  assert.deepEqual(config.exclude,[]);
 });
 test('Studio service bindings exist only in Pages production configuration', () => {
